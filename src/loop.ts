@@ -1,0 +1,54 @@
+// Fixed-step clock. Turns irregular frame times into whole 1/60 s steps.
+// A long gap (hidden tab, app switch, debugger pause) is clamped, so the
+// simulation never runs a burst of catch-up steps.
+
+import { DT } from './tunables';
+
+export const MAX_FRAME_SECONDS = 0.1;
+export const MAX_STEPS_PER_FRAME = 6;
+
+export class FixedStepClock {
+  private last: number | null = null;
+  private acc = 0;
+
+  /** Forget the previous frame time. The next frame produces no steps. */
+  reset(): void {
+    this.last = null;
+    this.acc = 0;
+  }
+
+  /** Returns how many steps to run for a frame at `nowMs`. */
+  advance(nowMs: number): number {
+    if (this.last === null) {
+      this.last = nowMs;
+      return 0;
+    }
+    const elapsed = Math.max(0, (nowMs - this.last) / 1000);
+    this.last = nowMs;
+    this.acc += Math.min(elapsed, MAX_FRAME_SECONDS);
+    let steps = 0;
+    while (this.acc >= DT && steps < MAX_STEPS_PER_FRAME) {
+      this.acc -= DT;
+      steps += 1;
+    }
+    if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+    return steps;
+  }
+
+  /** Fraction of a step left over, for drawing between two states. */
+  get alpha(): number {
+    return Math.min(1, this.acc / DT);
+  }
+}
+
+/**
+ * Largest scale for the 480 x 270 view inside a box. Prefers a scale that
+ * lands on whole device pixels when that costs under 12% of the size.
+ */
+export function fitScale(availW: number, availH: number, dpr: number, viewW = 480, viewH = 270): number {
+  const fit = Math.min(availW / viewW, availH / viewH);
+  if (!(fit > 0)) return 1;
+  const snapped = Math.floor(fit * dpr) / dpr;
+  if (snapped >= 1 && snapped >= fit * 0.88) return snapped;
+  return fit;
+}
