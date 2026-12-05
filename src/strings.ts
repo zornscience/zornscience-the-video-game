@@ -55,6 +55,23 @@ const en = {
   toastWipeout: 'Wipeout. One extra life spent.',
   toastGameOver: 'Wipeout. No extra lives left.',
 
+  jokeLabel: 'Joke of the Day:',
+  joke1: 'Why can’t you trust atoms? They make up everything.',
+  joke2: 'I’d tell you a chemistry joke, but I know I wouldn’t get a reaction.',
+  joke3: 'What did the thermometer say to the graduated cylinder? “You may have graduated, but I have more degrees.”',
+  joke4: 'Gravity isn’t just a good idea. It’s the law.',
+  joke5: 'A neutron asks what it owes for the coffee. “For you? No charge.”',
+  joke6: 'I’m reading a book about anti-gravity. It’s impossible to put down.',
+
+  osdNoSignal: 'NO SIGNAL',
+  osdAutofocus: 'AUTOFOCUS',
+  osdScalp: 'SCALP',
+  osdInput: 'INPUT?',
+  osdOk: 'SIGNAL OK',
+  toastScalp: 'AUTOFOCUS → SCALP. “No tengo pelo.” (I don’t have hair.)',
+  toastPhysics: '“Finally. A physics problem.”',
+  toastInput: 'The cart’s screen now reads INPUT?',
+
   skip: 'Skip',
   skipHint: 'Jump skips. Right shows the next panel.',
 
@@ -146,6 +163,23 @@ const es: Strings = {
   toastBell: '[TIMBRE DE ENTRADA]',
   toastWipeout: 'Tropiezo. Gastas una vida extra.',
   toastGameOver: 'Tropiezo. No quedan vidas extra.',
+
+  jokeLabel: 'Chiste del día:',
+  joke1: '¿Por qué no hay que fiarse de los átomos? Porque se lo inventan todo.',
+  joke2: 'Te contaría un chiste de química, pero sé que no habría reacción.',
+  joke3: '¿Qué le dijo el termómetro a la probeta graduada? «Tú estarás graduada, pero yo tengo más grados».',
+  joke4: 'La gravedad no es solo una buena idea. Es la ley.',
+  joke5: 'Un neutrón pregunta cuánto debe por el café. «¿Para ti? Sin carga».',
+  joke6: 'Estoy leyendo un libro sobre la antigravedad. Es imposible soltarlo.',
+
+  osdNoSignal: 'SIN SEÑAL',
+  osdAutofocus: 'AUTOENFOQUE',
+  osdScalp: 'CALVA',
+  osdInput: '¿ENTRADA?',
+  osdOk: 'SEÑAL OK',
+  toastScalp: 'AUTOENFOQUE → CALVA. «No tengo pelo».',
+  toastPhysics: '«Por fin. Un problema de física».',
+  toastInput: 'La pantalla del carrito ahora dice ¿ENTRADA?',
 
   skip: 'Saltar escena',
   skipHint: 'Saltar omite la escena. Derecha pasa al siguiente panel.',

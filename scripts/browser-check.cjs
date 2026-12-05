@@ -134,7 +134,14 @@ const dryRun = (page, name) => page.evaluate((n) => window.__zorn.dryRun(n), nam
 async function installRecorder(page) {
   await page.evaluate(() => {
     window.__rec = { on: false, rows: [] };
+    window.__cap = { on: false, seen: [] };
     const loop = () => {
+      if (window.__cap.on) {
+        // Each caption-lane message once, in the order it appeared.
+        const z = window.__zorn.snapshot();
+        const seen = window.__cap.seen;
+        if (z.toast && seen[seen.length - 1] !== z.caption) seen.push(z.caption);
+      }
       if (window.__rec.on) {
         const g = window.__zorn.game;
         const s = g.sim;
@@ -150,6 +157,20 @@ async function installRecorder(page) {
 }
 const recStart = (page) => page.evaluate(() => { window.__rec.rows = []; window.__rec.on = true; });
 const recStop = (page) => page.evaluate(() => { window.__rec.on = false; return window.__rec.rows; });
+
+const capStart = (page) => page.evaluate(() => { window.__cap.seen = []; window.__cap.on = true; });
+const capStop = (page) => page.evaluate(() => { window.__cap.on = false; return window.__cap.seen; });
+/** Wait until the camera has stopped moving after the player was placed somewhere. */
+async function settle(page) {
+  let last = NaN;
+  for (let i = 0; i < 80; i++) {
+    const c = (await snap(page)).cameraX;
+    if (Math.abs(c - last) < 0.01) return;
+    last = c;
+    await sleep(120);
+  }
+}
+const count = (list, item) => list.filter((x) => x === item).length;
 
 const setHidden = (page, hidden) =>
   page.evaluate((h) => {
@@ -875,6 +896,160 @@ async function storageBlocked(browser) {
   await ctx.close();
 }
 
+// ---- Jokes and art ----------------------------------------------------------------
+
+async function jokesAndArt(browser) {
+  const check = checker('jokes and art');
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
+  const F = await levelFacts(page);
+  const D = await page.evaluate(() => window.__zorn.level.decor);
+  const T = 16;
+  let s = await snap(page);
+  check('at the entrance the caption is the controls hint and no joke has started', s.caption === F.en.hintMoveKeys && s.gags.jokeT === -1 && s.gags.scalp === 'waiting' && s.gags.joke === 0, s.caption);
+
+  // Joke of the Day: caption, then the eye-roll, with the thumbs-up while he stands there.
+  await recStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.gags.jokeT >= 0, 3000, 'the joke board');
+  await page.keyboard.up('ArrowRight');
+  const roll = await waitFor(page, (x) => x.gags.rolling, 3000, 'the eye-roll');
+  check('keys: at the board the caption lane shows the Joke of the Day', roll.caption === `${F.en.jokeLabel} ${F.en.joke1}` && !roll.toast, roll.caption);
+  check('the posters roll their eyes about a second after the joke appears, during his thumbs-up', roll.gags.jokeT >= 54 && roll.gags.thumb, `step ${roll.gags.jokeT}, thumbs-up ${roll.gags.thumb}`);
+  await shot(page, 'joke-board');
+  await page.keyboard.down('ArrowRight');
+  await sleep(60);
+  s = await snap(page);
+  await page.keyboard.up('ArrowRight');
+  check('the thumbs-up ends the moment he moves', s.gags.thumb === false);
+  await page.click('#btn-lang');
+  await sleep(80);
+  s = await snap(page);
+  check('the joke is in Spanish after the language button', s.caption === `${F.es.jokeLabel} ${F.es.joke1}`, s.caption);
+  await shot(page, 'joke-board-es');
+  await page.click('#btn-lang');
+
+  // The same joke after a wipeout; the next one on Restart and on Replay.
+  await wipeoutOnVent(page, F);
+  await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
+  await place(page, D.jokeZone.from / T + 1, F.floorY);
+  s = await waitFor(page, (x) => !x.toast && x.caption !== '', 6000, 'the wipeout caption to clear');
+  check('after a wipeout and respawn the board still shows the same joke', s.wipeouts === 1 && s.gags.joke === 0 && s.caption === `${F.en.jokeLabel} ${F.en.joke1}`, s.caption);
+  await page.click('#btn-restart');
+  await place(page, D.jokeZone.from / T + 1, F.floorY);
+  await sleep(120);
+  s = await snap(page);
+  check('mouse: Restart brings the next joke', s.gags.joke === 1 && s.caption === `${F.en.jokeLabel} ${F.en.joke2}`, s.caption);
+  await shot(page, 'joke-board-2');
+  await place(page, F.exitTile - 2, F.floorY);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
+  await page.keyboard.up('ArrowRight');
+  await pastLockout(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 1 && x.scene.panelT > 80, 6000, 'the SIGNAL OK panel');
+  await shot(page, 'outro-signal-ok');
+  await page.click('#btn-skip');
+  await waitFor(page, (x) => x.card === 'results' && x.cardAgeMs > 520, 4000, 'results');
+  await page.click('#card-button');
+  await place(page, D.jokeZone.from / T + 1, F.floorY);
+  await sleep(120);
+  s = await snap(page);
+  check('mouse: Replay brings the next joke again', s.gags.joke === 2 && s.caption === `${F.en.jokeLabel} ${F.en.joke3}`, s.caption);
+
+  // AUTOFOCUS → SCALP, then straight on through the attendance station.
+  await place(page, D.scalpZone.from / T - 1.5, F.floorY);
+  await settle(page);
+  s = await snap(page);
+  check('before he walks under it, the screen is waiting (NO SIGNAL)', s.gags.scalp === 'waiting');
+  await shot(page, 'screen-no-signal');
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.gags.scalp === 'found', 3000, 'the autofocus');
+  await sleep(60);
+  s = await snap(page);
+  await page.keyboard.up('ArrowRight');
+  check('keys: walking under the screen captions AUTOFOCUS → SCALP and "No tengo pelo."', s.toast && s.caption === F.en.toastScalp && /No tengo pelo/.test(s.caption), s.caption);
+  await shot(page, 'screen-scalp');
+  await page.click('#btn-lang');
+  await sleep(80);
+  s = await snap(page);
+  check('the scalp caption in Spanish', s.caption === F.es.toastScalp, s.caption);
+  await shot(page, 'screen-scalp-es');
+  await page.click('#btn-lang');
+  await sleep(80);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.checkpoint, 4000, 'the attendance station');
+  await page.keyboard.up('ArrowRight');
+  await waitFor(page, (x) => x.caption === F.en.toastCheckpoint, 6000, 'the attendance caption');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  let seen = await capStop(page);
+  check('the attendance caption waits for the spoken line, then shows', seen.indexOf(F.en.toastScalp) === 0 && seen.includes(F.en.toastCheckpoint) && seen.indexOf(F.en.toastCheckpoint) > 0 && count(seen, F.en.toastScalp) <= 2, JSON.stringify(seen));
+
+  // Not again after a respawn.
+  await wipeoutOnVent(page, F);
+  await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  await place(page, D.scalpZone.from / T - 1.5, F.floorY);
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.x > D.scalpZone.to, 4000, 'the walk under the screen');
+  await page.keyboard.up('ArrowRight');
+  await sleep(300);
+  seen = await capStop(page);
+  s = await snap(page);
+  check('after a respawn the scalp line is not repeated', s.gags.scalp === 'done' && !seen.includes(F.en.toastScalp), JSON.stringify(seen));
+
+  // First bonk in view: chalk diagram and the physics line, once.
+  const freshStop = async (n, what) => {
+    await waitFor(page, (x) => x.projectors[n].phase === 'charge', 12000, `${what} to charge`);
+    return waitFor(page, (x) => x.projectors[n].phase === 'recover' && x.projectors[n].t > 6, 8000, `${what} to stop`);
+  };
+  await page.click('#btn-restart');
+  await capStart(page);
+  await place(page, 130, F.floorY - 32);
+  s = await waitFor(page, (x) => x.caption === F.en.toastPhysics, 20000, 'the physics line');
+  check('the first bonk against furniture in view is captioned "Finally. A physics problem."', s.toast && s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.gags.physicsSaid, `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}`);
+  await shot(page, 'cart-chalk');
+  await freshStop(0, 'the first cart');
+  await freshStop(0, 'the first cart');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  seen = await capStop(page);
+  check('later bonks do not repeat the line', count(seen, F.en.toastPhysics) === 1 && !seen.includes(F.en.toastInput), JSON.stringify(seen));
+
+  // INPUT? on a cart from the racks on.
+  await capStart(page);
+  await place(page, 168, F.floorY - 48);
+  s = await waitFor(page, (x) => x.caption === F.en.toastInput, 20000, 'the INPUT? line');
+  check('a stopped cart in the racks is captioned INPUT?', s.toast && s.projectors[1].phase === 'recover' && s.gags.inputSaid, `cart ${s.projectors[1].phase}`);
+  await settle(page);
+  // The still wants the stop at the near end of the lane, where the cart is in view.
+  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x < x.x + 120, 16000, 'the racks cart to stop at the near end');
+  await shot(page, 'cart-input');
+  await freshStop(1, 'the racks cart');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  seen = await capStop(page);
+  check('the INPUT? line shows once, and the physics line is not said again', count(seen, F.en.toastInput) === 1 && !seen.includes(F.en.toastPhysics), JSON.stringify(seen));
+
+  // Stills with the colour removed, for a look at shape-only cues. Saved, not judged here.
+  await page.addStyleTag({ content: '#game { filter: grayscale(1); }' });
+  await place(page, 62, F.floorY);
+  await settle(page);
+  await waitFor(page, (x) => x.vents[0].phase === 'warn' && x.vents[0].t > 12, 6000, 'the vent warning');
+  await shot(page, 'gray-vent-warn');
+  await waitFor(page, (x) => x.vents[0].phase === 'active' && x.vents[0].t > 12, 6000, 'the plume');
+  await shot(page, 'gray-vent-active');
+  await place(page, 130, F.floorY - 32);
+  await settle(page);
+  await waitFor(page, (x) => x.projectors[0].phase === 'warn' && x.projectors[0].t > 12, 8000, 'the cart warning');
+  await shot(page, 'gray-cart-warn');
+  await waitFor(page, (x) => x.projectors[0].phase === 'recover' && x.projectors[0].t > 12, 8000, 'the cart recovering');
+  await shot(page, 'gray-cart-recover');
+
+  const cost = await page.evaluate(() => window.__zorn.drawCost(300));
+  check('drawing a frame of the new art is cheap in headless Chromium (emulated, not a device measurement)', cost < 4, `${cost.toFixed(3)} ms per frame of drawing commands`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
 // ---- Phones ---------------------------------------------------------------------
 
 function pageGeometry(page) {
@@ -1195,7 +1370,7 @@ async function phoneLandscape(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const sections = [delivery, desktopIntro, desktopRules, desktopClears, storageBlocked, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const sections = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, phonePortrait, phoneSmallSpanish, phoneLandscape];
   const crashes = [];
   const runOne = (fn) => fn(browser).catch((err) => crashes.push(`${fn.name}: ${err.message}`));
   if (process.env.SERIAL) for (const fn of sections) await runOne(fn);

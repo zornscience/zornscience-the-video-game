@@ -2,9 +2,9 @@
 
 A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the Return Dial, and Mr. Zorn has to get it back and send the Staticlings home.
 
-## Level 1: The Demo Went Fine (placeholder art)
+## Level 1: The Demo Went Fine
 
-The complete opening level in placeholder art: five lab beats, 25 atoms, floor vents, the Runaway Projector cart, Safety Goggles, one Coffee, an attendance checkpoint, a short opening scene and exit scene, results and Game Over cards. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
+The complete opening level with a first pass of classroom art: five lab beats, 25 atoms, floor vents, the Runaway Projector cart, Safety Goggles, one Coffee, an attendance checkpoint, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. All art is original pixel art drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
 
 ### Run it
 
@@ -64,7 +64,8 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 - `src/tunables.ts` holds speed, jump, vent and cart timing, goggles and Coffee times, lives, and points.
 - `src/level.ts` holds the level layout in 16 px tiles: furniture, vents, cart lanes, atoms, pickups, checkpoint, captions.
-- `src/strings.ts` holds every line of text in both languages.
+- `src/strings.ts` holds every line of text in both languages, the jokes included.
+- `src/gags.ts` holds the joke and gag timing. `src/zorn.ts`, `src/labart.ts`, and `src/palette.ts` hold the sprite, the lab art, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
 ### Check it
@@ -72,7 +73,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 | Command | What it does |
 | --- | --- |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, and three scripted full clears |
+| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, jokes and art placement, and three scripted full clears |
 | `npm run measure` | Jump and reach table |
 | `npm run build` | Typecheck plus production build into `dist/` |
 | `npm run check:browser` | Optional. Plays the built game in headless Chromium with keyboard and emulated touch. Needs Playwright installed separately; see the top of `scripts/browser-check.cjs` |
@@ -86,7 +87,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 produced the movement test (gate 1). Prompt 4 produced the level above (gate 2). Art, audio, and deployment are later, separately requested milestones.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced the level above (gate 2). The art and comedy pass is a first cut of gate 3. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
 ## License
 

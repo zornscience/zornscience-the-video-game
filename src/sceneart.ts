@@ -5,8 +5,10 @@
 
 import type { SceneState } from './game';
 import { SCENES } from './game';
-import { C, drawPlayer, drawProjector, rect, type Ctx } from './render';
+import { drawOkSlide, type ScreenWords } from './labart';
+import { C, drawProjector, rect, type Ctx } from './render';
 import { VIEW, frames, type Tunables } from './tunables';
+import { drawZorn, type ZornPose } from './zorn';
 
 const W = VIEW.width;
 const FLOOR = 150; // floor line of every panel
@@ -43,11 +45,11 @@ function label(ctx: Ctx, text: string, x: number, y: number, size: number, color
   ctx.fillText(text, x, y);
 }
 
-function zorn(ctx: Ctx, x: number, feetY: number, scale: number, facing: -1 | 1, pose: 'stand' | 'run' | 'rise' = 'stand'): void {
+function zorn(ctx: Ctx, x: number, feetY: number, scale: number, facing: -1 | 1, pose: ZornPose = 'idle', frame = 0): void {
   ctx.save();
   ctx.translate(x, feetY - 30 * scale);
   ctx.scale(scale, scale);
-  drawPlayer(ctx, 0, 0, facing, pose, 0);
+  drawZorn(ctx, 0, 0, facing, pose, frame);
   ctx.restore();
 }
 
@@ -170,7 +172,7 @@ function portal(ctx: Ctx, cx: number, cy: number, tick: number): void {
 
 // ---- Panels -------------------------------------------------------------------
 
-type PanelArt = (ctx: Ctx, k: number, tick: number, tune: Tunables) => void; // k = 0..1 through the panel
+type PanelArt = (ctx: Ctx, k: number, tick: number, tune: Tunables, words: ScreenWords) => void; // k = 0..1 through the panel
 
 const INTRO: PanelArt[] = [
   // Mr. Zorn packs his lunch.
@@ -280,7 +282,7 @@ const OUTRO: PanelArt[] = [
     zorn(ctx, 250, FLOOR, 3, 1);
   },
   // The cart stops just short of his shoes. SIGNAL OK.
-  (ctx, k, tick, tune) => {
+  (ctx, k, tick, tune, words) => {
     room(ctx);
     const stopX = 250;
     const x = stopX - (1 - Math.min(1, k * 2.5)) * 170;
@@ -291,17 +293,13 @@ const OUTRO: PanelArt[] = [
     drawProjector(ctx, -tune.projectorWidth, 0, tune, { dir: 1, phase: stopped ? 'idle' : 'charge', t: 0, stop: null }, tick);
     ctx.restore();
     if (stopped) {
-      // Its screen, in the same frame the error messages use.
-      rect(ctx, C.outline, 59, 23, 162, 40);
-      rect(ctx, X.dark, 60, 24, 160, 38);
-      label(ctx, 'SIGNAL OK', 128, 44, 16, X.green);
-      ctx.fillStyle = X.green;
-      for (let i = 0; i < 4; i++) ctx.fillRect(188 + i * 2, 42 + i * 2, 3, 3);
-      for (let i = 0; i < 7; i++) ctx.fillRect(194 + i * 2, 48 - i * 2, 3, 3);
+      // Its screen, in the same frame the error messages use, with the candy jar slide.
+      drawOkSlide(ctx, 40, 18, 190, 50, words.ok);
       // Skid mark.
       rect(ctx, C.chalk, 60, FLOOR + 6, 100, 2);
     }
-    zorn(ctx, stopX + 14, FLOOR, 3, -1, stopped ? 'rise' : 'stand');
+    // "Let's go!" and the selfie.
+    zorn(ctx, stopX + 14, FLOOR, 3, -1, stopped ? (k > 0.6 ? 'selfie' : 'thumb') : 'idle');
   },
   // Into the blue-locker hall: a brass boot and the dial.
   (ctx, k, tick) => {
@@ -332,11 +330,11 @@ const OUTRO: PanelArt[] = [
 
 const ART: Record<'intro' | 'outro', PanelArt[]> = { intro: INTRO, outro: OUTRO };
 
-export function drawScene(ctx: Ctx, scene: SceneState, tune: Tunables): void {
+export function drawScene(ctx: Ctx, scene: SceneState, tune: Tunables, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;
   const k = Math.min(1, scene.panelT / frames(panel.seconds));
   rect(ctx, X.dark, 0, 0, W, VIEW.height);
-  ART[scene.id][scene.panel]!(ctx, k, scene.t, tune);
+  ART[scene.id][scene.panel]!(ctx, k, scene.t, tune, words);
   // Panel dots, top left: which panel this is.
   const count = SCENES[scene.id].length;
   for (let i = 0; i < count; i++) {

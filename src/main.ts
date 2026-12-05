@@ -3,7 +3,9 @@
 
 import './style.css';
 import { Sfx } from './audio';
+import { eyesRolling, thumbsUp } from './gags';
 import { Game, formatTime, type GameEvent } from './game';
+import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { LEVEL } from './level';
 import { FixedStepClock, fitScale } from './loop';
@@ -13,6 +15,8 @@ import { BestStore, LANG_KEY, browserStorage, readSetting, writeSetting } from '
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
 import { TUNE, VIEW } from './tunables';
+import { drawZorn } from './zorn';
+import { drawText } from './font';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -79,6 +83,7 @@ const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card
 const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS[lang][key];
+let screenWords: ScreenWords = { noSignal: '', autofocus: '', scalp: '', input: '', ok: '' }; // filled by applyLang()
 
 // ---- Language ---------------------------------------------------------------
 
@@ -104,6 +109,7 @@ function applyLang(): void {
   syncPauseButton();
   syncMuteButton();
   if (card) fillCard(card);
+  screenWords = { noSignal: t('osdNoSignal'), autofocus: t('osdAutofocus'), scalp: t('osdScalp'), input: t('osdInput'), ok: t('osdOk') };
   lastCaption = '';
   lastChips = '';
 }
@@ -300,14 +306,19 @@ type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
 const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' }, // arrives with the last wipeout and replaces its caption
   bell: { key: 'toastBell', rank: 8 },
+  gagScalp: { key: 'toastScalp', rank: 7 }, // a spoken line: the attendance stamp waits for it
   extraLife: { key: 'toastExtraLife', rank: 7 },
   checkpoint: { key: 'toastCheckpoint', rank: 6 },
   wipeout: { key: 'toastWipeout', rank: 5, cancels: 'all' }, // the respawn undoes whatever was waiting to be announced
   coffee: { key: 'toastCoffee', rank: 4 },
   shield: { key: 'toastShield', rank: 4, cancels: ['toastGoggles'] },
   goggles: { key: 'toastGoggles', rank: 3 },
+  gagPhysics: { key: 'toastPhysics', rank: 3 },
+  gagInput: { key: 'toastInput', rank: 2 },
   coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
 };
+
+const JOKES: StringKey[] = ['joke1', 'joke2', 'joke3', 'joke4', 'joke5', 'joke6'];
 
 const toasts = new ToastLane<StringKey>(TOAST_MS);
 // The caption lane's own clock. It stops while the game is paused, so a
@@ -542,6 +553,7 @@ function updatePage(nowMs: number): void {
     const centre = s.player.x + TUNE.playerWidth / 2;
     const entry = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
     caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
+    if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
   const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
   if (captionKey !== lastCaption) {
@@ -589,10 +601,10 @@ function frame(nowMs: number): void {
   }
 
   if (game.scene) {
-    drawScene(ctx, game.scene, TUNE);
+    drawScene(ctx, game.scene, TUNE, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
-    render(ctx, game.sim, LEVEL, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes });
+    render(ctx, game.sim, LEVEL, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
   }
   updatePage(nowMs);
 }
@@ -654,6 +666,7 @@ if (params.has('debug')) {
     };
 
     (window as unknown as Record<string, unknown>).__zorn = {
+      art: { ctx, drawZorn, drawText },
       level: LEVEL,
       tune: TUNE,
       strings: STRINGS,
@@ -668,6 +681,7 @@ if (params.has('debug')) {
         outcome: game.outcome,
         paused,
         card,
+        gags: { ...game.gags, pops: game.gags.pops.length, rolling: eyesRolling(game.gags), thumb: thumbsUp(game.gags, game.sim, LEVEL, TUNE) },
         cardAgeMs: card ? performance.now() - cardShownAtMs : null,
         nowMs: performance.now(),
         muted: sfx.muted,
@@ -705,6 +719,12 @@ if (params.has('debug')) {
         touchSeen,
         maxStepsInFrame,
       }),
+      /** Average milliseconds to issue one frame's drawing commands. */
+      drawCost: (n: number) => {
+        const t0 = performance.now();
+        for (let i = 0; i < n; i++) render(ctx, game.sim, LEVEL, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
+        return (performance.now() - t0) / n;
+      },
       resetMaxSteps: () => {
         maxStepsInFrame = 0;
       },

@@ -14,87 +14,22 @@
 
 import { coffeeRect, gogglesRect, plumeRect, type Level, type Point, type ProjectorDef, type Solid, type VentDef } from './level';
 import { projectorRect, ventFrames, type ProjectorState, type SimState, type VentState } from './sim';
+import { GAG, thumbsUp, type GagState } from './gags';
+import { drawCartOsd, drawDecor, drawWall, type ScreenWords } from './labart';
+import { C, rect, type Ctx } from './palette';
 import { VIEW, frames, type Tunables } from './tunables';
+import { drawZorn, zornHead, type ZornPose } from './zorn';
 
-export const C = {
-  wallTop: '#2f3a47',
-  wall: '#3a4553',
-  wainscot: '#414c5a',
-  rail: '#4b5766',
-  window: '#465a6d',
-  windowBar: '#394655',
-  poster: '#4a4f66',
-  posterCell: '#5d6480',
-  floor: '#223044',
-  floorSeam: '#1a2636',
-  floorLip: '#d3dce2',
-  lip: '#f3e4b4',
-  oak: '#a97a40',
-  oakDark: '#8a6233',
-  oakLine: '#6f4e28',
-  benchTop: '#1a2028',
-  metal: '#8b98a4',
-  metalDark: '#5c6873',
-  crate: '#9a7446',
-  crateLine: '#6b4f2e',
-  bulk: '#222b35',
-  bulkLine: '#2f3a47',
-  hazardA: '#f2b632',
-  hazardB: '#1a1d22',
-  grate: '#11161c',
-  grateSlot: '#9aa7b3',
-  warn: '#ffc94d',
-  warnEdge: '#3a2a00',
-  plume: '#f5f9fc',
-  plumeEdge: '#ff7a45',
-  plumeStreak: '#c9d8e4',
-  wait: '#69d2e7',
-  exitFrame: '#ddd6c0',
-  exitDark: '#0f141a',
-  exitHall: '#2c4a7c',
-  exitSign: '#3ecf7c',
-  outline: '#0b0e12',
-  coat: '#f4f6f8',
-  coatShade: '#cfd6dc',
-  polo: '#3d7bd6',
-  skin: '#e2ad84',
-  skinLight: '#f1c9a6',
-  goatee: '#cfc8bf',
-  pants: '#20242c',
-  shoe: '#0d0f12',
-  white: '#ffffff',
-  atomMain: '#58e6ff',
-  atomBonus: '#ffb347',
-  atomBack: '#0e141b',
-  silver: '#dfe7ee',
-  lens: '#9fd8ff',
-  mug: '#f7f3ea',
-  coffee: '#5a3a22',
-  warm: '#ff9d2e',
-  shield: '#8ff0ff',
-  cart: '#6d7a88',
-  cartDark: '#3c4651',
-  cartUnit: '#c9d1d8',
-  beam: '#ffe58a',
-  chalk: '#f3f6f8',
-  stamp: '#3ecf7c',
-  board: '#e9e2cc',
-  boardLine: '#b9b199',
-} as const;
-
-export type Ctx = CanvasRenderingContext2D;
+export { C, rect, type Ctx } from './palette';
 
 export interface RenderOptions {
   boxes: boolean; // draw collision and hazard boxes
+  gags: GagState; // jokes and small effects for this attempt
+  words: ScreenWords; // equipment screen text in the player's language
 }
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
-}
-
-export function rect(ctx: Ctx, color: string, x: number, y: number, w: number, h: number): void {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
 }
 
 function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number, phase = 0): void {
@@ -107,36 +42,15 @@ function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number, phas
   }
 }
 
-export function drawBackground(ctx: Ctx, level: Level, camX: number): void {
-  const floorY = level.floorY;
-  rect(ctx, C.wallTop, 0, 0, VIEW.width, 24);
-  rect(ctx, C.wall, 0, 24, VIEW.width, floorY - 24);
-  rect(ctx, C.wainscot, 0, floorY - 52, VIEW.width, 52);
-  rect(ctx, C.rail, 0, floorY - 54, VIEW.width, 2);
-
-  // Windows and one poster, repeated. Kept dim so they never read as ledges.
-  const spacing = 176;
-  const first = Math.floor(camX / spacing) - 1;
-  for (let i = first; i <= first + 5; i++) {
-    const x = i * spacing + 48 - camX;
-    if (((i % 3) + 3) % 3 === 2) {
-      rect(ctx, C.poster, x + 8, 60, 56, 44);
-      ctx.fillStyle = C.posterCell;
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) ctx.fillRect(x + 13 + c * 8, 65 + r * 9, 5, 6);
-    } else {
-      rect(ctx, C.window, x, 40, 72, 80);
-      rect(ctx, C.windowBar, x + 35, 40, 2, 80);
-      rect(ctx, C.windowBar, x, 79, 72, 2);
-    }
-  }
-}
-
 export function drawFloor(ctx: Ctx, level: Level, camX: number): void {
   const y = level.floorY;
   rect(ctx, C.floor, 0, y, VIEW.width, VIEW.height - y);
   ctx.fillStyle = C.floorSeam;
   const start = -(((camX % 48) + 48) % 48);
-  for (let x = start; x < VIEW.width; x += 48) ctx.fillRect(x, y + 16, 24, 2);
+  for (let x = start; x < VIEW.width; x += 48) {
+    ctx.fillRect(x, y + 16, 24, 2);
+    ctx.fillRect(x + 36, y + 3, 1, 10); // tile joints
+  }
   rect(ctx, C.floorLip, 0, y, VIEW.width, 3);
 }
 
@@ -354,6 +268,7 @@ export function drawProjector(
   tune: Tunables,
   pr: Pick<ProjectorState, 'dir' | 'phase' | 't' | 'stop'>,
   tick: number,
+  screenText: string | null = null, // shown above a recovering cart
 ): void {
   const w = tune.projectorWidth;
   const top = floorY - tune.projectorHeight;
@@ -399,21 +314,45 @@ export function drawProjector(
     // Countdown pips: one disappears per quarter of the recovery.
     const total = frames(tune.projectorRecover);
     const left = Math.max(1, Math.ceil(((total - pr.t) / total) * 4));
-    for (let i = 0; i < left; i++) {
-      rect(ctx, C.outline, x + 3 + i * 6 - 1, top - 9, 6, 6);
-      rect(ctx, C.chalk, x + 3 + i * 6, top - 8, 4, 4);
-    }
-    // Chalk mark where it stopped: a burst against furniture, a skid line otherwise.
-    ctx.fillStyle = C.chalk;
-    const ex = d === 1 ? x + w + 1 : x - 3;
-    if (pr.stop === 'wall') {
-      ctx.fillRect(ex, top + 6, 2, 2);
-      ctx.fillRect(ex - d * 3, top + 1, 2, 2);
-      ctx.fillRect(ex - d * 3, top + 11, 2, 2);
-      ctx.fillRect(ex, top + 15, 2, 2);
+    if (screenText) {
+      drawCartOsd(ctx, x + w / 2, top - 2, screenText, left);
     } else {
-      const sx = d === 1 ? x - 16 : x + w + 2;
-      ctx.fillRect(sx, floorY - 2, 14, 1);
+      for (let i = 0; i < left; i++) {
+        rect(ctx, C.outline, x + 3 + i * 6 - 1, top - 9, 6, 6);
+        rect(ctx, C.chalk, x + 3 + i * 6, top - 8, 4, 4);
+      }
+    }
+    // Chalk snapshot of the stop, cleared when the recovery ends.
+    ctx.fillStyle = C.chalk;
+    if (pr.stop === 'wall') {
+      // Contact force from the obstacle on the cart: a burst at the contact
+      // point and an arrow pointing away from the obstacle.
+      const ex = d === 1 ? x + w + 1 : x - 3;
+      ctx.fillRect(ex, top + 8, 2, 2);
+      ctx.fillRect(ex - d * 3, top + 3, 2, 2);
+      ctx.fillRect(ex - d * 3, top + 13, 2, 2);
+      ctx.fillRect(ex, top + 17, 2, 2);
+      const ay = screenText ? top - 27 : top - 19;
+      const tail = d === 1 ? x + w - 2 : x + 2; // starts over the contact side
+      const tip = tail - d * 20;
+      rect(ctx, C.outline, Math.min(tail, tip) - 1, ay - 1, 22, 4);
+      rect(ctx, C.chalk, Math.min(tail, tip), ay, 20, 2);
+      for (let i = 0; i < 4; i++) {
+        rect(ctx, C.outline, tip + d * i * 2 - 1, ay - i * 2 - 1, 4, 4);
+        rect(ctx, C.outline, tip + d * i * 2 - 1, ay + i * 2 - 1, 4, 4);
+      }
+      for (let i = 0; i < 4; i++) {
+        rect(ctx, C.chalk, tip + d * i * 2, ay - i * 2, 2, 2);
+        rect(ctx, C.chalk, tip + d * i * 2, ay + i * 2, 2, 2);
+      }
+      // Dashed drop line from the arrow to the contact point.
+      if (!screenText) for (let dy = 12; dy < 24; dy += 4) rect(ctx, C.chalk, tail, ay + dy, 1, 2);
+    } else {
+      // Stopped by itself at the end of its lane: braking marks behind the wheels.
+      const sx = d === 1 ? x - 18 : x + w + 2;
+      ctx.fillRect(sx, floorY - 2, 16, 1);
+      ctx.fillRect(sx + (d === 1 ? 0 : 4), floorY - 5, 12, 1);
+      for (let i = 0; i < 3; i++) ctx.fillRect(sx + i * 6, floorY - 8, 3, 1);
     }
   }
 }
@@ -481,42 +420,6 @@ function drawStart(ctx: Ctx, level: Level, camX: number): void {
   }
 }
 
-export function drawPlayer(
-  ctx: Ctx,
-  x: number,
-  y: number,
-  facing: -1 | 1,
-  pose: 'stand' | 'run' | 'rise' | 'fall',
-  stride: number,
-): void {
-  // Collision box is 14 x 30; the figure fills it with a 1 px dark outline so
-  // it stays visible against windows and pale surfaces.
-  const headX = x + 2 + (facing === 1 ? 1 : -1);
-  rect(ctx, C.outline, x - 1, y + 8, 16, 23);
-  rect(ctx, C.outline, headX - 1, y - 1, 12, 10);
-
-  // Legs and shoes.
-  const tuck = pose === 'rise' ? 3 : pose === 'fall' ? 1 : 0;
-  const a = pose === 'run' ? (stride === 0 ? 2 : -1) : 0;
-  const b = pose === 'run' ? (stride === 0 ? -1 : 2) : 0;
-  rect(ctx, C.pants, x + 1, y + 20, 5, 7 - tuck);
-  rect(ctx, C.pants, x + 8, y + 20, 5, 7 - tuck);
-  rect(ctx, C.shoe, x + 1 + a, y + 27 - tuck, 5, 3);
-  rect(ctx, C.shoe, x + 8 + b, y + 27 - tuck, 5, 3);
-  if (tuck > 0) rect(ctx, C.outline, x, y + 30 - tuck, 14, tuck);
-
-  // Lab coat with the blue polo showing down the middle.
-  rect(ctx, C.coat, x, y + 9, 14, 12);
-  rect(ctx, C.coatShade, facing === 1 ? x : x + 11, y + 9, 3, 12);
-  rect(ctx, C.polo, x + 5, y + 9, 4, 8);
-
-  // Bald head with a light goatee on the facing side.
-  rect(ctx, C.skin, headX, y, 10, 9);
-  rect(ctx, C.skinLight, headX + 1, y, 8, 2);
-  rect(ctx, C.goatee, facing === 1 ? headX + 6 : headX + 1, y + 7, 3, 2);
-  rect(ctx, C.outline, facing === 1 ? headX + 7 : headX + 2, y + 3, 1, 2);
-}
-
 /** Hollow frame around the figure: steady, never flashing. */
 function outlineFrame(ctx: Ctx, x: number, y: number, color: string, dashed: boolean): void {
   ctx.fillStyle = color;
@@ -541,10 +444,19 @@ function outlineFrame(ctx: Ctx, x: number, y: number, color: string, dashed: boo
   }
 }
 
-function drawWornGoggles(ctx: Ctx, x: number, y: number, facing: -1 | 1): void {
-  const headX = x + 2 + (facing === 1 ? 1 : -1);
-  rect(ctx, C.silver, headX, y + 2, 10, 3);
-  rect(ctx, C.lens, facing === 1 ? headX + 5 : headX + 1, y + 2, 4, 3);
+function drawWornGoggles(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: ZornPose): void {
+  const h = zornHead(facing, pose);
+  rect(ctx, C.outline, x + h.x - 1, y + 2, 11, 4);
+  rect(ctx, C.silver, x + h.x, y + 2, 9, 3);
+  rect(ctx, C.lens, facing === 1 ? x + h.x + 5 : x + h.x, y + 2, 4, 3);
+}
+
+/** A four-point glint, growing then shrinking. k runs 0 to 1. */
+function sparkle(ctx: Ctx, cx: number, cy: number, k: number): void {
+  const r = Math.max(1, Math.round(Math.sin(Math.min(1, k) * Math.PI) * 4));
+  rect(ctx, C.white, cx - r, cy, r * 2 + 1, 1);
+  rect(ctx, C.white, cx, cy - r, 1, r * 2 + 1);
+  if (r > 2) rect(ctx, C.white, cx - 1, cy - 1, 3, 3);
 }
 
 function pickupVisible(p: Point, camX: number): boolean {
@@ -563,7 +475,9 @@ export function render(
   const p = state.player;
   const bob = Math.floor(state.tick / 20) % 2;
 
-  drawBackground(ctx, level, camX);
+  const gags = options.gags;
+  drawWall(ctx, level, camX);
+  drawDecor(ctx, level, gags, options.words, camX);
   drawExit(ctx, level, camX, state.tick);
   drawFloor(ctx, level, camX);
   drawStart(ctx, level, camX);
@@ -577,7 +491,8 @@ export function render(
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha) - camX);
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
-    drawProjector(ctx, x, level.floorY, tune, pr, state.tick);
+    // From the racks on, a stopped cart's screen asks for its input.
+    drawProjector(ctx, x, level.floorY, tune, pr, state.tick, i >= 1 ? options.words.input : null);
   }
 
   for (let i = 0; i < level.atoms.length; i++) {
@@ -586,6 +501,11 @@ export function render(
     const x = a.x - camX;
     if (x < -12 || x > VIEW.width + 12) continue;
     drawAtom(ctx, Math.round(x), a.y + ((i + bob) % 2), a.kind);
+  }
+  // A collected atom's ring collapses inward once.
+  for (const pop of gags.pops) {
+    const k = pop.t / frames(GAG.popTime);
+    ring(ctx, Math.round(pop.x - camX), pop.y, Math.max(1, Math.round(9 * (1 - k))), pop.kind === 'main' ? C.atomMain : C.atomBonus);
   }
   if (level.goggles && state.goggles.available && pickupVisible(level.goggles, camX)) {
     drawGoggles(ctx, Math.round(level.goggles.x - camX), level.goggles.y + bob);
@@ -599,14 +519,29 @@ export function render(
     const total = frames(tune.respawnDelay);
     const k = state.mode === 'hit' ? 1 - state.hitTimer / total : 1;
     ctx.globalAlpha = Math.max(0.25, 1 - k);
-    drawPlayer(ctx, Math.round(state.hitAt.x - camX), Math.round(state.hitAt.y - k * 26), p.facing, 'rise', 0);
+    drawZorn(ctx, Math.round(state.hitAt.x - camX), Math.round(state.hitAt.y - k * 26), p.facing, 'hit');
     ctx.globalAlpha = 1;
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha) - camX);
     const y = Math.round(lerp(p.prevY, p.y, alpha));
-    const pose = !p.grounded ? (p.vy < 0 ? 'rise' : 'fall') : Math.abs(p.vx) > 20 ? 'run' : 'stand';
-    drawPlayer(ctx, x, y, p.facing, pose, Math.floor(p.x / 10) & 1);
-    if (state.goggles.worn) drawWornGoggles(ctx, x, y, p.facing);
+    const pose: ZornPose = !p.grounded
+      ? p.vy < 0
+        ? 'rise'
+        : 'fall'
+      : Math.abs(p.vx) > 20
+        ? 'run'
+        : thumbsUp(gags, state, level, tune)
+          ? 'thumb'
+          : 'idle';
+    // Run frames follow distance covered, so the feet match the ground speed.
+    const frame = pose === 'run' ? Math.floor(Math.abs(p.x) / 11) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
+    drawZorn(ctx, x, y, p.facing, pose, frame);
+    if (state.goggles.worn) drawWornGoggles(ctx, x, y, p.facing, pose);
+    if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
+      // The autofocus has found the shiniest thing in the room.
+      const h = zornHead(p.facing, pose);
+      sparkle(ctx, x + h.x + 4, y - 2, gags.scalpT / frames(GAG.shineTime));
+    }
     if (state.coffee.timer > 0) {
       // Warm frame for the whole effect; it turns dashed for the last two
       // seconds and is gone on the exact step protection ends.
@@ -616,6 +551,17 @@ export function render(
     } else if (state.shieldTimer > 0) {
       outlineFrame(ctx, x, y, C.shield, false);
     }
+  }
+
+  if (gags.fly) {
+    // The goggles fly off, with one thin glint.
+    const k = gags.fly.t / frames(GAG.flyTime);
+    const fx = Math.round(gags.fly.x - camX + gags.fly.dir * k * 26) - 5;
+    const fy = Math.round(gags.fly.y - Math.sin(k * Math.PI) * 18 + k * 10);
+    rect(ctx, C.outline, fx - 1, fy - 1, 11, 5);
+    rect(ctx, C.silver, fx, fy, 9, 3);
+    rect(ctx, C.lens, fx + 5, fy, 4, 3);
+    if (k > 0.3 && k < 0.6) rect(ctx, C.white, fx + 2, fy - 4, 1, 4);
   }
 
   if (options.boxes) {

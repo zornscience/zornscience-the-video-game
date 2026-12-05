@@ -4,6 +4,7 @@
 // While a scene is showing, the simulation is not stepped at all: the clock,
 // vents, carts and the Coffee countdown stay exactly where they were.
 
+import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import { createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
 import type { BestStore, RecordOutcome } from './storage';
@@ -54,7 +55,7 @@ export interface RunResult {
   livesLeft: number;
 }
 
-export type GameEvent = SimEvent | 'sceneStart' | 'panel' | 'sceneEnd';
+export type GameEvent = SimEvent | GagEvent | 'sceneStart' | 'panel' | 'sceneEnd';
 
 export interface GameOptions {
   intro: boolean; // play the opening scene before the first attempt
@@ -62,6 +63,8 @@ export interface GameOptions {
 
 export class Game {
   sim: SimState;
+  /** Jokes and small effects for this attempt. They survive a respawn and start over with a new attempt. */
+  gags: GagState;
   phase: Phase;
   scene: SceneState | null = null;
   result: RunResult | null = null;
@@ -81,6 +84,7 @@ export class Game {
     options: GameOptions,
   ) {
     this.sim = createState(level, tune);
+    this.gags = createGags(level, this.attempt);
     this.phase = 'play';
     if (options.intro) this.startScene('intro');
   }
@@ -92,7 +96,7 @@ export class Game {
       this.stepScene(input);
     } else if (this.phase === 'play') {
       stepSim(this.sim, input, this.level, this.tune);
-      this.events = [...this.sim.events];
+      this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
       if (this.sim.mode === 'cleared') this.onClear();
       else if (this.sim.mode === 'gameover') this.phase = 'gameover';
     }
@@ -137,6 +141,7 @@ export class Game {
     this.outcome = null;
     this.bellAtExit = false;
     this.attempt += 1;
+    this.gags = createGags(this.level, this.attempt);
     this.events = [];
   }
 

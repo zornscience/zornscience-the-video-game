@@ -26,6 +26,20 @@ export interface Caption {
   to: number;
   keys: StringKey; // shown to keyboard players
   touch: StringKey; // shown once a touch has been seen
+  joke?: boolean; // show the Joke of the Day here instead
+}
+
+/** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
+export interface Decor {
+  jokeBoard: Rect;
+  jokeZone: { from: number; to: number }; // px, player centre: where the joke is read
+  eyePosters: [Rect, Rect]; // the atom poster and the flask poster
+  candyJar: Point; // bottom centre
+  screen: Rect; // the pull-down projector screen
+  scalpZone: { from: number; to: number };
+  pennant: Point; // top centre
+  brainBreak: Rect;
+  blackBelt: Rect;
 }
 
 export interface VentDef {
@@ -78,6 +92,7 @@ export interface Level {
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];
+  decor: Decor;
 }
 
 // ---- Editable layout -------------------------------------------------------
@@ -187,6 +202,23 @@ const LAB = {
   coffee: { x: 169.75, above: 3, hover: 40 },
 
   exit: { x: 264, wide: 2, high: 3 },
+
+  // Wall art for the jokes, in tiles across and px down the wall. All of it
+  // sits above head height and clear of every ledge, atom and plume.
+  decor: {
+    jokeBoard: { x: 5, wide: 5.5, top: 46, tall: 62 },
+    jokeFrom: 5.5, // the joke shows in the caption lane from here to the first stool hint
+    atomPoster: { x: 1.5, wide: 2.5, top: 54, tall: 46 },
+    flaskPoster: { x: 11.25, wide: 2.5, top: 54, tall: 46 },
+    candyJarX: 16.5,
+    pennantX: 21,
+    brainBreak: { x: 60.5, wide: 4, top: 60, tall: 28 },
+    // The projector screen hangs over the quiet stretch before the attendance station.
+    screen: { x: 104.5, wide: 7.5, top: 38, tall: 66 },
+    scalpFrom: 105.5,
+    scalpTo: 112,
+    blackBelt: { x: 113.5, wide: 3, top: 62, tall: 30 },
+  },
 };
 
 export const LEDGE_THICKNESS = 12;
@@ -220,7 +252,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
   };
 
   const captions: Caption[] = [
-    { from: -Infinity, to: px(11), keys: 'hintMoveKeys', touch: 'hintMoveTouch' },
+    { from: -Infinity, to: px(lab.decor.jokeFrom), keys: 'hintMoveKeys', touch: 'hintMoveTouch' },
+    { from: px(lab.decor.jokeFrom), to: px(11), keys: 'jokeLabel', touch: 'jokeLabel', joke: true },
     { from: px(11), to: px(34), keys: 'hintHopKeys', touch: 'hintHopTouch' },
     { from: px(34), to: px(58), keys: 'hintAtoms', touch: 'hintAtoms' },
     { from: px(58), to: px(76), keys: 'hintVent', touch: 'hintVent' },
@@ -234,6 +267,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(196), to: px(257), keys: 'hintSprint', touch: 'hintSprint' },
     { from: px(257), to: Infinity, keys: 'hintExit', touch: 'hintExit' },
   ];
+
+  const wallRect = (d: { x: number; wide: number; top: number; tall: number }): Rect => ({ x: px(d.x), y: d.top, w: px(d.wide), h: d.tall });
 
   // Referenced so a renamed block fails loudly here rather than in a test.
   block('T5');
@@ -281,6 +316,17 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     },
     beats: [...lab.beatStarts.map(px), width],
     captions,
+    decor: {
+      jokeBoard: wallRect(lab.decor.jokeBoard),
+      jokeZone: { from: px(lab.decor.jokeFrom), to: px(11) },
+      eyePosters: [wallRect(lab.decor.atomPoster), wallRect(lab.decor.flaskPoster)],
+      candyJar: { x: px(lab.decor.candyJarX), y: floorY - 62 },
+      screen: wallRect(lab.decor.screen),
+      scalpZone: { from: px(lab.decor.scalpFrom), to: px(lab.decor.scalpTo) },
+      pennant: { x: px(lab.decor.pennantX), y: 44 },
+      brainBreak: wallRect(lab.decor.brainBreak),
+      blackBelt: wallRect(lab.decor.blackBelt),
+    },
   };
 }
 
