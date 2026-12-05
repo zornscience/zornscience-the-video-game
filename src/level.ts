@@ -26,6 +26,20 @@ export interface Caption {
   to: number;
   keys: StringKey; // shown to keyboard players
   touch: StringKey; // shown once a touch has been seen
+  joke?: boolean; // show the Joke of the Day here instead
+}
+
+/** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
+export interface Decor {
+  jokeBoard: Rect;
+  jokeZone: { from: number; to: number; hold: number }; // px, player centre: where the joke is read, and how far on it stays up for its minimum time
+  eyePosters: [Rect, Rect]; // the atom poster and the flask poster
+  candyJar: Point; // bottom centre
+  screen: Rect; // the pull-down projector screen
+  scalpZone: { from: number; to: number };
+  pennant: Point; // top centre
+  brainBreak: Rect;
+  blackBelt: Rect;
 }
 
 export interface VentDef {
@@ -78,11 +92,12 @@ export interface Level {
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];
+  decor: Decor;
 }
 
 // ---- Editable layout -------------------------------------------------------
 
-const ATOM_HOVER = 42; // px from a surface to an atom's centre: a short hop reaches it, walking does not
+const ATOM_HOVER = 74; // px from a surface to an atom's centre: just over his head, so a short hop reaches it and walking does not
 
 interface Block {
   id: string;
@@ -94,13 +109,15 @@ interface Block {
 
 const LAB = {
   name: 'The Demo Went Fine',
-  widthTiles: 270,
+  widthTiles: 276,
   floorRow: 14, // floor surface sits at row 14 (y = 224)
   spawnTile: 3,
-  beatStarts: [0, 58, 118, 159, 209],
+  beatStarts: [0, 58, 118, 159, 215],
 
   // Stools are 1 tile high, tables 2, counters 3. Ledges float; "high" is
-  // their top surface. No required jump rises more than 3 tiles.
+  // their top surface. No required jump rises more than 3 tiles. He is a little
+  // over 3.5 tiles tall, so a ledge starts 3 tiles clear of the furniture he
+  // jumps from, and nothing he must jump onto stands under one.
   blocks: [
     // Beat 1: lab entry. Safe stool and table jumps.
     { id: 'S1', kind: 'stool', x: 14, wide: 2, high: 1 },
@@ -110,22 +127,22 @@ const LAB = {
     // Beat 2: floor vents. Table-to-table crossing, first optional ledge.
     { id: 'T3', kind: 'table', x: 78, wide: 5, high: 2 },
     { id: 'T4', kind: 'table', x: 87, wide: 5, high: 2 },
-    { id: 'SH1', kind: 'ledge', x: 94, wide: 9, high: 5 },
+    { id: 'SH1', kind: 'ledge', x: 95, wide: 8, high: 5 },
     // Beat 3: attendance and projector.
     { id: 'T5', kind: 'table', x: 128, wide: 5, high: 2 },
-    { id: 'SH2', kind: 'ledge', x: 135, wide: 10, high: 5 },
+    { id: 'SH2', kind: 'ledge', x: 136, wide: 9, high: 5 },
     { id: 'T6', kind: 'table', x: 154, wide: 5, high: 2 },
     // Beat 4: reagent racks. Lower lane with a vent and a cart, or three upper ledges.
     { id: 'C1', kind: 'counter', x: 165, wide: 6, high: 3 },
-    { id: 'SH3', kind: 'ledge', x: 173, wide: 5, high: 6 },
-    { id: 'SH4', kind: 'ledge', x: 180, wide: 5, high: 6 },
-    { id: 'SH5', kind: 'ledge', x: 187, wide: 5, high: 6 },
-    { id: 'T7', kind: 'table', x: 191, wide: 5, high: 2 },
+    { id: 'SH3', kind: 'ledge', x: 174, wide: 5, high: 6 },
+    { id: 'SH4', kind: 'ledge', x: 181, wide: 5, high: 6 },
+    { id: 'SH5', kind: 'ledge', x: 188, wide: 5, high: 6 },
+    { id: 'T7', kind: 'table', x: 197, wide: 5, high: 2 },
     // Beat 5: bell-schedule sprint.
-    { id: 'S3', kind: 'stool', x: 214, wide: 2, high: 1 },
-    { id: 'T8', kind: 'table', x: 229, wide: 5, high: 2 },
-    { id: 'SH6', kind: 'ledge', x: 236, wide: 10, high: 5 },
-    { id: 'C2', kind: 'counter', x: 253, wide: 4, high: 3 },
+    { id: 'S3', kind: 'stool', x: 220, wide: 2, high: 1 },
+    { id: 'T8', kind: 'table', x: 235, wide: 5, high: 2 },
+    { id: 'SH6', kind: 'ledge', x: 243, wide: 9, high: 5 },
+    { id: 'C2', kind: 'counter', x: 259, wide: 4, high: 3 },
   ] as Block[],
 
   // plume is in px. The table-to-table vent reaches above the jump arc, so
@@ -133,17 +150,17 @@ const LAB = {
   vents: [
     { id: 'V1', x: 66, wide: 2, plume: 72, offset: 0, wait: { x: 61, wide: 3 } },
     { id: 'V2', x: 84, wide: 2, plume: 112, offset: 0.5, wait: null },
-    { id: 'V3', x: 180, wide: 2, plume: 72, offset: 1.0, wait: null },
-    { id: 'V4', x: 199, wide: 2, plume: 72, offset: 0, wait: null },
-    { id: 'V5', x: 224, wide: 2, plume: 72, offset: 1.5, wait: null },
+    { id: 'V3', x: 182, wide: 2, plume: 72, offset: 1.0, wait: null },
+    { id: 'V4', x: 205, wide: 2, plume: 72, offset: 0, wait: null },
+    { id: 'V5', x: 230, wide: 2, plume: 72, offset: 1.5, wait: null },
   ],
 
   // A cart's lane runs between two pieces of furniture, from tile `from` to
   // tile `to`. It parks at `start` until the player passes `wake`.
   projectors: [
     { id: 'P1', from: 133, to: 154, start: 138, wake: 122 },
-    { id: 'P2', from: 171, to: 191, start: 176, wake: 160 },
-    { id: 'P3', from: 234, to: 253, start: 239, wake: 223 },
+    { id: 'P2', from: 171, to: 197, start: 176, wake: 160 },
+    { id: 'P3', from: 240, to: 259, start: 245, wake: 229 },
   ],
 
   checkpointTile: 120,
@@ -163,33 +180,53 @@ const LAB = {
 
     { id: 'b3', kind: 'bonus', beat: 3, x: 140, above: 5 },
     { id: 'b4', kind: 'bonus', beat: 3, x: 142.5, above: 5 },
-    { id: 'a8', kind: 'main', beat: 3, x: 149.5, above: 0 },
-    { id: 'a9', kind: 'main', beat: 3, x: 151, above: 0 },
-    { id: 'a10', kind: 'main', beat: 3, x: 152.5, above: 0 },
+    { id: 'a8', kind: 'main', beat: 3, x: 149, above: 0 },
+    { id: 'a9', kind: 'main', beat: 3, x: 150.5, above: 0 },
+    { id: 'a10', kind: 'main', beat: 3, x: 152, above: 0 },
 
     { id: 'a11', kind: 'main', beat: 4, x: 163, above: 0 },
-    { id: 'b5', kind: 'bonus', beat: 4, x: 175.5, above: 6 },
-    { id: 'b6', kind: 'bonus', beat: 4, x: 182.5, above: 6 },
-    { id: 'b7', kind: 'bonus', beat: 4, x: 189.5, above: 6 },
-    { id: 'a12', kind: 'main', beat: 4, x: 204.5, above: 0 },
-    { id: 'a13', kind: 'main', beat: 4, x: 207.5, above: 0 },
+    { id: 'b5', kind: 'bonus', beat: 4, x: 176.5, above: 6 },
+    { id: 'b6', kind: 'bonus', beat: 4, x: 183.5, above: 6 },
+    { id: 'b7', kind: 'bonus', beat: 4, x: 190.5, above: 6 },
+    { id: 'a12', kind: 'main', beat: 4, x: 210.5, above: 0 },
+    { id: 'a13', kind: 'main', beat: 4, x: 213.5, above: 0 },
 
-    { id: 'a14', kind: 'main', beat: 5, x: 219.5, above: 0 },
-    { id: 'b8', kind: 'bonus', beat: 5, x: 241, above: 5 },
-    { id: 'b9', kind: 'bonus', beat: 5, x: 243.5, above: 5 },
-    { id: 'a15', kind: 'main', beat: 5, x: 248.5, above: 0 },
-    { id: 'a16', kind: 'main', beat: 5, x: 250.5, above: 0 },
+    { id: 'a14', kind: 'main', beat: 5, x: 225.5, above: 0 },
+    { id: 'b8', kind: 'bonus', beat: 5, x: 247, above: 5 },
+    { id: 'b9', kind: 'bonus', beat: 5, x: 249.5, above: 5 },
+    { id: 'a15', kind: 'main', beat: 5, x: 254.5, above: 0 },
+    { id: 'a16', kind: 'main', beat: 5, x: 256.5, above: 0 },
   ] as { id: string; kind: AtomKind; beat: number; x: number; above: number }[],
 
-  // Safety Goggles sit at body height on the table before the first cart.
-  goggles: { x: 130.5, above: 2, hover: 14 },
+  // Safety Goggles sit at chest height on the table before the first cart.
+  goggles: { x: 130.5, above: 2, hover: 38 },
   // Coffee sits a short hop above the counter before the vent-and-cart lane.
-  coffee: { x: 169.75, above: 3, hover: 40 },
+  coffee: { x: 169.75, above: 3, hover: 74 },
 
-  exit: { x: 264, wide: 2, high: 3 },
+  exit: { x: 270, wide: 2, high: 4 },
+
+  // Wall art for the jokes, in tiles across and px down the wall. All of it
+  // sits above head height and clear of every ledge, atom and plume.
+  decor: {
+    jokeBoard: { x: 5, wide: 5.5, top: 46, tall: 62 },
+    jokeFrom: 5.5, // the joke shows in the caption lane from here to the first stool hint
+    atomPoster: { x: 1.5, wide: 2.5, top: 54, tall: 46 },
+    flaskPoster: { x: 11.25, wide: 2.5, top: 54, tall: 46 },
+    candyJarX: 17.25,
+    pennantX: 21,
+    brainBreak: { x: 60.5, wide: 4, top: 60, tall: 28 },
+    // The projector screen hangs over the quiet stretch before the attendance station.
+    screen: { x: 104.5, wide: 7.5, top: 38, tall: 66 },
+    scalpFrom: 105.5,
+    scalpTo: 112,
+    blackBelt: { x: 113.5, wide: 3, top: 62, tall: 30 },
+  },
 };
 
 export const LEDGE_THICKNESS = 12;
+
+/** The long counter along the back wall is scenery; its worktop is this far above the floor line, in px. */
+export const BACK_COUNTER_TOP = 36;
 
 // ---- Builder ----------------------------------------------------------------
 
@@ -220,7 +257,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
   };
 
   const captions: Caption[] = [
-    { from: -Infinity, to: px(11), keys: 'hintMoveKeys', touch: 'hintMoveTouch' },
+    { from: -Infinity, to: px(lab.decor.jokeFrom), keys: 'hintMoveKeys', touch: 'hintMoveTouch' },
+    { from: px(lab.decor.jokeFrom), to: px(11), keys: 'jokeLabel', touch: 'jokeLabel', joke: true },
     { from: px(11), to: px(34), keys: 'hintHopKeys', touch: 'hintHopTouch' },
     { from: px(34), to: px(58), keys: 'hintAtoms', touch: 'hintAtoms' },
     { from: px(58), to: px(76), keys: 'hintVent', touch: 'hintVent' },
@@ -230,10 +268,12 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(126), to: px(134), keys: 'hintGoggles', touch: 'hintGoggles' },
     { from: px(134), to: px(159), keys: 'hintProjector', touch: 'hintProjector' },
     { from: px(159), to: px(172), keys: 'hintCoffee', touch: 'hintCoffee' },
-    { from: px(172), to: px(196), keys: 'hintRacks', touch: 'hintRacks' },
-    { from: px(196), to: px(257), keys: 'hintSprint', touch: 'hintSprint' },
-    { from: px(257), to: Infinity, keys: 'hintExit', touch: 'hintExit' },
+    { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
+    { from: px(202), to: px(263), keys: 'hintSprint', touch: 'hintSprint' },
+    { from: px(263), to: Infinity, keys: 'hintExit', touch: 'hintExit' },
   ];
+
+  const wallRect = (d: { x: number; wide: number; top: number; tall: number }): Rect => ({ x: px(d.x), y: d.top, w: px(d.wide), h: d.tall });
 
   // Referenced so a renamed block fails loudly here rather than in a test.
   block('T5');
@@ -281,6 +321,17 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     },
     beats: [...lab.beatStarts.map(px), width],
     captions,
+    decor: {
+      jokeBoard: wallRect(lab.decor.jokeBoard),
+      jokeZone: { from: px(lab.decor.jokeFrom), to: px(11), hold: px(lab.beatStarts[1]!) }, // held to the end of the safe entry beat
+      eyePosters: [wallRect(lab.decor.atomPoster), wallRect(lab.decor.flaskPoster)],
+      candyJar: { x: px(lab.decor.candyJarX), y: floorY - BACK_COUNTER_TOP }, // standing on the back counter
+      screen: wallRect(lab.decor.screen),
+      scalpZone: { from: px(lab.decor.scalpFrom), to: px(lab.decor.scalpTo) },
+      pennant: { x: px(lab.decor.pennantX), y: 44 },
+      brainBreak: wallRect(lab.decor.brainBreak),
+      blackBelt: wallRect(lab.decor.blackBelt),
+    },
   };
 }
 

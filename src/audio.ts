@@ -75,6 +75,17 @@ export class Sfx {
         this.tone('sine', 1568, 1568, 0.5, 0.07);
         this.tone('sine', 2093, 2093, 0.4, 0.03);
         break;
+      case 'gagScalp':
+        this.tone('sine', 1320, 1320, 0.05, 0.04);
+        this.tone('sine', 1760, 1760, 0.12, 0.04, 0.08);
+        break;
+      case 'gagPhysics':
+        this.tone('triangle', 2200, 1800, 0.04, 0.03);
+        this.tone('triangle', 2000, 1600, 0.04, 0.03, 0.07);
+        break;
+      case 'gagEyeRoll':
+        this.tone('sine', 420, 300, 0.25, 0.03);
+        break;
       case 'wipeout':
         this.tone('sawtooth', 300, 90, 0.3, 0.07);
         break;

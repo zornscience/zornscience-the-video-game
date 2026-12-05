@@ -3,16 +3,22 @@
 
 import './style.css';
 import { Sfx } from './audio';
+import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatTime, type GameEvent } from './game';
+import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { LEVEL } from './level';
 import { FixedStepClock, fitScale } from './loop';
+import { loadPack } from './pack';
+import { ART } from './pix';
 import { render } from './render';
 import { drawScene } from './sceneart';
 import { BestStore, LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
 import { TUNE, VIEW } from './tunables';
+import { drawZorn } from './zorn';
+import { drawText } from './font';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -22,6 +28,11 @@ function el<T extends HTMLElement>(id: string): T {
 
 const canvas = el<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d', { alpha: false })!;
+ctx.imageSmoothingEnabled = false;
+// Everything is positioned in logical pixels; the picture has ART times that density.
+canvas.width = VIEW.width * ART;
+canvas.height = VIEW.height * ART;
+ctx.setTransform(ART, 0, 0, ART, 0, 0);
 ctx.imageSmoothingEnabled = false;
 
 const play = el('play');
@@ -68,9 +79,11 @@ let touchSeen = false;
 // whichever input the player last used.
 let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
 
-type CardKind = 'pause' | 'results' | 'gameover';
+type CardKind = 'pause' | 'results' | 'gameover' | 'loaderror';
 let card: CardKind | null = null;
 let cardShownAtMs = 0;
+let started = false; // true once the artwork is in and the first frame is on its way
+let artLoading = false;
 let gameOverAtMs = 0;
 
 const PORTRAIT_DECK_MIN = 132; // CSS px kept for the touch deck under the playfield
@@ -79,6 +92,7 @@ const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card
 const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS[lang][key];
+let screenWords: ScreenWords = { noSignal: '', autofocus: '', scalp: '', input: '', ok: '' }; // filled by applyLang()
 
 // ---- Language ---------------------------------------------------------------
 
@@ -104,6 +118,7 @@ function applyLang(): void {
   syncPauseButton();
   syncMuteButton();
   if (card) fillCard(card);
+  screenWords = { noSignal: t('osdNoSignal'), autofocus: t('osdAutofocus'), scalp: t('osdScalp'), input: t('osdInput'), ok: t('osdOk') };
   lastCaption = '';
   lastChips = '';
 }
@@ -139,6 +154,21 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, class
 
 function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
+  if (kind === 'loaderror') {
+    // This card can open before the player has had a chance to pick a language,
+    // and the Language button is behind it, so it says everything in both.
+    const other: Lang = lang === 'en' ? 'es' : 'en';
+    cardTitle.textContent = t('loadErrorTitle');
+    cardBody.append(node('p', t('loadErrorText')));
+    const second = node('p', `${STRINGS[other].loadErrorTitle}. ${STRINGS[other].loadErrorText}`, 'fine');
+    second.lang = other;
+    cardBody.append(second);
+    const key: StringKey = artLoading ? 'loadBusy' : 'loadRetry';
+    cardButton.textContent = `${t(key)} · ${STRINGS[other][key]}`;
+    cardButton.setAttribute('aria-disabled', String(artLoading));
+    return;
+  }
+  cardButton.removeAttribute('aria-disabled');
   if (kind === 'pause') {
     cardTitle.textContent = t('pausedTitle');
     cardBody.append(node('p', t('pausedText')));
@@ -235,7 +265,7 @@ function canPause(): boolean {
 }
 
 function setPaused(next: boolean): void {
-  if (paused === next || (next && !canPause())) return;
+  if (!started || paused === next || (next && !canPause())) return;
   paused = next;
   input.dropQueuedJump();
   clock.reset();
@@ -276,7 +306,7 @@ function syncScene(): void {
 }
 
 function skipScene(): void {
-  if (!game.scene || paused) return;
+  if (!started || !game.scene || paused) return;
   if (!game.skipScene()) return; // too early in the exit scene
   input.dropQueuedJump();
   afterStep(performance.now());
@@ -300,14 +330,19 @@ type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
 const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' }, // arrives with the last wipeout and replaces its caption
   bell: { key: 'toastBell', rank: 8 },
+  gagScalp: { key: 'toastScalp', rank: 7 }, // a spoken line: the attendance stamp waits for it
   extraLife: { key: 'toastExtraLife', rank: 7 },
   checkpoint: { key: 'toastCheckpoint', rank: 6 },
   wipeout: { key: 'toastWipeout', rank: 5, cancels: 'all' }, // the respawn undoes whatever was waiting to be announced
   coffee: { key: 'toastCoffee', rank: 4 },
   shield: { key: 'toastShield', rank: 4, cancels: ['toastGoggles'] },
   goggles: { key: 'toastGoggles', rank: 3 },
+  gagPhysics: { key: 'toastPhysics', rank: 3 },
+  gagInput: { key: 'toastInput', rank: 2 },
   coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
 };
+
+const JOKES: StringKey[] = ['joke1', 'joke2', 'joke3', 'joke4', 'joke5', 'joke6'];
 
 const toasts = new ToastLane<StringKey>(TOAST_MS);
 // The caption lane's own clock. It stops while the game is paused, so a
@@ -360,7 +395,8 @@ onButton(btnMute, () => setMuted(!sfx.muted));
 onButton(btnLang, () => setLang(lang === 'en' ? 'es' : 'en'));
 onButton(btnSkip, skipScene);
 onButton(cardButton, () => {
-  if (card === 'pause') setPaused(false);
+  if (card === 'loaderror') loadArt();
+  else if (card === 'pause') setPaused(false);
   // Results and Game Over take focus the moment they appear. Ignore presses
   // for a moment so a Jump still in progress cannot restart by accident.
   else if (performance.now() - cardShownAtMs > CARD_LOCKOUT_MS) newAttempt();
@@ -388,7 +424,7 @@ window.addEventListener('keydown', (e) => {
     touchCaptions = false;
     return;
   }
-  if (e.repeat) return;
+  if (e.repeat || !started) return;
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
   else if (e.code === 'KeyR') newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
@@ -480,6 +516,13 @@ function layout(): void {
   const scale = fitScale(availW, availH, window.devicePixelRatio || 1, VIEW.width, VIEW.height);
   canvas.style.width = `${VIEW.width * scale}px`;
   canvas.style.height = `${VIEW.height * scale}px`;
+  // The sprite art is one pixel per logical pixel and is shown with hard
+  // pixel edges. Only on a very small screen, where a logical pixel is under
+  // two screen pixels and not a whole number of them, does the browser's
+  // smooth scaling take over, so that no row or column is dropped.
+  const perPixel = scale * (window.devicePixelRatio || 1);
+  const crisp = perPixel >= 2 || Math.abs(perPixel - Math.round(perPixel)) < 0.01;
+  canvas.style.imageRendering = crisp ? 'pixelated' : 'auto';
 }
 
 new ResizeObserver(layout).observe(play);
@@ -540,8 +583,10 @@ function updatePage(nowMs: number): void {
     isBell = toastKey === 'toastBell';
   } else {
     const centre = s.player.x + TUNE.playerWidth / 2;
-    const entry = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+    // The joke keeps the lane for its minimum time even after he walks on past the board.
+    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
     caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
+    if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
   const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
   if (captionKey !== lastCaption) {
@@ -589,10 +634,10 @@ function frame(nowMs: number): void {
   }
 
   if (game.scene) {
-    drawScene(ctx, game.scene, TUNE);
+    drawScene(ctx, game.scene, TUNE, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
-    render(ctx, game.sim, LEVEL, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes });
+    render(ctx, game.sim, LEVEL, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
   }
   updatePage(nowMs);
 }
@@ -600,7 +645,41 @@ function frame(nowMs: number): void {
 sfx.setMuted(true);
 applyLang();
 syncScene();
-requestAnimationFrame(frame);
+
+// ---- Start ------------------------------------------------------------------
+// The game starts once all of its artwork has loaded. If a sheet is missing it
+// does not start: a level drawn without Mr. Zorn, or with a cart that hits but
+// cannot be seen, is not playable. The player gets a card that says so in both
+// languages, and its button asks again for whatever is missing.
+
+const RETRY_SHOWS_MS = 400; // a retry that fails at once still shows "Loading" this long, so the press visibly did something
+let artLoaded = (): void => {};
+const artReady = new Promise<void>((resolve) => {
+  artLoaded = resolve;
+});
+
+function loadArt(): void {
+  if (started || artLoading) return;
+  artLoading = true;
+  const retrying = card === 'loaderror';
+  if (retrying) fillCard('loaderror');
+  const shown = new Promise<void>((resolve) => setTimeout(resolve, retrying ? RETRY_SHOWS_MS : 0));
+  void Promise.all([loadPack(), shown]).then(([ok]) => {
+    artLoading = false;
+    if (!ok) {
+      showCard('loaderror');
+      return;
+    }
+    started = true;
+    hideCard();
+    input.dropQueuedJump();
+    clock.reset();
+    requestAnimationFrame(frame);
+    artLoaded();
+  });
+}
+
+loadArt();
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------
 // For the browser check script only. It can read the running game, place the
@@ -615,7 +694,7 @@ if (params.has('debug')) {
   };
   requestAnimationFrame(watch);
 
-  void import('./bot').then((bot) => {
+  void Promise.all([import('./bot'), artReady]).then(([bot]) => {
     const routes = { zero: bot.ROUTE_ZERO, main: bot.ROUTE_MAIN, all: bot.ROUTE_ALL };
     let held = { dir: 0 as -1 | 0 | 1, jump: false };
 
@@ -654,6 +733,7 @@ if (params.has('debug')) {
     };
 
     (window as unknown as Record<string, unknown>).__zorn = {
+      art: { ctx, drawZorn, drawText },
       level: LEVEL,
       tune: TUNE,
       strings: STRINGS,
@@ -668,6 +748,7 @@ if (params.has('debug')) {
         outcome: game.outcome,
         paused,
         card,
+        gags: { ...game.gags, pops: game.gags.pops.length, rolling: eyesRolling(game.gags), thumb: thumbsUp(game.gags, game.sim, LEVEL, TUNE) },
         cardAgeMs: card ? performance.now() - cardShownAtMs : null,
         nowMs: performance.now(),
         muted: sfx.muted,
@@ -705,6 +786,12 @@ if (params.has('debug')) {
         touchSeen,
         maxStepsInFrame,
       }),
+      /** Average milliseconds to issue one frame's drawing commands. */
+      drawCost: (n: number) => {
+        const t0 = performance.now();
+        for (let i = 0; i < n; i++) render(ctx, game.sim, LEVEL, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
+        return (performance.now() - t0) / n;
+      },
       resetMaxSteps: () => {
         maxStepsInFrame = 0;
       },

@@ -134,7 +134,14 @@ const dryRun = (page, name) => page.evaluate((n) => window.__zorn.dryRun(n), nam
 async function installRecorder(page) {
   await page.evaluate(() => {
     window.__rec = { on: false, rows: [] };
+    window.__cap = { on: false, seen: [] };
     const loop = () => {
+      if (window.__cap.on) {
+        // Each caption-lane message once, in the order it appeared.
+        const z = window.__zorn.snapshot();
+        const seen = window.__cap.seen;
+        if (z.toast && seen[seen.length - 1] !== z.caption) seen.push(z.caption);
+      }
       if (window.__rec.on) {
         const g = window.__zorn.game;
         const s = g.sim;
@@ -150,6 +157,20 @@ async function installRecorder(page) {
 }
 const recStart = (page) => page.evaluate(() => { window.__rec.rows = []; window.__rec.on = true; });
 const recStop = (page) => page.evaluate(() => { window.__rec.on = false; return window.__rec.rows; });
+
+const capStart = (page) => page.evaluate(() => { window.__cap.seen = []; window.__cap.on = true; });
+const capStop = (page) => page.evaluate(() => { window.__cap.on = false; return window.__cap.seen; });
+/** Wait until the camera has stopped moving after the player was placed somewhere. */
+async function settle(page) {
+  let last = NaN;
+  for (let i = 0; i < 80; i++) {
+    const c = (await snap(page)).cameraX;
+    if (Math.abs(c - last) < 0.01) return;
+    last = c;
+    await sleep(120);
+  }
+}
+const count = (list, item) => list.filter((x) => x === item).length;
 
 const setHidden = (page, hidden) =>
   page.evaluate((h) => {
@@ -530,7 +551,7 @@ async function desktopRules(browser) {
   const attemptBefore = s.attempt;
   await page.keyboard.press('Enter');
   s = await snap(page);
-  check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x + F.w / 2 - F.spawnX) <= 8, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
+  check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x - F.spawnX) <= 1, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
   check('Retry Level clears the checkpoint flag', s.checkpoint === false);
   check('after Retry, focus is on the playfield and the card is gone', s.focus === 'game' && s.card === null && !(await page.isVisible('#overlay')), s.focus);
 
@@ -875,6 +896,201 @@ async function storageBlocked(browser) {
   await ctx.close();
 }
 
+// ---- Jokes and art ----------------------------------------------------------------
+
+async function jokesAndArt(browser) {
+  const check = checker('jokes and art');
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
+  const F = await levelFacts(page);
+  const D = await page.evaluate(() => window.__zorn.level.decor);
+  const T = 16;
+  let s = await snap(page);
+  check('at the entrance the caption is the controls hint and no joke has started', s.caption === F.en.hintMoveKeys && s.gags.jokeT === -1 && s.gags.scalp === 'waiting' && s.gags.joke === 0, s.caption);
+
+  // Joke of the Day: caption, then the eye-roll, with the thumbs-up while he stands there.
+  await recStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.gags.jokeT >= 0, 3000, 'the joke board');
+  await page.keyboard.up('ArrowRight');
+  const roll = await waitFor(page, (x) => x.gags.rolling, 3000, 'the eye-roll');
+  check('keys: at the board the caption lane shows the Joke of the Day', roll.caption === `${F.en.jokeLabel} ${F.en.joke1}` && !roll.toast, roll.caption);
+  check('the posters roll their eyes about a second and a half after the joke appears, during his thumbs-up', roll.gags.jokeT >= 96 && roll.gags.thumb, `step ${roll.gags.jokeT}, thumbs-up ${roll.gags.thumb}`);
+  await shot(page, 'joke-board');
+  await page.keyboard.down('ArrowRight');
+  await sleep(60);
+  s = await snap(page);
+  await page.keyboard.up('ArrowRight');
+  check('the thumbs-up ends the moment he moves', s.gags.thumb === false);
+  await page.click('#btn-lang');
+  await sleep(80);
+  s = await snap(page);
+  check('the joke is in Spanish after the language button', s.caption === `${F.es.jokeLabel} ${F.es.joke1}`, s.caption);
+  await shot(page, 'joke-board-es');
+  await page.click('#btn-lang');
+
+  // The same joke after a wipeout; the next one on Restart and on Replay.
+  await wipeoutOnVent(page, F);
+  await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
+  await place(page, D.jokeZone.from / T + 1, F.floorY);
+  s = await waitFor(page, (x) => !x.toast && x.caption !== '', 6000, 'the wipeout caption to clear');
+  check('after a wipeout and respawn the board still shows the same joke', s.wipeouts === 1 && s.gags.joke === 0 && s.caption === `${F.en.jokeLabel} ${F.en.joke1}`, s.caption);
+  await page.click('#btn-restart');
+  await place(page, D.jokeZone.from / T + 1, F.floorY);
+  await sleep(120);
+  s = await snap(page);
+  check('mouse: Restart brings the next joke', s.gags.joke === 1 && s.caption === `${F.en.jokeLabel} ${F.en.joke2}`, s.caption);
+  await shot(page, 'joke-board-2');
+  await place(page, F.exitTile - 2, F.floorY);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
+  await page.keyboard.up('ArrowRight');
+  await pastLockout(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 1 && x.scene.panelT > 80, 6000, 'the SIGNAL OK panel');
+  await shot(page, 'outro-signal-ok');
+  await page.click('#btn-skip');
+  await waitFor(page, (x) => x.card === 'results' && x.cardAgeMs > 520, 4000, 'results');
+  await page.click('#card-button');
+  await place(page, D.jokeZone.from / T + 1, F.floorY);
+  await sleep(120);
+  s = await snap(page);
+  check('mouse: Replay brings the next joke again', s.gags.joke === 2 && s.caption === `${F.en.jokeLabel} ${F.en.joke3}`, s.caption);
+
+  // A player who never stops: Right held from the entrance, no jump. The joke keeps the caption lane for its
+  // minimum time, the posters answer under it, and the jump hint follows at the stool that stopped him.
+  await page.click('#btn-restart');
+  await waitFor(page, (x) => x.gags.joke === 3 && x.gags.jokeT === -1 && x.caption === F.en.hintMoveKeys, 3000, 'a fresh attempt at the entrance');
+  await page.evaluate(() => {
+    window.__lane = { on: true, rows: [] };
+    const loop = () => {
+      if (!window.__lane.on) return;
+      const z = window.__zorn.snapshot();
+      window.__lane.rows.push({ tick: z.tick, caption: z.caption, rolling: z.gags.rolling, x: z.x, vx: z.vx });
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.caption === F.en.hintHopKeys, 8000, 'the jump hint');
+  await sleep(200);
+  const lane = await page.evaluate(() => { window.__lane.on = false; return window.__lane.rows; });
+  await page.keyboard.up('ArrowRight');
+  {
+    const joke = `${F.en.jokeLabel} ${F.en.joke4}`;
+    const order = lane.map((r) => r.caption).filter((c, i, a) => c !== a[i - 1]);
+    const up = lane.filter((r) => r.caption === joke);
+    const steps = up.length ? up[up.length - 1].tick - up[0].tick + 1 : 0;
+    const rolls = lane.filter((r) => r.rolling);
+    const last = lane[lane.length - 1];
+    const stoolX = await page.evaluate(() => window.__zorn.level.solids.find((b) => b.id === 'S1').x - window.__zorn.tune.playerWidth);
+    check('keys: Right held from the entrance shows the controls hint, the joke, then the jump hint, each once', JSON.stringify(order) === JSON.stringify([F.en.hintMoveKeys, joke, F.en.hintHopKeys]), JSON.stringify(order));
+    check('the joke stays up for about 3 s (180 steps) although he never stops in front of the board', steps >= 174 && steps <= 186, `${steps} steps`);
+    check('the posters roll their eyes while the joke is still up, start to finish', rolls.length > 40 && rolls.every((r) => r.caption === joke), `${rolls.length} frames, ${rolls.filter((r) => r.caption !== joke).length} without the joke`);
+    check('the jump hint is showing where the first stool stopped him', last.caption === F.en.hintHopKeys && last.vx === 0 && Math.abs(last.x - stoolX) < 1.5, `x ${last.x.toFixed(1)}, stool ${stoolX}`);
+  }
+
+  // AUTOFOCUS → SCALP, then straight on through the attendance station.
+  await place(page, D.scalpZone.from / T - 1.5, F.floorY);
+  await settle(page);
+  s = await snap(page);
+  check('before he walks under it, the screen is waiting (NO SIGNAL)', s.gags.scalp === 'waiting');
+  await shot(page, 'screen-no-signal');
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.gags.scalp === 'found', 3000, 'the autofocus');
+  await sleep(60);
+  s = await snap(page);
+  await page.keyboard.up('ArrowRight');
+  check('keys: walking under the screen captions AUTOFOCUS → SCALP and "No tengo pelo."', s.toast && s.caption === F.en.toastScalp && /No tengo pelo/.test(s.caption), s.caption);
+  await shot(page, 'screen-scalp');
+  await page.click('#btn-lang');
+  await sleep(80);
+  s = await snap(page);
+  check('the scalp caption in Spanish', s.caption === F.es.toastScalp, s.caption);
+  await shot(page, 'screen-scalp-es');
+  await page.click('#btn-lang');
+  await sleep(80);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.checkpoint, 4000, 'the attendance station');
+  await page.keyboard.up('ArrowRight');
+  await waitFor(page, (x) => x.caption === F.en.toastCheckpoint, 6000, 'the attendance caption');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  let seen = await capStop(page);
+  check('the attendance caption waits for the spoken line, then shows', seen.indexOf(F.en.toastScalp) === 0 && seen.includes(F.en.toastCheckpoint) && seen.indexOf(F.en.toastCheckpoint) > 0 && count(seen, F.en.toastScalp) <= 2, JSON.stringify(seen));
+
+  // Not again after a respawn.
+  await wipeoutOnVent(page, F);
+  await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  await place(page, D.scalpZone.from / T - 1.5, F.floorY);
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.x > D.scalpZone.to, 4000, 'the walk under the screen');
+  await page.keyboard.up('ArrowRight');
+  await sleep(300);
+  seen = await capStop(page);
+  s = await snap(page);
+  check('after a respawn the scalp line is not repeated', s.gags.scalp === 'done' && !seen.includes(F.en.toastScalp), JSON.stringify(seen));
+
+  // First bonk in view: chalk diagram and the physics line, once.
+  const freshStop = async (n, what) => {
+    await waitFor(page, (x) => x.projectors[n].phase === 'charge', 12000, `${what} to charge`);
+    return waitFor(page, (x) => x.projectors[n].phase === 'recover' && x.projectors[n].t > 6, 8000, `${what} to stop`);
+  };
+  await page.click('#btn-restart');
+  await capStart(page);
+  await place(page, 130, F.floorY - 32);
+  s = await waitFor(page, (x) => x.caption === F.en.toastPhysics, 20000, 'the physics line');
+  check('the first bonk against furniture in view is captioned "Finally. A physics problem."', s.toast && s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.gags.physicsSaid, `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}`);
+  await shot(page, 'cart-chalk');
+  await freshStop(0, 'the first cart');
+  await freshStop(0, 'the first cart');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  seen = await capStop(page);
+  check('later bonks do not repeat the line', count(seen, F.en.toastPhysics) === 1 && !seen.includes(F.en.toastInput), JSON.stringify(seen));
+
+  // INPUT? on a cart from the racks on.
+  await capStart(page);
+  await place(page, 168, F.floorY - 48);
+  s = await waitFor(page, (x) => x.caption === F.en.toastInput, 20000, 'the INPUT? line');
+  check('a stopped cart in the racks is captioned INPUT?', s.toast && s.projectors[1].phase === 'recover' && s.gags.inputSaid, `cart ${s.projectors[1].phase}`);
+  await settle(page);
+  // The still wants the stop at the near end of the lane, where the cart is in view.
+  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x < x.x + 120, 16000, 'the racks cart to stop at the near end');
+  await shot(page, 'cart-input');
+  await freshStop(1, 'the racks cart');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  seen = await capStop(page);
+  check('the INPUT? line shows once, and the physics line is not said again', count(seen, F.en.toastInput) === 1 && !seen.includes(F.en.toastPhysics), JSON.stringify(seen));
+
+  // A still of the same cart stopped at the far table, in Spanish (the wider word), to see the table's edge left clear.
+  await page.click('#btn-lang');
+  await place(page, 199, F.floorY - 32);
+  await settle(page);
+  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x > x.x - 120, 16000, 'the racks cart to stop at the far table');
+  await shot(page, 'cart-input-right-es');
+  await page.click('#btn-lang');
+
+  // Stills with the colour removed, for a look at shape-only cues. Saved, not judged here.
+  await page.addStyleTag({ content: '#game { filter: grayscale(1); }' });
+  await place(page, 62, F.floorY);
+  await settle(page);
+  await waitFor(page, (x) => x.vents[0].phase === 'warn' && x.vents[0].t > 12, 6000, 'the vent warning');
+  await shot(page, 'gray-vent-warn');
+  await waitFor(page, (x) => x.vents[0].phase === 'active' && x.vents[0].t > 12, 6000, 'the plume');
+  await shot(page, 'gray-vent-active');
+  await place(page, 130, F.floorY - 32);
+  await settle(page);
+  await waitFor(page, (x) => x.projectors[0].phase === 'warn' && x.projectors[0].t > 12, 8000, 'the cart warning');
+  await shot(page, 'gray-cart-warn');
+  await waitFor(page, (x) => x.projectors[0].phase === 'recover' && x.projectors[0].t > 12, 8000, 'the cart recovering');
+  await shot(page, 'gray-cart-recover');
+
+  const cost = await page.evaluate(() => window.__zorn.drawCost(300));
+  check('drawing a frame of the new art is cheap in headless Chromium (emulated, not a device measurement)', cost < 4, `${cost.toFixed(3)} ms per frame of drawing commands`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
 // ---- Phones ---------------------------------------------------------------------
 
 function pageGeometry(page) {
@@ -1041,7 +1257,7 @@ async function phonePortrait(browser) {
   await page.tap('#btn-lang');
   await page.tap('#btn-restart');
   s = await snap(page);
-  check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x + F.w / 2 - F.spawnX) <= 8);
+  check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x - F.spawnX) <= 1);
 
   // A stretch played with emulated thumbs: first atom, then over the stool.
   await rig.down(1, R);
@@ -1183,6 +1399,150 @@ async function phoneLandscape(browser) {
   await ctx.close();
 }
 
+// ---- A sprite sheet that does not load -------------------------------------------
+// The request for one sheet is aborted in the browser. The game must not start
+// with that art missing; it shows a card in both languages with a retry button.
+
+function cardText(page) {
+  return page.evaluate(() => ({
+    open: !document.getElementById('overlay').hidden,
+    title: document.getElementById('card-title').textContent,
+    body: [...document.querySelectorAll('#card-body p')].map((p) => ({ text: p.textContent, lang: p.lang })),
+    button: document.getElementById('card-button').textContent,
+    busy: document.getElementById('card-button').getAttribute('aria-disabled') === 'true',
+    focus: document.activeElement ? document.activeElement.id : '',
+    hook: typeof window.__zorn,
+    docLang: document.documentElement.lang,
+    inert: document.getElementById('buttons').inert && document.getElementById('play').inert,
+    // Nothing has been drawn if every pixel of the playfield is still black
+    // (the canvas is opaque). It is read through a copy, so the game's own
+    // canvas is never switched to slow readback.
+    blank: (() => {
+      const c = document.getElementById('game');
+      const copy = document.createElement('canvas');
+      copy.width = c.width;
+      copy.height = c.height;
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(c, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < d.length; i += 4) if (d[i] | d[i + 1] | d[i + 2]) return false;
+      return true;
+    })(),
+  }));
+}
+
+async function openBlocked(browser, { width, height, touch = false, query, sheet }) {
+  const ctx = await browser.newContext(
+    touch
+      ? { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
+      : { viewport: { width, height }, deviceScaleFactor: 1 },
+  );
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/assets/') && r.url().includes('.png') && asked.push(r.url().replace(PAGE, '')));
+  const blocked = new RegExp(`/assets/${sheet}-[^/]*\\.png`);
+  // A test can hold the blocked request open for a while, to look at the page while it is loading.
+  const gate = { wait: null };
+  const abort = async (route) => {
+    if (gate.wait) await gate.wait;
+    await route.abort();
+  };
+  await page.route(blocked, abort);
+  await page.goto(`${PAGE}?debug=1${query}`, { waitUntil: 'load' });
+  await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
+  const unblock = () => page.unroute(blocked, abort);
+  return { ctx, page, log, asked, unblock, gate };
+}
+
+async function artFails(browser) {
+  // Desktop, English: Mr. Zorn's sheet is blocked, as in the report.
+  let check = checker('art fails to load, desktop');
+  let { ctx, page, log, asked, unblock, gate } = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro', sheet: 'zorn-sheet-60' });
+  const first = await cardText(page);
+  check('with Mr. Zorn’s sheet blocked, a card opens instead of the game', first.open && first.hook === 'undefined' && first.blank, `hook ${first.hook}, playfield ${first.blank ? 'blank' : 'drawn'}`);
+  check('the card has focus and everything behind it is inert', first.focus === 'card-button' && first.inert, first.focus);
+  await page.keyboard.down('ArrowRight');
+  await sleep(500);
+  await page.keyboard.up('ArrowRight');
+  for (const k of ['KeyP', 'Escape', 'KeyR', 'Tab', 'Shift+Tab']) await page.keyboard.press(k);
+  let c = await cardText(page);
+  check('keys: holding Right, P, Escape, R and Tab leave the card up and nothing running', c.open && c.title === first.title && c.focus === 'card-button' && c.blank && c.hook === 'undefined');
+  await shot(page, 'art-fail-en');
+
+  // Retry while the sheet is still blocked: only the missing sheet is asked for again.
+  const before = asked.length;
+  let release;
+  gate.wait = new Promise((r) => (release = r)); // the retry stays in flight until released
+  await page.click('#card-button');
+  const busy = await cardText(page);
+  // A second press while it is loading does nothing. It is a raw mouse click at
+  // the button's position, because page.click() waits for a busy button.
+  const at = await page.evaluate(() => {
+    const r = document.getElementById('card-button').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await sleep(150);
+  release();
+  gate.wait = null;
+  await page.waitForFunction(() => document.getElementById('card-button').getAttribute('aria-disabled') !== 'true', null, { timeout: 5000 });
+  c = await cardText(page);
+  const again = asked.slice(before);
+  check('mouse: Try again asks once more for the missing sheet only, and the card stays when it fails again', again.length === 1 && /zorn-sheet-60-[^/]*\.png\?retry=1$/.test(again[0]) && c.open && c.button === first.button && c.blank && c.focus === 'card-button', again.join(' '));
+
+  // Unblocked: Enter on the button starts the game from the entrance.
+  await unblock();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const F = await levelFacts(page);
+  let s = await snap(page);
+  check('the card was in English first, with the Spanish under it', first.title === F.en.loadErrorTitle && first.body.length === 2 && first.body[0].text === F.en.loadErrorText && first.body[1].text === `${F.es.loadErrorTitle}. ${F.es.loadErrorText}` && first.body[1].lang === 'es' && first.button === `${F.en.loadRetry} · ${F.es.loadRetry}`, `${first.title} / ${first.button}`);
+  check('while a retry is loading the button says so and cannot be pressed twice', busy.busy && busy.button === `${F.en.loadBusy} · ${F.es.loadBusy}`, busy.button);
+  check('keys: Enter on Try again starts the game at the entrance once the sheet loads', s.card === null && s.phase === 'play' && Math.abs(s.x - F.spawnX) <= 1 && s.runTicks < 30 && !s.behindInert && s.focus === 'game', `x ${s.x}, focus ${s.focus}`);
+  const inked = await page.evaluate(() => {
+    const scratch = document.createElement('canvas');
+    scratch.width = 120;
+    scratch.height = 100;
+    const g = scratch.getContext('2d', { willReadFrequently: true });
+    window.__zorn.art.drawZorn(g, 50, 30, 1, 'idle');
+    const d = g.getImageData(0, 0, 120, 100).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
+    return n;
+  });
+  check('Mr. Zorn is drawn after the retry', inked > 500, `${inked} opaque pixels in his standing frame`);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.x > F.spawnX + 24, 3000, 'him to walk after the retry');
+  await page.keyboard.up('ArrowRight');
+  check('keys: Right moves him after the retry', true, `x ${Math.round(s.x)}`);
+  await shot(page, 'art-fail-recovered');
+  const noise = log.console.filter((m) => !/Failed to load resource/.test(m));
+  check('the only console errors are the two blocked requests', noise.length === 0 && log.console.length === 2, log.console.join(' | '));
+  await ctx.close();
+
+  // Small phone, Spanish, opening scene: the prop sheet (atoms, cart, vents) is blocked.
+  check = checker('art fails to load, phone 320x568 es');
+  ({ ctx, page, log, asked, unblock } = await openBlocked(browser, { width: 320, height: 568, touch: true, query: '&lang=es', sheet: 'prop-sheet' }));
+  const es = await cardText(page);
+  const cg = await cardGeometry(page);
+  check('with the prop sheet blocked, the card opens before the opening scene', es.open && es.hook === 'undefined' && es.blank && es.docLang === 'es');
+  check('the card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'art-fail-phone-es');
+  await unblock();
+  await page.tap('#card-button');
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const G = await levelFacts(page);
+  s = await snap(page);
+  check('the card was in Spanish first, with the English under it', es.title === G.es.loadErrorTitle && es.body[0].text === G.es.loadErrorText && es.body[1].text === `${G.en.loadErrorTitle}. ${G.en.loadErrorText}` && es.body[1].lang === 'en' && es.button === `${G.es.loadRetry} · ${G.en.loadRetry}`, `${es.title} / ${es.button}`);
+  check('touch: Reintentar starts the opening scene, in Spanish, with Skip showing', s.card === null && s.phase === 'intro' && s.caption === G.es.intro1 && (await page.isVisible('#btn-skip')), `${s.phase}: ${s.caption}`);
+  check('the only console error is the blocked request', log.console.length === 1 && /Failed to load resource/.test(log.console[0]), log.console.join(' | '));
+  await ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -1195,7 +1555,7 @@ async function phoneLandscape(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const sections = [delivery, desktopIntro, desktopRules, desktopClears, storageBlocked, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const sections = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, phonePortrait, phoneSmallSpanish, phoneLandscape];
   const crashes = [];
   const runOne = (fn) => fn(browser).catch((err) => crashes.push(`${fn.name}: ${err.message}`));
   if (process.env.SERIAL) for (const fn of sections) await runOne(fn);

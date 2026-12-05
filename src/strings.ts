@@ -33,13 +33,13 @@ const en = {
   hintMoveTouch: 'Follow the Brassman. Hold LEFT or RIGHT with one thumb. JUMP with the other.',
   hintHopKeys: 'Tap jump for a short hop. Hold it for a higher jump.',
   hintHopTouch: 'Tap JUMP for a short hop. Hold it for a higher jump.',
-  hintAtoms: 'Atoms are optional. One ring marks the main route, two rings a detour.',
+  hintAtoms: 'Atoms are optional. Small blue ones mark the main route, larger gold ones a detour.',
   hintVent: 'Vent ahead. Rising chevrons warn. Cross while the grate is flat.',
   hintVentTables: 'Same vent, between two tables. Wait on the table, then jump across.',
   hintDetour: 'The upper shelf is a detour. Missing it drops you back on the main route.',
   hintCheckpoint: 'Attendance station. After a wipeout you restart here.',
   hintGoggles: 'Safety Goggles absorb one hit.',
-  hintProjector: 'The cart leans back, shows its beam, then charges. Only the charge hurts.',
+  hintProjector: "The cart's lamp turns amber and lights its lane, then it charges. Only the charge hurts.",
   hintCoffee: 'Coffee: 8 seconds of invincibility. Hop for it, or leave it.',
   hintRacks: 'Lower lane or upper shelves. Both lead on.',
   hintSprint: 'Nearly there. Same vents, same cart.',
@@ -54,6 +54,23 @@ const en = {
   toastBell: '[TARDY BELL]',
   toastWipeout: 'Wipeout. One extra life spent.',
   toastGameOver: 'Wipeout. No extra lives left.',
+
+  jokeLabel: 'Joke of the Day:',
+  joke1: 'Why can’t you trust atoms? They make up everything.',
+  joke2: 'I’d tell you a chemistry joke, but I know I wouldn’t get a reaction.',
+  joke3: 'What did the thermometer say to the graduated cylinder? “You may have graduated, but I have more degrees.”',
+  joke4: 'Gravity isn’t just a good idea. It’s the law.',
+  joke5: 'A neutron asks what it owes for the coffee. “For you? No charge.”',
+  joke6: 'I’m reading a book about anti-gravity. It’s impossible to put down.',
+
+  osdNoSignal: 'NO SIGNAL',
+  osdAutofocus: 'AUTOFOCUS',
+  osdScalp: 'SCALP',
+  osdInput: 'INPUT?',
+  osdOk: 'SIGNAL OK',
+  toastScalp: 'AUTOFOCUS → SCALP. “No tengo pelo.” (I don’t have hair.)',
+  toastPhysics: '“Finally. A physics problem.”',
+  toastInput: 'The cart’s screen now reads INPUT?',
 
   skip: 'Skip',
   skipHint: 'Jump skips. Right shows the next panel.',
@@ -88,6 +105,11 @@ const en = {
   gameOverTitle: 'Game Over',
   gameOverText: 'No extra lives left. Retry starts at the lab entrance with 3 extra lives, and this level’s atoms and score start over.',
   retry: 'Retry Level',
+
+  loadErrorTitle: 'Artwork did not load',
+  loadErrorText: 'The game cannot start without its pictures. Check your connection, then try again.',
+  loadRetry: 'Try again',
+  loadBusy: 'Loading…',
 };
 
 export type StringKey = keyof typeof en;
@@ -125,13 +147,13 @@ const es: Strings = {
   hintMoveTouch: 'Sigue al Brassman. Mantén IZQ. o DER. con un pulgar. SALTAR con el otro.',
   hintHopKeys: 'Toca saltar para un salto corto. Mantenlo para saltar más alto.',
   hintHopTouch: 'Toca SALTAR para un salto corto. Mantenlo para saltar más alto.',
-  hintAtoms: 'Los átomos son opcionales. Un anillo marca la ruta principal; dos, un desvío.',
+  hintAtoms: 'Átomos opcionales. Los azules pequeños marcan la ruta principal; los dorados, un desvío.',
   hintVent: 'Rejilla adelante. Las flechas que suben avisan. Cruza con la rejilla plana.',
   hintVentTables: 'La misma rejilla, entre dos mesas. Espera en la mesa y salta al otro lado.',
   hintDetour: 'El estante de arriba es un desvío. Si fallas, caes a la ruta principal.',
   hintCheckpoint: 'Puesto de asistencia. Tras un tropiezo vuelves a empezar aquí.',
   hintGoggles: 'Las gafas de seguridad absorben un golpe.',
-  hintProjector: 'El carrito se inclina, muestra su haz y embiste. Solo la embestida hace daño.',
+  hintProjector: 'La lámpara del carrito se pone ámbar y marca su carril; luego embiste. Solo eso hace daño.',
   hintCoffee: 'Café: 8 segundos de invencibilidad. Salta por él o déjalo.',
   hintRacks: 'Carril de abajo o estantes de arriba. Los dos siguen adelante.',
   hintSprint: 'Ya casi. Las mismas rejillas, el mismo carrito.',
@@ -146,6 +168,23 @@ const es: Strings = {
   toastBell: '[TIMBRE DE ENTRADA]',
   toastWipeout: 'Tropiezo. Gastas una vida extra.',
   toastGameOver: 'Tropiezo. No quedan vidas extra.',
+
+  jokeLabel: 'Chiste del día:',
+  joke1: '¿Por qué no hay que fiarse de los átomos? Porque se lo inventan todo.',
+  joke2: 'Te contaría un chiste de química, pero sé que no habría reacción.',
+  joke3: '¿Qué le dijo el termómetro a la probeta graduada? «Tú estarás graduada, pero yo tengo más grados».',
+  joke4: 'La gravedad no es solo una buena idea. Es la ley.',
+  joke5: 'Un neutrón pregunta cuánto debe por el café. «¿Para ti? Sin carga».',
+  joke6: 'Estoy leyendo un libro sobre la antigravedad. Es imposible soltarlo.',
+
+  osdNoSignal: 'SIN SEÑAL',
+  osdAutofocus: 'AUTOENFOQUE',
+  osdScalp: 'CALVA',
+  osdInput: '¿ENTRADA?',
+  osdOk: 'SEÑAL OK',
+  toastScalp: 'AUTOENFOQUE → CALVA. «No tengo pelo».',
+  toastPhysics: '«Por fin. Un problema de física».',
+  toastInput: 'La pantalla del carrito ahora dice ¿ENTRADA?',
 
   skip: 'Saltar escena',
   skipHint: 'Saltar omite la escena. Derecha pasa al siguiente panel.',
@@ -180,6 +219,11 @@ const es: Strings = {
   gameOverTitle: 'Fin del juego',
   gameOverText: 'No quedan vidas extra. Reintentar empieza en la entrada del laboratorio con 3 vidas extra, y los átomos y puntos de este nivel vuelven a cero.',
   retry: 'Reintentar nivel',
+
+  loadErrorTitle: 'No se cargaron las imágenes',
+  loadErrorText: 'El juego no puede empezar sin sus imágenes. Revisa tu conexión y vuelve a intentarlo.',
+  loadRetry: 'Reintentar',
+  loadBusy: 'Cargando…',
 };
 
 export type Lang = 'en' | 'es';

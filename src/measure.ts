@@ -26,6 +26,17 @@ export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Leve
     exit: { x: FAR * 2, y: floorY - 48, w: 32, h: 48 },
     beats: [0, width],
     captions: [],
+    decor: {
+      jokeBoard: { x: FAR * 3, y: 0, w: 0, h: 0 },
+      jokeZone: { from: FAR * 3, to: FAR * 3, hold: FAR * 3 },
+      eyePosters: [{ x: FAR * 3, y: 0, w: 0, h: 0 }, { x: FAR * 3, y: 0, w: 0, h: 0 }],
+      candyJar: { x: FAR * 3, y: 0 },
+      screen: { x: FAR * 3, y: 0, w: 0, h: 0 },
+      scalpZone: { from: FAR * 3, to: FAR * 3 },
+      pennant: { x: FAR * 3, y: 0 },
+      brainBreak: { x: FAR * 3, y: 0, w: 0, h: 0 },
+      blackBelt: { x: FAR * 3, y: 0, w: 0, h: 0 },
+    },
   };
 }
 

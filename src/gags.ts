@@ -1,0 +1,163 @@
+// The lab's running jokes and small effects. None of this changes play: it
+// watches the simulation and remembers what has already been shown, so a
+// line is said once per attempt and not again after a wipeout.
+
+import type { AtomKind, Level } from './level';
+import type { SimEvent, SimState } from './sim';
+import { frames, type Tunables } from './tunables';
+
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput';
+
+export const JOKE_COUNT = 6;
+
+/** Seconds. */
+export const GAG = {
+  jokeDwell: 3.0, // the joke stays in the caption lane at least this long, even for a player who keeps walking
+  eyeRollDelay: 1.6, // after reaching the board, so there is time to read and the roll answers the joke
+  eyeRollTime: 1.4, // over before the joke leaves the caption lane
+  thumbTime: 3.2, // how long standing by the board earns the thumbs-up
+  focusTime: 0.7, // AUTOFOCUS hunting before it finds the scalp
+  scalpTime: 2.6, // SCALP held on the screen
+  shineTime: 1.0,
+  popTime: 0.25, // atom ring collapsing
+  flyTime: 0.5, // goggles flying off
+} as const;
+
+export interface Pop {
+  x: number;
+  y: number;
+  kind: AtomKind;
+  t: number;
+}
+
+export interface GagState {
+  joke: number; // which Joke of the Day this attempt shows
+  jokeT: number; // frames since the player first reached the board, -1 before
+  scalp: 'waiting' | 'focus' | 'found' | 'done';
+  scalpT: number;
+  physicsSaid: boolean;
+  inputSaid: boolean;
+  pops: Pop[];
+  fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
+  seenAtoms: boolean[];
+}
+
+export function createGags(level: Level, attempt: number): GagState {
+  return {
+    joke: (((attempt - 1) % JOKE_COUNT) + JOKE_COUNT) % JOKE_COUNT,
+    jokeT: -1,
+    scalp: 'waiting',
+    scalpT: 0,
+    physicsSaid: false,
+    inputSaid: false,
+    pops: [],
+    fly: null,
+    seenAtoms: level.atoms.map(() => false),
+  };
+}
+
+/** True while the posters are rolling their eyes at the joke. */
+export function eyesRolling(g: GagState): boolean {
+  const from = frames(GAG.eyeRollDelay);
+  return g.jokeT >= from && g.jokeT < from + frames(GAG.eyeRollTime);
+}
+
+/** 0 to 1 through the eye-roll, for drawing. */
+export function eyeRollProgress(g: GagState): number {
+  return Math.min(1, Math.max(0, (g.jokeT - frames(GAG.eyeRollDelay)) / frames(GAG.eyeRollTime)));
+}
+
+/**
+ * True while the joke keeps the caption lane after he has walked on past the
+ * board: a player who never stops still gets the minimum time to read it and
+ * sees the posters answer. It ends with the safe entry area, and the hint for
+ * the spot he is in (the jump hint, if the first stool stopped him) follows.
+ */
+export function jokeHeld(g: GagState, state: SimState, level: Level, tune: Tunables): boolean {
+  const centre = state.player.x + tune.playerWidth / 2;
+  const zone = level.decor.jokeZone;
+  return g.jokeT >= 0 && g.jokeT < frames(GAG.jokeDwell) && centre >= zone.to && centre < zone.hold;
+}
+
+/** Standing still by the board just after reading it: the proud thumbs-up. Any movement cancels it. */
+export function thumbsUp(g: GagState, state: SimState, level: Level, tune: Tunables): boolean {
+  const p = state.player;
+  const centre = p.x + tune.playerWidth / 2;
+  return (
+    state.mode === 'play' &&
+    g.jokeT >= 12 &&
+    g.jokeT < frames(GAG.thumbTime) &&
+    p.grounded &&
+    Math.abs(p.vx) < 1 &&
+    centre >= level.decor.jokeZone.from &&
+    centre < level.decor.jokeZone.to
+  );
+}
+
+/** Advance one step, after the simulation's step. Returns what just happened, for captions and sound. */
+export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunables, simEvents: readonly SimEvent[]): GagEvent[] {
+  const out: GagEvent[] = [];
+  const p = state.player;
+  const centre = p.x + tune.playerWidth / 2;
+  const playing = state.mode === 'play';
+
+  // Joke board: the clock starts the first time he reaches it.
+  if (g.jokeT < 0) {
+    if (playing && centre >= level.decor.jokeZone.from && centre < level.decor.jokeZone.to) g.jokeT = 0;
+  } else {
+    g.jokeT += 1;
+    if (g.jokeT === frames(GAG.eyeRollDelay)) out.push('gagEyeRoll');
+  }
+
+  // The wall screen: NO SIGNAL until he walks under it, then the autofocus finds his head.
+  if (g.scalp === 'waiting') {
+    if (playing && centre >= level.decor.scalpZone.from && centre < level.decor.scalpZone.to) {
+      g.scalp = 'focus';
+      g.scalpT = 0;
+    }
+  } else if (g.scalp !== 'done') {
+    g.scalpT += 1;
+    if (g.scalp === 'focus' && g.scalpT >= frames(GAG.focusTime)) {
+      g.scalp = 'found';
+      g.scalpT = 0;
+      out.push('gagScalp');
+    } else if (g.scalp === 'found' && g.scalpT >= frames(GAG.scalpTime)) {
+      g.scalp = 'done';
+    }
+  }
+
+  // The first bonk gets the physics line; the first one in the racks or later, the INPUT? line.
+  if (simEvents.includes('projBonk')) {
+    for (let i = 0; i < state.projectors.length; i++) {
+      const pr = state.projectors[i]!;
+      if (pr.phase !== 'recover' || pr.t > 0) continue;
+      if (!g.physicsSaid && pr.stop === 'wall') {
+        g.physicsSaid = true;
+        out.push('gagPhysics');
+      } else if (!g.inputSaid && i >= 1) {
+        g.inputSaid = true;
+        out.push('gagInput');
+      }
+    }
+  }
+
+  // Atom rings collapse where they were picked up.
+  for (const pop of g.pops) pop.t += 1;
+  g.pops = g.pops.filter((pop) => pop.t < frames(GAG.popTime));
+  for (let i = 0; i < state.atoms.length; i++) {
+    if (state.atoms[i] && !g.seenAtoms[i]) {
+      g.seenAtoms[i] = true;
+      const a = level.atoms[i]!;
+      g.pops.push({ x: a.x, y: a.y, kind: a.kind, t: 0 });
+    }
+  }
+
+  // Goggles fly off when they take a hit.
+  if (g.fly) {
+    g.fly.t += 1;
+    if (g.fly.t >= frames(GAG.flyTime)) g.fly = null;
+  }
+  if (simEvents.includes('shield')) g.fly = { x: p.x + tune.playerWidth / 2, y: p.y + 8, dir: p.facing === 1 ? -1 : 1, t: 0 };
+
+  return out;
+}

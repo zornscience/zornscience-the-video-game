@@ -2,9 +2,9 @@
 
 A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the Return Dial, and Mr. Zorn has to get it back and send the Staticlings home.
 
-## Level 1: The Demo Went Fine (placeholder art)
+## Level 1: The Demo Went Fine
 
-The complete opening level in placeholder art: five lab beats, 25 atoms, floor vents, the Runaway Projector cart, Safety Goggles, one Coffee, an attendance checkpoint, a short opening scene and exit scene, results and Game Over cards. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
+The complete opening level with a first pass of classroom art: five lab beats, 25 atoms, floor vents, the Runaway Projector cart, Safety Goggles, one Coffee, an attendance checkpoint, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
 
 ### Run it
 
@@ -44,10 +44,10 @@ npm run preview:lan
 
 ### Rules in short
 
-- 16 single-ring atoms mark the main route and 9 double-ring atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life. All 25 in one run earns the Gold Lab Stamp. The exit works with any atom count.
+- 16 small blue atoms mark the main route and 9 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life. All 25 in one run earns the Gold Lab Stamp. The exit works with any atom count.
 - You start with 3 extra lives. A hit spends one and puts you back at the entrance, or at the attendance station once it is stamped. With none left, the next hit is Game Over, and Retry Level starts the level over.
 - Safety Goggles absorb one hit. Coffee gives 8 seconds of invincibility, once per attempt.
-- Vents are waited out: chevrons rise during the warning, and the plume is exactly the area that hurts. The cart leans back and shows its beam for 0.6 s, then charges. Only the charge hurts.
+- Vents are waited out: chevrons rise during the warning, and the plume is exactly the area that hurts. The cart's lens turns amber and its lane lights up with arrows for 0.6 s, then it charges. Only the charge hurts.
 
 ### Address options
 
@@ -64,7 +64,8 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 - `src/tunables.ts` holds speed, jump, vent and cart timing, goggles and Coffee times, lives, and points.
 - `src/level.ts` holds the level layout in 16 px tiles: furniture, vents, cart lanes, atoms, pickups, checkpoint, captions.
-- `src/strings.ts` holds every line of text in both languages.
+- `src/strings.ts` holds every line of text in both languages, the jokes included.
+- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite pack; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, and `src/palette.ts` hold the character, the things in play, the room, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
 ### Check it
@@ -72,7 +73,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 | Command | What it does |
 | --- | --- |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, and three scripted full clears |
+| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, jokes and art placement, and three scripted full clears |
 | `npm run measure` | Jump and reach table |
 | `npm run build` | Typecheck plus production build into `dist/` |
 | `npm run check:browser` | Optional. Plays the built game in headless Chromium with keyboard and emulated touch. Needs Playwright installed separately; see the top of `scripts/browser-check.cjs` |
@@ -86,7 +87,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 produced the movement test (gate 1). Prompt 4 produced the level above (gate 2). Art, audio, and deployment are later, separately requested milestones.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced the level above (gate 2). The art and comedy pass is a first cut of gate 3. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
 ## License
 

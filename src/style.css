@@ -1,4 +1,4 @@
-/* Page shell. The playfield is a 480 x 270 canvas scaled with crisp pixels;
+/* Page shell. The playfield is a 480 x 270 view drawn at 960 x 540 and scaled to fit;
    status, captions and controls are ordinary HTML sized in CSS pixels so they
    stay readable at any playfield scale. */
 
@@ -350,6 +350,10 @@ button[aria-pressed='true'] {
 #card button {
   min-width: 160px;
   border-color: var(--accent);
+}
+
+#card button[aria-disabled='true'] {
+  opacity: 0.6;
 }
 
 /* A phone on its side has little height: lay the card out wide and tight so
