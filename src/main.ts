@@ -11,6 +11,7 @@ import { render } from './render';
 import { drawScene } from './sceneart';
 import { BestStore, LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
+import { ToastLane, type Toast } from './toasts';
 import { TUNE, VIEW } from './tunables';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -167,10 +168,13 @@ function fillCard(kind: CardKind): void {
   if (!r.gold) cardBody.append(node('p', t('resultsGoldHint'), 'fine'));
   const b = o.bests;
   const anyNew = o.isNew.score || o.isNew.atoms || o.isNew.time;
+  // When nothing can be saved, the bests kept in memory are still shown,
+  // with a note that they will not be here next time.
   const bestLine =
-    `${t('resultsBest')}: ${b.score.toLocaleString(lang)} · ${b.atoms}/${r.total} · ${formatTime(b.timeTicks)}` +
+    `${t(o.persistent ? 'resultsBest' : 'resultsBestSoFar')}: ` +
+    `${b.score.toLocaleString(lang)} · ${b.atoms}/${r.total} · ${formatTime(b.timeTicks)}` +
     (anyNew ? ` (${t('resultsNewBest')})` : '');
-  cardBody.append(node('p', o.persistent ? bestLine : t('resultsNoStorage'), 'fine'));
+  cardBody.append(node('p', o.persistent ? bestLine : `${bestLine}. ${t('resultsNoStorage')}`, 'fine'));
   cardBody.append(node('p', t('resultsNext'), 'next'));
   cardBody.append(node('p', t('resultsSignoff')));
   cardButton.textContent = t('replay');
@@ -220,7 +224,7 @@ function newAttempt(): void {
   gameOverAtMs = 0;
   input.dropQueuedJump();
   clock.reset();
-  toastUntilMs = 0;
+  toasts.clear();
   hideCard();
   syncScene();
   syncPauseButton();
@@ -287,33 +291,39 @@ function interrupt(): void {
 
 // ---- Toasts -----------------------------------------------------------------
 // Short messages in the caption lane for things that also have a sound, so
-// they read with the sound off. The most important one wins.
+// they read with the sound off. The most important one shows first; a less
+// important one waits for the lane to be free (see toasts.ts). `cancels`
+// names waiting messages that the new event has made untrue.
 
-const TOASTS: Partial<Record<GameEvent, { key: StringKey; rank: number }>> = {
-  gameover: { key: 'toastGameOver', rank: 9 }, // arrives with the last wipeout and replaces its caption
+type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
+
+const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
+  gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' }, // arrives with the last wipeout and replaces its caption
   bell: { key: 'toastBell', rank: 8 },
   extraLife: { key: 'toastExtraLife', rank: 7 },
   checkpoint: { key: 'toastCheckpoint', rank: 6 },
-  wipeout: { key: 'toastWipeout', rank: 5 },
+  wipeout: { key: 'toastWipeout', rank: 5, cancels: 'all' }, // the respawn undoes whatever was waiting to be announced
   coffee: { key: 'toastCoffee', rank: 4 },
-  shield: { key: 'toastShield', rank: 4 },
+  shield: { key: 'toastShield', rank: 4, cancels: ['toastGoggles'] },
   goggles: { key: 'toastGoggles', rank: 3 },
-  coffeeEnd: { key: 'toastCoffeeEnd', rank: 2 },
+  coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
 };
 
-let toastKey: StringKey | null = null;
-let toastRank = 0;
-let toastUntilMs = 0;
+const toasts = new ToastLane<StringKey>(TOAST_MS);
+// The caption lane's own clock. It stops while the game is paused, so a
+// message is not used up behind the pause card.
+let laneMs = 0;
+let lastFrameMs = -1;
 let livesBumpUntilMs = 0;
 
 function onEvents(events: GameEvent[], nowMs: number): void {
   for (const event of events) {
     sfx.play(event);
     const toast = TOASTS[event];
-    if (toast && (nowMs >= toastUntilMs || toast.rank >= toastRank)) {
-      toastKey = toast.key;
-      toastRank = toast.rank;
-      toastUntilMs = nowMs + TOAST_MS;
+    if (toast) {
+      if (toast.cancels === 'all') toasts.dropWaiting();
+      else if (toast.cancels) toasts.dropWaiting(toast.cancels);
+      toasts.push(toast, laneMs);
     }
     if (event === 'extraLife') livesBumpUntilMs = nowMs + 1500;
     if (event === 'gameover') gameOverAtMs = nowMs;
@@ -517,13 +527,14 @@ function updatePage(nowMs: number): void {
   // the first exit caption carries the bell cue. A bell that rang earlier, at
   // its time limit, was captioned then and is not announced again.
   const sceneCaption = game.sceneCaption();
+  const toastKey = toasts.current(laneMs);
   let caption: string;
   let isToast = false;
   let isBell = false;
   if (sceneCaption) {
     isBell = sceneCaption.bell;
     caption = (isBell ? `${t('toastBell')} ` : '') + t(sceneCaption.key);
-  } else if (nowMs < toastUntilMs && toastKey) {
+  } else if (toastKey) {
     caption = t(toastKey);
     isToast = true;
     isBell = toastKey === 'toastBell';
@@ -558,6 +569,8 @@ let beforeStep: (() => void) | null = null; // set by the check script's bot (?d
 function frame(nowMs: number): void {
   requestAnimationFrame(frame);
   if (document.hidden) return;
+  if (lastFrameMs >= 0 && !paused) laneMs += Math.min(nowMs - lastFrameMs, 250);
+  lastFrameMs = nowMs;
 
   lastSteps = 0;
   if (paused || finished()) {
@@ -655,6 +668,8 @@ if (params.has('debug')) {
         outcome: game.outcome,
         paused,
         card,
+        cardAgeMs: card ? performance.now() - cardShownAtMs : null,
+        nowMs: performance.now(),
         muted: sfx.muted,
         lang,
         storage: storage !== null,

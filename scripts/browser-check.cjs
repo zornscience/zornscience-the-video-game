@@ -167,6 +167,30 @@ async function wipeoutOnVent(page, F) {
 /** Wait, by the scene's own step count, until the exit scene accepts Skip and fresh presses. */
 const pastLockout = (page) => waitFor(page, (s) => s.phase === 'outro' && s.scene.t > 20, 3000, 'the exit scene lockout to pass');
 
+/**
+ * Press the card's button on the first frame a results or Game Over card is
+ * showing. The press is made inside the page, so it lands inside the card's
+ * half-second lockout however busy the machine running this script is.
+ */
+const armEarlyCardPress = (page) =>
+  page.evaluate(() => {
+    window.__earlyCard = null;
+    const loop = () => {
+      const z = window.__zorn.snapshot();
+      if (z.card !== 'results' && z.card !== 'gameover') return requestAnimationFrame(loop);
+      document.getElementById('card-button').click();
+      const after = window.__zorn.snapshot();
+      window.__earlyCard = { card: z.card, ageMs: Math.round(z.cardAgeMs), cardAfter: after.card, attempt: z.attempt, attemptAfter: after.attempt };
+    };
+    requestAnimationFrame(loop);
+  });
+const earlyCardPressIgnored = async (page, kind) => {
+  const e = await page.evaluate(() => window.__earlyCard);
+  return { ok: !!e && e.card === kind && e.ageMs < 500 && e.cardAfter === kind && e.attemptAfter === e.attempt, detail: JSON.stringify(e) };
+};
+/** Simulation steps that fit in a stretch of the page's own clock, with a few to spare. */
+const stepsIn = (ms, spare) => Math.ceil(Math.max(0, ms) * 0.06) + spare;
+
 const sameResult = (a, b) => !!a && !!b && a.score === b.score && a.atoms === b.atoms && a.timeTicks === b.timeTicks && a.wipeouts === b.wipeouts && a.livesLeft === b.livesLeft;
 
 async function cardGeometry(page) {
@@ -491,6 +515,7 @@ async function desktopRules(browser) {
   s = await wipeoutOnVent(page, F);
   check('third wipeout leaves zero extra lives and still respawns', s.lives === 0 && s.mode !== 'gameover');
   await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
+  await armEarlyCardPress(page);
   s = await wipeoutOnVent(page, F);
   check('fourth wipeout with no atoms (so no bonus lives) is Game Over', s.mode === 'gameover' && s.atomCount === 0 && s.wipeouts === 4, `mode ${s.mode}, wipeouts ${s.wipeouts}`);
   s = await waitFor(page, (x) => x.card === 'gameover', 2000, 'the Game Over card');
@@ -499,15 +524,45 @@ async function desktopRules(browser) {
   await shot(page, 'desktop-gameover');
   tabs = await tabBothWays(page);
   check('Game Over card: Tab and Shift+Tab stay on Retry Level; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
-  await page.keyboard.press('Space');
-  check('a press in the first half second of the card does nothing', (await snap(page)).card === 'gameover');
-  await sleep(600);
+  let earlyCard = await earlyCardPressIgnored(page, 'gameover');
+  check('a press in the first half second of the Game Over card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
+  await waitFor(page, (x) => x.cardAgeMs > 520, 3000, 'the card lockout to pass');
   const attemptBefore = s.attempt;
   await page.keyboard.press('Enter');
   s = await snap(page);
   check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x + F.w / 2 - F.spawnX) <= 8, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
   check('Retry Level clears the checkpoint flag', s.checkpoint === false);
   check('after Retry, focus is on the playfield and the card is gone', s.focus === 'game' && s.card === null && !(await page.isVisible('#overlay')), s.focus);
+
+  // A caption that arrives while a more important one is showing waits its turn.
+  // The goggles are put on in the same frame the attendance stamp is seen.
+  await place(page, F.checkpointX / 16 - 2, F.floorY);
+  await sleep(100);
+  await page.keyboard.down('ArrowRight');
+  const lane = page.evaluate(([gt, gy]) => new Promise((resolve) => {
+    const Z = window.__zorn;
+    const seen = [];
+    let placed = false;
+    let captionAtPickup = null;
+    const t0 = performance.now();
+    const loop = () => {
+      const z = Z.snapshot();
+      if (z.checkpoint && !placed) {
+        Z.place(gt, gy);
+        placed = true;
+      }
+      if (z.goggles.worn && captionAtPickup === null) captionAtPickup = z.caption;
+      if (z.toast && seen[seen.length - 1] !== z.caption) seen.push(z.caption);
+      if ((captionAtPickup !== null && !z.toast) || performance.now() - t0 > 15000) return resolve({ seen, captionAtPickup });
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }), [F.gogglesTile, F.gogglesFeet]);
+  await waitFor(page, (x) => x.checkpoint, 3000, 'the attendance station');
+  await page.keyboard.up('ArrowRight');
+  const laneSeen = await lane;
+  check('goggles picked up under the attendance caption: their caption waits, then shows', laneSeen.captionAtPickup === F.en.toastCheckpoint && JSON.stringify(laneSeen.seen) === JSON.stringify([F.en.toastCheckpoint, F.en.toastGoggles]), JSON.stringify(laneSeen));
+  check('the goggles caption says what they do', /absorb one hit/.test(F.en.toastGoggles) && /Absorben un golpe/.test(F.es.toastGoggles));
 
   // Goggles, Coffee, pause and hidden tab, protected contact, expiry, shield.
   await place(page, F.gogglesTile, F.gogglesFeet);
@@ -522,8 +577,9 @@ async function desktopRules(browser) {
   await shot(page, 'desktop-coffee');
   await page.keyboard.press('KeyP');
   const q1 = await snap(page);
-  await sleep(1200);
+  await sleep(2800); // longer than a caption lasts
   const q2 = await snap(page);
+  check('paused: the caption showing is not used up behind the pause card', !q1.toast || (q2.toast && q2.caption === q1.caption), `"${q1.caption}" -> "${q2.caption}"`);
   check('paused: Coffee countdown, level clock and hazards all stop', q1.paused && q2.coffee.timer === q1.coffee.timer && q2.runTicks === q1.runTicks && q2.tick === q1.tick && JSON.stringify(q2.vents) === JSON.stringify(q1.vents), `coffee ${q1.coffee.timer} -> ${q2.coffee.timer}`);
   await page.keyboard.press('KeyP');
   await sleep(100);
@@ -538,7 +594,9 @@ async function desktopRules(browser) {
   await page.keyboard.press('KeyP');
   await sleep(250);
   s = await snap(page);
-  check('resuming runs at normal pace, with no catch-up burst', !s.paused && s.tick - h2.tick < 40 && s.maxStepsInFrame <= 3, `${s.tick - h2.tick} steps in ~250 ms, max ${s.maxStepsInFrame} in a frame`);
+  // Measured on the page's own clock, so a slow machine does not look like a burst.
+  const resumedMs = s.nowMs - h2.nowMs;
+  check('resuming runs at normal pace, with no catch-up burst', !s.paused && s.tick > h2.tick && s.tick - h2.tick <= stepsIn(resumedMs, 3) && s.maxStepsInFrame <= 3, `${s.tick - h2.tick} steps in at most ${resumedMs.toFixed(0)} ms, max ${s.maxStepsInFrame} in a frame`);
 
   await place(page, F.ventTile, F.floorY);
   s = await waitFor(page, (x) => (x.vents[0].phase === 'active' && x.vents[0].t >= 10) || x.coffee.timer === 0, 9000, 'the plume during Coffee');
@@ -602,9 +660,12 @@ async function desktopRules(browser) {
   await sleep(60);
   s = await snap(page);
   check('the bell cue is gone on the second exit panel', !s.bellIcon && s.caption === F.en.outro2, s.caption);
+  await armEarlyCardPress(page);
   await page.keyboard.press('KeyW');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'the results card');
   check('keys: a fresh Jump skips to the results card', s.phase === 'results' && s.focus === 'card-button', s.focus);
+  earlyCard = await earlyCardPressIgnored(page, 'results');
+  check('a press in the first half second of the results card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
   check('skipping changed nothing: same result, counted once', sameResult(s.result, atExit.result) && s.clearsRecorded === 1);
   const body = await page.textContent('#card-body');
   check('results card: Score, Atoms 0/25, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
@@ -643,14 +704,17 @@ async function desktopRules(browser) {
 
   // A long stall is not caught up.
   await page.evaluate(() => window.__zorn.resetMaxSteps());
-  const before = (await snap(page)).tick;
+  const before = await snap(page);
   await page.evaluate(() => {
     const end = performance.now() + 1500;
     while (performance.now() < end) { /* block the page */ }
   });
   await sleep(100);
   s = await snap(page);
-  check('a 1.5 s stall is not caught up', s.tick - before < 30 && s.maxStepsInFrame <= 6, `${s.tick - before} steps, max ${s.maxStepsInFrame} in one frame`);
+  // Steps allowed: the time outside the stall on the page's own clock, plus a
+  // few for the stall itself. Catching up would add about 90.
+  const outsideStallMs = s.nowMs - before.nowMs - 1500;
+  check('a 1.5 s stall is not caught up', s.tick - before.tick <= stepsIn(outsideStallMs, 12) && s.maxStepsInFrame <= 6, `${s.tick - before.tick} steps with ${outsideStallMs.toFixed(0)} ms outside the stall, max ${s.maxStepsInFrame} in one frame`);
 
   // Language.
   await page.click('#btn-lang');
@@ -682,13 +746,13 @@ async function desktopClears(browser) {
   let want = await dryRun(page, 'zero');
   let run = await botToExit(page, 'zero', 'keys');
   await recStart(page);
-  const t0 = Date.now();
   let s = await waitFor(page, (x) => x.card === 'results', 15000, 'the exit scene to finish by itself');
   let rows = await recStop(page);
   const sceneRows = rows.filter((r) => r.phase === 'outro');
   check('bot, keys: zero-atom clear', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.score === 0 && s.result.wipeouts === 0, `${secs(s.result.timeTicks)}, with the Coffee`);
   check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms && s.result.livesLeft === want.lives, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
-  check('exit scene watched to the end (three panels, about 7.4 s)', Date.now() - t0 > 6500 && sceneRows.length > 100, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const lastSceneStep = Math.max(...sceneRows.map((r) => r.sceneT));
+  check('exit scene watched to the end (three panels, about 7.4 s by its own step count)', lastSceneStep >= 400 && lastSceneStep <= 444 && sceneRows.length > 50, `scene step ${lastSceneStep} of 444, ${sceneRows.length} frames`);
   check('nothing is simulated during the exit scene', sceneRows.every((r) => r.tick === sceneRows[0].tick));
   check('watching changed nothing: same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   times.push(s.result.timeTicks);
@@ -761,6 +825,7 @@ async function storageBlocked(browser) {
   };
   const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro', init });
   const F = await levelFacts(page);
+  let firstTime = '';
   let s = await snap(page);
   check('the game starts with local storage throwing', s.phase === 'play' && s.storage === false);
   for (let n = 1; n <= 2; n++) {
@@ -773,10 +838,36 @@ async function storageBlocked(browser) {
     s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
     const body = await page.textContent('#card-body');
     check(`clear ${n} completes and says bests cannot be saved`, s.result !== null && s.outcome.persistent === false && body.includes(F.en.resultsNoStorage));
-    if (n === 1) await shot(page, 'storage-blocked-results');
+    const time = await page.textContent('#card-body dd:nth-of-type(3)');
+    if (n === 1) {
+      firstTime = time;
+      check('the first clear shows its bests as "Best so far", marked new', body.includes(`${F.en.resultsBestSoFar}: 0 · 0/${F.total} · ${time} (${F.en.resultsNewBest}). ${F.en.resultsNoStorage}`) && !body.includes(F.en.resultsBest + ':'), body.slice(-170));
+      await shot(page, 'storage-blocked-results');
+    } else {
+      check('a slower second clear still shows the first clear\'s time as the best so far, not marked new', time !== firstTime && body.includes(`${F.en.resultsBestSoFar}: 0 · 0/${F.total} · ${firstTime}. ${F.en.resultsNoStorage}`) && !body.includes(F.en.resultsNewBest), body.slice(-170));
+      // The longer line still fits the card on small screens, in both languages.
+      for (const [w, h] of [[320, 568], [360, 740], [740, 360]]) {
+        await page.setViewportSize({ width: w, height: h });
+        for (const lang of ['es', 'en']) {
+          await page.evaluate(() => document.getElementById('btn-lang').click());
+          await sleep(80);
+          const z = await snap(page);
+          const cg = await cardGeometry(page);
+          check(`${w} x ${h}, ${lang}: the results card with the no-storage note fits without scrolling`, z.lang === lang && cardReachable(cg), `card ${cg.card.y.toFixed(0)}..${cg.card.bottom.toFixed(0)} of ${cg.vh}, scrolls ${cg.scrolls}`);
+          await shot(page, `storage-blocked-results-${w}-${lang}`);
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
     await sleep(600);
     await page.click('#card-button');
     check(`Replay ${n} works`, (await snap(page)).phase === 'play');
+    if (n === 1) {
+      // The second run takes longer, so the first keeps the best time.
+      await page.keyboard.down('ArrowRight');
+      await waitFor(page, (x) => x.runTicks > 60, 4000, 'a second on the level clock');
+      await page.keyboard.up('ArrowRight');
+    }
   }
   await page.click('#btn-lang');
   check('the language button still works', (await snap(page)).lang === 'es');

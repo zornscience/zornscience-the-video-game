@@ -47,7 +47,7 @@ const en = {
 
   toastExtraLife: '+1 EXTRA LIFE',
   toastCheckpoint: 'PRESENT. Attendance stamped.',
-  toastGoggles: 'Safety Goggles on.',
+  toastGoggles: 'Safety Goggles on. They absorb one hit.',
   toastShield: 'Goggles took the hit. No life lost.',
   toastCoffee: 'Coffee! 8 seconds of invincibility.',
   toastCoffeeEnd: 'Coffee has worn off.',
@@ -78,6 +78,7 @@ const en = {
   resultsGold: 'GOLD LAB STAMP',
   resultsGoldHint: 'Collect all 25 atoms in one run for the Gold Lab Stamp.',
   resultsBest: 'Best on this device',
+  resultsBestSoFar: 'Best so far',
   resultsNewBest: 'New best',
   resultsNoStorage: 'Bests cannot be saved on this device.',
   resultsNext: 'Next: follow the Brassman into the locker hall.',
@@ -138,7 +139,7 @@ const es: Strings = {
 
   toastExtraLife: '+1 VIDA EXTRA',
   toastCheckpoint: 'PRESENTE. Asistencia sellada.',
-  toastGoggles: 'Gafas de seguridad puestas.',
+  toastGoggles: 'Gafas de seguridad puestas. Absorben un golpe.',
   toastShield: 'Las gafas recibieron el golpe. No pierdes vida.',
   toastCoffee: '¡Café! 8 segundos de invencibilidad.',
   toastCoffeeEnd: 'Se acabó el efecto del café.',
@@ -169,6 +170,7 @@ const es: Strings = {
   resultsGold: 'SELLO DE ORO DEL LABORATORIO',
   resultsGoldHint: 'Reúne los 25 átomos en un solo intento para ganar el Sello de Oro.',
   resultsBest: 'Mejor en este dispositivo',
+  resultsBestSoFar: 'Mejor hasta ahora',
   resultsNewBest: 'Nuevo récord',
   resultsNoStorage: 'En este dispositivo no se pueden guardar los récords.',
   resultsNext: 'Siguiente: sigue al Brassman hacia el pasillo de casilleros.',
