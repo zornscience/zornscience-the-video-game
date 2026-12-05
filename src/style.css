@@ -352,6 +352,10 @@ button[aria-pressed='true'] {
   border-color: var(--accent);
 }
 
+#card button[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
 /* A phone on its side has little height: lay the card out wide and tight so
    its button is on screen without scrolling. */
 @media (max-height: 460px) {

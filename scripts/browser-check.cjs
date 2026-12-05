@@ -1399,6 +1399,150 @@ async function phoneLandscape(browser) {
   await ctx.close();
 }
 
+// ---- A sprite sheet that does not load -------------------------------------------
+// The request for one sheet is aborted in the browser. The game must not start
+// with that art missing; it shows a card in both languages with a retry button.
+
+function cardText(page) {
+  return page.evaluate(() => ({
+    open: !document.getElementById('overlay').hidden,
+    title: document.getElementById('card-title').textContent,
+    body: [...document.querySelectorAll('#card-body p')].map((p) => ({ text: p.textContent, lang: p.lang })),
+    button: document.getElementById('card-button').textContent,
+    busy: document.getElementById('card-button').getAttribute('aria-disabled') === 'true',
+    focus: document.activeElement ? document.activeElement.id : '',
+    hook: typeof window.__zorn,
+    docLang: document.documentElement.lang,
+    inert: document.getElementById('buttons').inert && document.getElementById('play').inert,
+    // Nothing has been drawn if every pixel of the playfield is still black
+    // (the canvas is opaque). It is read through a copy, so the game's own
+    // canvas is never switched to slow readback.
+    blank: (() => {
+      const c = document.getElementById('game');
+      const copy = document.createElement('canvas');
+      copy.width = c.width;
+      copy.height = c.height;
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(c, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < d.length; i += 4) if (d[i] | d[i + 1] | d[i + 2]) return false;
+      return true;
+    })(),
+  }));
+}
+
+async function openBlocked(browser, { width, height, touch = false, query, sheet }) {
+  const ctx = await browser.newContext(
+    touch
+      ? { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
+      : { viewport: { width, height }, deviceScaleFactor: 1 },
+  );
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/assets/') && r.url().includes('.png') && asked.push(r.url().replace(PAGE, '')));
+  const blocked = new RegExp(`/assets/${sheet}-[^/]*\\.png`);
+  // A test can hold the blocked request open for a while, to look at the page while it is loading.
+  const gate = { wait: null };
+  const abort = async (route) => {
+    if (gate.wait) await gate.wait;
+    await route.abort();
+  };
+  await page.route(blocked, abort);
+  await page.goto(`${PAGE}?debug=1${query}`, { waitUntil: 'load' });
+  await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
+  const unblock = () => page.unroute(blocked, abort);
+  return { ctx, page, log, asked, unblock, gate };
+}
+
+async function artFails(browser) {
+  // Desktop, English: Mr. Zorn's sheet is blocked, as in the report.
+  let check = checker('art fails to load, desktop');
+  let { ctx, page, log, asked, unblock, gate } = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro', sheet: 'zorn-sheet-60' });
+  const first = await cardText(page);
+  check('with Mr. Zorn’s sheet blocked, a card opens instead of the game', first.open && first.hook === 'undefined' && first.blank, `hook ${first.hook}, playfield ${first.blank ? 'blank' : 'drawn'}`);
+  check('the card has focus and everything behind it is inert', first.focus === 'card-button' && first.inert, first.focus);
+  await page.keyboard.down('ArrowRight');
+  await sleep(500);
+  await page.keyboard.up('ArrowRight');
+  for (const k of ['KeyP', 'Escape', 'KeyR', 'Tab', 'Shift+Tab']) await page.keyboard.press(k);
+  let c = await cardText(page);
+  check('keys: holding Right, P, Escape, R and Tab leave the card up and nothing running', c.open && c.title === first.title && c.focus === 'card-button' && c.blank && c.hook === 'undefined');
+  await shot(page, 'art-fail-en');
+
+  // Retry while the sheet is still blocked: only the missing sheet is asked for again.
+  const before = asked.length;
+  let release;
+  gate.wait = new Promise((r) => (release = r)); // the retry stays in flight until released
+  await page.click('#card-button');
+  const busy = await cardText(page);
+  // A second press while it is loading does nothing. It is a raw mouse click at
+  // the button's position, because page.click() waits for a busy button.
+  const at = await page.evaluate(() => {
+    const r = document.getElementById('card-button').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await sleep(150);
+  release();
+  gate.wait = null;
+  await page.waitForFunction(() => document.getElementById('card-button').getAttribute('aria-disabled') !== 'true', null, { timeout: 5000 });
+  c = await cardText(page);
+  const again = asked.slice(before);
+  check('mouse: Try again asks once more for the missing sheet only, and the card stays when it fails again', again.length === 1 && /zorn-sheet-60-[^/]*\.png\?retry=1$/.test(again[0]) && c.open && c.button === first.button && c.blank && c.focus === 'card-button', again.join(' '));
+
+  // Unblocked: Enter on the button starts the game from the entrance.
+  await unblock();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const F = await levelFacts(page);
+  let s = await snap(page);
+  check('the card was in English first, with the Spanish under it', first.title === F.en.loadErrorTitle && first.body.length === 2 && first.body[0].text === F.en.loadErrorText && first.body[1].text === `${F.es.loadErrorTitle}. ${F.es.loadErrorText}` && first.body[1].lang === 'es' && first.button === `${F.en.loadRetry} · ${F.es.loadRetry}`, `${first.title} / ${first.button}`);
+  check('while a retry is loading the button says so and cannot be pressed twice', busy.busy && busy.button === `${F.en.loadBusy} · ${F.es.loadBusy}`, busy.button);
+  check('keys: Enter on Try again starts the game at the entrance once the sheet loads', s.card === null && s.phase === 'play' && Math.abs(s.x - F.spawnX) <= 1 && s.runTicks < 30 && !s.behindInert && s.focus === 'game', `x ${s.x}, focus ${s.focus}`);
+  const inked = await page.evaluate(() => {
+    const scratch = document.createElement('canvas');
+    scratch.width = 120;
+    scratch.height = 100;
+    const g = scratch.getContext('2d', { willReadFrequently: true });
+    window.__zorn.art.drawZorn(g, 50, 30, 1, 'idle');
+    const d = g.getImageData(0, 0, 120, 100).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
+    return n;
+  });
+  check('Mr. Zorn is drawn after the retry', inked > 500, `${inked} opaque pixels in his standing frame`);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.x > F.spawnX + 24, 3000, 'him to walk after the retry');
+  await page.keyboard.up('ArrowRight');
+  check('keys: Right moves him after the retry', true, `x ${Math.round(s.x)}`);
+  await shot(page, 'art-fail-recovered');
+  const noise = log.console.filter((m) => !/Failed to load resource/.test(m));
+  check('the only console errors are the two blocked requests', noise.length === 0 && log.console.length === 2, log.console.join(' | '));
+  await ctx.close();
+
+  // Small phone, Spanish, opening scene: the prop sheet (atoms, cart, vents) is blocked.
+  check = checker('art fails to load, phone 320x568 es');
+  ({ ctx, page, log, asked, unblock } = await openBlocked(browser, { width: 320, height: 568, touch: true, query: '&lang=es', sheet: 'prop-sheet' }));
+  const es = await cardText(page);
+  const cg = await cardGeometry(page);
+  check('with the prop sheet blocked, the card opens before the opening scene', es.open && es.hook === 'undefined' && es.blank && es.docLang === 'es');
+  check('the card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'art-fail-phone-es');
+  await unblock();
+  await page.tap('#card-button');
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const G = await levelFacts(page);
+  s = await snap(page);
+  check('the card was in Spanish first, with the English under it', es.title === G.es.loadErrorTitle && es.body[0].text === G.es.loadErrorText && es.body[1].text === `${G.en.loadErrorTitle}. ${G.en.loadErrorText}` && es.body[1].lang === 'en' && es.button === `${G.es.loadRetry} · ${G.en.loadRetry}`, `${es.title} / ${es.button}`);
+  check('touch: Reintentar starts the opening scene, in Spanish, with Skip showing', s.card === null && s.phase === 'intro' && s.caption === G.es.intro1 && (await page.isVisible('#btn-skip')), `${s.phase}: ${s.caption}`);
+  check('the only console error is the blocked request', log.console.length === 1 && /Failed to load resource/.test(log.console[0]), log.console.join(' | '));
+  await ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -1411,7 +1555,7 @@ async function phoneLandscape(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const sections = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const sections = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, phonePortrait, phoneSmallSpanish, phoneLandscape];
   const crashes = [];
   const runOne = (fn) => fn(browser).catch((err) => crashes.push(`${fn.name}: ${err.message}`));
   if (process.env.SERIAL) for (const fn of sections) await runOne(fn);

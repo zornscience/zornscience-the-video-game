@@ -105,6 +105,11 @@ const en = {
   gameOverTitle: 'Game Over',
   gameOverText: 'No extra lives left. Retry starts at the lab entrance with 3 extra lives, and this level’s atoms and score start over.',
   retry: 'Retry Level',
+
+  loadErrorTitle: 'Artwork did not load',
+  loadErrorText: 'The game cannot start without its pictures. Check your connection, then try again.',
+  loadRetry: 'Try again',
+  loadBusy: 'Loading…',
 };
 
 export type StringKey = keyof typeof en;
@@ -214,6 +219,11 @@ const es: Strings = {
   gameOverTitle: 'Fin del juego',
   gameOverText: 'No quedan vidas extra. Reintentar empieza en la entrada del laboratorio con 3 vidas extra, y los átomos y puntos de este nivel vuelven a cero.',
   retry: 'Reintentar nivel',
+
+  loadErrorTitle: 'No se cargaron las imágenes',
+  loadErrorText: 'El juego no puede empezar sin sus imágenes. Revisa tu conexión y vuelve a intentarlo.',
+  loadRetry: 'Reintentar',
+  loadBusy: 'Cargando…',
 };
 
 export type Lang = 'en' | 'es';

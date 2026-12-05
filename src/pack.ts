@@ -9,9 +9,9 @@
 // size: a 4 x 3 grid of 96 x 80 tiles in the same order, feet at (48, 70). A
 // sheet of real 60 px frames in that layout drops in with no code change.
 //
-// The sheets load once, before the first frame. Each frame is then cut into its
-// own small canvas and cached, so the rest of the code treats it like any
-// other sprite.
+// The sheets load before the first frame, and the game waits for all of them.
+// Each frame is then cut into its own small canvas and cached, so the rest of
+// the code treats it like any other sprite.
 
 import cutIdleUrl from './assets/cutscene-idle.png';
 import cutSelfieLowerUrl from './assets/cutscene-selfie-lower.png';
@@ -75,18 +75,28 @@ export type PackId = keyof typeof FRAMES;
 
 const images = new Map<SheetId, HTMLImageElement>();
 
-/** Load every sheet. Resolves to false if any failed; the frames from a missing sheet are then blank. */
+let attempts = 0;
+
+/**
+ * Load every sheet that is not in yet. Resolves to false if any failed. The
+ * game does not start on false (see main.ts), so no frame is ever cut from a
+ * missing sheet. Calling again asks only for the sheets still missing, at a
+ * fresh address so a browser that remembers the failure asks the network again.
+ */
 export function loadPack(): Promise<boolean> {
-  const jobs = (Object.keys(SHEETS) as SheetId[]).map(
+  const attempt = attempts++;
+  const missing = (Object.keys(SHEETS) as SheetId[]).filter((id) => !images.has(id));
+  const jobs = missing.map(
     (id) =>
       new Promise<boolean>((resolve) => {
+        const url = SHEETS[id];
         const img = new Image();
         img.onload = () => {
           images.set(id, img);
           resolve(true);
         };
         img.onerror = () => resolve(false);
-        img.src = SHEETS[id];
+        img.src = attempt > 0 && !url.startsWith('data:') ? `${url}?retry=${attempt}` : url;
       }),
   );
   return Promise.all(jobs).then((all) => all.every(Boolean));

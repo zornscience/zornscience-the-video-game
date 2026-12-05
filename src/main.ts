@@ -79,9 +79,11 @@ let touchSeen = false;
 // whichever input the player last used.
 let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
 
-type CardKind = 'pause' | 'results' | 'gameover';
+type CardKind = 'pause' | 'results' | 'gameover' | 'loaderror';
 let card: CardKind | null = null;
 let cardShownAtMs = 0;
+let started = false; // true once the artwork is in and the first frame is on its way
+let artLoading = false;
 let gameOverAtMs = 0;
 
 const PORTRAIT_DECK_MIN = 132; // CSS px kept for the touch deck under the playfield
@@ -152,6 +154,21 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, class
 
 function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
+  if (kind === 'loaderror') {
+    // This card can open before the player has had a chance to pick a language,
+    // and the Language button is behind it, so it says everything in both.
+    const other: Lang = lang === 'en' ? 'es' : 'en';
+    cardTitle.textContent = t('loadErrorTitle');
+    cardBody.append(node('p', t('loadErrorText')));
+    const second = node('p', `${STRINGS[other].loadErrorTitle}. ${STRINGS[other].loadErrorText}`, 'fine');
+    second.lang = other;
+    cardBody.append(second);
+    const key: StringKey = artLoading ? 'loadBusy' : 'loadRetry';
+    cardButton.textContent = `${t(key)} · ${STRINGS[other][key]}`;
+    cardButton.setAttribute('aria-disabled', String(artLoading));
+    return;
+  }
+  cardButton.removeAttribute('aria-disabled');
   if (kind === 'pause') {
     cardTitle.textContent = t('pausedTitle');
     cardBody.append(node('p', t('pausedText')));
@@ -248,7 +265,7 @@ function canPause(): boolean {
 }
 
 function setPaused(next: boolean): void {
-  if (paused === next || (next && !canPause())) return;
+  if (!started || paused === next || (next && !canPause())) return;
   paused = next;
   input.dropQueuedJump();
   clock.reset();
@@ -289,7 +306,7 @@ function syncScene(): void {
 }
 
 function skipScene(): void {
-  if (!game.scene || paused) return;
+  if (!started || !game.scene || paused) return;
   if (!game.skipScene()) return; // too early in the exit scene
   input.dropQueuedJump();
   afterStep(performance.now());
@@ -378,7 +395,8 @@ onButton(btnMute, () => setMuted(!sfx.muted));
 onButton(btnLang, () => setLang(lang === 'en' ? 'es' : 'en'));
 onButton(btnSkip, skipScene);
 onButton(cardButton, () => {
-  if (card === 'pause') setPaused(false);
+  if (card === 'loaderror') loadArt();
+  else if (card === 'pause') setPaused(false);
   // Results and Game Over take focus the moment they appear. Ignore presses
   // for a moment so a Jump still in progress cannot restart by accident.
   else if (performance.now() - cardShownAtMs > CARD_LOCKOUT_MS) newAttempt();
@@ -406,7 +424,7 @@ window.addEventListener('keydown', (e) => {
     touchCaptions = false;
     return;
   }
-  if (e.repeat) return;
+  if (e.repeat || !started) return;
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
   else if (e.code === 'KeyR') newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
@@ -627,13 +645,41 @@ function frame(nowMs: number): void {
 sfx.setMuted(true);
 applyLang();
 syncScene();
-// The game starts once its artwork has loaded. If a sheet is missing it still
-// starts, and whatever that sheet held is simply not drawn.
-const artReady = loadPack().then((ok) => {
-  if (!ok) console.error('Some artwork did not load.');
-  clock.reset();
-  requestAnimationFrame(frame);
+
+// ---- Start ------------------------------------------------------------------
+// The game starts once all of its artwork has loaded. If a sheet is missing it
+// does not start: a level drawn without Mr. Zorn, or with a cart that hits but
+// cannot be seen, is not playable. The player gets a card that says so in both
+// languages, and its button asks again for whatever is missing.
+
+const RETRY_SHOWS_MS = 400; // a retry that fails at once still shows "Loading" this long, so the press visibly did something
+let artLoaded = (): void => {};
+const artReady = new Promise<void>((resolve) => {
+  artLoaded = resolve;
 });
+
+function loadArt(): void {
+  if (started || artLoading) return;
+  artLoading = true;
+  const retrying = card === 'loaderror';
+  if (retrying) fillCard('loaderror');
+  const shown = new Promise<void>((resolve) => setTimeout(resolve, retrying ? RETRY_SHOWS_MS : 0));
+  void Promise.all([loadPack(), shown]).then(([ok]) => {
+    artLoading = false;
+    if (!ok) {
+      showCard('loaderror');
+      return;
+    }
+    started = true;
+    hideCard();
+    input.dropQueuedJump();
+    clock.reset();
+    requestAnimationFrame(frame);
+    artLoaded();
+  });
+}
+
+loadArt();
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------
 // For the browser check script only. It can read the running game, place the
