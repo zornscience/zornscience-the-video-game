@@ -1,0 +1,365 @@
+import { describe, expect, it } from 'vitest';
+import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
+import { Game, OUTRO_LOCKOUT, SCENES, formatTime } from '../src/game';
+import { LEVEL } from '../src/level';
+import { NO_INPUT, createState, type SimInput } from '../src/sim';
+import { BEST_KEY, BestStore } from '../src/storage';
+import { STRINGS } from '../src/strings';
+import { TUNE, frames } from '../src/tunables';
+import { blockedStorage, memoryStorage, rig, tuned, vent } from './helpers';
+
+const sceneFrames = (id: 'intro' | 'outro'): number => SCENES[id].reduce((n, p) => n + frames(p.seconds), 0);
+const PRESS: SimInput = { dir: 0, jumpHeld: true, jumpPressed: true };
+const HELD: SimInput = { dir: 0, jumpHeld: true, jumpPressed: false };
+
+function newGame(intro = false, store = new BestStore(memoryStorage())): Game {
+  return new Game(LEVEL, TUNE, store, { intro });
+}
+
+/** Let the bot play until the level is cleared. Returns the game on the step the exit was crossed. */
+function clearWith(route: BotRoute, game = newGame()): Game {
+  const mem = newBotMemory();
+  for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) {
+    game.step(botStep(game.sim, mem, LEVEL, TUNE, route));
+  }
+  expect(game.phase).toBe('outro');
+  return game;
+}
+
+/** Let the exit scene run until its Skip control and fresh presses are accepted. */
+function passLockout(game: Game): void {
+  for (let i = 0; i <= frames(OUTRO_LOCKOUT); i++) game.step(NO_INPUT);
+}
+
+describe('opening scene', () => {
+  it('runs about 10 to 15 seconds and then hands over control', () => {
+    const total = sceneFrames('intro');
+    expect(total / 60).toBeGreaterThanOrEqual(10);
+    expect(total / 60).toBeLessThanOrEqual(15);
+    const game = newGame(true);
+    expect(game.phase).toBe('intro');
+    for (let i = 0; i < total - 1; i++) game.step(NO_INPUT);
+    expect(game.phase).toBe('intro');
+    game.step(NO_INPUT);
+    expect(game.phase).toBe('play');
+    expect(game.events).toContain('sceneEnd');
+  });
+
+  it('nothing in the level moves during the scene', () => {
+    const game = newGame(true);
+    const before = structuredClone(game.sim);
+    for (let i = 0; i < 200; i++) game.step({ dir: i % 2 === 0 ? -1 : 0, jumpHeld: false, jumpPressed: false });
+    expect(game.sim).toEqual(before);
+  });
+
+  it('a fresh Jump press skips it, even on the first step', () => {
+    const game = newGame(true);
+    game.step(PRESS);
+    expect(game.phase).toBe('play');
+  });
+
+  it('the press that skips does not also jump, and neither does holding it', () => {
+    const game = newGame(true);
+    game.step(PRESS);
+    for (let i = 0; i < 30; i++) {
+      game.step(HELD);
+      expect(game.events).not.toContain('jump');
+    }
+    expect(game.sim.player.grounded).toBe(true);
+    expect(game.sim.player.y).toBe(createState(LEVEL, TUNE).player.y);
+  });
+
+  it('a Jump that was already held does not skip', () => {
+    const game = newGame(true);
+    for (let i = 0; i < 120; i++) game.step(HELD);
+    expect(game.phase).toBe('intro');
+    expect(game.scene!.panel).toBe(0);
+  });
+
+  it('Right shows the next panel once per press; the Skip button ends it', () => {
+    const game = newGame(true);
+    const right: SimInput = { dir: 1, jumpHeld: false, jumpPressed: false };
+    game.step(right);
+    expect(game.scene!.panel).toBe(1);
+    for (let i = 0; i < 20; i++) game.step(right); // still held: no further advance
+    expect(game.scene!.panel).toBe(1);
+    game.step(NO_INPUT);
+    game.step(right);
+    expect(game.scene!.panel).toBe(2);
+    game.skipScene();
+    expect(game.phase).toBe('play');
+    expect(game.scene).toBeNull();
+  });
+
+  it('watching and skipping start play from the identical state', () => {
+    const watched = newGame(true);
+    for (let i = 0; i < sceneFrames('intro'); i++) watched.step(NO_INPUT);
+    const skipped = newGame(true);
+    skipped.step(PRESS);
+    expect(watched.phase).toBe('play');
+    expect(skipped.sim).toEqual(watched.sim);
+    expect(skipped.sim).toEqual(createState(LEVEL, TUNE));
+    expect(skipped.sim.run.ticks).toBe(0);
+  });
+});
+
+describe('clearing the level', () => {
+  it('the result and the saved bests are fixed on the step the exit is crossed', () => {
+    const storage = memoryStorage();
+    const game = clearWith(ROUTE_ALL, newGame(false, new BestStore(storage)));
+    expect(game.events).toContain('clear');
+    expect(game.events).toContain('sceneStart');
+    expect(game.clearsRecorded).toBe(1);
+    expect(game.result).toMatchObject({ score: 2500, atoms: 25, total: 25, gold: true, wipeouts: 0, livesLeft: 5 });
+    expect(game.result!.timeTicks).toBe(game.sim.run.ticks);
+    expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 2500, atoms: 25, timeTicks: game.result!.timeTicks });
+  });
+
+  it('a zero-atom clear is a clear: no stamp, score 0', () => {
+    const game = clearWith(ROUTE_ZERO);
+    expect(game.result).toMatchObject({ score: 0, atoms: 0, gold: false, wipeouts: 0, livesLeft: 3 });
+  });
+
+  it('the exit scene runs 3 to 8 seconds, then results', () => {
+    const total = sceneFrames('outro');
+    expect(total / 60).toBeGreaterThanOrEqual(3);
+    expect(total / 60).toBeLessThanOrEqual(8);
+    const game = clearWith(ROUTE_ZERO);
+    for (let i = 0; i < total - 1; i++) game.step(NO_INPUT);
+    expect(game.phase).toBe('outro');
+    game.step(NO_INPUT);
+    expect(game.phase).toBe('results');
+  });
+
+  it('early clear: the bell rings at the exit, and only the first exit caption carries the bell cue', () => {
+    const game = clearWith(ROUTE_ZERO);
+    expect(game.events).toContain('bell');
+    expect(game.bellAtExit).toBe(true);
+    expect(game.sceneCaption()).toEqual({ key: 'outro1', bell: true });
+    for (let i = 0; i < frames(SCENES.outro[0]!.seconds); i++) game.step(NO_INPUT);
+    expect(game.sceneCaption()).toEqual({ key: 'outro2', bell: false });
+  });
+
+  it('late clear: a bell that already rang at its time is not announced again at the exit', () => {
+    const game = new Game(LEVEL, tuned({ bellTime: 2 }), new BestStore(memoryStorage()), { intro: false });
+    const mem = newBotMemory();
+    let bells = 0;
+    let bellTick = -1;
+    for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) {
+      game.step(botStep(game.sim, mem, LEVEL, game.tune, ROUTE_ZERO));
+      if (game.events.includes('bell')) {
+        bells += 1;
+        bellTick = game.sim.run.ticks;
+      }
+    }
+    expect(game.phase).toBe('outro');
+    expect(bells).toBe(1);
+    expect(bellTick).toBe(frames(2));
+    expect(game.events).not.toContain('bell');
+    expect(game.bellAtExit).toBe(false);
+    expect(game.sceneCaption()).toEqual({ key: 'outro1', bell: false });
+  });
+
+  it('neither language\'s first exit caption mentions the bell by itself', () => {
+    expect(STRINGS.en.outro1).not.toMatch(/bell/i);
+    expect(STRINGS.es.outro1).not.toMatch(/timbre/i);
+  });
+
+  it('a new attempt forgets the bell cue', () => {
+    const game = clearWith(ROUTE_ZERO);
+    passLockout(game);
+    expect(game.skipScene()).toBe(true);
+    game.newAttempt();
+    expect(game.bellAtExit).toBe(false);
+    expect(game.sceneCaption()).toBeNull();
+  });
+
+  it('watched and skipped exits land in the same state, counted once', () => {
+    const watchedStore = memoryStorage();
+    const watched = clearWith(ROUTE_ALL, newGame(false, new BestStore(watchedStore)));
+    for (let i = 0; i < sceneFrames('outro'); i++) watched.step(NO_INPUT);
+
+    const skippedStore = memoryStorage();
+    const skipped = clearWith(ROUTE_ALL, newGame(false, new BestStore(skippedStore)));
+    for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) skipped.step(NO_INPUT);
+    skipped.step(PRESS);
+
+    const button = clearWith(ROUTE_ALL);
+    passLockout(button);
+    expect(button.skipScene()).toBe(true);
+
+    for (const game of [watched, skipped, button]) {
+      expect(game.phase).toBe('results');
+      expect(game.clearsRecorded).toBe(1);
+    }
+    expect(skipped.result).toEqual(watched.result);
+    expect(button.result).toEqual(watched.result);
+    expect(skipped.outcome).toEqual(watched.outcome);
+    expect(skipped.sim).toEqual(watched.sim);
+    expect(skippedStore.data).toEqual(watchedStore.data);
+  });
+
+  it('the Skip button is ignored for the first quarter second of the exit scene, then works', () => {
+    // The button takes keyboard focus as the scene starts, so a Space meant
+    // as a jump at the door would otherwise press it.
+    const game = clearWith(ROUTE_ZERO);
+    const atExit = [...game.events];
+    expect(game.skipScene()).toBe(false);
+    expect(game.phase).toBe('outro');
+    expect(game.events).toEqual(atExit); // nothing touched
+    for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) {
+      game.step(NO_INPUT);
+      expect(game.skipScene()).toBe(false);
+    }
+    game.step(NO_INPUT);
+    expect(game.skipScene()).toBe(true);
+    expect(game.phase).toBe('results');
+    expect(game.clearsRecorded).toBe(1);
+  });
+
+  it('skipping reports only the scene ending, not the previous step\'s events again', () => {
+    const intro = newGame(true);
+    expect(intro.events).toEqual(['sceneStart']);
+    expect(intro.skipScene()).toBe(true); // the opening has no lockout
+    expect(intro.events).toEqual(['sceneEnd']);
+    expect(intro.skipScene()).toBe(false); // nothing left to skip
+
+    const game = clearWith(ROUTE_ZERO);
+    expect(game.events).toEqual(expect.arrayContaining(['bell', 'clear']));
+    passLockout(game);
+    game.skipScene();
+    expect(game.events).toEqual(['sceneEnd']);
+  });
+
+  it('a Jump or Right held across the exit does not skip or advance the scene', () => {
+    const game = clearWith(ROUTE_ZERO);
+    const held: SimInput = { dir: 1, jumpHeld: true, jumpPressed: false };
+    for (let i = 0; i < frames(SCENES.outro[0]!.seconds) - 1; i++) {
+      game.step(held);
+      expect(game.phase).toBe('outro');
+      expect(game.scene!.panel).toBe(0);
+    }
+  });
+
+  it('a press in the first quarter second after the exit is ignored', () => {
+    const game = clearWith(ROUTE_ZERO);
+    for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) game.step(PRESS);
+    expect(game.phase).toBe('outro');
+    game.step(NO_INPUT);
+    game.step(PRESS);
+    expect(game.phase).toBe('results');
+  });
+
+  it('the level, the clock and the Coffee countdown are frozen during the exit scene', () => {
+    const game = clearWith(ROUTE_ZERO);
+    game.sim.coffee.timer = 200; // as if the mug were still working at the door
+    const before = structuredClone(game.sim);
+    for (let i = 0; i < 100; i++) game.step(NO_INPUT);
+    expect(game.phase).toBe('outro');
+    expect(game.sim).toEqual(before);
+  });
+
+  it('results stay put until a new attempt is asked for', () => {
+    const game = clearWith(ROUTE_ZERO);
+    game.skipScene();
+    const result = { ...game.result! };
+    for (let i = 0; i < 300; i++) game.step(PRESS);
+    expect(game.phase).toBe('results');
+    expect(game.result).toEqual(result);
+    expect(game.clearsRecorded).toBe(1);
+  });
+});
+
+describe('Replay and Retry Level', () => {
+  it('Replay after a clear is a separate run from the entrance', () => {
+    const store = new BestStore(memoryStorage());
+    const game = clearWith(ROUTE_ALL, newGame(false, store));
+    game.skipScene();
+    game.newAttempt();
+    expect(game.phase).toBe('play');
+    expect(game.attempt).toBe(2);
+    expect(game.result).toBeNull();
+    expect(game.sim).toEqual(createState(LEVEL, TUNE));
+
+    // The second run's result is its own; the bests keep the better numbers.
+    clearWith(ROUTE_ZERO, game);
+    expect(game.clearsRecorded).toBe(2);
+    expect(game.result).toMatchObject({ score: 0, atoms: 0, gold: false, livesLeft: 3 });
+    expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+    expect(game.outcome!.isNew).toMatchObject({ score: false, atoms: false });
+  });
+
+  it('Game Over, then Retry Level resets atoms, score, lives, bonus progress, checkpoint and Coffee', () => {
+    const game = newGame();
+    const s = game.sim;
+    // Deep into an attempt: checkpoint reached, 12 atoms, mug taken, last life.
+    for (let i = 0; i < 12; i++) s.atoms[i] = true;
+    s.atomCount = 12;
+    s.score = 1200;
+    s.checkpoint = true;
+    s.coffee.available = false;
+    s.goggles = { available: false, worn: false };
+    s.lives = 0;
+    s.wipeouts = 4;
+    // Stand in the first vent until it goes off.
+    const v = LEVEL.vents[0]!;
+    s.player.x = v.x + 8;
+    for (let i = 0; i < 300 && game.phase === 'play'; i++) game.step(NO_INPUT);
+    expect(game.phase).toBe('gameover');
+    expect(game.events).toContain('gameover');
+    expect(game.result).toBeNull();
+    expect(game.clearsRecorded).toBe(0);
+
+    game.newAttempt();
+    expect(game.phase).toBe('play');
+    expect(game.sim).toEqual(createState(LEVEL, TUNE));
+    expect(game.sim).toMatchObject({ lives: 3, atomCount: 0, score: 0, checkpoint: false, wipeouts: 0 });
+    expect(game.sim.coffee).toEqual({ available: true, timer: 0 });
+    expect(game.sim.player.x).toBe(LEVEL.spawn.x);
+    expect(game.sim.atoms.some(Boolean)).toBe(false);
+  });
+
+  it('with no bonus lives the whole level ends on the fourth wipeout', () => {
+    const level = rig({ vents: [vent(48)] });
+    const game = new Game(level, TUNE, new BestStore(null), { intro: false });
+    let respawns = 0;
+    for (let i = 0; i < 60 * 20 && game.phase === 'play'; i++) {
+      game.step(NO_INPUT);
+      if (game.events.includes('respawn')) respawns += 1;
+    }
+    expect(respawns).toBe(3);
+    expect(game.phase).toBe('gameover');
+    expect(game.sim.wipeouts).toBe(4);
+  });
+});
+
+describe('completion without storage', () => {
+  for (const [name, storage] of [
+    ['no storage at all', null],
+    ['storage that throws', blockedStorage()],
+  ] as const) {
+    it(`${name}: the level still clears and shows results`, () => {
+      const game = clearWith(ROUTE_ALL, newGame(false, new BestStore(storage)));
+      expect(game.result).toMatchObject({ score: 2500, atoms: 25, gold: true });
+      expect(game.outcome!.persistent).toBe(false);
+      expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      passLockout(game);
+      game.skipScene();
+      expect(game.phase).toBe('results');
+      // A replay in the same visit still compares against the earlier run.
+      game.newAttempt();
+      clearWith(ROUTE_ZERO, game);
+      expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      expect(game.outcome!.persistent).toBe(false);
+    });
+  }
+});
+
+describe('time display', () => {
+  it('formats ticks as minutes, seconds and tenths', () => {
+    expect(formatTime(0)).toBe('0:00.0');
+    expect(formatTime(59)).toBe('0:00.9');
+    expect(formatTime(60 * 61 + 30)).toBe('1:01.5');
+    expect(formatTime(60 * 110)).toBe('1:50.0');
+  });
+});

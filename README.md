@@ -2,9 +2,9 @@
 
 A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the Return Dial, and Mr. Zorn has to get it back and send the Staticlings home.
 
-## Movement test (first milestone)
+## Level 1: The Demo Went Fine (placeholder art)
 
-A short graybox route in placeholder rectangles: start mat, stool, lab bench, low ceiling with a crate, counter, high shelf, one floor vent with a marked waiting area, and an exit door. Left, Right, and variable-height Jump are the only gameplay actions.
+The complete opening level in placeholder art: five lab beats, 25 atoms, floor vents, the Runaway Projector cart, Safety Goggles, one Coffee, an attendance checkpoint, a short opening scene and exit scene, results and Game Over cards. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
 
 ### Run it
 
@@ -18,7 +18,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/movement-test/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -36,27 +36,48 @@ npm run preview:lan
 | --- | --- | --- |
 | Move | Arrow keys or A / D | LEFT and RIGHT pads (slide between them with one thumb) |
 | Jump | Space, W, or Up. Tap for a short hop, hold for a higher jump | JUMP pad |
-| Restart | Restart button or R | Restart button |
+| Skip a scene | Skip button, or a fresh Jump press. Right shows the next panel | Skip button or JUMP pad |
+| Restart the level | Restart button or R | Restart button |
 | Pause | Pause button, P, or Esc | Pause button |
 | Sound | Mute button or M. The game starts muted | Mute button |
+| Language | ES / EN button | ES / EN button |
+
+### Rules in short
+
+- 16 single-ring atoms mark the main route and 9 double-ring atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life. All 25 in one run earns the Gold Lab Stamp. The exit works with any atom count.
+- You start with 3 extra lives. A hit spends one and puts you back at the entrance, or at the attendance station once it is stamped. With none left, the next hit is Game Over, and Retry Level starts the level over.
+- Safety Goggles absorb one hit. Coffee gives 8 seconds of invincibility, once per attempt.
+- Vents are waited out: chevrons rise during the warning, and the plume is exactly the area that hurts. The cart leans back and shows its beam for 0.6 s, then charges. Only the charge hurts.
+
+### Address options
+
+| Add to the address | Effect |
+| --- | --- |
+| `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
+| `?nointro` | Start in the level without the opening scene |
+| `?boxes` | Draw the collision and hazard boxes over the art |
+| `?debug=1` | Inspection hook used by the browser check script. Not for play |
+
+Combine them with `&`, for example `?nointro&boxes`.
 
 ### Tune it
 
-- `src/tunables.ts` holds speed, jump height, time to apex, coyote time, jump buffer, vent timing, and retry delay.
-- `src/level.ts` holds the route layout in 16 px tiles.
-- `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the route requires.
+- `src/tunables.ts` holds speed, jump, vent and cart timing, goggles and Coffee times, lives, and points.
+- `src/level.ts` holds the level layout in 16 px tiles: furniture, vents, cart lanes, atoms, pickups, checkpoint, captions.
+- `src/strings.ts` holds every line of text in both languages.
+- `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
 ### Check it
 
 | Command | What it does |
 | --- | --- |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Deterministic simulation, input, and timing tests |
+| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, and three scripted full clears |
 | `npm run measure` | Jump and reach table |
 | `npm run build` | Typecheck plus production build into `dist/` |
 | `npm run check:browser` | Optional. Plays the built game in headless Chromium with keyboard and emulated touch. Needs Playwright installed separately; see the top of `scripts/browser-check.cjs` |
 
-[MOVEMENT-TEST-NOTES.md](MOVEMENT-TEST-NOTES.md) has the measured jumps, what was verified and how, and the five-minute device checklist.
+[LEVEL-1-NOTES.md](LEVEL-1-NOTES.md) has the choices made in this build, the measured jumps, what was verified and how, and the device checklist.
 
 ## Development reference
 
@@ -65,7 +86,7 @@ npm run preview:lan
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 in the development prompts produced the movement test above. Prompts 2 and 3 cover the independent review and playtest fixes; Prompt 4 builds the complete opening level.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced the level above (gate 2). Art, audio, and deployment are later, separately requested milestones.
 
 ## License
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ZornScience: The Video Game. Movement test (gate 1).",
+  "description": "ZornScience: The Video Game. Level 1, The Demo Went Fine, with placeholder art (gate 2).",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
