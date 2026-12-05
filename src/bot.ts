@@ -34,7 +34,7 @@ const T = VIEW.tile;
 const FULL = 30; // frames; longer than the rise, so a full jump
 const tiles = (list: number[]): number[] => list.map((x) => x * T);
 
-const LOWER_GATES = tiles([62.5, 80.5, 130.5, 156.5, 167, 193.5, 220.5, 231.5, 254.5]);
+const LOWER_GATES = tiles([62.5, 80.5, 130.5, 156.5, 167, 199.5, 226.5, 237.5, 260.5]);
 
 /** Ground route. Minimal jumps, no atoms; takes the Coffee through the vent-and-cart lane. */
 export const ROUTE_ZERO: BotRoute = {
@@ -60,7 +60,7 @@ export const ROUTE_ALL: BotRoute = {
   atoms: 'all',
   coffee: false,
   lipJumps: { T3: 10, T4: FULL, T5: FULL, C1: FULL, SH3: 1, SH4: 1, T8: FULL },
-  gates: tiles([62.5, 80.5, 130.5, 137, 156.5, 167, 193.5, 220.5, 231.5, 238.5, 254.5]),
+  gates: tiles([62.5, 80.5, 130.5, 138, 156.5, 167, 199.5, 226.5, 237.5, 245.5, 260.5]),
 };
 
 export function newBotMemory(): BotMemory {
@@ -128,7 +128,7 @@ function decide(
     const overhead = (x: number, y: number): boolean => {
       const dx = x - centre;
       const up = feet - y;
-      return dx >= -4 && dx <= 26 && up >= 31 && up <= 60;
+      return dx >= -4 && dx <= 26 && up > tune.playerHeight && up <= tune.playerHeight + 30;
     };
     if (route.atoms !== 'none') {
       for (let i = 0; i < level.atoms.length; i++) {

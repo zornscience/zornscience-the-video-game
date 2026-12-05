@@ -55,9 +55,11 @@ function zorn(ctx: Ctx, x: number, feetY: number, scale: number, facing: -1 | 1,
     put1(ctx, s, x + 7 * scale - 60, feetY - 103, facing === -1);
     return;
   }
+  // `scale` counts in 30 px figures; the gameplay frames are 60 px tall with a 20 x 58 box.
+  const k = scale / 2;
   ctx.save();
-  ctx.translate(x, feetY - 30 * scale);
-  ctx.scale(scale, scale);
+  ctx.translate(x + 7 * scale - 10 * k, feetY - 58 * k);
+  ctx.scale(k, k);
   drawZorn(ctx, 0, 0, facing, pose, frame);
   ctx.restore();
 }

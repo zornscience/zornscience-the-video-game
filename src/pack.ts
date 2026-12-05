@@ -3,6 +3,12 @@
 // sprite pixel per logical pixel of the 480 x 270 view) and is used as shipped;
 // the rectangles below come from the pack's manifest.
 //
+// The exception is Mr. Zorn's gameplay sheet. He stands 60 px tall in play and
+// the pack has him at 30 and 90, so zorn-sheet-60.png is a stand-in made from
+// the pack's own frames (see zorn.ts). It keeps the pack's layout at twice the
+// size: a 4 x 3 grid of 96 x 80 tiles in the same order, feet at (48, 70). A
+// sheet of real 60 px frames in that layout drops in with no code change.
+//
 // The sheets load once, before the first frame. Each frame is then cut into its
 // own small canvas and cached, so the rest of the code treats it like any
 // other sprite.
@@ -12,7 +18,7 @@ import cutSelfieLowerUrl from './assets/cutscene-selfie-lower.png';
 import cutSelfieUrl from './assets/cutscene-selfie.png';
 import labUrl from './assets/lab-sheet.png';
 import propsUrl from './assets/prop-sheet.png';
-import zornUrl from './assets/zorn-sheet.png';
+import zornUrl from './assets/zorn-sheet-60.png';
 import { blank, sprite, type Sprite } from './pix';
 
 const SHEETS = {
@@ -28,18 +34,18 @@ type SheetId = keyof typeof SHEETS;
 
 // [sheet, x, y, width, height]
 const FRAMES = {
-  'idle-0': ['zorn', 0, 0, 48, 40],
-  'idle-1': ['zorn', 48, 0, 48, 40],
-  'run-0': ['zorn', 96, 0, 48, 40],
-  'run-1': ['zorn', 144, 0, 48, 40],
-  'run-2': ['zorn', 0, 40, 48, 40],
-  'run-3': ['zorn', 48, 40, 48, 40],
-  rise: ['zorn', 96, 40, 48, 40],
-  fall: ['zorn', 144, 40, 48, 40],
-  hit: ['zorn', 0, 80, 48, 40],
-  thumb: ['zorn', 48, 80, 48, 40],
-  selfie: ['zorn', 96, 80, 48, 40],
-  'selfie-lower': ['zorn', 144, 80, 48, 40],
+  'idle-0': ['zorn', 0, 0, 96, 80],
+  'idle-1': ['zorn', 96, 0, 96, 80],
+  'run-0': ['zorn', 192, 0, 96, 80],
+  'run-1': ['zorn', 288, 0, 96, 80],
+  'run-2': ['zorn', 0, 80, 96, 80],
+  'run-3': ['zorn', 96, 80, 96, 80],
+  rise: ['zorn', 192, 80, 96, 80],
+  fall: ['zorn', 288, 80, 96, 80],
+  hit: ['zorn', 0, 160, 96, 80],
+  thumb: ['zorn', 96, 160, 96, 80],
+  selfie: ['zorn', 192, 160, 96, 80],
+  'selfie-lower': ['zorn', 288, 160, 96, 80],
   'cutscene-idle': ['cutscene-idle', 0, 0, 120, 112],
   'cutscene-selfie': ['cutscene-selfie', 0, 0, 120, 112],
   'cutscene-selfie-lower': ['cutscene-selfie-lower', 0, 0, 120, 112],

@@ -551,7 +551,7 @@ async function desktopRules(browser) {
   const attemptBefore = s.attempt;
   await page.keyboard.press('Enter');
   s = await snap(page);
-  check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x + F.w / 2 - F.spawnX) <= 8, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
+  check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x - F.spawnX) <= 1, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
   check('Retry Level clears the checkpoint flag', s.checkpoint === false);
   check('after Retry, focus is on the playfield and the card is gone', s.focus === 'game' && s.card === null && !(await page.isVisible('#overlay')), s.focus);
 
@@ -1064,7 +1064,7 @@ async function jokesAndArt(browser) {
 
   // A still of the same cart stopped at the far table, in Spanish (the wider word), to see the table's edge left clear.
   await page.click('#btn-lang');
-  await place(page, 193, F.floorY - 32);
+  await place(page, 199, F.floorY - 32);
   await settle(page);
   await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x > x.x - 120, 16000, 'the racks cart to stop at the far table');
   await shot(page, 'cart-input-right-es');
@@ -1257,7 +1257,7 @@ async function phonePortrait(browser) {
   await page.tap('#btn-lang');
   await page.tap('#btn-restart');
   s = await snap(page);
-  check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x + F.w / 2 - F.spawnX) <= 8);
+  check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x - F.spawnX) <= 1);
 
   // A stretch played with emulated thumbs: first atom, then over the stool.
   await rig.down(1, R);

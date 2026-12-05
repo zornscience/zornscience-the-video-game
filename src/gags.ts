@@ -157,7 +157,7 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     g.fly.t += 1;
     if (g.fly.t >= frames(GAG.flyTime)) g.fly = null;
   }
-  if (simEvents.includes('shield')) g.fly = { x: p.x + tune.playerWidth / 2, y: p.y + 3, dir: p.facing === 1 ? -1 : 1, t: 0 };
+  if (simEvents.includes('shield')) g.fly = { x: p.x + tune.playerWidth / 2, y: p.y + 8, dir: p.facing === 1 ? -1 : 1, t: 0 };
 
   return out;
 }

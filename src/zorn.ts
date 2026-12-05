@@ -1,7 +1,13 @@
-// Mr. Zorn. The frames come from the sprite pack: an open white lab coat, blue
-// polo, black trousers, a rounded bald head and a light goatee. Each gameplay
-// frame is a 48 x 40 tile with the feet anchored at (24, 35); the collision
-// box is 14 x 30, so the coat, fists and shoes may reach past it.
+// Mr. Zorn: an open white lab coat, blue polo, black trousers, a rounded bald
+// head and a light goatee. He stands 60 px tall in play. Each gameplay frame
+// is a 96 x 80 tile with the feet anchored at (48, 70); the collision box is
+// 20 x 58, so the coat, fists and shoes may reach past it.
+//
+// The sprite pack draws him at 30 px and, for close shots, at 90 px, so the
+// 60 px sheet is a stand-in built from those frames: the standing, jumping and
+// selfie frames are the close shots at two thirds, and the running, falling,
+// hit and thumbs-up frames are the 30 px ones at twice the size with a dark
+// edge added. They are softer than drawn frames would be.
 //
 // The safety goggles are a small overlay fitted to the head of each frame.
 
@@ -11,9 +17,9 @@ import { put1 } from './pix';
 
 export type ZornPose = 'idle' | 'run' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower';
 
-const TILE_W = 48;
-const ANCHOR = { x: 24, y: 35 };
-const BOX = { w: 14, h: 30 };
+const TILE_W = 96;
+const ANCHOR = { x: 48, y: 70 };
+const BOX = { w: 20, h: 58 };
 
 function frameId(pose: ZornPose, frame: number): PackId {
   switch (pose) {
@@ -30,22 +36,22 @@ function frameId(pose: ZornPose, frame: number): PackId {
 
 // Where the head is in each tile, facing right: left and right columns, top row, eye row.
 const HEAD: Partial<Record<PackId, readonly [number, number, number, number]>> = {
-  'idle-0': [20, 26, 5, 9],
-  'idle-1': [21, 27, 5, 9],
-  'run-0': [22, 29, 5, 10],
-  'run-1': [22, 30, 6, 9],
-  'run-2': [22, 29, 5, 10],
-  'run-3': [23, 30, 5, 9],
-  rise: [21, 28, 6, 10],
-  fall: [21, 28, 5, 10],
-  hit: [17, 25, 5, 9],
-  thumb: [20, 27, 5, 9],
-  selfie: [19, 26, 3, 6],
-  'selfie-lower': [20, 27, 5, 9],
+  'idle-0': [41, 54, 10, 18],
+  'idle-1': [41, 54, 11, 19],
+  'run-0': [44, 59, 10, 20],
+  'run-1': [44, 61, 12, 19],
+  'run-2': [44, 59, 10, 20],
+  'run-3': [46, 61, 10, 19],
+  rise: [43, 58, 10, 19],
+  fall: [41, 59, 9, 20],
+  hit: [33, 52, 9, 18],
+  thumb: [40, 57, 9, 19],
+  selfie: [37, 53, 5, 13],
+  'selfie-lower': [41, 56, 10, 19],
 };
 
 /**
- * Draw Mr. Zorn. x, y are the top-left of his 14 x 30 collision box, in
+ * Draw Mr. Zorn. x, y are the top-left of his 20 x 58 collision box, in
  * logical pixels. `goggles` adds the safety goggles to his face.
  */
 export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: ZornPose, frame = 0, goggles = false): void {
@@ -58,10 +64,13 @@ export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Z
   const [lo, hi, , eye] = HEAD[id]!;
   // A lens over the eyes at the front of the head, a strap round the back.
   const at = (col: number, w: number): number => (facing === 1 ? tx + col : tx + TILE_W - col - w);
-  rect(ctx, C.strap, at(lo, hi - 4 - lo), ty + eye, hi - 4 - lo, 1);
-  rect(ctx, C.cyanLo, at(hi - 4, 6), ty + eye - 1, 6, 3);
-  rect(ctx, C.cyan, at(hi - 3, 4), ty + eye - 1, 4, 2);
-  rect(ctx, C.cyanHi, at(hi - 1, 2), ty + eye - 1, 2, 1);
+  const strap = hi - 8 - lo;
+  rect(ctx, C.outline, at(lo + 1, strap), ty + eye - 1, strap, 3);
+  rect(ctx, C.strap, at(lo + 1, strap), ty + eye, strap, 1);
+  rect(ctx, C.outline, at(hi - 8, 11), ty + eye - 3, 11, 7);
+  rect(ctx, C.cyanLo, at(hi - 7, 9), ty + eye - 2, 9, 5);
+  rect(ctx, C.cyan, at(hi - 6, 7), ty + eye - 2, 7, 4);
+  rect(ctx, C.cyanHi, at(hi - 3, 3), ty + eye - 2, 3, 2);
 }
 
 /** Offsets of the centre of the top of his head from the top-left of the collision box, in logical pixels. */

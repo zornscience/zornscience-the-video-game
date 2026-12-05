@@ -284,12 +284,12 @@ function drawStart(ctx: Ctx, level: Level, camX: number): void {
   edged(ctx, C.exitSign, m.x - camX, m.y, m.w, 3);
 }
 
-/** Hollow frame around the figure: steady, never flashing. */
-function outlineFrame(ctx: Ctx, x: number, y: number, color: string, dashed: boolean): void {
-  const x0 = x - 4;
-  const y0 = y - 4;
-  const w = 22;
-  const h = 37;
+/** Hollow frame around the figure: steady, never flashing. x, y, bw, bh are his collision box. */
+function outlineFrame(ctx: Ctx, x: number, y: number, bw: number, bh: number, color: string, dashed: boolean): void {
+  const x0 = x - 6;
+  const y0 = y - 6;
+  const w = bw + 12;
+  const h = bh + 9;
   const bar = (bx: number, by: number, bw: number, bh: number): void => edged(ctx, color, bx, by, bw, bh);
   if (!dashed) {
     bar(x0, y0, w, 2);
@@ -385,7 +385,7 @@ export function render(
     const total = frames(tune.respawnDelay);
     const k = state.mode === 'hit' ? 1 - state.hitTimer / total : 1;
     ctx.globalAlpha = Math.max(0.25, 1 - k);
-    drawZorn(ctx, state.hitAt.x - camX, state.hitAt.y - k * 26, p.facing, 'hit');
+    drawZorn(ctx, state.hitAt.x - camX, state.hitAt.y - k * 30, p.facing, 'hit');
     ctx.globalAlpha = 1;
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
@@ -400,7 +400,7 @@ export function render(
           ? 'thumb'
           : 'idle';
     // Run frames follow distance covered, so the feet match the ground speed.
-    const frame = pose === 'run' ? Math.floor(Math.abs(p.x) / 11) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
+    const frame = pose === 'run' ? Math.floor(Math.abs(p.x) / 16) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
@@ -411,13 +411,14 @@ export function render(
       // Warm frame for the whole effect; it turns dashed for the last two
       // seconds and is gone on the exact step protection ends.
       const total = frames(tune.coffeeTime);
-      outlineFrame(ctx, x, y, C.warm, state.coffee.timer <= 120);
+      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.warm, state.coffee.timer <= 120);
       // The mug rides above his head; a pip goes out for each quarter of the time used.
-      drawMug(ctx, x + 7, y - 20);
+      const mid = x + tune.playerWidth / 2;
+      drawMug(ctx, mid, y - 24);
       const left = Math.ceil((state.coffee.timer / total) * 4);
-      for (let i = 0; i < left; i++) edged(ctx, C.warm, x - 2 + i * 5, y - 9, 3, 2);
+      for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, y - 12, 4, 2);
     } else if (state.shieldTimer > 0) {
-      outlineFrame(ctx, x, y, C.shield, false);
+      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.shield, false);
     }
   }
 

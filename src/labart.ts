@@ -73,11 +73,20 @@ function floorTile(): Sprite {
   });
 }
 
-/** One bay of the long back counter: the lower cabinet without its end panels, so the run is continuous. */
+// Rows of the pack's 52-row lower cabinet that make the waist-high back counter:
+// a thinner worktop, the frame, and two shallower drawers with their handles.
+const span = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const COUNTER_ROWS = [0, 1, ...span(4, 9), 10, 11, ...span(12, 20), 23, ...span(36, 43)];
+
+/**
+ * One bay of the long back counter: the lower cabinet without its end panels,
+ * so the run is continuous, cut down to stand BACK_COUNTER_TOP above the floor
+ * line. Its foot is hidden by the floor, which starts FLOOR_BACK behind that line.
+ */
 function counterBay(): Sprite {
   return sprite('back:counter', () => {
     const src = pack('cabinet-lower');
-    const g = refit(src, Array.from({ length: COUNTER_BAY }, (_, i) => i + 4), Array.from({ length: src.height }, (_, i) => i));
+    const g = refit(src, Array.from({ length: COUNTER_BAY }, (_, i) => i + 4), COUNTER_ROWS);
     wash(g, C.wall, 0.42);
     return g;
   });
@@ -157,13 +166,17 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
     const kind = ((i % 3) + 3) % 3;
     if (kind === 2) {
       if (free(wx, 64)) put1(ctx, back('periodic-table', 0.12), wx - camX, 62);
-    } else if (free(wx, 68)) drawWindow(ctx, wx - camX, 42);
-    if (((i % 2) + 2) % 2 === 0 && free(wx + 90, 64)) put1(ctx, back('cabinet-upper', 0.3), wx + 90 - camX, 38);
+    } else if (free(wx, 68)) drawWindow(ctx, wx - camX, 48);
+    // A wall cabinet in every other bay, but never behind a detour atom: gold on honey oak is hard to see.
+    const cx = wx + 90;
+    const behindAtom = level.atoms.some((a) => a.kind === 'bonus' && a.x > cx - 12 && a.x < cx + 76 && a.y > 38 - 12 && a.y < 38 + 54 + 12);
+    if (((i % 2) + 2) % 2 === 0 && free(cx, 64) && !behindAtom) put1(ctx, back('cabinet-upper', 0.3), cx - camX, 38);
     // A plant on the counter beside the window. None by the candy jar, and none
-    // behind a wall shelf, where it would look as if it stood on the shelf.
+    // behind a wall shelf, a table or a counter, where it would look as if it stood on them.
     const sx = wx - 36;
     if (Math.abs(sx + plant.width / 2 - d.candyJar.x) < 26) continue;
     if (level.solids.some((b) => b.kind === 'ledge' && sx < b.x + b.w + 2 && sx + plant.width > b.x - 2 && b.y + b.h + 8 > counterTop - plant.height)) continue;
+    if (level.solids.some((b) => (b.kind === 'table' || b.kind === 'counter') && sx < b.x + b.w + 4 && sx + plant.width > b.x - 4)) continue;
     put1(ctx, plant, sx - camX, counterTop - plant.height + 3);
   }
 }

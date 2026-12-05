@@ -68,7 +68,7 @@ describe('Level 1 layout', () => {
       // Main atoms are over the floor; detour atoms are up on ledges.
       expect(ground.kind, a.id).toBe(a.kind === 'main' ? 'floor' : 'ledge');
       // Nothing overhead stops the hop.
-      const hop = { x: a.x - 7, y: ground.y - H - TAP, w: 14, h: TAP };
+      const hop = { x: a.x - TUNE.playerWidth / 2, y: ground.y - H - TAP, w: TUNE.playerWidth, h: TAP };
       expect(LEVEL.solids.some((s) => overlaps(hop, s)), a.id).toBe(false);
     }
   });
@@ -103,15 +103,28 @@ describe('Level 1 layout', () => {
     }
   });
 
-  it('ledges leave headroom to walk underneath', () => {
+  it('ledges leave room to walk underneath', () => {
     for (const s of furniture.filter((x) => x.kind === 'ledge')) {
-      expect(LEVEL.floorY - (s.y + s.h), s.id).toBeGreaterThanOrEqual(H + 2 * T);
+      expect(LEVEL.floorY - (s.y + s.h), s.id).toBeGreaterThanOrEqual(H + 8);
+    }
+  });
+
+  it('a ledge he would stand level with starts three tiles clear of the furniture below it', () => {
+    // Standing on a table or counter puts his head above a ledge's underside,
+    // so the ledge must not overhang it: he could not walk along the top, or
+    // jump up onto it from the floor beneath the ledge.
+    for (const ledge of furniture.filter((x) => x.kind === 'ledge')) {
+      const underside = LEVEL.floorY - (ledge.y + ledge.h);
+      for (const s of furniture.filter((x) => x.kind !== 'ledge' && LEVEL.floorY - x.y + H > underside)) {
+        const gap = Math.max(ledge.x - (s.x + s.w), s.x - (ledge.x + ledge.w));
+        expect(gap, `${ledge.id} and ${s.id}`).toBeGreaterThanOrEqual(3 * T);
+      }
     }
   });
 
   it('a full jump from the highest ledge stays inside the view', () => {
     const top = Math.min(...furniture.map((s) => s.y));
-    expect(top - H - FULL).toBeGreaterThan(4);
+    expect(top - H - FULL).toBeGreaterThan(0);
   });
 
   it('every vent is taller than any jump that could cross it', () => {

@@ -79,8 +79,8 @@ export const TUNE: Tunables = {
   coyoteTime: 0.1,
   jumpBuffer: 0.117,
 
-  playerWidth: 14,
-  playerHeight: 30,
+  playerWidth: 20,
+  playerHeight: 58,
 
   ventSafe: 1.4,
   ventWarn: 0.65,

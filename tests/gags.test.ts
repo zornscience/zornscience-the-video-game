@@ -240,6 +240,8 @@ describe('wall art placement', () => {
     for (const [name, r] of art) {
       for (const s of LEVEL.solids) {
         if (s.kind === 'wall') continue;
+        // The candy jar stands on the back counter at waist height: he walks in front of it.
+        if (name === 'candy jar' && s.kind === 'floor') continue;
         const standing = { x: s.x, y: s.y - TUNE.playerHeight, w: s.w, h: TUNE.playerHeight + s.h };
         expect(hit(r, standing), `${name} over ${s.id}`).toBe(false);
       }

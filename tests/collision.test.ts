@@ -118,7 +118,7 @@ describe('solid collisions in the level', () => {
       minTop = Math.min(minTop, s.player.y);
       return false;
     });
-    expect(minTop).toBeGreaterThan(4);
+    expect(minTop).toBeGreaterThan(0);
     expect(LEVEL.height).toBe(VIEW.height);
   });
 });

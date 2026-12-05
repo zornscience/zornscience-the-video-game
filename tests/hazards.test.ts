@@ -162,7 +162,7 @@ describe('Runaway Projector', () => {
   });
 
   it('the focus cone ahead of the cart does not hurt; the hit comes when the body arrives', () => {
-    const x = 320;
+    const x = 322; // not a whole number of charge steps from the cart, so rounding cannot move the hit by a step
     const state = standAt(level, x);
     const log = record(state, level, TUNE, 600, () => ({}), (s) => s.mode === 'hit');
     const charge = log.find((e) => e.event === 'projCharge')!;

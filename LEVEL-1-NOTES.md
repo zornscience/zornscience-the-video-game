@@ -1,10 +1,10 @@
 # Level 1 notes: The Demo Went Fine
 
-Gate 2 of the game plan (the complete opening level) plus a first pass at gate 3 (classroom art and comedy). Built and checked on December 5, 2026. No play session by a person has been reported back for this build; every run described below was automated, and the art in place was judged only from screenshots.
+Gate 2 of the game plan (the complete opening level) plus a first pass at gate 3 (classroom art and comedy). Built and checked on December 5, 2026. No play session by a person has been reported back for this build; every run described below was automated, and the art in place was judged only from screenshots. Mr. Zorn was then enlarged from 30 px to 60 px so he is in proportion to the furniture, and the level was re-laid around the bigger body (see "Mr. Zorn at 60 px" below).
 
 ## What is in the build
 
-- Five lab beats, 4,320 px long (270 tiles): the walk-in, the first vents, the cart, the reagent racks, and the sprint to the door.
+- Five lab beats, 4,416 px long (276 tiles): the walk-in, the first vents, the cart, the reagent racks, and the sprint to the door.
 - 25 atoms, each with its own id: 16 small blue atoms on the main route and 9 larger gold atoms on detours (4/0, 3/2, 3/2, 3/3, 3/2 by beat).
 - Five floor vents, three Runaway Projector carts, one Safety Goggles pickup, one Coffee, one attendance checkpoint, the exit door.
 - An opening scene (four panels) and an exit scene (three panels), drawn in the game's own canvas, both skippable.
@@ -20,6 +20,8 @@ These are mine to defend and yours to overrule. Each is one or two constants.
 | Choice | Value | Why |
 | --- | --- | --- |
 | Cart behaviour | Sleeps until you come within 16 tiles (about half a screen), then repeats: roll 0.8 s, lens to amber and the lane marked with arrows 0.6 s, charge at 240 px/s to the end of its lane or a table, sit stunned 0.9 s, turn round | It never aims at the player, so the pattern can be learned. Only the charging body hurts; a rolling, warning, or stunned cart can be touched. |
+| Mr. Zorn's size | 60 px tall, with a 20 by 58 px collision box. Running and jumping are unchanged in pixels: 160 px/s and a 68 px full jump | He is in proportion to the room: a stool reaches his knee, a table his hip, the exit door clears his head. The jump is now a little over his own height. |
+| Shelves | Wall shelves are 80 px up (reached from a table) or 96 px up (reached from a counter). Each starts three tiles clear of the furniture you jump from, and nothing you must jump onto stands under one | He can walk under every shelf with 10 or 26 px to spare, but cannot jump there. A cart is jumped in the open stretches of its lane or waited out on the furniture at either end. |
 | Cart and tables | A cart is 26 px tall and every table is 32 px | Standing on any table or counter is always safe from the cart. |
 | Vents | Plumes are 72 px (one is 112 px) against a 68 px full jump | Vents are waited out, never jumped. The drawn plume is exactly the area that hurts. |
 | Respawn | 0.5 s after a hit, at the entrance or the stamped checkpoint. Vents and carts restart their cycles, the goggles pickup comes back, the mug does not | Inside the plan's 0.65 s. A direction still held keeps working; a Jump pressed during the pause is dropped. |
@@ -45,19 +47,31 @@ These are mine to defend and yours to overrule. Each is one or two constants.
 The bitmap art is the ZornScience Level 1 sprite pack: generated artwork prepared as game-sized PNGs, supplied by the designer. Three sheets and three close-shot frames from it are in `src/assets/`; `src/pack.ts` holds the frame rectangles from the pack's manifest. The pack's own README is not in the repository because it links to a private library.
 
 - **Density.** The pack is drawn one sprite pixel per logical pixel of the 480 x 270 view. The canvas is 960 x 540 with a 2x transform, so every sprite pixel is a clean 2 x 2 block, positions are whole logical pixels, and the page scales the canvas with hard pixel edges. Only on a screen where a logical pixel is under two screen pixels and not a whole number of them does smooth scaling take over.
-- **Used as shipped:** all Mr. Zorn frames (feet anchored at 24, 35 of a 48 x 40 tile, mirrored for left), atoms, goggles, mug, the four cart states, grate, wisps, window, wall cabinet, periodic table, ceiling light, plant.
-- **Fitted to the collision boxes.** The pack's table is 92 x 32 and the level's tables are 80 x 32, so 12 plain columns come out of the middle of the top. Counters are 96 and 64 wide against the pack's 80, so plain door columns are repeated or dropped, and the kick-board is left off to make 48 px. The stool is 18 x 22 against a 32 x 16 box, so it is widened into a low bench and shortened in the legs. The top edge of each is exactly the collision top.
+- **Used as shipped:** Mr. Zorn's three close-shot frames in the scenes, atoms, goggles, mug, the four cart states, grate, wisps, window, wall cabinet, periodic table, ceiling light, plant.
+- **Fitted to the collision boxes.** The pack's table is 92 x 32 and the level's tables are 80 x 32, so 12 plain columns come out of the middle of the top. Counters are 96 and 64 wide against the pack's 80, so plain door columns are repeated or dropped, and the kick-board is left off to make 48 px. The stool is 18 x 22 against a 32 x 16 box, so it is widened into a low bench and shortened in the legs. The top edge of each is exactly the collision top. The long counter along the back wall is the same cabinet cut down to waist height (a thinner worktop and two shallower drawers), so it no longer stands as tall as he does.
 - **Changed for readability.** Each atom gets a one-pixel dark edge so it reads on the wall, the cabinets, and the windows. The active plume is the pack's cloud over a solid column of gas with a dark two-pixel edge, so the whole damaging rectangle is drawn, for the tall vent too. The back counter, wall cabinets, windows, periodic table, and plants are mixed toward the wall colour so they sit behind the furniture you can stand on, which keeps full colour and a floor shadow. The floor strip drops one border column so repeats meet on a single grout line.
 - **Not in the pack, drawn in code to the same pixel size:** wall shelves (the table's worktop on brackets), the attendance station, the exit door, the warning chevrons, lane markings, hazard stripes, the worn-goggles overlay, and the Coffee timer pips.
 - **Not in the pack, drawn in code at finer detail:** the joke props on the wall (board, eye posters, candy jar, pennant, BRAIN BREAK card, black belt, pull-down screen) and the equipment screens. Their thin lines are half the width of a sprite pixel. The cutscene objects (satchel, lunch bag, demonstrator, Brassman, portal, lockers) are still flat blocks.
-- **Left out:** `vapor-puff` and `cutscene-rise` are not used by anything yet, so they are not shipped.
+- **Left out:** `vapor-puff` is not used by anything yet, so it is not shipped. The pack's 30 px character sheet is no longer shipped either.
+
+## Mr. Zorn at 60 px
+
+The pack draws him 30 px tall for play and 90 px tall for close shots; the furniture and scenery were drawn for a figure about 60 px tall. He now plays at 60 px.
+
+- **The frames are stand-ins.** `src/assets/zorn-sheet-60.png` was made from the pack's own frames. Standing, jumping up, and the two selfie frames are the 90 px close shots reduced to two thirds. Running, falling, the hit, and the thumbs-up exist only at 30 px, so those are enlarged to twice the size, sharpened, and given a dark edge. The enlarged frames are softer and a little heavier in the head than the reduced ones, and the difference shows when he starts to run. The second standing frame is the first with the upper body moved down one pixel.
+- **What drawn frames need to be.** One PNG, 384 x 240, transparent background, a 4 x 3 grid of 96 x 80 tiles in this order: idle 0, idle 1, run 0 to 3, rise, fall, hit, thumb, selfie, selfie lowered. He faces right, stands 60 px tall, with the soles of his shoes on row 69 and his centre line on column 48. One sprite pixel per pixel, hard edges, no partial transparency. A file like that replaces the stand-in with no code change; only the small table of head positions in `src/zorn.ts` (used for the goggles and the scalp shine) may need new numbers.
+- **What moved in the level.** Atoms and the mug float 74 px above the surface under them (they were 42), which is a short hop over his head. The goggles sit at chest height. The exit door is 64 px tall. The shelves over the first cart lane, the vents shelf, and the sprint were moved one tile further from their tables. The reagent racks were re-spaced so the table at the far end of that lane is four tiles clear of the last shelf, which pushed everything after it six tiles to the right. Three atoms before the table at the end of the first cart lane moved half a tile left so a plain jump onto the table does not collect one.
+- **What did not change.** Run speed, jump height and timing, coyote time, jump buffer, every hazard's size and timing, the atom counts per beat, and the furniture heights (stool 16, table 32, counter 48).
 
 ## What I would look at first when you play
 
 - **Difficulty is untested by a person.** The scripted player clears in 28 to 30 seconds with perfect timing. That says the level is possible, not that it is fair.
 - **The Spanish is my own translation.** It needs a read by a fluent speaker, in particular "tropiezo" for wipeout, "timbre de entrada" for tardy bell, "Tomen buenas decisiones," the six jokes (puns rarely survive translation; "sin carga" and "más grados" happen to), and "CALVA" for scalp.
 - **Whether the jokes land is untested.** Gate 3 asks for three things on a muted phone held upright: the cart's bonk reads as a recovery, the INPUT? screen reads as the cart's problem and SIGNAL OK as the fix, and the eye-roll reads as a response to the joke. Only a person can say.
-- **Mr. Zorn's collision box is 14 by 30 px and the sprite is about that tall.** At the game's framing he is roughly an eighth of the screen height, so the face that reads well in the close shots is a few pixels wide in play. The framing is a design choice, not something the art can fix.
+- **Mr. Zorn's gameplay frames are stand-ins.** See "Mr. Zorn at 60 px". The level is tuned for the new size, so drawn frames can replace them without touching the layout.
+- **There is no jumping under a shelf.** He fits beneath every shelf but his head is 10 px (lower shelves) or 26 px (rack shelves) from the underside. Before the rework a cart could be hopped under the rack shelves; now it cannot. The scripted player crosses every cart lane by timing alone, so the level is possible, but check whether the reagent racks' lower lane still feels forgiving. If it does not, the fix is fewer or shorter shelves over that lane.
+- **Three proportions are still off.** The counters you can stand on are 48 px, chest height on him, because they are the step up to the 96 px shelves. The cart is 26 px, about knee height; making it taller means a taller hazard to jump. A full jump is 68 px against his 60 px, so he looks less springy than he did at 30 px.
+- **Stepping off a table or counter toward a shelf brushes the shelf's end** for three to five frames (under a tenth of a second) before he drops below it. Moving the shelves a fourth tile away would remove that and leave the detour jump only 14 px of spare reach.
 - **Atoms are told apart by size and colour now, not ring count.** Main-route atoms are small and blue, detour atoms larger and gold; the hint text says so. Check that the size difference alone is enough for someone who cannot tell the colours apart.
 - **The exit scene has no close-shot thumbs-up.** The pack's close shots are idle, selfie raised, and selfie lowered, so "Let's go!" plays over the idle frame and then the selfie. The cart beside him in that panel is the gameplay sprite enlarged three times, so its pixels are three times the size of his.
 - **A quick Right tap during a scene can be missed** if it is shorter than one frame. Jump and the Skip button are not affected.
@@ -66,7 +80,7 @@ The bitmap art is the ZornScience Level 1 sprite pack: generated artwork prepare
 
 ## Measured at 60 Hz
 
-From `npm run measure`, which runs the real simulation. Movement is unchanged from the movement test.
+From `npm run measure`, which runs the real simulation. Movement is unchanged from the movement test; the wider body does not change these figures.
 
 | Hold | Apex | Time to apex | Air time |
 | --- | --- | --- | --- |
@@ -87,22 +101,22 @@ Jumps the level uses, against what the simulation can reach from a standstill:
 | Floor to counter | 48 px | 0 | 20 px | 78 px | 78 px |
 | Stool to table | 16 px | 32 px | 52 px | 97 px | 65 px |
 | Table to table over a vent | 0 | 64 px | 68 px | 102 px | 38 px |
-| Table or counter to upper shelf (detour) | 48 px | 32 px | 20 px | 78 px | 46 px |
+| Table or counter to upper shelf (detour) | 48 px | 48 px | 20 px | 78 px | 30 px |
 | Shelf to shelf (detour) | 0 | 32 px | 68 px | 102 px | 70 px |
 
-Every jump works from a standstill. The tightest are the 48 px climbs onto counters and shelves, with 20 px of spare height, and the table-to-table jump over the tall vent, with 38 px of spare reach. Missing a detour jump drops you onto the main route below. Under an upper shelf a full jump is stopped at 38 px.
+Every jump works from a standstill. The tightest are the 48 px climbs onto counters and shelves, with 20 px of spare height, and the jumps from a table or counter to a shelf, with 30 px of spare reach. Missing a detour jump drops you onto the main route below. Under a shelf a jump is stopped after 10 px (lower shelves) or 26 px (rack shelves), which is not enough to clear a cart.
 
 Scripted clears, from the unit tests and repeated in the browser:
 
 | Route | Atoms | Score | Time | Extra lives at the exit |
 | --- | --- | --- | --- | --- |
-| Ground route, with the Coffee | 0 | 0 | 28.1 s | 3 |
-| Main route, without the Coffee | 16 | 1,600 | 30.2 s | 4 |
-| Every detour, without the Coffee | 25 | 2,500 | 28.0 s | 5 |
+| Ground route, with the Coffee | 0 | 0 | 28.9 s | 3 |
+| Main route, without the Coffee | 16 | 1,600 | 30.3 s | 4 |
+| Every detour, without the Coffee | 25 | 2,500 | 28.5 s | 5 |
 
 ## What was verified, and how
 
-**Deterministic tests (`npm test`, 194 tests).** These call the same 60 Hz step the browser runs.
+**Deterministic tests (`npm test`, 195 tests).** These call the same 60 Hz step the browser runs.
 
 - Vents and carts: timing, the warning, damage only during the charge, the cart stopping at lane ends and tables, its direction never following the player, and no sound events from a cart far outside the view.
 - Atoms and lives: 100 points each, +1 life exactly at the 10th and 20th atom, nothing counted twice after a respawn or on backtracking.
@@ -114,13 +128,13 @@ Scripted clears, from the unit tests and repeated in the browser:
 - Captions: replacing, waiting, order, the three-message limit, dropping a waiting message that is no longer true.
 - The bell: once at the exit, or once at 1:50 of play, and the exit caption carrying the bell cue only in the first case.
 - Bests with storage working, with storage throwing, with reads working but writes failing or silently dropped, and with stored junk. English and Spanish tables have the same keys.
-- Layout rules: 16 + 9 atoms, the per-beat split, every atom a short hop above a surface, every jump inside the measured reach, pickups where the plan puts them, captions covering the whole level.
+- Layout rules: 16 + 9 atoms, the per-beat split, every atom a short hop above his head, room to walk under every shelf, no shelf overhanging furniture he stands on, every jump inside the measured reach, pickups where the plan puts them, captions covering the whole level.
 - Three full scripted clears: zero atoms, the 16 main atoms, and all 25.
 - Jokes and art: the joke rotates per attempt and holds through a respawn, the joke staying up 180 steps for a player who walks straight past (stopped by the stool, or jumping on), the eye-roll falling inside that time, thumbs-up timing, the scalp and cart lines said once per attempt, a full run through the game matching the same run on the bare simulation (player state compared every 50 steps, and the finishing step), no wall prop drawn over furniture, ledges, plumes, cart lanes, atoms, or pickups, cart marks and the INPUT? screen clear of every table, counter, ledge, and plume at both ends of each lane, every equipment word drawable by the pixel font and fitting its screen in both languages, and the furniture art coming out exactly the size of every table, stool, and counter box in the level.
 
 **Headless Chromium against the built files (`npm run check:browser`, 218 checks, all passing), served from `/zornscience/level-1/`.**
 
-- Delivery: every request stays under the nested path, the server answers 404 outside it, the cold load is 187,926 bytes uncompressed in nine requests, six of them the sprite sheets (limit 3 MB), no console errors or warnings on any page.
+- Delivery: every request stays under the nested path, the server answers 404 outside it, the cold load is 185,952 bytes uncompressed in nine requests, six of them the sprite sheets (limit 3 MB), no console errors or warnings on any page.
 - Keyboard, 1280 x 800: the opening scene watched to the end, skipped by mouse, by a held Jump key, and by Space on the Skip button; pausing a scene; backtracking for an atom; entrance and checkpoint respawns; control back 0.50 s after a hit; goggles picked up under the attendance caption, with their caption shown after it; a caption not used up behind the pause card; four hits to Game Over (captioned "Wipeout. No extra lives left.", not as a life spent) and Retry Level; a Skip press on the first frame of the exit scene ignored; goggles; Coffee through a pause and a hidden tab; the shielded hit; the exit with zero atoms while holding Jump; results card contents; Replay; language switch and memory; focus moving to and from cards; Tab and Shift+Tab staying on the pause, results, and Game Over cards with nothing behind them focusable; the bell caption on an early clear and on a late one.
 - Three full keyboard clears (0, 16, and 25 atoms) with the exit scene watched once, skipped by mouse once, and skipped by keyboard once. Each matched the same route run with no page at all, step for step, and extra lives were 3 + one per ten atoms on every frame of the 25-atom run.
 - Touch, 360 x 740 and 320 x 568 portrait and 740 x 360 landscape: layout fits with no scrolling, pads and buttons at least 48 CSS px, no clipped labels in either language, two thumbs at once, sliding between LEFT and RIGHT, cancelled touches, app switch, toolbar by touch, the opening skipped by the JUMP pad and by the Skip button, full clears through the touch pads at each size, cards fully on screen.
