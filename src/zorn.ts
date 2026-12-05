@@ -1,214 +1,234 @@
-// Mr. Zorn's sprites: bald head, light goatee, blue polo, white lab coat,
-// black trousers and shoes. Each pose is a short list of rectangles drawn
-// once into a small off-screen canvas, outlined in dark so the white coat
-// stays readable against windows and pale furniture, then stamped each frame.
+// Mr. Zorn: bald head, grey goatee, white lab coat over a blue shirt, dark
+// trousers. An original cartoon, not a portrait of anyone.
 //
-// The figure is drawn facing right in a 14 x 30 box (the collision box). A
-// few pixels of coat, arm, and nose may reach outside it.
+// Every pose comes from one jointed figure, drawn facing right at art density
+// (twice the logical grid) inside his 14 x 30 logical collision box, which is
+// 28 x 60 art pixels. Head, coat tails, hands and shoes may reach a little
+// outside it. Each pose is built once, outlined, and stamped from a cache.
 
 import { C, type Ctx } from './palette';
+import { ART, blank, ell, limb, outline, poly, put, px, sprite, type Pt } from './pix';
 
 export type ZornPose = 'idle' | 'run' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie';
 
-type Put = (color: string, x: number, y: number, w: number, h: number) => void;
+const BOX_W = 28;
+const PAD_X = 14;
+const PAD_Y = 6;
+const SHEET_W = BOX_W + PAD_X * 2;
+const SHEET_H = 60 + PAD_Y + 4;
 
-const PAD_X = 7; // room around the box for arms, coat tail and outline
-const PAD_Y = 5;
-const SHEET_W = 14 + PAD_X * 2;
-const SHEET_H = 30 + PAD_Y * 2;
+type Look = 'ahead' | 'up' | 'shut';
 
-const SKIN_SHADE = '#c98f69';
-const PHONE = '#20242c';
-const PHONE_GLOW = '#9fd8ff';
-
-function head(put: Put, dx: number, dy: number, look: 'ahead' | 'up' | 'shut' = 'ahead'): void {
-  // Bald, rounded, with a shine on top. Nose and goatee on the facing side.
-  put(C.skin, 4 + dx, 0 + dy, 7, 1);
-  put(C.skin, 3 + dx, 1 + dy, 9, 7);
-  put(C.skin, 4 + dx, 8 + dy, 7, 1);
-  put(C.skinLight, 5 + dx, 0 + dy, 4, 1);
-  put(C.skinLight, 4 + dx, 1 + dy, 3, 2);
-  put(SKIN_SHADE, 3 + dx, 4 + dy, 1, 2); // ear
-  put(C.skin, 12 + dx, 4 + dy, 1, 2); // nose
-  if (look === 'shut') put(C.outline, 8 + dx, 4 + dy, 3, 1);
-  else put(C.outline, 9 + dx, (look === 'up' ? 2 : 3) + dy, 1, 2); // eye
-  put(C.goatee, 8 + dx, 7 + dy, 4, 1); // goatee
-  put(C.goatee, 9 + dx, 8 + dy, 2, 2);
+interface Arm {
+  elbow: Pt;
+  hand: Pt;
+}
+interface Leg {
+  knee: Pt;
+  sole: Pt; // the point of the sole under the ankle
+  tilt?: number; // radians; positive points the toe down
+}
+interface Rig {
+  head: Pt; // centre
+  look: Look;
+  sh: Pt; // base of the neck
+  hip: Pt;
+  near: Arm;
+  far: Arm;
+  nearLeg: Leg;
+  farLeg: Leg;
+  tail: 'down' | 'back' | 'up';
+  prop?: 'thumb' | 'phone';
 }
 
-function torso(put: Put, dx: number, dy: number, tail: 'down' | 'back' | 'up'): void {
-  put(SKIN_SHADE, 6 + dx, 9 + dy, 3, 1); // neck
-  // Coat body with the blue polo showing down the front.
-  put(C.coat, 2 + dx, 10 + dy, 10, 11);
-  put(C.coatShade, 2 + dx, 10 + dy, 2, 11);
-  put(C.polo, 8 + dx, 10 + dy, 3, 7);
-  put(C.coatShade, 7 + dx, 10 + dy, 1, 11); // open front edge
-  put(C.coat, 11 + dx, 11 + dy, 1, 9);
-  // Coat tail.
-  if (tail === 'down') {
-    put(C.coat, 2 + dx, 21 + dy, 6, 3);
-    put(C.coatShade, 2 + dx, 21 + dy, 2, 3);
-  } else if (tail === 'back') {
-    put(C.coat, 0 + dx, 18 + dy, 4, 4);
-    put(C.coat, -2 + dx, 20 + dy, 3, 3);
-    put(C.coatShade, -2 + dx, 22 + dy, 5, 1);
-    put(C.coat, 3 + dx, 21 + dy, 4, 2);
-  } else {
-    put(C.coat, -1 + dx, 15 + dy, 4, 4);
-    put(C.coat, -3 + dx, 13 + dy, 3, 4);
-    put(C.coatShade, -3 + dx, 13 + dy, 1, 4);
-    put(C.coat, 3 + dx, 21 + dy, 4, 1);
-  }
-}
-
-/** An arm as two short segments: sleeve from the shoulder, then the hand. */
-function arm(put: Put, sx: number, sy: number, ex: number, ey: number, near: boolean): void {
-  const sleeve = near ? C.coat : C.coatShade;
-  const steps = Math.max(Math.abs(ex - sx), Math.abs(ey - sy), 1);
-  for (let i = 0; i <= steps; i++) {
-    const x = Math.round(sx + ((ex - sx) * i) / steps);
-    const y = Math.round(sy + ((ey - sy) * i) / steps);
-    put(sleeve, x, y, 3, 3);
-  }
-  if (near) put(C.coatShade, Math.min(sx, ex), Math.max(sy, ey) + 2, 1, 1);
-  put(C.skin, ex + (ex >= sx ? 1 : 0), ey + (ey >= sy ? 2 : -1), 2, 2);
-}
-
-function leg(put: Put, hipX: number, kneeX: number, kneeY: number, footX: number, footY: number): void {
-  // Thigh, shin, shoe. footY is the sole.
-  const steps = 4;
-  for (let i = 0; i <= steps; i++) {
-    put(C.pants, Math.round(hipX + ((kneeX - hipX) * i) / steps), Math.round(21 + ((kneeY - 21) * i) / steps), 3, 2);
-    put(C.pants, Math.round(kneeX + ((footX - kneeX) * i) / steps), Math.round(kneeY + ((footY - 3 - kneeY) * i) / steps), 3, 2);
-  }
-  put(C.shoe, footX, footY - 3, 5, 3);
-  put('#3a4250', footX + 3, footY - 3, 2, 1); // a glint so black shoes read on the dark floor
-}
-
-function build(pose: ZornPose, frame: number, put: Put): void {
+function rigFor(pose: ZornPose, frame: number): Rig {
   switch (pose) {
     case 'idle': {
       const b = frame % 2; // breathing: the shoulders settle one pixel
-      leg(put, 3, 3, 24, 2, 30);
-      leg(put, 7, 7, 24, 7, 30);
-      torso(put, 0, b, 'down');
-      arm(put, 4, 11 + b, 4, 17 + b, true);
-      head(put, 0, b);
-      break;
+      return {
+        head: [14, 10 + b], look: 'ahead', sh: [13, 21 + b], hip: [13, 38],
+        near: { elbow: [10, 31 + b], hand: [11, 39 + b] }, far: { elbow: [17, 30 + b], hand: [19, 38 + b] },
+        nearLeg: { knee: [15, 48], sole: [15, 60] }, farLeg: { knee: [11, 48], sole: [10, 60] }, tail: 'down',
+      };
     }
-    case 'thumb': {
-      leg(put, 3, 3, 24, 2, 30);
-      leg(put, 7, 7, 24, 7, 30);
-      torso(put, 0, 0, 'down');
-      head(put, 0, 0, 'shut');
-      // Arm out front, fist with the thumb up.
-      arm(put, 9, 12, 13, 12, true);
-      put(C.skin, 15, 11, 3, 3);
-      put(C.skin, 15, 8, 2, 3);
-      break;
-    }
-    case 'selfie': {
-      leg(put, 3, 3, 24, 2, 30);
-      leg(put, 7, 7, 24, 7, 30);
-      torso(put, 0, 0, 'down');
-      head(put, 0, 0, 'shut');
-      // Arm up and out, phone held high.
-      arm(put, 9, 11, 14, 5, true);
-      put(PHONE, 15, 0, 4, 7);
-      put(PHONE_GLOW, 15, 1, 1, 5);
-      break;
-    }
+    case 'thumb':
+      return {
+        head: [14, 10], look: 'shut', sh: [13, 21], hip: [13, 38],
+        near: { elbow: [19, 29], hand: [25, 25] }, far: { elbow: [17, 30], hand: [19, 38] },
+        nearLeg: { knee: [15, 48], sole: [15, 60] }, farLeg: { knee: [11, 48], sole: [10, 60] }, tail: 'down', prop: 'thumb',
+      };
+    case 'selfie':
+      return {
+        head: [14, 10], look: 'shut', sh: [13, 21], hip: [13, 38],
+        near: { elbow: [21, 23], hand: [26, 14] }, far: { elbow: [17, 30], hand: [19, 38] },
+        nearLeg: { knee: [15, 48], sole: [15, 60] }, farLeg: { knee: [11, 48], sole: [10, 60] }, tail: 'down', prop: 'phone',
+      };
     case 'run': {
       const f = frame % 4;
-      const up = f % 2 === 1 ? -1 : 0; // passing frames ride a pixel higher
-      // Far arm first, so the body covers its shoulder.
-      if (f === 0) arm(put, 8, 12 + up, 12, 15 + up, false);
-      if (f === 2) arm(put, 4, 12 + up, 0, 14 + up, false);
-      if (f === 0 || f === 2) {
-        // Contact: one leg reaching forward, one pushing off behind.
-        leg(put, 4, 2, 24, -2, 29);
-        leg(put, 7, 10, 24, 10, 30);
-      } else {
-        // Passing: support leg under the body, the other knee coming through.
-        leg(put, 5, 8, 23, 4, 27);
-        leg(put, 6, 6, 25, 6, 30);
-      }
-      torso(put, 1, up, 'back');
-      if (f === 0) arm(put, 5, 12 + up, 1, 15 + up, true);
-      else if (f === 2) arm(put, 6, 12 + up, 10, 15 + up, true);
-      else arm(put, 5, 12 + up, 5, 16 + up, true);
-      head(put, 2, up);
-      break;
+      const up = f % 2 === 1 ? -2 : 0; // passing frames ride a little higher
+      const reach: Leg = { knee: [20, 47], sole: [25, 59], tilt: -0.3 };
+      const push: Leg = { knee: [9, 49], sole: [2, 55], tilt: 0.6 };
+      const stand: Leg = { knee: [15, 48], sole: [14, 60] };
+      const through: Leg = { knee: [19, 46], sole: [13, 53], tilt: 0.4 };
+      const fwd: Arm = { elbow: [21, 28 + up], hand: [25, 24 + up] };
+      const back: Arm = { elbow: [8, 28 + up], hand: [4, 32 + up] };
+      const mid: Arm = { elbow: [12, 30 + up], hand: [14, 37 + up] };
+      const body = { head: [17, 10 + up] as Pt, look: 'ahead' as Look, sh: [15, 21 + up] as Pt, hip: [13, 38 + up] as Pt, tail: 'back' as const };
+      if (f === 0) return { ...body, near: back, far: fwd, nearLeg: reach, farLeg: push };
+      if (f === 1) return { ...body, near: mid, far: mid, nearLeg: stand, farLeg: through };
+      if (f === 2) return { ...body, near: fwd, far: back, nearLeg: push, farLeg: reach };
+      return { ...body, near: mid, far: mid, nearLeg: through, farLeg: stand };
     }
-    case 'rise': {
-      // Knees tucked, arms up and forward, coat streaming down.
-      arm(put, 8, 11, 12, 7, false);
-      leg(put, 4, 4, 24, 1, 28);
-      leg(put, 7, 10, 23, 8, 27);
-      torso(put, 0, 0, 'back');
-      arm(put, 6, 11, 10, 6, true);
-      head(put, 1, 0, 'up');
-      break;
-    }
-    case 'fall': {
-      // Legs reaching for the ground, arms out, coat lifting behind.
-      arm(put, 8, 11, 13, 9, false);
-      leg(put, 3, 2, 25, 0, 30);
-      leg(put, 7, 9, 25, 9, 30);
-      torso(put, 0, 0, 'up');
-      arm(put, 4, 11, 0, 8, true);
-      head(put, 1, 0);
-      break;
-    }
-    case 'hit': {
-      // Knocked back: arms flung up, feet off the ground.
-      arm(put, 8, 11, 13, 6, false);
-      leg(put, 4, 6, 24, 10, 27);
-      leg(put, 7, 10, 23, 13, 25);
-      torso(put, -1, 0, 'up');
-      arm(put, 3, 11, -2, 6, true);
-      head(put, -2, 0, 'shut');
-      break;
-    }
+    case 'rise':
+      return {
+        head: [17, 10], look: 'up', sh: [15, 21], hip: [13, 38],
+        near: { elbow: [21, 23], hand: [25, 15] }, far: { elbow: [8, 26], hand: [3, 23] },
+        nearLeg: { knee: [21, 44], sole: [23, 54], tilt: -0.2 }, farLeg: { knee: [9, 48], sole: [3, 56], tilt: 0.7 }, tail: 'back',
+      };
+    case 'fall':
+      return {
+        head: [15, 10], look: 'ahead', sh: [14, 21], hip: [13, 38],
+        near: { elbow: [21, 21], hand: [26, 16] }, far: { elbow: [6, 21], hand: [1, 16] },
+        nearLeg: { knee: [17, 49], sole: [19, 60] }, farLeg: { knee: [10, 49], sole: [7, 59], tilt: 0.2 }, tail: 'up',
+      };
+    case 'hit':
+      return {
+        head: [9, 11], look: 'shut', sh: [11, 22], hip: [14, 38],
+        near: { elbow: [18, 19], hand: [23, 12] }, far: { elbow: [4, 19], hand: [-1, 13] },
+        nearLeg: { knee: [21, 44], sole: [28, 50], tilt: -0.6 }, farLeg: { knee: [18, 47], sole: [24, 56], tilt: -0.4 }, tail: 'up',
+      };
   }
 }
 
-const cache = new Map<string, HTMLCanvasElement>();
-
-function sprite(pose: ZornPose, frame: number, facing: -1 | 1): HTMLCanvasElement {
-  const key = `${pose}:${frame}:${facing}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const canvas = document.createElement('canvas');
-  canvas.width = SHEET_W;
-  canvas.height = SHEET_H;
-  const g = canvas.getContext('2d')!;
-  build(pose, frame, (color, x, y, w, h) => {
-    g.fillStyle = color;
-    const px = facing === 1 ? PAD_X + x : PAD_X + 14 - x - w;
-    g.fillRect(px, PAD_Y + y, w, h);
-  });
-  // Dark outline: every empty pixel that touches a filled one.
-  const img = g.getImageData(0, 0, SHEET_W, SHEET_H);
-  const a = (x: number, y: number): number => (x < 0 || y < 0 || x >= SHEET_W || y >= SHEET_H ? 0 : img.data[(y * SHEET_W + x) * 4 + 3]!);
-  g.fillStyle = C.outline;
-  for (let y = 0; y < SHEET_H; y++) {
-    for (let x = 0; x < SHEET_W; x++) {
-      if (a(x, y) === 0 && (a(x - 1, y) || a(x + 1, y) || a(x, y - 1) || a(x, y + 1))) g.fillRect(x, y, 1, 1);
-    }
+function drawHead(g: Ctx, cx: number, cy: number, look: Look, goggles: boolean): void {
+  ell(g, C.skinLo, cx - 8, cy + 2, 2.4, 3.2); // ear, behind
+  ell(g, C.skin, cx, cy, 9, 10);
+  ell(g, C.skinLo, cx + 1, cy + 6.5, 7.2, 4); // jaw in shade
+  ell(g, C.skin, cx + 1, cy + 4.5, 7.2, 3.8);
+  ell(g, C.skinHi, cx - 3, cy - 5.5, 4, 2.4); // shine on the scalp
+  px(g, C.white, cx - 5, cy - 7, 2, 1);
+  // Goatee and moustache round the mouth.
+  ell(g, C.beard, cx + 3, cy + 6.5, 4.8, 3.8);
+  ell(g, C.skin, cx + 3, cy + 4.2, 3.2, 1.4);
+  px(g, C.beardLo, cx + 1, cy + 5, 5, 1);
+  px(g, look === 'shut' ? C.white : C.skinLo, cx + 2, cy + 6, 3, 1); // a grin when his eyes are shut
+  ell(g, C.beard, cx + 3, cy + 8.6, 3, 1.8);
+  px(g, C.skinLo, cx + 4, cy + 1, 2, 3); // nose
+  px(g, C.skinHi, cx + 3, cy + 1, 1, 2);
+  if (goggles) {
+    // Safety goggles: strap right round, one wide lens over both eyes.
+    px(g, C.strap, cx - 9, cy - 3, 18, 4);
+    px(g, C.cyanLo, cx - 4, cy - 5, 13, 8);
+    px(g, C.cyan, cx - 3, cy - 4, 11, 6);
+    px(g, C.glass, cx - 2, cy - 3, 4, 3);
+    px(g, C.glass, cx + 4, cy - 3, 3, 3);
+    px(g, C.white, cx - 2, cy - 3, 2, 1);
+    return;
   }
-  cache.set(key, canvas);
-  return canvas;
+  px(g, C.beardLo, cx - 3, cy - 4, 4, 1); // brows
+  px(g, C.beardLo, cx + 4, cy - 4, 4, 1);
+  if (look === 'shut') {
+    px(g, C.eye, cx - 3, cy - 1, 4, 1);
+    px(g, C.eye, cx + 4, cy - 1, 4, 1);
+    px(g, C.eye, cx - 3, cy - 2, 1, 1);
+    px(g, C.eye, cx + 7, cy - 2, 1, 1);
+    return;
+  }
+  const lift = look === 'up' ? -1 : 0;
+  px(g, C.white, cx - 3, cy - 2, 4, 3);
+  px(g, C.white, cx + 4, cy - 2, 4, 3);
+  px(g, C.eye, cx - 1, cy - 2 + lift, 2, 2 - lift);
+  px(g, C.eye, cx + 6, cy - 2 + lift, 2, 2 - lift);
+  px(g, C.white, cx - 1, cy - 2 + lift, 1, 1);
+  px(g, C.white, cx + 6, cy - 2 + lift, 1, 1);
 }
 
-/** Draw Mr. Zorn with the top-left of his 14 x 30 collision box at x, y. */
-export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: ZornPose, frame = 0): void {
-  ctx.drawImage(sprite(pose, frame, facing), x - PAD_X, y - PAD_Y);
+function drawLeg(g: Ctx, hip: Pt, leg: Leg, near: boolean): void {
+  const t = leg.tilt ?? 0;
+  const cs = Math.cos(t);
+  const sn = Math.sin(t);
+  const at = (x: number, y: number): Pt => [leg.sole[0] + x * cs - y * sn, leg.sole[1] + x * sn + y * cs];
+  const cloth = near ? C.pants : C.pantsLo;
+  limb(g, cloth, hip, leg.knee, 3.6);
+  limb(g, cloth, leg.knee, at(0, -4), 3.1);
+  if (near) limb(g, C.pantsHi, [hip[0] + 1, hip[1] + 2], [leg.knee[0] + 1, leg.knee[1] - 2], 0.7);
+  poly(g, C.shoe, [at(-4, -5), at(3, -5), at(9, -2), at(9, 0), at(-4, 0)]);
+  if (near) limb(g, C.pantsHi, at(3, -3), at(7, -2), 0.6); // a glint, so the shoe has a shape
 }
 
-/** Where the top of his head is, for effects that sit on it. Offsets from the box's top-left. */
-export function zornHead(facing: -1 | 1, pose: ZornPose): { x: number; y: number } {
-  const dx = pose === 'run' ? 2 : pose === 'rise' || pose === 'fall' ? 1 : pose === 'hit' ? -2 : 0;
-  const left = 3 + dx;
-  return { x: facing === 1 ? left : 14 - left - 9, y: 0 };
+function drawArm(g: Ctx, shoulder: Pt, arm: Arm, near: boolean): void {
+  const cloth = near ? C.coat : C.coatLo;
+  if (near) {
+    // A darker edge first, so a white sleeve reads against the white coat.
+    limb(g, C.coatLine, shoulder, arm.elbow, 3.9);
+    limb(g, C.coatLine, arm.elbow, arm.hand, 3.5);
+  }
+  limb(g, cloth, shoulder, arm.elbow, 3.1);
+  limb(g, cloth, arm.elbow, arm.hand, 2.7);
+  ell(g, near ? C.skin : C.skinLo, arm.hand[0], arm.hand[1], 2.7, 2.7);
+}
+
+function build(pose: ZornPose, frame: number, goggles: boolean): Ctx {
+  const g = blank(SHEET_W, SHEET_H);
+  g.translate(PAD_X, PAD_Y);
+  const r = rigFor(pose, frame);
+  const [sx, sy] = r.sh;
+  const [hx, hy] = r.hip;
+
+  drawArm(g, [sx + 2, sy + 3], r.far, false);
+  drawLeg(g, [hx - 2, hy + 3], r.farLeg, false);
+
+  // Coat tail: hanging, streaming behind a run or a jump, or lifting on the way down.
+  if (r.tail === 'back') {
+    poly(g, C.coatLo, [[hx - 5, sy + 9], [hx - 16, hy + 3], [hx - 21, hy + 11], [hx - 13, hy + 9], [hx - 15, hy + 16], [hx - 3, hy + 10]]);
+    poly(g, C.coat, [[hx - 5, sy + 8], [hx - 15, hy + 1], [hx - 19, hy + 8], [hx - 12, hy + 6], [hx - 12, hy + 11], [hx - 3, hy + 7]]);
+  } else if (r.tail === 'up') {
+    poly(g, C.coatLo, [[hx - 5, hy + 7], [hx - 14, hy - 1], [hx - 21, hy - 9], [hx - 14, hy - 7], [hx - 17, hy - 15], [hx - 5, hy - 7]]);
+    poly(g, C.coat, [[hx - 5, hy + 5], [hx - 13, hy - 3], [hx - 18, hy - 9], [hx - 12, hy - 8], [hx - 14, hy - 13], [hx - 5, hy - 7]]);
+  }
+
+  drawLeg(g, [hx + 1, hy + 3], r.nearLeg, true);
+
+  // Coat body, open at the front over the shirt and belt.
+  poly(g, C.coat, [[sx - 7, sy], [sx + 6, sy], [hx + 7, hy + 7], [hx - 7, hy + 7]]);
+  poly(g, C.coatLo, [[sx - 7, sy], [sx - 4, sy], [hx - 4, hy + 7], [hx - 7, hy + 7]]);
+  if (r.tail === 'down') {
+    poly(g, C.coat, [[hx - 7, hy + 6], [hx + 2, hy + 6], [hx + 1, hy + 14], [hx - 8, hy + 14]]);
+    poly(g, C.coatLo, [[hx - 7, hy + 6], [hx - 4, hy + 6], [hx - 5, hy + 14], [hx - 8, hy + 14]]);
+  }
+  poly(g, C.shirt, [[sx + 1, sy], [sx + 6, sy], [hx + 7, hy + 3], [hx + 2, hy + 3]]);
+  poly(g, C.shirtLo, [[sx + 4, sy + 1], [sx + 6, sy], [hx + 7, hy + 3], [hx + 5, hy + 3]]);
+  poly(g, C.shoe, [[hx + 2, hy + 3], [hx + 7, hy + 3], [hx + 7, hy + 5], [hx + 2, hy + 5]]); // belt
+  limb(g, C.coatLine, [sx + 1, sy + 1], [hx + 2, hy + 6], 0.6); // lapel edge
+  px(g, C.skinLo, sx - 2, sy - 3, 6, 4); // neck
+
+  drawArm(g, [sx - 2, sy + 3], r.near, true);
+  if (r.prop === 'thumb') {
+    px(g, C.skin, r.near.hand[0] - 1, r.near.hand[1] - 7, 3, 5);
+    px(g, C.skinHi, r.near.hand[0] - 1, r.near.hand[1] - 7, 1, 3);
+  } else if (r.prop === 'phone') {
+    px(g, C.shoe, r.near.hand[0] - 2, r.near.hand[1] - 13, 7, 12);
+    px(g, C.cyanHi, r.near.hand[0] - 1, r.near.hand[1] - 12, 2, 9);
+  }
+  drawHead(g, r.head[0], r.head[1], r.look, goggles);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  outline(g, C.outline);
+  return g;
+}
+
+/**
+ * Draw Mr. Zorn with the top-left of his 14 x 30 collision box at logical x, y.
+ * `goggles` puts the Safety Goggles on his face.
+ */
+export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: ZornPose, frame = 0, goggles = false): void {
+  const f = pose === 'run' ? frame & 3 : pose === 'idle' ? frame & 1 : 0;
+  const s = sprite(`zorn:${pose}:${f}:${goggles ? 1 : 0}`, () => build(pose, f, goggles));
+  put(ctx, s, x - PAD_X / ART, y - PAD_Y / ART, facing === -1);
+}
+
+/** The top of his head, as logical offsets from the box's top-left, for effects that sit on it. */
+export function zornHead(facing: -1 | 1, pose: ZornPose, frame = 0): { x: number; y: number } {
+  const r = rigFor(pose, frame);
+  const hx = facing === 1 ? r.head[0] : BOX_W - r.head[0];
+  return { x: hx / ART, y: (r.head[1] - 10) / ART };
 }

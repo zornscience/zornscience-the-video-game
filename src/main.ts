@@ -9,6 +9,7 @@ import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { LEVEL } from './level';
 import { FixedStepClock, fitScale } from './loop';
+import { ART } from './pix';
 import { render } from './render';
 import { drawScene } from './sceneart';
 import { BestStore, LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
@@ -26,6 +27,11 @@ function el<T extends HTMLElement>(id: string): T {
 
 const canvas = el<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d', { alpha: false })!;
+ctx.imageSmoothingEnabled = false;
+// Everything is positioned in logical pixels; the picture has ART times that density.
+canvas.width = VIEW.width * ART;
+canvas.height = VIEW.height * ART;
+ctx.setTransform(ART, 0, 0, ART, 0, 0);
 ctx.imageSmoothingEnabled = false;
 
 const play = el('play');
@@ -491,6 +497,12 @@ function layout(): void {
   const scale = fitScale(availW, availH, window.devicePixelRatio || 1, VIEW.width, VIEW.height);
   canvas.style.width = `${VIEW.width * scale}px`;
   canvas.style.height = `${VIEW.height * scale}px`;
+  // Hard pixel edges only when each art pixel covers a whole number of screen
+  // pixels (or is big enough for uneven ones not to show). Otherwise, as on
+  // most phones, the browser's smooth scaling keeps thin lines even.
+  const perArtPixel = (scale * (window.devicePixelRatio || 1)) / ART;
+  const crisp = perArtPixel >= 3 || Math.abs(perArtPixel - Math.round(perArtPixel)) < 0.01;
+  canvas.style.imageRendering = crisp ? 'pixelated' : 'auto';
 }
 
 new ResizeObserver(layout).observe(play);

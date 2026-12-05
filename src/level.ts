@@ -223,6 +223,9 @@ const LAB = {
 
 export const LEDGE_THICKNESS = 12;
 
+/** The long counter along the back wall is scenery; its worktop is this far above the floor line, in px. */
+export const BACK_COUNTER_TOP = 74;
+
 // ---- Builder ----------------------------------------------------------------
 
 function blockToSolid(b: Block, floorY: number): Solid {
@@ -320,7 +323,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       jokeBoard: wallRect(lab.decor.jokeBoard),
       jokeZone: { from: px(lab.decor.jokeFrom), to: px(11), hold: px(lab.beatStarts[1]!) }, // held to the end of the safe entry beat
       eyePosters: [wallRect(lab.decor.atomPoster), wallRect(lab.decor.flaskPoster)],
-      candyJar: { x: px(lab.decor.candyJarX), y: floorY - 62 },
+      candyJar: { x: px(lab.decor.candyJarX), y: floorY - BACK_COUNTER_TOP }, // standing on the back counter
       screen: wallRect(lab.decor.screen),
       scalpZone: { from: px(lab.decor.scalpFrom), to: px(lab.decor.scalpTo) },
       pennant: { x: px(lab.decor.pennantX), y: 44 },

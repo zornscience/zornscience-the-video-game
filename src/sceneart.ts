@@ -5,7 +5,9 @@
 
 import type { SceneState } from './game';
 import { SCENES } from './game';
-import { drawOkSlide, type ScreenWords } from './labart';
+import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
+import { furniture } from './props';
+import { ART, put } from './pix';
 import { C, drawProjector, rect, type Ctx } from './render';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -54,26 +56,17 @@ function zorn(ctx: Ctx, x: number, feetY: number, scale: number, facing: -1 | 1,
 }
 
 function room(ctx: Ctx): void {
-  rect(ctx, C.wallTop, 0, 0, W, 20);
-  rect(ctx, C.wall, 0, 20, W, FLOOR - 20);
-  rect(ctx, C.wainscot, 0, FLOOR - 40, W, 40);
-  rect(ctx, C.rail, 0, FLOOR - 42, W, 2);
-  rect(ctx, C.floor, 0, FLOOR, W, VIEW.height - FLOOR);
-  rect(ctx, C.floorLip, 0, FLOOR, W, 3);
+  drawRoom(ctx, FLOOR, 0, false);
+  drawFloorTiles(ctx, FLOOR, 0);
 }
 
 function windowAt(ctx: Ctx, x: number): void {
-  rect(ctx, C.window, x, 30, 64, 66);
-  rect(ctx, C.windowBar, x + 31, 30, 2, 66);
-  rect(ctx, C.windowBar, x, 62, 64, 2);
+  drawWindow(ctx, x, 36, Math.round(x / 40));
 }
 
 function bench(ctx: Ctx, x: number, w: number, h: number): void {
-  const y = FLOOR - h;
-  rect(ctx, C.oak, x + 2, y + 7, w - 4, h - 7);
-  rect(ctx, C.oakDark, x + 2, FLOOR - 3, w - 4, 3);
-  rect(ctx, C.benchTop, x, y + 3, w, 4);
-  rect(ctx, C.lip, x, y, w, 3);
+  rect(ctx, C.tileShade, x - 2, FLOOR - 1, w + 4, 3);
+  put(ctx, furniture('counter', w, h), x - 1 / ART, FLOOR - h - 1 / ART);
 }
 
 /** The 1958 demonstrator: brass face, big dial, faded yellow label with a magenta trefoil. */
@@ -88,7 +81,7 @@ function demonstrator(ctx: Ctx, x: number, y: number, s: number, pointer: 'rest'
   const dy = y + u(9);
   rect(ctx, C.outline, dx - u(6), dy - u(6), u(12), u(12));
   if (hasDial) {
-    rect(ctx, C.board, dx - u(5), dy - u(5), u(10), u(10));
+    rect(ctx, C.paper, dx - u(5), dy - u(5), u(10), u(10));
     ctx.fillStyle = C.outline;
     if (pointer === 'out') for (let i = 0; i < 4; i++) ctx.fillRect(dx + u(i), dy - u(i) - u(1), u(1), u(1));
     else for (let i = 0; i < 4; i++) ctx.fillRect(dx - u(i) - u(1), dy - u(i) - u(1), u(1), u(1));
@@ -102,7 +95,7 @@ function demonstrator(ctx: Ctx, x: number, y: number, s: number, pointer: 'rest'
   rect(ctx, X.magenta, x + u(20), y + u(5), u(2), u(1));
   rect(ctx, X.magenta, x + u(18), y + u(9), u(2), u(1));
   rect(ctx, X.magenta, x + u(22), y + u(9), u(2), u(1));
-  rect(ctx, C.board, x + u(17), y + u(13), u(8), u(2));
+  rect(ctx, C.paper, x + u(17), y + u(13), u(8), u(2));
 }
 
 /** The Brassman: stocky cast-brass statue, bell shoulders, big boots, a round recess in the chest. */
@@ -140,7 +133,7 @@ function brassman(ctx: Ctx, x: number, feetY: number, s: number, withDial: boole
   // Badge recess, holding the Return Dial once it has it.
   rect(ctx, C.outline, x + u(8), y + u(12), u(6), u(6));
   if (withDial) {
-    rect(ctx, C.board, x + u(9), y + u(13), u(4), u(4));
+    rect(ctx, C.paper, x + u(9), y + u(13), u(4), u(4));
     rect(ctx, X.red, x + u(10), y + u(14), u(2), u(2));
   }
 }
@@ -184,7 +177,7 @@ const INTRO: PanelArt[] = [
     // Satchel on the bench, lunch bag sliding into it.
     rect(ctx, C.outline, 229, FLOOR - 84, 54, 40);
     rect(ctx, C.pants, 230, FLOOR - 83, 52, 38);
-    rect(ctx, C.metal, 252, FLOOR - 70, 8, 5);
+    rect(ctx, C.steel, 252, FLOOR - 70, 8, 5);
     const drop = Math.min(1, k * 1.6);
     const bx = 196 + drop * 44;
     const by = FLOOR - 110 + drop * 24;
@@ -208,16 +201,16 @@ const INTRO: PanelArt[] = [
     ctx.ellipse(250, 34, 150, 96, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
-    rect(ctx, C.metalDark, 249, 0, 2, 20);
+    rect(ctx, C.steelDark, 249, 0, 2, 20);
     rect(ctx, C.beam, 245, 20, 10, 10);
     // Shelves, cases and an old balance.
     for (const y of [70, 128]) rect(ctx, X.shelf, 150, y, 310, 5);
-    rect(ctx, C.oakDark, 160, 42, 44, 28);
-    rect(ctx, C.oakDark, 400, 46, 50, 24);
-    rect(ctx, C.metal, 372, 108, 2, 20);
-    rect(ctx, C.metal, 356, 108, 34, 2);
-    rect(ctx, C.metalDark, 352, 110, 12, 3);
-    rect(ctx, C.metalDark, 382, 110, 12, 3);
+    rect(ctx, C.woodDark, 160, 42, 44, 28);
+    rect(ctx, C.woodDark, 400, 46, 50, 24);
+    rect(ctx, C.steel, 372, 108, 2, 20);
+    rect(ctx, C.steel, 356, 108, 34, 2);
+    rect(ctx, C.steelDark, 352, 110, 12, 3);
+    rect(ctx, C.steelDark, 382, 110, 12, 3);
     demonstrator(ctx, 220, 74, 3, 'rest', true);
     label(ctx, '1958', 283, 120, 9, C.outline);
     zorn(ctx, 70, FLOOR, 3, 1);
@@ -230,7 +223,7 @@ const INTRO: PanelArt[] = [
     label(ctx, 'OUT', 124, FLOOR - 92, 11, C.warn);
     // Cord to the wall socket.
     rect(ctx, C.outline, 152, FLOOR - 60, 30, 2);
-    rect(ctx, C.board, 182, FLOOR - 66, 8, 12);
+    rect(ctx, C.paper, 182, FLOOR - 66, 8, 12);
     // Foam column, rising to the ceiling and spreading. Kept left of the portal.
     const rise = Math.min(1, k * 2.2);
     const top = FLOOR - 82 - rise * (FLOOR - 82);
@@ -272,13 +265,13 @@ const OUTRO: PanelArt[] = [
     for (const [dx, dy] of [[-14, 0], [-10, -14], [38, 0], [34, -14]] as const) ctx.fillRect(64 + dx, 50 + dy, 6, 2);
     // Input panel.
     rect(ctx, C.outline, 219, 39, 142, 62);
-    rect(ctx, C.cartDark, 220, 40, 140, 60);
+    rect(ctx, C.steelDark, 220, 40, 140, 60);
     const two = k > 0.45;
-    rect(ctx, two ? C.cart : C.exitSign, 228, 50, 58, 22);
-    rect(ctx, two ? C.exitSign : C.cart, 294, 50, 58, 22);
+    rect(ctx, two ? C.steel : C.exitSign, 228, 50, 58, 22);
+    rect(ctx, two ? C.exitSign : C.steel, 294, 50, 58, 22);
     label(ctx, 'HDMI 1', 257, 62, 11, C.outline);
     label(ctx, 'HDMI 2', 323, 62, 11, C.outline);
-    rect(ctx, two ? C.exitSign : C.metalDark, 284, 82, 12, 8);
+    rect(ctx, two ? C.exitSign : C.steelDark, 284, 82, 12, 8);
     zorn(ctx, 250, FLOOR, 3, 1);
   },
   // The cart stops just short of his shoes. SIGNAL OK.
@@ -304,8 +297,7 @@ const OUTRO: PanelArt[] = [
   // Into the blue-locker hall: a brass boot and the dial.
   (ctx, k, tick) => {
     rect(ctx, X.hall, 0, 0, W, FLOOR);
-    rect(ctx, C.floorLip, 0, FLOOR, W, 3);
-    rect(ctx, C.floor, 0, FLOOR + 3, W, VIEW.height - FLOOR);
+    drawFloorTiles(ctx, FLOOR, 0);
     // Uneven runs of lockers.
     let lx = 130;
     for (const run of [4, 3, 5, 2]) {
@@ -313,7 +305,7 @@ const OUTRO: PanelArt[] = [
         rect(ctx, X.lockerDark, lx, 34, 22, FLOOR - 34);
         rect(ctx, X.locker, lx + 1, 35, 20, FLOOR - 36);
         rect(ctx, X.lockerDark, lx + 5, 44, 12, 2);
-        rect(ctx, C.metal, lx + 16, 92, 2, 6);
+        rect(ctx, C.steel, lx + 16, 92, 2, 6);
         lx += 22;
       }
       lx += 14;
@@ -328,17 +320,17 @@ const OUTRO: PanelArt[] = [
   },
 ];
 
-const ART: Record<'intro' | 'outro', PanelArt[]> = { intro: INTRO, outro: OUTRO };
+const PANELS: Record<'intro' | 'outro', PanelArt[]> = { intro: INTRO, outro: OUTRO };
 
 export function drawScene(ctx: Ctx, scene: SceneState, tune: Tunables, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;
   const k = Math.min(1, scene.panelT / frames(panel.seconds));
   rect(ctx, X.dark, 0, 0, W, VIEW.height);
-  ART[scene.id][scene.panel]!(ctx, k, scene.t, tune, words);
+  PANELS[scene.id][scene.panel]!(ctx, k, scene.t, tune, words);
   // Panel dots, top left: which panel this is.
   const count = SCENES[scene.id].length;
   for (let i = 0; i < count; i++) {
     rect(ctx, C.outline, 7 + i * 12, 7, 8, 8);
-    rect(ctx, i === scene.panel ? C.white : C.metalDark, 8 + i * 12, 8, 6, 6);
+    rect(ctx, i === scene.panel ? C.white : C.steelDark, 8 + i * 12, 8, 6, 6);
   }
 }

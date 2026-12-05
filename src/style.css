@@ -1,4 +1,4 @@
-/* Page shell. The playfield is a 480 x 270 canvas scaled with crisp pixels;
+/* Page shell. The playfield is a 480 x 270 view drawn at 960 x 540 and scaled to fit;
    status, captions and controls are ordinary HTML sized in CSS pixels so they
    stay readable at any playfield scale. */
 
