@@ -66,3 +66,11 @@ npm run preview:lan
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
 Prompt 1 in the development prompts produced the movement test above. Prompts 2 and 3 cover the independent review and playtest fixes; Prompt 4 builds the complete opening level.
+
+## License
+
+- **Code** is licensed under the [MIT License](LICENSE).
+- **Non-code content**, including original artwork, audio, game text,
+  documentation, and other creative assets, is licensed under
+  [CC BY-NC-SA 4.0](LICENSE-CONTENT.md). This also covers original creative
+  content embedded in source files. Third-party material retains its own license.
