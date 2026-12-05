@@ -79,7 +79,7 @@ Scripted clears, from the unit tests and repeated in the browser:
 
 **Deterministic tests (`npm test`, 160 tests).** These call the same 60 Hz step the browser runs.
 
-- Vents and carts: timing, the warning, damage only during the charge, the cart stopping at lane ends and tables, its direction never following the player, and no sound events from a vent or cart far outside the view.
+- Vents and carts: timing, the warning, damage only during the charge, the cart stopping at lane ends and tables, its direction never following the player, and no sound events from a cart far outside the view.
 - Atoms and lives: 100 points each, +1 life exactly at the 10th and 20th atom, nothing counted twice after a respawn or on backtracking.
 - Goggles: one hit absorbed, no life spent, the recovery window, the pickup returning after a respawn.
 - Coffee: 480 protected steps, no life or goggles spent while it lasts, expiry, no second mug after backtracking or a respawn, a fresh mug on a new attempt.
