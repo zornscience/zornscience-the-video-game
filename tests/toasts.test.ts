@@ -68,6 +68,28 @@ describe('caption lane messages', () => {
     expect(l.current(4 * MS)).toBeNull();
   });
 
+  it('a message can be made to give way: it ends at once and the next one waiting shows for its full time', () => {
+    const l = lane();
+    l.push({ key: 'station', rank: 6 }, 0);
+    l.push({ key: 'goggles', rank: 3 }, 100);
+    l.giveWay(['station'], 400);
+    expect(l.current(400)).toBe('goggles');
+    expect(l.current(400 + MS - 1)).toBe('goggles');
+    expect(l.current(400 + MS)).toBeNull();
+  });
+
+  it('giving way leaves other messages alone, and removes a waiting copy too', () => {
+    const l = lane();
+    l.push({ key: 'bell', rank: 8 }, 0);
+    l.push({ key: 'station', rank: 6 }, 100);
+    l.giveWay(['station'], 200);
+    expect(l.current(200)).toBe('bell');
+    expect(l.current(MS)).toBeNull();
+    // Nothing showing: nothing happens.
+    l.giveWay(['station'], MS + 1);
+    expect(l.current(MS + 1)).toBeNull();
+  });
+
   it('a waiting message can be dropped when it stops being true', () => {
     const l = lane();
     l.push({ key: 'checkpoint', rank: 6 }, 0);

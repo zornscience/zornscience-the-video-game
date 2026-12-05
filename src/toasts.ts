@@ -42,6 +42,19 @@ export class ToastLane<K> {
     if (this.waiting.length > MAX_WAITING) this.waiting.length = MAX_WAITING;
   }
 
+  /**
+   * End the named messages now, showing or waiting, so the lane is free for
+   * something the player needs sooner. Whatever was waiting behind shows next.
+   */
+  giveWay(keys: readonly K[], nowMs: number): void {
+    this.current(nowMs);
+    this.waiting = this.waiting.filter((w) => !keys.includes(w.key));
+    if (this.showing && keys.includes(this.showing.key)) {
+      this.showing = this.waiting.shift() ?? null;
+      this.until = nowMs + this.durationMs;
+    }
+  }
+
   /** Forget waiting messages that are no longer true: the named ones, or all of them. */
   dropWaiting(keys?: readonly K[]): void {
     this.waiting = keys ? this.waiting.filter((w) => !keys.includes(w.key)) : [];

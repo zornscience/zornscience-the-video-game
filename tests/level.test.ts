@@ -212,10 +212,21 @@ describe('Level 1 layout', () => {
     const first = LEVEL.staticlings[0]!;
     expect(first.y).toBe(LEVEL.floorY);
     expect(furniture.some((s) => s.x < first.xMax + 4 * T && s.x + s.w > first.xMin - 4 * T)).toBe(false);
-    // The second checkpoint stands right where spills and burners begin.
+    // The second checkpoint stands after the last Staticling of beat 5 and before the first spill.
     const second = LEVEL.checkpoints[1]!;
-    expect(beat(second.x)).toBe(6);
-    expect(Math.min(...LEVEL.spills.map((s) => s.x))).toBeGreaterThan(second.spawnX);
+    const firstSpill = Math.min(...LEVEL.spills.map((s) => s.x));
+    expect(Math.max(...LEVEL.staticlings.filter((z) => beat(z.xMin) === 5).map((z) => z.xMax))).toBeLessThan(second.x);
+    expect(firstSpill).toBeGreaterThan(second.spawnX);
+    // Running from the stamp to the puddle takes less time than the station's line lasts,
+    // so the jump instruction takes the lane from it: after the stamp has had a moment,
+    // and at least 0.6 s of running before the puddle.
+    const hint = LEVEL.captions.find((c) => c.keys === 'hintSpill')!;
+    expect(hint.touch).toBe('hintSpill');
+    expect(hint.takesOver).toEqual(['toastCheckpoint2']);
+    expect(hint.to).toBeGreaterThan(firstSpill);
+    const run = (px: number): number => px / TUNE.maxSpeed;
+    expect(run(firstSpill - TUNE.playerWidth / 2 - hint.from)).toBeGreaterThanOrEqual(0.6);
+    expect(run(hint.from - second.x)).toBeGreaterThanOrEqual(0.5);
   });
 
   it('every Staticling has a beat on one surface, with room on it to walk', () => {

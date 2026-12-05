@@ -3,7 +3,7 @@ import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../
 import { Game, OUTRO_LOCKOUT, SCENES, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
-import { BEST_KEY, BestStore } from '../src/storage';
+import { BEST_KEY, BestStore, OLD_BEST_KEYS } from '../src/storage';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
 import { blockedStorage, memoryStorage, rig, tuned, vent } from './helpers';
@@ -113,6 +113,18 @@ describe('clearing the level', () => {
     expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 7 });
     expect(game.result!.timeTicks).toBe(game.sim.run.ticks);
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 4000, atoms: 40, timeTicks: game.result!.timeTicks });
+  });
+
+  it('the first clear of this course is a new best even with a record saved by the published build', () => {
+    const storage = memoryStorage();
+    const published = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1709 }); // 28.48 s on the shorter course
+    storage.data.set(OLD_BEST_KEYS[0], published);
+    const game = clearWith(ROUTE_ZERO, newGame(false, new BestStore(storage)));
+    const ticks = game.result!.timeTicks;
+    // Nobody crosses 503 tiles at 160 px/s in under 49 s.
+    expect(ticks).toBeGreaterThan(Math.floor(((LEVEL.exit.x - LEVEL.spawn.x) / TUNE.maxSpeed) * 60));
+    expect(game.outcome).toEqual({ bests: { score: 0, atoms: 0, timeTicks: ticks }, isNew: { score: true, atoms: true, time: true }, persistent: true });
+    expect(storage.data.get(OLD_BEST_KEYS[0])).toBe(published);
   });
 
   it('a zero-atom clear is a clear: no stamp, score 0', () => {

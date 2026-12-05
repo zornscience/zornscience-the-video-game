@@ -599,6 +599,10 @@ function updatePage(nowMs: number): void {
   // the first exit caption carries the bell cue. A bell that rang earlier, at
   // its time limit, was captioned then and is not announced again.
   const sceneCaption = game.sceneCaption();
+  const centre = s.player.x + TUNE.playerWidth / 2;
+  const here = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+  // A hint that has to be read before the next thing ends the station's line early.
+  if (!sceneCaption && here?.takesOver) toasts.giveWay(here.takesOver, laneMs);
   const toastKey = toasts.current(laneMs);
   let caption: string;
   let isToast = false;
@@ -611,9 +615,8 @@ function updatePage(nowMs: number): void {
     isToast = true;
     isBell = toastKey === 'toastBell';
   } else {
-    const centre = s.player.x + TUNE.playerWidth / 2;
     // The joke keeps the lane for its minimum time even after he walks on past the board.
-    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : here;
     caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
@@ -765,6 +768,7 @@ if (params.has('debug')) {
       art: { ctx, drawZorn, drawText },
       level: LEVEL,
       tune: TUNE,
+      formatTime,
       strings: STRINGS,
       game,
       input,

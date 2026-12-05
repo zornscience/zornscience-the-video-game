@@ -34,7 +34,8 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const PAGE = `${ORIGIN}${BASE}`;
 const OUT = path.resolve(__dirname, '..', 'test-results', 'browser-check');
 mkdirSync(OUT, { recursive: true });
-const BEST_KEY = 'zornscience.level1.best.v1';
+const BEST_KEY = 'zornscience.level1.best.v2';
+const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 
 const results = [];
 function checker(tag) {
@@ -1550,6 +1551,50 @@ async function artFails(browser) {
 const sim = (page, fn, arg) => page.evaluate(fn, arg);
 const full = (s) => s.hud.segments.filter((c) => c.startsWith('seg full')).length;
 
+/**
+ * Hold Right from just before the second station until the first puddle hits him,
+ * and report what the caption lane showed on every frame of the way.
+ */
+async function runStationToSpill(page, F, L, words) {
+  const c2 = L.checkpoints[1];
+  const sp = L.spills[0];
+  const hint = L.spillHint;
+  await page.click('#btn-restart');
+  await page.evaluate(() => document.getElementById('game').focus());
+  await place(page, c2.x / 16 - 1.5, F.floorY);
+  await settle(page);
+  await sleep(2800); // the first station's line, stamped by being placed past it, runs out
+  await page.evaluate(() => {
+    window.__walk = [];
+    const Z = window.__zorn;
+    const loop = () => {
+      const z = Z.snapshot();
+      window.__walk.push({ tick: z.tick, cx: z.x + Z.tune.playerWidth / 2, caption: z.caption, toast: z.toast, hp: z.hp, at: z.checkpointAt });
+      if (z.hp === Z.tune.health && window.__walk.length < 900) requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.hp < L.health, 5000, 'the first puddle');
+  await page.keyboard.up('ArrowRight');
+  const rows = await page.evaluate(() => window.__walk);
+  const stamp = rows.find((r) => r.at === 1);
+  const hit = rows[rows.length - 1];
+  const stampLine = rows.filter((r) => r.caption === words.toastCheckpoint2);
+  const hintRows = rows.filter((r) => r.caption === words.hintSpill);
+  // One displayed frame can lag a simulation step behind his position.
+  // The frame of the hit itself shows the hit's own caption, so it is not counted.
+  const late = rows.filter((r) => r.hp === L.health && r.cx >= hint.from + 4 && r.caption !== words.hintSpill);
+  return {
+    stampToHit: hit.tick - stamp.tick,
+    stampLineTicks: stampLine.length ? stampLine[stampLine.length - 1].tick - stampLine[0].tick : 0,
+    hintLead: hintRows.length ? hit.tick - hintRows[0].tick : 0,
+    hintFromX: hintRows.length ? hintRows[0].cx : NaN,
+    late: late.length,
+    puddleX: sp.x,
+  };
+}
+
 async function lifeAndThreats(browser) {
   const check = checker('life bar');
   const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
@@ -1557,7 +1602,10 @@ async function lifeAndThreats(browser) {
   const L = await page.evaluate(() => {
     const Z = window.__zorn;
     const lv = Z.level;
-    return { health: Z.tune.health, checkpoints: lv.checkpoints, burners: lv.burners, staticlings: lv.staticlings, spills: lv.spills, staticWidth: Z.tune.staticWidth };
+    return {
+      health: Z.tune.health, checkpoints: lv.checkpoints, burners: lv.burners, staticlings: lv.staticlings, spills: lv.spills, staticWidth: Z.tune.staticWidth,
+      spillHint: lv.captions.find((c) => c.keys === 'hintSpill'),
+    };
   });
   let s = await snap(page);
   check('the HUD shows a full life bar of three segments', s.hp === 3 && L.health === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.hud.health === `${F.en.hudHealth}: 3 of 3`, `${s.hud.health} [${s.hud.segments}]`);
@@ -1706,6 +1754,11 @@ async function lifeAndThreats(browser) {
   check('after the second station, the respawn is at the second station', Math.abs(back.x + F.w / 2 - c2.spawnX) <= 24 && back.checkpointAt === 1, `x ${back.x.toFixed(0)}, station ${c2.spawnX}`);
   check('a respawn wakes the grounded Staticling again', back.staticlings[0].grounded === false);
   check('the stations are ' + Math.round((c2.x - c1.x) / 16) + ' tiles apart, both before the exit', c1.x < c2.x && c2.x < F.exitTile * 16);
+
+  // Right held from the station to the first puddle: the jump instruction is up before he gets there.
+  let walk = await runStationToSpill(page, F, L, F.en);
+  check('keys, Right held through the second station: its line shows first', walk.stampLineTicks >= 20, `${walk.stampLineTicks} steps of "${F.en.toastCheckpoint2}"`);
+  check('keys, Right held: the spill instruction takes the lane and stays up until the puddle', walk.late === 0 && walk.hintLead >= 30, `instruction up ${walk.hintLead} steps before the hit, which came ${walk.stampToHit} steps after the stamp; ${walk.late} frames past tile ${L.spillHint.from / 16} without it`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -1729,7 +1782,36 @@ async function lifeAndThreats(browser) {
   });
   checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 4 && fit.label === F.es.hudLife, JSON.stringify(fit));
   await shot(small.page, 'phone-320-lifebar-es');
+  walk = await runStationToSpill(small.page, F, L, F.es);
+  checker('phone 320x568 es')('Right held through the second station: the Spanish spill instruction is up before the puddle', walk.stampLineTicks >= 20 && walk.late === 0 && walk.hintLead >= 30, `station line ${walk.stampLineTicks} steps, instruction ${walk.hintLead} steps before the hit`);
   await small.ctx.close();
+}
+
+// ---- A record saved by the first published build -------------------------------------
+
+async function publishedRecord(browser) {
+  const check = checker('published record');
+  // 28.48 s with all 25 atoms on the shorter course, as that build saved it.
+  const published = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1709 });
+  const { ctx, page, log } = await openPage(browser, {
+    width: 1280, height: 800, query: '&nointro',
+    init: `try { if (!localStorage.getItem('${PUBLISHED_BEST_KEY}')) localStorage.setItem('${PUBLISHED_BEST_KEY}', '${published}'); } catch {}`,
+  });
+  const F = await levelFacts(page);
+  check('the device holds the published build\'s record before the run', (await page.evaluate((k) => localStorage.getItem(k), PUBLISHED_BEST_KEY)) === published);
+  const run = await botToExit(page, 'zero', 'keys');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  const s = await waitFor(page, (x) => x.card === 'results', 3000, 'the results card');
+  const body = await page.textContent('#card-body');
+  const time = await page.evaluate((t) => window.__zorn.formatTime(t), s.result.timeTicks);
+  check('bot, keys: first clear of the longer course', run.atExit.phase === 'outro' && s.result.atoms === 0, secs(s.result.timeTicks));
+  check('its time is the best time: the 28 s record of the shorter course is not shown', s.outcome.bests.timeTicks === s.result.timeTicks && s.outcome.isNew.time && !body.includes('0:28.4') && body.includes(`${F.en.resultsBest}: 0 · 0/${F.total} · ${time} (${F.en.resultsNewBest})`), body.slice(body.indexOf(F.en.resultsBest)).slice(0, 60));
+  check('old atom and score records are not carried over either', s.outcome.bests.atoms === 0 && s.outcome.bests.score === 0 && !body.includes('2,500') && !body.includes(`25/${F.total}`));
+  const kept = await page.evaluate(([a, b]) => [localStorage.getItem(a), localStorage.getItem(b)], [PUBLISHED_BEST_KEY, BEST_KEY]);
+  check('the old record is still on the device under its own key, and the new one is saved beside it', kept[0] === published && JSON.parse(kept[1]).timeTicks === s.result.timeTicks, JSON.stringify(kept));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
 }
 
 // ---- Run ------------------------------------------------------------------------
@@ -1744,7 +1826,7 @@ async function lifeAndThreats(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

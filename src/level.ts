@@ -27,6 +27,7 @@ export interface Caption {
   keys: StringKey; // shown to keyboard players
   touch: StringKey; // shown once a touch has been seen
   joke?: boolean; // show the Joke of the Day here instead
+  takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
 }
 
 /** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
@@ -249,7 +250,7 @@ const LAB = {
 
   // The attendance station, and a second one where the new threats begin.
   checkpointTile: 120,
-  checkpoint2Tile: 286,
+  checkpoint2Tile: 280,
 
   // x is the atom's centre in tiles; above is the surface under it.
   atoms: [
@@ -376,9 +377,11 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
     { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
     { from: px(240), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
-    { from: px(258), to: px(284), keys: 'hintStaticTable', touch: 'hintStaticTable' },
-    { from: px(284), to: px(289), keys: 'hintCheckpoint2', touch: 'hintCheckpoint2' },
-    { from: px(289), to: px(297), keys: 'hintSpill', touch: 'hintSpill' },
+    { from: px(258), to: px(277), keys: 'hintStaticTable', touch: 'hintStaticTable' },
+    { from: px(277), to: px(286), keys: 'hintCheckpoint2', touch: 'hintCheckpoint2' },
+    // The first puddle is 13 tiles past the station: under a second and a half at a run,
+    // less than the station's own line lasts. The jump instruction comes first.
+    { from: px(286), to: px(297), keys: 'hintSpill', touch: 'hintSpill', takesOver: ['toastCheckpoint2'] },
     { from: px(297), to: px(305), keys: 'hintBurner', touch: 'hintBurner' },
     { from: px(305), to: px(325), keys: 'hintBenchRow', touch: 'hintBenchRow' },
     { from: px(325), to: px(361), keys: 'hintLaneSpill', touch: 'hintLaneSpill' },
