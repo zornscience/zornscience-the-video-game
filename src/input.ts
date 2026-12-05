@@ -21,10 +21,15 @@ export function actionForKey(code: string): Action | undefined {
   return KEY_ACTIONS[code];
 }
 
+interface Held {
+  action: Action;
+  order: number; // press order across every key and pointer; higher is newer
+}
+
 export class InputState {
-  private keys = new Map<string, Action>();
-  private pointers = new Map<number, Action>();
-  private lastDir: 'left' | 'right' = 'right';
+  private keys = new Map<string, Held>();
+  private pointers = new Map<number, Held>();
+  private presses = 0;
   private jumpQueued = false;
 
   /** Returns true when the key is a gameplay key (so the caller can preventDefault). */
@@ -34,8 +39,7 @@ export class InputState {
     // Auto-repeat is ignored. A key that was still physically down when focus
     // was lost keeps repeating after focus returns; it must not re-press.
     if (repeat || this.keys.has(code)) return true;
-    this.keys.set(code, action);
-    this.pressed(action);
+    this.keys.set(code, this.pressed(action));
     return true;
   }
 
@@ -44,16 +48,14 @@ export class InputState {
   }
 
   pointerDown(id: number, action: Action): void {
-    this.pointers.set(id, action);
-    this.pressed(action);
+    this.pointers.set(id, this.pressed(action));
   }
 
   /** A held pointer slid to another control (for example Left to Right). Unknown pointers are ignored. */
   pointerMove(id: number, action: Action): void {
     const current = this.pointers.get(id);
-    if (current === undefined || current === action) return;
-    this.pointers.set(id, action);
-    this.pressed(action);
+    if (current === undefined || current.action === action) return;
+    this.pointers.set(id, this.pressed(action));
   }
 
   /** Pointer lifted or cancelled. Only that pointer is released. */
@@ -74,18 +76,25 @@ export class InputState {
   }
 
   isHeld(action: Action): boolean {
-    for (const a of this.keys.values()) if (a === action) return true;
-    for (const a of this.pointers.values()) if (a === action) return true;
+    for (const h of this.keys.values()) if (h.action === action) return true;
+    for (const h of this.pointers.values()) if (h.action === action) return true;
     return false;
   }
 
+  /**
+   * Direction from the controls held right now. When Left and Right are both
+   * held, the most recently pressed one that is still down wins, whichever
+   * key or finger it came from.
+   */
   get dir(): -1 | 0 | 1 {
-    const left = this.isHeld('left');
-    const right = this.isHeld('right');
-    if (left && right) return this.lastDir === 'left' ? -1 : 1; // newest wins
-    if (left) return -1;
-    if (right) return 1;
-    return 0;
+    let newest: Held | undefined;
+    const consider = (h: Held): void => {
+      if (h.action !== 'jump' && (!newest || h.order > newest.order)) newest = h;
+    };
+    this.keys.forEach(consider);
+    this.pointers.forEach(consider);
+    if (!newest) return 0;
+    return newest.action === 'left' ? -1 : 1;
   }
 
   /** Was a jump pressed since the last call? Reading clears it. */
@@ -100,8 +109,9 @@ export class InputState {
     return { dir: this.dir, jumpHeld: this.isHeld('jump'), jumpPressed: this.takeJumpPress() };
   }
 
-  private pressed(action: Action): void {
+  private pressed(action: Action): Held {
     if (action === 'jump') this.jumpQueued = true;
-    else this.lastDir = action;
+    this.presses += 1;
+    return { action, order: this.presses };
   }
 }

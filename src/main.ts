@@ -63,11 +63,39 @@ function seconds(ticks: number): string {
   return (ticks / 60).toFixed(1) + ' s';
 }
 
+// Keyboard focus follows the pause and results cards: it moves onto the card's
+// button when the card opens, and goes back to the control it came from when
+// the card closes. With no such control (focus was on the page, or the card
+// was opened or closed by mouse or touch) it lands on the playfield, so Space
+// is Jump again and never re-presses a button.
+let returnFocus: HTMLElement | null = null;
+let pointerActivation = false; // true while a mouse or touch click is being handled
+
 function showCard(title: string, text: string, button: string): void {
   cardTitle.textContent = title;
   cardText.textContent = text;
   cardButton.textContent = button;
+  if (overlay.hidden) {
+    const active = document.activeElement;
+    const keep = !pointerActivation && active instanceof HTMLElement && active !== document.body && active !== canvas;
+    returnFocus = keep ? active : null;
+  }
   overlay.hidden = false;
+  cardButton.focus({ preventScroll: true });
+}
+
+function hideCard(): void {
+  if (overlay.hidden) return;
+  const active = document.activeElement;
+  // Only move focus if it would otherwise be stranded on the hidden card.
+  // If the player has already put it somewhere else, leave it there.
+  const stranded = pointerActivation || !active || active === document.body || overlay.contains(active);
+  overlay.hidden = true;
+  if (stranded) {
+    const target = !pointerActivation && returnFocus && returnFocus.isConnected ? returnFocus : canvas;
+    target.focus({ preventScroll: true });
+  }
+  returnFocus = null;
 }
 
 function restart(): void {
@@ -75,7 +103,7 @@ function restart(): void {
   paused = false;
   input.dropQueuedJump();
   clock.reset();
-  overlay.hidden = true;
+  hideCard();
   syncPauseButton();
 }
 
@@ -85,7 +113,7 @@ function setPaused(next: boolean): void {
   input.dropQueuedJump();
   clock.reset();
   if (paused) showCard('Paused', 'Nothing moves while paused.', 'Resume');
-  else overlay.hidden = true;
+  else hideCard();
   syncPauseButton();
 }
 
@@ -123,10 +151,16 @@ function interrupt(): void {
 
 function onButton(button: HTMLButtonElement, action: () => void): void {
   button.addEventListener('click', (e) => {
-    action();
-    // After a mouse or touch click, give Space back to Jump. A keyboard
-    // activation (detail 0) keeps focus where the player put it.
-    if (e.detail > 0) button.blur();
+    // detail is 0 for a keyboard activation and 1 or more for mouse or touch.
+    pointerActivation = e.detail > 0;
+    try {
+      action();
+    } finally {
+      // After a mouse or touch click, give Space back to Jump. A keyboard
+      // activation keeps focus where the player put it.
+      if (pointerActivation && button !== cardButton && document.activeElement === button) button.blur();
+      pointerActivation = false;
+    }
   });
 }
 
@@ -134,8 +168,10 @@ onButton(btnRestart, restart);
 onButton(btnPause, () => setPaused(!paused));
 onButton(btnMute, () => setMuted(!sfx.muted));
 onButton(cardButton, () => {
-  if (state.mode === 'cleared') restart();
-  else setPaused(false);
+  if (state.mode !== 'cleared') setPaused(false);
+  // The results card takes focus the moment the route is cleared. Ignore
+  // presses for a moment so a Jump still in progress cannot replay by accident.
+  else if (performance.now() - clearedAtMs > REPLAY_LOCKOUT_MS) restart();
 });
 
 // ---- Keyboard ---------------------------------------------------------------
@@ -143,7 +179,12 @@ onButton(cardButton, () => {
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
   const target = e.target instanceof Element ? e.target.closest('button, a, input, select, textarea') : null;
-  if (target && (e.code === 'Space' || e.code === 'Enter')) return; // let the focused control activate
+  if (target && (e.code === 'Space' || e.code === 'Enter')) {
+    // Let the focused control activate, but only from a fresh press. A key
+    // that was already down when a card took focus must not press its button.
+    if (e.repeat) e.preventDefault();
+    return;
+  }
   if (input.keyDown(e.code, e.repeat)) {
     e.preventDefault(); // stop arrows and Space from scrolling the page
     touchCaptions = false;

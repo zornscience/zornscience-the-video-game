@@ -153,6 +153,12 @@ button[aria-pressed='true'] {
   user-select: none;
 }
 
+/* The playfield only ever receives focus from code (when a card closes).
+   It is not a control, so it shows no focus ring. */
+#game:focus {
+  outline: none;
+}
+
 #overlay {
   position: absolute;
   inset: 0;

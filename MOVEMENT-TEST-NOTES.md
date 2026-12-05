@@ -16,7 +16,8 @@ Gate 1 of the game plan: a short graybox route to judge movement, touch input, a
 | Short hop | A release caps upward speed at 140 px/s, after at least 0.05 s of full-speed rise | Gives a tap of about 27 px against a 68 px hold. Tune `jumpCutSpeed` and `minJumpTime`. |
 | Vent plume height | 72 px, taller than the full jump | The vent is waited out, never jumped. The drawn plume is exactly the damaging area. |
 | Retry delay | 0.50 s | Inside the plan's 0.65 s target. |
-| Left and Right held together | The newest press wins | Quick direction changes on a keyboard do not stall. |
+| Left and Right held together | The newest press still held wins, across keys and touches | Quick direction changes on a keyboard do not stall. |
+| Results card | Ignores presses for the first 0.5 s | The card takes keyboard focus as the route clears; a Jump in progress must not replay by accident. |
 | Losing focus or hiding the tab | Pauses and stays paused until Resume | Returning from another app never drops the player into a moving game. |
 | Touch areas | The whole deck under the playfield is live: left part for direction, right part for Jump | A thumb that drifts off a pad keeps working. |
 
@@ -61,9 +62,9 @@ Vent cycle: 84 steps safe (1.40 s), 39 steps warning (0.65 s), 57 steps active (
 
 ## What was checked, and how
 
-**Deterministic tests (`npm test`, 73 tests).** Jump height and time to apex, tap hop, buffer window, buffered release, coyote window, no double jump, floor, wall, and ceiling collisions, no tunnelling at terminal speed, vent phase lengths, hit timing, retry position, vent reset, discarded jump presses, held direction after a retry, independent pointers, cancel and focus cleanup, the fixed-step clock under 30 to 144 Hz and long gaps, and three scripted players clearing the route.
+**Deterministic tests (`npm test`, 79 tests).** Jump height and time to apex, tap hop, buffer window, buffered release, coyote window, no double jump, floor, wall, and ceiling collisions, no tunnelling at terminal speed, vent phase lengths, hit timing, retry position, vent reset, discarded jump presses, held direction after a retry, independent pointers, direction order across overlapping keys and touches, cancel and focus cleanup, the fixed-step clock under 30 to 144 Hz and long gaps, and three scripted players clearing the route.
 
-**Browser play-through (`npm run check:browser`, 103 checks).** The production build, served from `/zornscience/movement-test/` by a server that returns 404 everywhere else, in headless Chromium. All input here is automated:
+**Browser play-through (`npm run check:browser`, 118 checks).** The production build, served from `/zornscience/movement-test/` by a server that returns 404 everywhere else, in headless Chromium. All input here is automated:
 
 | Area | Result | Kind of input |
 | --- | --- | --- |
@@ -71,6 +72,7 @@ Vent cycle: 84 steps safe (1.40 s), 39 steps warning (0.65 s), 57 steps active (
 | Keyboard clear at 1280 x 800 | Cleared in 7.5 s with no hits | Synthesized key events |
 | Vent hit and recovery | Control back about 0.5 s after the hit, in the waiting area, vent reset, held Right honoured, jump pressed during the pause discarded, route then finished | Synthesized key events |
 | Restart, Pause, Mute | Reached with Tab, worked with Enter and Space, and by tap | Synthesized keys and taps |
+| Pause and results cards | Focus moves to Resume or Play again when the card opens and returns to the control it came from, or to the playfield, when it closes; a Jump key held across the pause does not press Resume | Synthesized keys and clicks |
 | Focus loss and hidden tab | Paused, input cleared, nothing simulated while hidden, no catch-up, held keys stayed cleared | Dispatched blur and visibilitychange events |
 | Long frame | A 1.5 s main-thread stall produced at most 6 steps | Deliberate busy loop |
 | Two-thumb touch at 360 x 740 and 320 x 568 | Direction and Jump held together, each released alone, slide Left to Right, full touch clear in 10.3 s | Emulated multi-touch (DevTools protocol) |

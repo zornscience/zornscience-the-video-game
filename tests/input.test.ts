@@ -131,6 +131,89 @@ describe('direction priority', () => {
     input.keyDown('KeyA');
     expect(input.dir).toBe(-1);
   });
+
+  it('three overlapping presses: releasing the newest falls back to the newest still held', () => {
+    // Regression: A, then D, then Left Arrow; release Left Arrow. D is now the
+    // newest held direction, so the answer is right, not a stale left.
+    const input = new InputState();
+    input.keyDown('KeyA');
+    expect(input.dir).toBe(-1);
+    input.keyDown('KeyD');
+    expect(input.dir).toBe(1);
+    input.keyDown('ArrowLeft');
+    expect(input.dir).toBe(-1);
+    input.keyUp('ArrowLeft');
+    expect(input.dir).toBe(1);
+    input.keyUp('KeyD');
+    expect(input.dir).toBe(-1);
+    input.keyUp('KeyA');
+    expect(input.dir).toBe(0);
+  });
+
+  it('three overlapping presses, mirrored and released out of order', () => {
+    const input = new InputState();
+    input.keyDown('KeyD');
+    input.keyDown('KeyA');
+    input.keyDown('ArrowRight');
+    input.keyUp('KeyA'); // the middle press goes first
+    expect(input.dir).toBe(1);
+    input.keyUp('ArrowRight');
+    expect(input.dir).toBe(1); // D is still down
+    input.keyUp('KeyD');
+    expect(input.dir).toBe(0);
+  });
+
+  it('press order is shared between keys and touches', () => {
+    const input = new InputState();
+    input.keyDown('KeyA');
+    input.pointerDown(1, 'right');
+    input.keyDown('ArrowLeft');
+    expect(input.dir).toBe(-1);
+    input.keyUp('ArrowLeft');
+    expect(input.dir).toBe(1); // the touch is newer than A
+    input.pointerUp(1);
+    expect(input.dir).toBe(-1);
+
+    input.pointerDown(2, 'right');
+    input.pointerDown(3, 'left');
+    input.keyDown('KeyD');
+    input.keyUp('KeyD');
+    expect(input.dir).toBe(-1); // pointer 3 is newer than pointer 2 and A
+    input.pointerUp(3); // cancel is routed here too
+    expect(input.dir).toBe(1);
+  });
+
+  it('a thumb sliding to the other pad counts as a new press', () => {
+    const input = new InputState();
+    input.pointerDown(1, 'left');
+    input.keyDown('KeyD');
+    expect(input.dir).toBe(1);
+    input.pointerMove(1, 'right');
+    input.pointerMove(1, 'left'); // slid back: now the newest press
+    expect(input.dir).toBe(-1);
+    input.pointerUp(1);
+    expect(input.dir).toBe(1);
+  });
+
+  it('jump presses never change the direction order', () => {
+    const input = new InputState();
+    input.keyDown('KeyA');
+    input.keyDown('KeyD');
+    input.keyDown('Space');
+    input.pointerDown(9, 'jump');
+    expect(input.dir).toBe(1);
+    input.keyUp('KeyD');
+    expect(input.dir).toBe(-1);
+  });
+
+  it('auto-repeat of an older key does not make it the newest', () => {
+    const input = new InputState();
+    input.keyDown('KeyA');
+    input.keyDown('KeyD');
+    input.keyDown('KeyA', true);
+    input.keyDown('KeyA');
+    expect(input.dir).toBe(1);
+  });
 });
 
 describe('cleanup on focus loss', () => {

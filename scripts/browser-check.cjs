@@ -222,13 +222,57 @@ async function desktop(browser) {
   await page.focus('#btn-pause');
   await page.keyboard.press('Enter');
   check('Pause works from the keyboard and shows the card', (await snap(page)).paused && (await page.isVisible('#overlay')));
+  check('opening the pause card moves focus to Resume', (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'card-button' && (await page.textContent('#card-button')) === 'Resume', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
   await shot(page, 'desktop-paused');
   const t0 = (await snap(page)).tick;
   await sleep(300);
   check('nothing advances while paused', (await snap(page)).tick === t0);
   await page.keyboard.press('KeyP');
   check('P resumes', !(await snap(page)).paused && !(await page.isVisible('#overlay')));
+  check('closing the card returns focus to the control that opened it', (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'btn-pause', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
+
+  // Card focus when nothing was focused, and when another control was.
+  await page.keyboard.press('KeyP');
+  check('P from the playfield: focus goes straight to Resume', (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'card-button', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
+  await page.keyboard.press('Enter');
+  check('Enter on Resume resumes and focus lands on the playfield', !(await snap(page)).paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'game', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
+  await page.keyboard.press('Space');
+  await sleep(60);
+  check('Space is Jump again after the card closes', !(await snap(page)).paused && !(await snap(page)).grounded);
+  await waitFor(page, (v) => v.grounded, 2000, 'landing');
+  await page.focus('#btn-mute');
+  await page.keyboard.press('Escape');
+  check('Esc with Mute focused: focus moves to Resume', (await snap(page)).paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'card-button', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
+  await page.keyboard.press('Escape');
+  check('closing returns focus to Mute', !(await snap(page)).paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'btn-mute', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
+  await page.keyboard.press('KeyP');
+  await page.keyboard.press('Shift+Tab');
+  const movedTo = (await page.evaluate(() => document.activeElement && document.activeElement.id));
+  await page.keyboard.press('KeyP');
+  check('focus the player moved while paused is left where they put it', movedTo !== 'card-button' && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === movedTo, `${movedTo} -> ${(await page.evaluate(() => document.activeElement && document.activeElement.id))}`);
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+
+  // A Jump key held while the card takes focus must not press Resume.
+  await page.keyboard.down('Space');
+  await sleep(40);
+  await page.keyboard.press('KeyP');
+  await page.keyboard.down('Space'); // still physically down: auto-repeat, now aimed at Resume
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  await sleep(60);
+  check('a Jump key held across the pause does not press Resume', (await snap(page)).paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'card-button', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
+  await page.keyboard.press('Space');
+  await sleep(60);
+  let afterSpace = await snap(page);
+  check('a fresh Space on Resume resumes without jumping', !afterSpace.paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'game');
+  await waitFor(page, (v) => v.grounded, 2000, 'landing');
+
+  // Mouse: closing the card by click hands Space back to Jump.
+  await page.click('#btn-pause');
+  check('Pause by mouse click moves focus to Resume', (await snap(page)).paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'card-button', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
+  await page.click('#card-button');
+  check('Resume by mouse click puts focus on the playfield, not on a button', !(await snap(page)).paused && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'game', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
 
   // Movement keys
   await page.keyboard.down('KeyD');
@@ -258,6 +302,7 @@ async function desktop(browser) {
   const cleared = await playRoute(page, keyboardControls(page), { patient: true });
   check('keyboard clear: reached the exit with no vent hits', cleared.mode === 'cleared' && cleared.hits === 0, `${(cleared.runTicks / 60).toFixed(1)} s`);
   check('results card is shown', (await page.isVisible('#overlay')) && (await page.textContent('#card-title')) === 'Route clear', await page.textContent('#card-text'));
+  check('the results card takes focus on Play again', (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'card-button' && (await page.textContent('#card-button')) === 'Play again', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
   check('no frame ran a burst of steps during the run', cleared.maxStepsInFrame <= 6, `max ${cleared.maxStepsInFrame} steps in one frame`);
   await shot(page, 'desktop-clear');
 
@@ -297,10 +342,15 @@ async function desktop(browser) {
   check('the jump pressed during the pause was discarded', !airborne);
   await page.keyboard.up('ArrowRight');
   const after = await playRoute(page, keyboardControls(page), { patient: false });
+  await page.keyboard.press('Space'); // straight away, with Play again focused
+  const tooSoon = await snap(page);
   check('finished the route after the hit', after.mode === 'cleared' && after.hits === 1, `${after.hits} hit, ${(after.runTicks / 60).toFixed(1)} s`);
+  check('Space in the first half second of the results card does not replay', tooSoon.mode === 'cleared' && (await page.isVisible('#overlay')));
+  await sleep(600);
 
   // Focus loss: held keys are dropped and stay dropped.
   await page.click('#card-button');
+  check('Play again by mouse click puts focus on the playfield', (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'game' && (await snap(page)).mode === 'play', (await page.evaluate(() => document.activeElement && document.activeElement.id)));
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('Space');
   await sleep(200);
@@ -554,6 +604,7 @@ async function phonePortrait(browser, width, height) {
   const done = await playRoute(page, controls, { patient: true });
   check('touch clear: reached the exit with no vent hits', done.mode === 'cleared' && done.hits === 0, `${(done.runTicks / 60).toFixed(1)} s`);
   await shot(page, `${tag}-clear`);
+  await sleep(600); // Play again ignores presses for the first half second
   await page.tap('#card-button');
   await sleep(100);
   check('Play again works by touch', (await snap(page)).mode === 'play');
