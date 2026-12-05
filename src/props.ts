@@ -8,7 +8,7 @@
 import type { AtomKind, SolidKind } from './level';
 import { C, type Ctx } from './palette';
 import { pack } from './pack';
-import { blank, fitLines, limb, outline, poly, px, refit, sprite, type Sprite } from './pix';
+import { blank, ell, fitLines, limb, outline, poly, px, refit, sprite, type Sprite } from './pix';
 
 /** How far a ledge's brackets hang below it, in logical px. */
 export const BRACKET_DROP = 5;
@@ -137,6 +137,151 @@ export function chevron(): Sprite {
   });
 }
 
+// ---- Bunsen burner, Staticling, spill ----------------------------------------------
+// The pack has no art for these three yet. They are drawn here at the pack's
+// pixel size as stand-ins, each with a dark edge so its limit reads without colour.
+
+/** The burner itself: a base, a tube and a gas tap. 12 x 9, standing on its surface, centred on the flame. */
+export function burner(): Sprite {
+  return sprite('burner', () => {
+    const g = blank(12, 9);
+    px(g, C.steelDark, 1, 6, 10, 2);
+    px(g, C.steelHi, 1, 6, 10, 1);
+    px(g, C.steelLo, 4, 1, 4, 5);
+    px(g, C.steelHi, 4, 1, 1, 5);
+    px(g, C.redLo, 8, 4, 2, 1);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The small blue flame that warns. 6 x 8; two frames. */
+export function pilot(frame: number): Sprite {
+  return sprite(`pilot:${frame}`, () => {
+    const g = blank(6, 8);
+    poly(g, C.strap, [[1, 7], [3, frame ? 1 : 2], [5, 7]]);
+    px(g, C.cyanHi, 2, 5, 2, 2);
+    outline(g, C.exitDark);
+    return g;
+  });
+}
+
+/** A small hollow "^", as wide as the flame. */
+export function flameMark(): Sprite {
+  return sprite('flameMark', () => {
+    const g = blank(12, 7);
+    limb(g, C.warn, [2, 5], [6, 2], 0.9);
+    limb(g, C.warn, [6, 2], [10, 5], 0.9);
+    outline(g, C.warnEdge);
+    return g;
+  });
+}
+
+export const FLAME_FRAMES = 2;
+
+/** The lit flame, w x h: the whole rectangle that hurts, with a firm dark edge. */
+export function flame(w: number, h: number, frame: number): Sprite {
+  return sprite(`flame:${w}:${h}:${frame}`, () => {
+    const g = blank(w, h);
+    px(g, C.redLo, 0, 0, w, h);
+    px(g, C.warm, 1, 1, w - 2, h - 1);
+    // A lighter core that leans one way, then the other.
+    for (let y = 3; y < h - 2; y++) {
+      const lean = Math.round(Math.sin((y + frame * 5) / 4) * 1.2);
+      const half = y < 10 ? 1 : 2;
+      px(g, C.gold, w / 2 - half + lean, y, half * 2, 1);
+      if (y > 12) px(g, C.goldHi, w / 2 - 1 + lean, y, 2, 1);
+    }
+    px(g, C.strap, 2, h - 5, w - 4, 4);
+    px(g, C.cyanHi, 3, h - 3, w - 6, 2);
+    // Licks at the top.
+    px(g, C.redLo, frame ? 1 : w - 3, 0, 2, 2);
+    return g;
+  });
+}
+
+/**
+ * A Staticling: a ball of static with spikes, eyes and feet. 24 x 20;
+ * its 18 x 16 body box starts 3 px in and 4 px down. Two walking frames.
+ */
+export function staticling(frame: number): Sprite {
+  return sprite(`staticling:${frame}`, () => {
+    const g = blank(24, 20);
+    const j = frame ? 1 : 0;
+    // Spikes first, then the body over their roots.
+    for (const [ax, ay, bx, by, cx, cy] of [
+      [6, 8, 8 + j, 1, 11, 7],
+      [12, 7, 15 - j, 1, 17, 8],
+      [4, 10, 1, 6 + j, 7, 8],
+      [19, 10, 22, 6 + j, 16, 8],
+      [4, 14, 1, 15 - j, 5, 11],
+      [19, 14, 22, 15 - j, 18, 11],
+    ] as const) {
+      poly(g, C.gold, [[ax, ay], [bx, by], [cx, cy]]);
+    }
+    ell(g, C.gold, 12, 12, 8, 6.2);
+    ell(g, C.goldHi, 11, 10.5, 5.5, 3.6);
+    px(g, C.eye, 8, 10, 2, 4);
+    px(g, C.eye, 14, 10, 2, 4);
+    px(g, C.white, 8, 10, 1, 1);
+    px(g, C.white, 14, 10, 1, 1);
+    px(g, C.goldLo, 10, 15, 4, 1);
+    px(g, C.goldLo, 6 + j, 18, 4, 1);
+    px(g, C.goldLo, 14 - j, 18, 4, 1);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** A grounded Staticling: discharged, flat and asleep. 24 x 9, standing on its surface. */
+export function staticlingGrounded(): Sprite {
+  return sprite('staticling:grounded', () => {
+    const g = blank(24, 9);
+    ell(g, C.steel, 12, 8, 10, 5.5);
+    px(g, C.steelHi, 7, 4, 9, 1);
+    px(g, C.steelDark, 7, 6, 4, 1);
+    px(g, C.steelDark, 13, 6, 4, 1);
+    g.clearRect(0, 8, 24, 1);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The electrical ground symbol: a stem and three bars, each shorter than the last. 13 x 11. */
+export function groundMark(): Sprite {
+  return sprite('groundMark', () => {
+    const g = blank(13, 11);
+    px(g, C.chalk, 6, 1, 1, 3);
+    px(g, C.chalk, 1, 4, 11, 1);
+    px(g, C.chalk, 3, 6, 7, 1);
+    px(g, C.chalk, 5, 8, 3, 1);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+export const SPILL_FRAMES = 2;
+
+/** A puddle w wide lying on the floor line: 3 px of it stand above the floor, the rest lies on the tiles. w x 9. */
+export function spill(w: number, frame: number): Sprite {
+  return sprite(`spill:${w}:${frame}`, () => {
+    const g = blank(w, 9);
+    // Body, with a ragged edge at both ends.
+    px(g, C.purple, 3, 1, w - 6, 7);
+    px(g, C.purple, 1, 3, w - 2, 4);
+    px(g, C.purpleHi, 4, 1, w - 8, 1);
+    px(g, C.violetLo, 2, 6, w - 4, 1);
+    // Bubbles along the top, rising and popping in turn.
+    for (let x = 6; x < w - 6; x += 11) {
+      const up = (Math.floor(x / 11) + frame) % 2;
+      px(g, C.violetHi, x, up ? 0 : 2, 3, 2);
+      px(g, C.white, x, up ? 0 : 2, 1, 1);
+    }
+    outline(g, C.violetLo);
+    return g;
+  });
+}
+
 // ---- Runaway Projector ------------------------------------------------------------
 
 export type CartPose = 'roll' | 'warn' | 'charge' | 'recover';
@@ -149,8 +294,8 @@ export function cart(pose: CartPose): Sprite {
 // ---- Checkpoint and exit -----------------------------------------------------------
 
 /** The attendance station: a post with a clipboard and a lamp. The post stands 16 px in from the sprite's left edge. */
-export function station(stamped: boolean): Sprite {
-  return sprite(`station:${stamped ? 1 : 0}`, () => {
+export function station(stamped: boolean, again = false): Sprite {
+  return sprite(`station:${stamped ? 1 : 0}:${again ? 1 : 0}`, () => {
     const g = blank(32, 74);
     g.translate(1, 1);
     px(g, C.steelLo, 14, 28, 3, 43);
@@ -164,7 +309,13 @@ export function station(stamped: boolean): Sprite {
     px(g, C.steelHi, 10, 6, 10, 1);
     px(g, C.steelDark, 11, 1, 8, 6);
     px(g, stamped ? C.stamp : C.steelLo, 12, 2, 6, 4);
-    if (stamped) {
+    if (stamped && again) {
+      // The second station stamps twice.
+      limb(g, C.stamp, [6, 19], [9, 23], 1.1);
+      limb(g, C.stamp, [9, 23], [15, 14], 1.1);
+      limb(g, C.stamp, [14, 21], [17, 25], 1.1);
+      limb(g, C.stamp, [17, 25], [24, 16], 1.1);
+    } else if (stamped) {
       limb(g, C.stamp, [8, 20], [12, 25], 1.2);
       limb(g, C.stamp, [12, 25], [23, 14], 1.2);
     }

@@ -95,7 +95,7 @@ export type AtomKind = 'main' | 'bonus';
 export interface AtomDef {
   id: string;
   kind: AtomKind;
-  beat: number; // 1 to 5
+  beat: number; // 1 to 8
   x: number; // centre
   y: number;
 }
@@ -143,10 +143,10 @@ interface Block {
 
 const LAB = {
   name: 'The Demo Went Fine',
-  widthTiles: 276,
+  widthTiles: 503,
   floorRow: 14, // floor surface sits at row 14 (y = 224)
   spawnTile: 3,
-  beatStarts: [0, 58, 118, 159, 215],
+  beatStarts: [0, 58, 118, 159, 215, 284, 361, 437],
 
   // Stools are 1 tile high, tables 2, counters 3. Ledges float; "high" is
   // their top surface. No required jump rises more than 3 tiles. He is a little
@@ -172,11 +172,29 @@ const LAB = {
     { id: 'SH4', kind: 'ledge', x: 181, wide: 5, high: 6 },
     { id: 'SH5', kind: 'ledge', x: 188, wide: 5, high: 6 },
     { id: 'T7', kind: 'table', x: 197, wide: 5, high: 2 },
-    // Beat 5: bell-schedule sprint.
-    { id: 'S3', kind: 'stool', x: 220, wide: 2, high: 1 },
-    { id: 'T8', kind: 'table', x: 235, wide: 5, high: 2 },
-    { id: 'SH6', kind: 'ledge', x: 243, wide: 9, high: 5 },
-    { id: 'C2', kind: 'counter', x: 259, wide: 4, high: 3 },
+    // Beat 5: Staticlings. One alone on open floor, one after an optional shelf, one on a table top.
+    { id: 'T9', kind: 'table', x: 242, wide: 5, high: 2 },
+    { id: 'SH7', kind: 'ledge', x: 250, wide: 8, high: 5 },
+    { id: 'S4', kind: 'stool', x: 268, wide: 2, high: 1 },
+    { id: 'T10', kind: 'table', x: 272, wide: 5, high: 2 },
+    // Beat 6: spills and burners. Three tables over a spilled floor, then a long cart lane.
+    { id: 'T11', kind: 'table', x: 299, wide: 5, high: 2 },
+    { id: 'T12', kind: 'table', x: 307, wide: 5, high: 2 },
+    { id: 'T13', kind: 'table', x: 315, wide: 5, high: 2 },
+    { id: 'C3', kind: 'counter', x: 327, wide: 4, high: 3 },
+    { id: 'SH8', kind: 'ledge', x: 334, wide: 5, high: 6 },
+    { id: 'T14', kind: 'table', x: 355, wide: 5, high: 2 },
+    // Beat 7: everything together.
+    { id: 'T15', kind: 'table', x: 370, wide: 6, high: 2 },
+    { id: 'T16', kind: 'table', x: 379, wide: 5, high: 2 },
+    { id: 'C4', kind: 'counter', x: 412, wide: 4, high: 3 },
+    { id: 'SH10', kind: 'ledge', x: 419, wide: 5, high: 6 },
+    { id: 'T17', kind: 'table', x: 431, wide: 5, high: 2 },
+    // Beat 8: bell-schedule sprint.
+    { id: 'S3', kind: 'stool', x: 442, wide: 2, high: 1 },
+    { id: 'T8', kind: 'table', x: 462, wide: 5, high: 2 },
+    { id: 'SH6', kind: 'ledge', x: 470, wide: 9, high: 5 },
+    { id: 'C2', kind: 'counter', x: 486, wide: 4, high: 3 },
   ] as Block[],
 
   // plume is in px. The table-to-table vent reaches above the jump arc, so
@@ -186,7 +204,10 @@ const LAB = {
     { id: 'V2', x: 84, wide: 2, plume: 112, offset: 0.5, wait: null },
     { id: 'V3', x: 182, wide: 2, plume: 72, offset: 1.0, wait: null },
     { id: 'V4', x: 205, wide: 2, plume: 72, offset: 0, wait: null },
-    { id: 'V5', x: 230, wide: 2, plume: 72, offset: 1.5, wait: null },
+    { id: 'V6', x: 365, wide: 2, plume: 72, offset: 0.4, wait: null },
+    { id: 'V7', x: 376, wide: 2, plume: 112, offset: 1.2, wait: null },
+    { id: 'V8', x: 420, wide: 2, plume: 72, offset: 0.8, wait: null },
+    { id: 'V5', x: 457, wide: 2, plume: 72, offset: 1.5, wait: null },
   ],
 
   // A cart's lane runs between two pieces of furniture, from tile `from` to
@@ -194,10 +215,41 @@ const LAB = {
   projectors: [
     { id: 'P1', from: 133, to: 154, start: 138, wake: 122 },
     { id: 'P2', from: 171, to: 197, start: 176, wake: 160 },
-    { id: 'P3', from: 240, to: 259, start: 245, wake: 229 },
+    { id: 'P4', from: 331, to: 355, start: 336, wake: 320 },
+    { id: 'P3', from: 467, to: 486, start: 472, wake: 456 },
   ],
 
+  // A burner stands on the named table or counter, `at` tiles in from its left edge.
+  burners: [
+    { id: 'B1', on: 'T11', at: 3.25, offset: 0 },
+    { id: 'B2', on: 'T13', at: 3.25, offset: 1.1 },
+    { id: 'B3', on: 'T15', at: 2.5, offset: 0.5 },
+  ],
+
+  // A Staticling walks between tiles `from` and `to` on the named surface
+  // (or the floor), starting at `start`.
+  staticlings: [
+    { id: 'Z1', on: 'floor', from: 224, to: 231, start: 228, dir: -1 },
+    { id: 'Z2', on: 'floor', from: 259, to: 266, start: 262, dir: 1 },
+    { id: 'Z3', on: 'T10', from: 272, to: 277, start: 275, dir: -1 },
+    { id: 'Z4', on: 'floor', from: 391, to: 398, start: 393, dir: 1 },
+    { id: 'Z5', on: 'floor', from: 397, to: 402, start: 400, dir: -1 },
+    { id: 'Z6', on: 'SH10', from: 419, to: 424, start: 422, dir: -1 },
+    { id: 'Z7', on: 'floor', from: 446, to: 452, start: 449, dir: 1 },
+  ] as { id: string; on: string; from: number; to: number; start: number; dir: -1 | 1 }[],
+
+  // Spills lie on the floor. Two tiles is a tap jump, three needs the jump held.
+  spills: [
+    { id: 'SP1', x: 293, wide: 2 },
+    { id: 'SP2', x: 304, wide: 3 },
+    { id: 'SP3', x: 312, wide: 3 },
+    { id: 'SP4', x: 349, wide: 2 },
+    { id: 'SP5', x: 407, wide: 3 },
+  ],
+
+  // The attendance station, and a second one where the new threats begin.
   checkpointTile: 120,
+  checkpoint2Tile: 286,
 
   // x is the atom's centre in tiles; above is the surface under it.
   atoms: [
@@ -225,11 +277,29 @@ const LAB = {
     { id: 'a12', kind: 'main', beat: 4, x: 210.5, above: 0 },
     { id: 'a13', kind: 'main', beat: 4, x: 213.5, above: 0 },
 
-    { id: 'a14', kind: 'main', beat: 5, x: 225.5, above: 0 },
-    { id: 'b8', kind: 'bonus', beat: 5, x: 247, above: 5 },
-    { id: 'b9', kind: 'bonus', beat: 5, x: 249.5, above: 5 },
-    { id: 'a15', kind: 'main', beat: 5, x: 254.5, above: 0 },
-    { id: 'a16', kind: 'main', beat: 5, x: 256.5, above: 0 },
+    { id: 'a17', kind: 'main', beat: 5, x: 219.5, above: 0 },
+    { id: 'a18', kind: 'main', beat: 5, x: 239.5, above: 0 },
+    { id: 'b10', kind: 'bonus', beat: 5, x: 252.5, above: 5 },
+    { id: 'b11', kind: 'bonus', beat: 5, x: 255, above: 5 },
+    { id: 'a19', kind: 'main', beat: 5, x: 283.5, above: 0 },
+
+    { id: 'a20', kind: 'main', beat: 6, x: 289.5, above: 0 },
+    { id: 'a21', kind: 'main', beat: 6, x: 324.5, above: 0 },
+    { id: 'b12', kind: 'bonus', beat: 6, x: 335.5, above: 6 },
+    { id: 'b13', kind: 'bonus', beat: 6, x: 337.5, above: 6 },
+    { id: 'a22', kind: 'main', beat: 6, x: 343.5, above: 0 },
+
+    { id: 'a23', kind: 'main', beat: 7, x: 363.5, above: 0 },
+    { id: 'a24', kind: 'main', beat: 7, x: 387.5, above: 0 },
+    { id: 'b14', kind: 'bonus', beat: 7, x: 420.5, above: 6 },
+    { id: 'b15', kind: 'bonus', beat: 7, x: 422.5, above: 6 },
+    { id: 'a25', kind: 'main', beat: 7, x: 429, above: 0 },
+
+    { id: 'a14', kind: 'main', beat: 8, x: 439.5, above: 0 },
+    { id: 'b8', kind: 'bonus', beat: 8, x: 474, above: 5 },
+    { id: 'b9', kind: 'bonus', beat: 8, x: 476.5, above: 5 },
+    { id: 'a15', kind: 'main', beat: 8, x: 481.5, above: 0 },
+    { id: 'a16', kind: 'main', beat: 8, x: 483.5, above: 0 },
   ] as { id: string; kind: AtomKind; beat: number; x: number; above: number }[],
 
   // Safety Goggles sit at chest height on the table before the first cart.
@@ -237,7 +307,7 @@ const LAB = {
   // Coffee sits a short hop above the counter before the vent-and-cart lane.
   coffee: { x: 169.75, above: 3, hover: 74 },
 
-  exit: { x: 270, wide: 2, high: 4 },
+  exit: { x: 497, wide: 2, high: 4 },
 
   // Wall art for the jokes, in tiles across and px down the wall. All of it
   // sits above head height and clear of every ledge, atom and plume.
@@ -303,8 +373,18 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(134), to: px(159), keys: 'hintProjector', touch: 'hintProjector' },
     { from: px(159), to: px(172), keys: 'hintCoffee', touch: 'hintCoffee' },
     { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
-    { from: px(202), to: px(263), keys: 'hintSprint', touch: 'hintSprint' },
-    { from: px(263), to: Infinity, keys: 'hintExit', touch: 'hintExit' },
+    { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
+    { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
+    { from: px(240), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
+    { from: px(258), to: px(284), keys: 'hintStaticTable', touch: 'hintStaticTable' },
+    { from: px(284), to: px(289), keys: 'hintCheckpoint2', touch: 'hintCheckpoint2' },
+    { from: px(289), to: px(297), keys: 'hintSpill', touch: 'hintSpill' },
+    { from: px(297), to: px(305), keys: 'hintBurner', touch: 'hintBurner' },
+    { from: px(305), to: px(325), keys: 'hintBenchRow', touch: 'hintBenchRow' },
+    { from: px(325), to: px(361), keys: 'hintLaneSpill', touch: 'hintLaneSpill' },
+    { from: px(361), to: px(437), keys: 'hintMix', touch: 'hintMix' },
+    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint' },
+    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit' },
   ];
 
   const wallRect = (d: { x: number; wide: number; top: number; tall: number }): Rect => ({ x: px(d.x), y: d.top, w: px(d.wide), h: d.tall });
@@ -322,10 +402,20 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     spawn: { x: px(lab.spawnTile), y: floorY },
     startMat: { x: px(lab.spawnTile - 1), y: floorY, w: 3 * T, h: 4 },
     checkpoint: { x: px(lab.checkpointTile), spawnX: px(lab.checkpointTile + 1) },
-    checkpoints: [{ x: px(lab.checkpointTile), spawnX: px(lab.checkpointTile + 1) }],
-    burners: [],
-    staticlings: [],
-    spills: [],
+    checkpoints: [lab.checkpointTile, lab.checkpoint2Tile].map((tile) => ({ x: px(tile), spawnX: px(tile + 1) })),
+    burners: lab.burners.map((b) => {
+      const on = block(b.on);
+      return { id: b.id, x: px(on.x + b.at), baseY: floorY - px(on.high), offset: b.offset };
+    }),
+    staticlings: lab.staticlings.map((z) => ({
+      id: z.id,
+      y: z.on === 'floor' ? floorY : floorY - px(block(z.on).high),
+      xMin: px(z.from),
+      xMax: px(z.to),
+      startX: px(z.start),
+      dir: z.dir,
+    })),
+    spills: lab.spills.map((sp) => ({ id: sp.id, x: px(sp.x), w: px(sp.wide) })),
     vents: lab.vents.map((v) => ({
       id: v.id,
       x: px(v.x),

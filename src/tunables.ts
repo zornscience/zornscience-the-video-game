@@ -123,8 +123,8 @@ export const TUNE: Tunables = {
   burnerFlameWidth: 10,
   burnerFlameHeight: 40,
 
-  staticWidth: 14,
-  staticHeight: 12,
+  staticWidth: 18,
+  staticHeight: 16,
   staticSpeed: 34,
   stompBounce: 250,
 
@@ -144,7 +144,7 @@ export const TUNE: Tunables = {
   atomPoints: 100,
   atomsPerLife: 10,
   atomHalf: 6,
-  bellTime: 110,
+  bellTime: 180,
 
   cameraDeadZone: 24,
   cameraLookAhead: 56,

@@ -7,23 +7,33 @@
 // No words for the player are drawn here: captions and status live in the
 // page so they stay legible when the playfield is scaled down on a phone.
 
-import { coffeeRect, gogglesRect, plumeRect, type Level, type Point, type ProjectorDef, type Solid, type VentDef } from './level';
-import { projectorRect, ventFrames, type ProjectorState, type SimState, type VentState } from './sim';
+import { coffeeRect, flameRect, gogglesRect, plumeRect, spillRect, type BurnerDef, type Level, type Point, type ProjectorDef, type Solid, type SpillDef, type StaticlingDef, type VentDef } from './level';
+import { burnerFrames, projectorRect, staticlingRect, ventFrames, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, drawDecor, drawFloorTiles, drawWall, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
 import { put1 } from './pix';
 import {
+  FLAME_FRAMES,
   PLUME_FRAMES,
+  SPILL_FRAMES,
   atom,
+  burner as burnerSprite,
   cart,
   chevron,
   door,
+  flame as flameSprite,
+  flameMark,
   furniture,
   goggles as gogglesSprite,
   grate,
+  groundMark,
   mug,
+  pilot,
   plume as plumeSprite,
+  spill as spillSprite,
+  staticling as staticlingSprite,
+  staticlingGrounded,
   station,
   wisps,
   type CartPose,
@@ -110,6 +120,58 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
   }
 }
 
+// ---- Burner, Staticling, spill ------------------------------------------------
+
+function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX: number): void {
+  const cx = Math.round(b.x - camX);
+  if (cx > VIEW.width + 20 || cx < -20) return;
+  const f = flameRect(tune, b);
+  const fx = f.x - camX;
+  const body = burnerSprite();
+  const { phase, t } = bs;
+  if (phase === 'active') {
+    // The lit flame fills exactly the rectangle that hurts; the burner stands in front of its foot.
+    put1(ctx, flameSprite(f.w, f.h, Math.floor(t / 6) % FLAME_FRAMES), fx, f.y);
+  }
+  put1(ctx, body, cx - body.width / 2, b.baseY - body.height);
+  if (phase === 'warn') {
+    // A small blue flame, and marks stacking up to the height the flame will reach.
+    const len = burnerFrames(tune);
+    const small = pilot(Math.floor(t / 5) % 2);
+    put1(ctx, small, cx - small.width / 2, b.baseY - body.height - small.height + 2);
+    const mark = flameMark();
+    const count = 3;
+    const shown = Math.min(count, 1 + Math.floor((t / len.warn) * count));
+    for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, b.baseY - 22 - i * 9 - (Math.floor(t / 4) % 2));
+  }
+}
+
+function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void {
+  const x = sp.x - camX;
+  if (x > VIEW.width + 16 || x + sp.w < -16) return;
+  // The same floor stripes that flank a vent.
+  hazardStripe(ctx, x - 8, level.floorY, 8, 3);
+  hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
+  const s = spillSprite(sp.w, Math.floor(tick / 24) % SPILL_FRAMES);
+  put1(ctx, s, x, level.floorY - 3);
+}
+
+function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune: Tunables, alpha: number, camX: number, tick: number): void {
+  const x = Math.round(lerp(st.prevX, st.x, alpha)) - camX;
+  if (x > VIEW.width + 20 || x + tune.staticWidth < -20) return;
+  if (st.grounded) {
+    const flat = staticlingGrounded();
+    put1(ctx, flat, x - 3, def.y - flat.height);
+    // The ground symbol rises out of it and then stays.
+    const mark = groundMark();
+    const lift = Math.min(10, Math.floor(st.t / 2));
+    put1(ctx, mark, x + tune.staticWidth / 2 - mark.width / 2, def.y - flat.height - 4 - lift);
+    return;
+  }
+  const s = staticlingSprite(Math.floor(tick / 8) % 2);
+  put1(ctx, s, x - 3, def.y - s.height, st.dir === -1);
+}
+
 // ---- Atoms and pickups -------------------------------------------------------
 
 /** A 2 px thick octagon outline, for the ring that collapses when an atom is collected. */
@@ -144,13 +206,17 @@ export function drawMug(ctx: Ctx, cx: number, cy: number): void {
   put1(ctx, mug(), cx - 8, cy - 9);
 }
 
-function drawCheckpoint(ctx: Ctx, level: Level, stamped: boolean, camX: number): void {
-  const x = Math.round(level.checkpoint.x - camX);
-  if (x > VIEW.width + 30 || x < -30) return;
+function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number): void {
   const floorY = level.floorY;
-  // Floor marker so the respawn spot is obvious once it is stamped.
-  if (stamped) edged(ctx, C.stamp, level.checkpoint.spawnX - camX - 4, floorY, 22, 3);
-  put1(ctx, station(stamped), x - 16, floorY - 73);
+  for (let i = 0; i < level.checkpoints.length; i++) {
+    const c = level.checkpoints[i]!;
+    const x = Math.round(c.x - camX);
+    if (x > VIEW.width + 30 || x < -30) continue;
+    const stamped = i <= reached;
+    // Floor marker so the respawn spot is obvious once it is stamped.
+    if (stamped) edged(ctx, C.stamp, c.spawnX - camX - 4, floorY, 22, 3);
+    put1(ctx, station(stamped, i > 0), x - 16, floorY - 73);
+  }
 }
 
 // ---- Runaway Projector -------------------------------------------------------
@@ -343,9 +409,12 @@ export function render(
   drawFloorTiles(ctx, level.floorY, camX);
   drawExit(ctx, level, camX, state.tick);
   drawStart(ctx, level, camX);
-  drawCheckpoint(ctx, level, state.checkpoint, camX);
+  drawCheckpoints(ctx, level, state.checkpointAt, camX);
+  for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick);
   for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX);
+  for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
+  for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
 
   // Beams go under the carts and the player; carts go under the pickups.
   for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, level.projectors[i]!, state.projectors[i]!, level, tune, camX);
@@ -390,7 +459,9 @@ export function render(
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
     const y = Math.round(lerp(p.prevY, p.y, alpha));
-    const pose: ZornPose = !p.grounded
+    const pose: ZornPose = state.flinch > 0
+      ? 'hit'
+      : !p.grounded
       ? p.vy < 0
         ? 'rise'
         : 'fall'
@@ -443,9 +514,15 @@ export function render(
       const b = projectorRect(level, tune, pr.x);
       ctx.strokeRect(Math.round(b.x - camX) + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
     }
+    const hurts = [
+      ...level.burners.map((b) => flameRect(tune, b)),
+      ...level.spills.map((sp) => spillRect(level, tune, sp)),
+      ...level.staticlings.map((def, i) => staticlingRect(def, tune, state.staticlings[i]!.x)),
+    ];
+    for (const r of hurts) ctx.strokeRect(Math.round(r.x - camX) + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     ctx.strokeStyle = '#3bff8a';
     ctx.strokeRect(level.exit.x - camX + 0.5, level.exit.y + 0.5, level.exit.w - 1, level.exit.h - 1);
-    ctx.strokeRect(level.checkpoint.x - camX + 0.5, 0.5, 0, level.floorY);
+    for (const c of level.checkpoints) ctx.strokeRect(c.x - camX + 0.5, 0.5, 0, level.floorY);
     ctx.strokeStyle = '#ffe14d';
     const half = tune.atomHalf;
     for (let i = 0; i < level.atoms.length; i++) {

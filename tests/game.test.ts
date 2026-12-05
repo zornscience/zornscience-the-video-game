@@ -110,9 +110,9 @@ describe('clearing the level', () => {
     expect(game.events).toContain('clear');
     expect(game.events).toContain('sceneStart');
     expect(game.clearsRecorded).toBe(1);
-    expect(game.result).toMatchObject({ score: 2500, atoms: 25, total: 25, gold: true, wipeouts: 0, livesLeft: 5 });
+    expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 7 });
     expect(game.result!.timeTicks).toBe(game.sim.run.ticks);
-    expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 2500, atoms: 25, timeTicks: game.result!.timeTicks });
+    expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 4000, atoms: 40, timeTicks: game.result!.timeTicks });
   });
 
   it('a zero-atom clear is a clear: no stamp, score 0', () => {
@@ -285,7 +285,7 @@ describe('Replay and Retry Level', () => {
     clearWith(ROUTE_ZERO, game);
     expect(game.clearsRecorded).toBe(2);
     expect(game.result).toMatchObject({ score: 0, atoms: 0, gold: false, livesLeft: 3 });
-    expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+    expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });
     expect(game.outcome!.isNew).toMatchObject({ score: false, atoms: false });
   });
 
@@ -341,16 +341,16 @@ describe('completion without storage', () => {
   ] as const) {
     it(`${name}: the level still clears and shows results`, () => {
       const game = clearWith(ROUTE_ALL, newGame(false, new BestStore(storage)));
-      expect(game.result).toMatchObject({ score: 2500, atoms: 25, gold: true });
+      expect(game.result).toMatchObject({ score: 4000, atoms: 40, gold: true });
       expect(game.outcome!.persistent).toBe(false);
-      expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });
       passLockout(game);
       game.skipScene();
       expect(game.phase).toBe('results');
       // A replay in the same visit still compares against the earlier run.
       game.newAttempt();
       clearWith(ROUTE_ZERO, game);
-      expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });
       expect(game.outcome!.persistent).toBe(false);
     });
   }

@@ -6,7 +6,7 @@ import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
 
-export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput';
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded';
 
 export const JOKE_COUNT = 6;
 
@@ -37,6 +37,8 @@ export interface GagState {
   scalpT: number;
   physicsSaid: boolean;
   inputSaid: boolean;
+  hurtSaid: boolean; // the life bar has been explained
+  groundedSaid: boolean;
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
   seenAtoms: boolean[];
@@ -50,6 +52,8 @@ export function createGags(level: Level, attempt: number): GagState {
     scalpT: 0,
     physicsSaid: false,
     inputSaid: false,
+    hurtSaid: false,
+    groundedSaid: false,
     pops: [],
     fly: null,
     seenAtoms: level.atoms.map(() => false),
@@ -139,6 +143,16 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
         out.push('gagInput');
       }
     }
+  }
+
+  // The first hit of an attempt explains the life bar; the first Staticling landed on gets its line.
+  if (!g.hurtSaid && simEvents.includes('hurt')) {
+    g.hurtSaid = true;
+    out.push('gagHurt');
+  }
+  if (!g.groundedSaid && simEvents.includes('stomp')) {
+    g.groundedSaid = true;
+    out.push('gagGrounded');
   }
 
   // Atom rings collapse where they were picked up.

@@ -4,7 +4,8 @@
 // Optional developer tool. It needs Playwright with a Chromium build, which is
 // not a dependency of this project:  npm i -D playwright && npx playwright install chromium
 // Run:  npm run build && npm run check:browser
-//       (add SERIAL=1 to run the device sections one after another)
+//       (add SERIAL=1 to run the device sections one after another,
+//        or ONLY=lifeAndThreats to run named sections)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -178,9 +179,10 @@ const setHidden = (page, hidden) =>
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
 
-/** Stand on the first floor vent until it fires. */
+/** Stand on the first floor vent, with one segment left on the life bar, until it fires. */
 async function wipeoutOnVent(page, F) {
   const before = await snap(page);
+  await page.evaluate(() => { window.__zorn.game.sim.hp = 1; });
   await place(page, F.ventTile, F.floorY);
   return waitFor(page, (s) => s.wipeouts > before.wipeouts || s.shieldTimer > before.shieldTimer || s.mode === 'gameover', 9000, 'the vent to fire');
 }
@@ -583,7 +585,7 @@ async function desktopRules(browser) {
   await page.keyboard.up('ArrowRight');
   const laneSeen = await lane;
   check('goggles picked up under the attendance caption: their caption waits, then shows', laneSeen.captionAtPickup === F.en.toastCheckpoint && JSON.stringify(laneSeen.seen) === JSON.stringify([F.en.toastCheckpoint, F.en.toastGoggles]), JSON.stringify(laneSeen));
-  check('the goggles caption says what they do', /absorb one hit/.test(F.en.toastGoggles) && /Absorben un golpe/.test(F.es.toastGoggles));
+  check('the goggles caption says what they do', /take the next hit/.test(F.en.toastGoggles) && /Reciben el próximo golpe/.test(F.es.toastGoggles));
 
   // Goggles, Coffee, pause and hidden tab, protected contact, expiry, shield.
   await place(page, F.gogglesTile, F.gogglesFeet);
@@ -689,8 +691,8 @@ async function desktopRules(browser) {
   check('a press in the first half second of the results card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
   check('skipping changed nothing: same result, counted once', sameResult(s.result, atExit.result) && s.clearsRecorded === 1);
   const body = await page.textContent('#card-body');
-  check('results card: Score, Atoms 0/25, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
-  check('no Gold Lab Stamp below 25 atoms; the card says how to earn it', !(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGoldHint));
+  check('results card: Score, Atoms 0/40, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
+  check('no Gold Lab Stamp below 40 atoms; the card says how to earn it', !(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGoldHint));
   tabs = await tabBothWays(page);
   check('results card: Tab and Shift+Tab stay on Replay; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await sleep(600);
@@ -788,33 +790,33 @@ async function desktopClears(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: main-route clear with 16 atoms for 1,600', s.result.atoms === 16 && s.result.score === 1600 && s.result.wipeouts === 0 && s.result.livesLeft === 4, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 5, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
   check('main route matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('mouse: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 2);
   times.push(s.result.timeTicks);
   await sleep(600);
   await page.click('#card-button');
 
-  // All 25, exit scene skipped with the keyboard on the Skip button.
+  // All 40, exit scene skipped with the keyboard on the Skip button.
   want = await dryRun(page, 'all');
   await page.evaluate(() => window.__zorn.resetMaxSteps());
   run = await botToExit(page, 'all', 'keys');
   const ladder = run.rows.filter((r) => r.phase === 'play');
-  check('extra lives: exactly +1 at 10 atoms and +1 at 20, every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3 + Math.floor(r.atoms / 10)), `${ladder.length} frames`);
+  check('extra lives: exactly +1 at every tenth atom, every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3 + Math.floor(r.atoms / 10)), `${ladder.length} frames`);
   check('no frame ran a burst of steps during the run', run.atExit.maxStepsInFrame <= 6, `max ${run.atExit.maxStepsInFrame} steps in one frame`);
   await pastLockout(page);
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: 25/25 clear worth 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.gold && s.result.livesLeft === 5, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
-  check('25/25 matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.score === want.score, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
+  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
+  check('40/40 matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.score === want.score, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('keys: Space on the Skip button keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 3);
   const body = await page.textContent('#card-body');
-  check('results card shows the Gold Lab Stamp, 2,500 and 25/25', !!(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGold) && body.includes('2,500') && body.includes('25/25'));
+  check('results card shows the Gold Lab Stamp, 4,000 and 40/40', !!(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGold) && body.includes('4,000') && body.includes('40/40'));
   times.push(s.result.timeTicks);
   await shot(page, 'desktop-results-gold');
 
   const stored = JSON.parse(await page.evaluate((k) => localStorage.getItem(k), BEST_KEY));
-  check('bests on the device keep the best score, atoms and time separately', stored.score === 2500 && stored.atoms === 25 && stored.timeTicks === Math.min(...times) && s.outcome.persistent, JSON.stringify(stored));
+  check('bests on the device keep the best score, atoms and time separately', stored.score === 4000 && stored.atoms === 40 && stored.timeTicks === Math.min(...times) && s.outcome.persistent, JSON.stringify(stored));
 
   // Bests survive a reload.
   await go('&nointro');
@@ -826,7 +828,7 @@ async function desktopClears(browser) {
   await page.click('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const line = await page.textContent('#card-body');
-  check('after a reload, a weaker run still shows the saved best score and atoms', line.includes(`${F.en.resultsBest}: 2,500 · 25/25`), line.slice(-140));
+  check('after a reload, a weaker run still shows the saved best score and atoms', line.includes(`${F.en.resultsBest}: 4,000 · 40/40`), line.slice(-140));
 
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
@@ -1284,7 +1286,7 @@ async function phonePortrait(browser) {
   check('multi-touch: RIGHT held with JUMP taps collects the first atom and clears the stool', s.atoms[0] === true && s.x > F.stool.x + F.stool.w, `x ${s.x.toFixed(0)}, atoms ${s.atomCount}`);
   await shot(page, 'phone-360-play');
 
-  // Full 25/25 clear through the touch pads.
+  // Full 40/40 clear through the touch pads.
   await page.tap('#btn-restart');
   const want = await dryRun(page, 'all');
   const run = await botToExit(page, 'all', 'touch');
@@ -1292,7 +1294,7 @@ async function phonePortrait(browser) {
   await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, touch pads: 25/25 clear worth 2,500 with the Gold Lab Stamp', s.result.atoms === 25 && s.result.score === 2500 && s.result.gold && s.result.livesLeft === 5 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
+  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
   check('the touch run matches the page-free simulation', s.result.timeTicks === want.timeTicks, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('touch: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   const cg = await cardGeometry(page);
@@ -1388,7 +1390,7 @@ async function phoneLandscape(browser) {
   await sleep(40);
   await rig.up(2);
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, touch pads: main-route clear with 16 atoms; multi-touch JUMP skips the exit scene', s.result.atoms === 16 && s.result.score === 1600 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1, secs(s.result.timeTicks));
+  check('bot, touch pads: main-route clear with 25 atoms; multi-touch JUMP skips the exit scene', s.result.atoms === 25 && s.result.score === 2500 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1, secs(s.result.timeTicks));
   const cg = await cardGeometry(page);
   check('results card fits on screen without scrolling in landscape', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'landscape-results');
@@ -1543,6 +1545,193 @@ async function artFails(browser) {
   await ctx.close();
 }
 
+// ---- Life bar, second station, Staticling, burner, spill ------------------------------
+
+const sim = (page, fn, arg) => page.evaluate(fn, arg);
+const full = (s) => s.hud.segments.filter((c) => c.startsWith('seg full')).length;
+
+async function lifeAndThreats(browser) {
+  const check = checker('life bar');
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
+  const F = await levelFacts(page);
+  const L = await page.evaluate(() => {
+    const Z = window.__zorn;
+    const lv = Z.level;
+    return { health: Z.tune.health, checkpoints: lv.checkpoints, burners: lv.burners, staticlings: lv.staticlings, spills: lv.spills, staticWidth: Z.tune.staticWidth };
+  });
+  let s = await snap(page);
+  check('the HUD shows a full life bar of three segments', s.hp === 3 && L.health === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.hud.health === `${F.en.hudHealth}: 3 of 3`, `${s.hud.health} [${s.hud.segments}]`);
+  check('the life bar is labelled in words', (await page.textContent('#lbl-health')) === F.en.hudLife);
+
+  // A hit costs a segment, not an extra life.
+  await place(page, F.ventTile, F.floorY);
+  s = await waitFor(page, (x) => x.hp === 2, 9000, 'the first plume');
+  const hitAt = s.tick;
+  check('a hit costs one segment: no extra life spent, no respawn', s.hp === 2 && s.lives === 3 && s.wipeouts === 0 && s.mode === 'play', `hp ${s.hp}, lives ${s.lives}`);
+  await sleep(80);
+  s = await snap(page);
+  check('the bar shows two full segments and one hollow', s.hud.segments.join(',') === 'seg full,seg full,seg' && s.hud.health === `${F.en.hudHealth}: 2 of 3`, `${s.hud.health} [${s.hud.segments}]`);
+  check('the first hit explains the bar in the caption lane, and the chip says Recovering', s.caption === F.en.toastHurt && s.toast && (await page.textContent('#chip-goggles')) === F.en.hudShield, s.caption);
+  check('the hit knocks him back and shows the hit pose', s.flinch > 0 || s.tick - hitAt > 18, `flinch ${s.flinch}`);
+  await shot(page, 'life-hit');
+  // Stand in the same plume through the recovery: it cannot hit twice.
+  await place(page, F.ventTile, F.floorY);
+  s = await waitFor(page, (x) => x.shieldTimer <= 6 || x.hp < 2, 4000, 'the recovery to run down');
+  check('during recovery the same plume cannot hit again', s.hp === 2 && s.shieldTimer <= 6, `hp ${s.hp}, recovery ${s.shieldTimer}`);
+  s = await waitFor(page, (x) => x.hp === 1, 9000, 'the second hit');
+  await sleep(80);
+  s = await snap(page);
+  check('the last segment is marked', s.hud.segments.join(',') === 'seg full last,seg,seg', `[${s.hud.segments}]`);
+  await place(page, F.ventTile, F.floorY);
+  s = await waitFor(page, (x) => x.wipeouts === 1, 9000, 'the hit that empties the bar');
+  check('an empty bar is a wipeout: one extra life spent', s.lives === 2 && s.wipeouts === 1, `lives ${s.lives}`);
+  s = await waitFor(page, (x) => x.mode === 'play' && x.hp === 3, 3000, 'the respawn');
+  check('the respawn refills the bar', s.hp === 3 && full(s) === 3);
+  // The first hit of an attempt is the only one explained.
+  await capStart(page);
+  await place(page, F.ventTile, F.floorY);
+  await waitFor(page, (x) => x.hp === 2, 9000, 'another hit');
+  await place(page, 10, F.floorY);
+  await sleep(300);
+  const again = await capStop(page);
+  check('the life bar is explained once per attempt', !again.includes(F.en.toastHurt), JSON.stringify(again));
+
+  // Safety Goggles: an extra segment that takes the next hit.
+  await page.click('#btn-restart');
+  await page.evaluate(() => document.getElementById('game').focus());
+  await place(page, F.gogglesTile, F.gogglesFeet);
+  s = await waitFor(page, (x) => x.goggles.worn, 1500, 'the goggles');
+  await sleep(80);
+  s = await snap(page);
+  check('Safety Goggles add a fourth, round segment to the bar', s.hud.segments.join(',') === 'seg full,seg full,seg full,seg armor' && s.hud.health === `${F.en.hudHealth}: 3 of 3, ${F.en.hudHealthGoggles}`, `${s.hud.health} [${s.hud.segments}]`);
+  await shot(page, 'life-goggles');
+  await place(page, F.ventTile, F.floorY);
+  s = await waitFor(page, (x) => !x.goggles.worn, 9000, 'the plume');
+  await sleep(80);
+  s = await snap(page);
+  check('the goggles take the hit: their segment goes, the three stay', s.hp === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.lives === 3, `hp ${s.hp} [${s.hud.segments}]`);
+
+  // Staticling: land on it to ground it; walking into a live one costs a segment.
+  await page.click('#btn-restart');
+  await page.evaluate(() => document.getElementById('game').focus());
+  const z1 = L.staticlings[0];
+  await place(page, z1.xMin / 16 - 5, z1.y);
+  await settle(page);
+  s = await snap(page);
+  check('a Staticling patrols its stretch of floor', !s.staticlings[0].grounded && s.staticlings[0].x >= z1.xMin && s.staticlings[0].x + L.staticWidth <= z1.xMax, `x ${s.staticlings[0].x.toFixed(0)} in ${z1.xMin} to ${z1.xMax}`);
+  await shot(page, 'threat-staticling');
+  await capStart(page);
+  // Drop onto it from above, wherever it has walked to.
+  await sim(page, (w) => {
+    const Z = window.__zorn;
+    const z = Z.game.sim.staticlings[0];
+    Z.place((z.x + w / 2) / 16, Z.level.staticlings[0].y - 30);
+  }, L.staticWidth);
+  s = await waitFor(page, (x) => x.staticlings[0].grounded, 2000, 'the landing on the Staticling');
+  check('landing on a Staticling grounds it and bounces him, with no hit', s.staticlings[0].grounded && s.hp === 3 && s.shieldTimer === 0, `hp ${s.hp}`);
+  await sleep(700);
+  s = await snap(page);
+  const heard = await capStop(page);
+  check('grounding is captioned', heard.includes(F.en.toastGrounded), JSON.stringify(heard));
+  await sim(page, (w) => {
+    const Z = window.__zorn;
+    Z.place((Z.game.sim.staticlings[0].x + w / 2) / 16, Z.level.staticlings[0].y);
+  }, L.staticWidth);
+  await sleep(400);
+  s = await snap(page);
+  check('a grounded Staticling is harmless and stays where it is', s.hp === 3 && s.staticlings[0].grounded);
+  await shot(page, 'threat-staticling-grounded');
+  await sim(page, (w) => {
+    const Z = window.__zorn;
+    Z.place((Z.game.sim.staticlings[1].x + w / 2) / 16, Z.level.staticlings[1].y);
+  }, L.staticWidth);
+  s = await waitFor(page, (x) => x.hp === 2, 1500, 'the touch of a live Staticling');
+  check('touching a live Staticling from the side costs a segment', s.hp === 2 && !s.staticlings[1].grounded && s.lives === 3);
+
+  // Spill: standing in it costs a segment.
+  await waitFor(page, (x) => x.shieldTimer === 0, 3000, 'recovery to end');
+  const sp = L.spills[0];
+  await place(page, (sp.x + sp.w / 2) / 16 - 3, F.floorY);
+  await settle(page);
+  await shot(page, 'threat-spill');
+  const dry = (await snap(page)).hp; // placing him past a station stamps it, which refills the bar
+  await place(page, (sp.x + sp.w / 2) / 16, F.floorY);
+  s = await waitFor(page, (x) => x.hp === dry - 1, 1500, 'the spill');
+  check('standing in a spill costs a segment', s.hp === dry - 1 && s.lives === 3, `hp ${dry} -> ${s.hp}`);
+
+  // Bunsen burner: safe while it warns, hurts while lit.
+  await waitFor(page, (x) => x.shieldTimer === 0, 3000, 'recovery to end');
+  await sim(page, () => { window.__zorn.game.sim.hp = 3; });
+  const b = L.burners[0];
+  await place(page, b.x / 16 - 2, b.baseY); // on the same table top, clear of the flame
+  await settle(page);
+  await waitFor(page, (x) => x.burners[0].phase === 'warn' && x.burners[0].t > 12, 6000, 'the burner to warn');
+  await shot(page, 'threat-burner-warn');
+  await waitFor(page, (x) => x.burners[0].phase === 'active' && x.burners[0].t > 6, 6000, 'the burner to light');
+  await shot(page, 'threat-burner-lit');
+  s = await snap(page);
+  check('standing beside a lit burner is safe', s.hp === 3);
+  await waitFor(page, (x) => x.burners[0].phase === 'warn', 6000, 'the next warning');
+  await place(page, b.x / 16, b.baseY);
+  await sleep(150);
+  s = await snap(page);
+  check('the burner does not hurt while it warns', s.hp === 3 && s.burners[0].phase === 'warn', `hp ${s.hp}, ${s.burners[0].phase}`);
+  s = await waitFor(page, (x) => x.hp === 2, 3000, 'the flame');
+  check('the lit flame costs a segment', s.hp === 2 && s.burners[0].phase === 'active', s.burners[0].phase);
+
+  // Second attendance station: its own caption, a refill, and the respawn point.
+  const c1 = L.checkpoints[0];
+  const c2 = L.checkpoints[1];
+  await page.click('#btn-restart');
+  await page.evaluate(() => document.getElementById('game').focus());
+  await sim(page, () => { window.__zorn.game.sim.staticlings[0].grounded = true; });
+  await place(page, c1.x / 16 - 2, F.floorY);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.checkpointAt === 0, 3000, 'the first station');
+  await page.keyboard.up('ArrowRight');
+  await sim(page, () => { window.__zorn.game.sim.hp = 1; });
+  await place(page, c2.x / 16 - 2, F.floorY);
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second station');
+  await page.keyboard.up('ArrowRight');
+  check('keys: the second station stamps and refills the bar', s.checkpointAt === 1 && s.hp === 3, `hp ${s.hp}`);
+  await sleep(1200);
+  const said = await capStop(page);
+  check('the second station has its own caption', said[said.length - 1] === F.en.toastCheckpoint2 && count(said, F.en.toastCheckpoint) <= 1, JSON.stringify(said)); // the first station's line may still be showing
+  await settle(page);
+  await shot(page, 'checkpoint-2');
+  s = await wipeoutOnVent(page, F);
+  const back = await waitFor(page, (x) => x.mode === 'play' && x.wipeouts === s.wipeouts, 3000, 'the respawn');
+  check('after the second station, the respawn is at the second station', Math.abs(back.x + F.w / 2 - c2.spawnX) <= 24 && back.checkpointAt === 1, `x ${back.x.toFixed(0)}, station ${c2.spawnX}`);
+  check('a respawn wakes the grounded Staticling again', back.staticlings[0].grounded === false);
+  check('the stations are ' + Math.round((c2.x - c1.x) / 16) + ' tiles apart, both before the exit', c1.x < c2.x && c2.x < F.exitTile * 16);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // The bar on the smallest phone, in Spanish, with both chips showing.
+  const small = await openPage(browser, { width: 320, height: 568, touch: true, query: '&nointro&lang=es' });
+  await small.page.evaluate(() => {
+    const g = window.__zorn.game.sim;
+    g.goggles.worn = true;
+    g.coffee.timer = 400;
+  });
+  await sleep(150);
+  const fit = await small.page.evaluate(() => {
+    const st = document.getElementById('status');
+    const kids = [...st.children].filter((c) => !c.hidden).map((c) => c.getBoundingClientRect());
+    return {
+      right: Math.max(...kids.map((k) => k.right)), bottom: Math.max(...kids.map((k) => k.bottom)), box: st.getBoundingClientRect().bottom,
+      vw: innerWidth, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vh: innerHeight,
+      label: document.getElementById('lbl-health').textContent, segs: document.getElementById('hud-health').children.length,
+      canvasTop: document.getElementById('game').getBoundingClientRect().y,
+    };
+  });
+  checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 4 && fit.label === F.es.hudLife, JSON.stringify(fit));
+  await shot(small.page, 'phone-320-lifebar-es');
+  await small.ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -1555,7 +1744,9 @@ async function artFails(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const sections = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
+  const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
   const runOne = (fn) => fn(browser).catch((err) => crashes.push(`${fn.name}: ${err.message}`));
   if (process.env.SERIAL) for (const fn of sections) await runOne(fn);
