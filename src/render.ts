@@ -7,12 +7,16 @@
 //  - muted, low-contrast wall art
 //  - vent states differ in shape, not just colour: flat grate (safe),
 //    hollow rising chevrons (warning), solid filled plume (danger)
+//  - the cart's states differ in pose: upright (rolling), leaning back with a
+//    dashed beam (warning), leaning forward with speed lines (charge),
+//    drooped with countdown pips (recovering)
+//  - main-route atoms have one ring, detour atoms two
 
-import { plumeRect, type Level, type Solid } from './level';
-import { ventFrames, type SimState } from './sim';
+import { coffeeRect, gogglesRect, plumeRect, type Level, type Point, type ProjectorDef, type Solid, type VentDef } from './level';
+import { projectorRect, ventFrames, type ProjectorState, type SimState, type VentState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
 
-const C = {
+export const C = {
   wallTop: '#2f3a47',
   wall: '#3a4553',
   wainscot: '#414c5a',
@@ -59,9 +63,26 @@ const C = {
   pants: '#20242c',
   shoe: '#0d0f12',
   white: '#ffffff',
+  atomMain: '#58e6ff',
+  atomBonus: '#ffb347',
+  atomBack: '#0e141b',
+  silver: '#dfe7ee',
+  lens: '#9fd8ff',
+  mug: '#f7f3ea',
+  coffee: '#5a3a22',
+  warm: '#ff9d2e',
+  shield: '#8ff0ff',
+  cart: '#6d7a88',
+  cartDark: '#3c4651',
+  cartUnit: '#c9d1d8',
+  beam: '#ffe58a',
+  chalk: '#f3f6f8',
+  stamp: '#3ecf7c',
+  board: '#e9e2cc',
+  boardLine: '#b9b199',
 } as const;
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
 export interface RenderOptions {
   boxes: boolean; // draw collision and hazard boxes
@@ -71,7 +92,7 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function rect(ctx: Ctx, color: string, x: number, y: number, w: number, h: number): void {
+export function rect(ctx: Ctx, color: string, x: number, y: number, w: number, h: number): void {
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
 }
@@ -86,7 +107,7 @@ function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number, phas
   }
 }
 
-function drawBackground(ctx: Ctx, level: Level, camX: number): void {
+export function drawBackground(ctx: Ctx, level: Level, camX: number): void {
   const floorY = level.floorY;
   rect(ctx, C.wallTop, 0, 0, VIEW.width, 24);
   rect(ctx, C.wall, 0, 24, VIEW.width, floorY - 24);
@@ -110,7 +131,7 @@ function drawBackground(ctx: Ctx, level: Level, camX: number): void {
   }
 }
 
-function drawFloor(ctx: Ctx, level: Level, camX: number): void {
+export function drawFloor(ctx: Ctx, level: Level, camX: number): void {
   const y = level.floorY;
   rect(ctx, C.floor, 0, y, VIEW.width, VIEW.height - y);
   ctx.fillStyle = C.floorSeam;
@@ -119,7 +140,7 @@ function drawFloor(ctx: Ctx, level: Level, camX: number): void {
   rect(ctx, C.floorLip, 0, y, VIEW.width, 3);
 }
 
-function drawSolid(ctx: Ctx, s: Solid, camX: number): void {
+export function drawSolid(ctx: Ctx, s: Solid, camX: number): void {
   const x = s.x - camX;
   if (x > VIEW.width || x + s.w < 0) return;
   const { y, w, h } = s;
@@ -146,43 +167,15 @@ function drawSolid(ctx: Ctx, s: Solid, camX: number): void {
       rect(ctx, C.lip, x, y, w, 3);
       break;
     }
-    case 'crate': {
-      rect(ctx, C.crate, x, y + 3, w, h - 3);
-      rect(ctx, C.crateLine, x, y + 3, 2, h - 3);
-      rect(ctx, C.crateLine, x + w - 2, y + 3, 2, h - 3);
-      rect(ctx, C.crateLine, x + w / 2 - 1, y + 3, 2, h - 3);
-      rect(ctx, C.crateLine, x, y + h - 2, w, 2);
-      rect(ctx, C.lip, x, y, w, 3);
-      break;
-    }
-    case 'shelf': {
-      // Tall reagent cabinet with shelf lines and a few dim bottles.
+    case 'ledge': {
+      // Wall shelf: a thick plank with the pale lip on top and two brackets.
       rect(ctx, C.oakDark, x, y + 3, w, h - 3);
-      rect(ctx, C.oak, x + 3, y + 7, w - 6, h - 10);
-      ctx.fillStyle = C.oakLine;
-      for (let dy = 30; dy < h - 8; dy += 24) ctx.fillRect(x + 3, y + dy, w - 6, 2);
-      ctx.fillRect(x + w / 2 - 1, y + 7, 2, h - 10);
-      const bottles = ['#6f8fa8', '#8a7f5a', '#6e9a82'];
-      for (let row = 0; row * 24 + 30 < h - 8; row++) {
-        for (let b = 0; b < 3; b++) {
-          ctx.fillStyle = bottles[(row + b) % 3]!;
-          ctx.fillRect(x + 9 + b * 22 + (row % 2) * 6, y + 30 + row * 24 - 9, 5, 9);
-        }
-      }
+      rect(ctx, C.oakLine, x, y + h - 2, w, 2);
       rect(ctx, C.lip, x, y, w, 3);
-      break;
-    }
-    case 'bulkhead': {
-      // Hanging cabinet. Dark, no pale lip, with a striped underside so the
-      // low clearance reads at a glance.
-      rect(ctx, C.bulk, x, y, w, h);
-      ctx.fillStyle = C.bulkLine;
-      for (let dx = 24; dx < w; dx += 24) ctx.fillRect(x + dx, y + 2, 1, h - 8);
-      ctx.fillRect(x, y, w, 2);
-      hazardStripe(ctx, x, y + h - 5, w, 5);
-      // Hangers up to the ceiling.
-      rect(ctx, C.bulk, x + 10, 0, 3, y);
-      rect(ctx, C.bulk, x + w - 13, 0, 3, y);
+      for (const bx of [x + 6, x + w - 9]) {
+        rect(ctx, C.metalDark, bx, y + h, 3, 7);
+        rect(ctx, C.metalDark, bx - 2, y + h, 7, 2);
+      }
       break;
     }
     case 'floor':
@@ -205,21 +198,22 @@ function chevron(ctx: Ctx, cx: number, y: number, half: number, color: string, e
   }
 }
 
-function drawVent(ctx: Ctx, state: SimState, level: Level, tune: Tunables, camX: number): void {
-  const v = level.vent;
+function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunables, camX: number): void {
   const x = v.x - camX;
-  if (x > VIEW.width + 40 || x + v.w < -40) return;
+  if (x > VIEW.width + 80 || x + v.w < -80) return;
   const floorY = level.floorY;
-  const plume = plumeRect(level);
+  const plume = plumeRect(level, v);
   const px = plume.x - camX;
   const len = ventFrames(tune);
-  const { phase, t } = state.vent;
+  const { phase, t } = vs;
 
-  // Waiting area and hazard markings on the floor.
+  // Waiting area (first vent only) and hazard markings on the floor.
   const z = v.waitZone;
-  rect(ctx, C.wait, z.x - camX, floorY, z.w, 4);
-  rect(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 8, 5, 8);
-  rect(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 8, 5, 8);
+  if (z) {
+    rect(ctx, C.wait, z.x - camX, floorY, z.w, 4);
+    rect(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 8, 5, 8);
+    rect(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 8, 5, 8);
+  }
   hazardStripe(ctx, x - 16, floorY, 16, 4);
   hazardStripe(ctx, x + v.w, floorY, 16, 4);
 
@@ -233,7 +227,7 @@ function drawVent(ctx: Ctx, state: SimState, level: Level, tune: Tunables, camX:
   if (phase === 'warn') {
     // Chevrons stack up one by one until they span the plume's full height,
     // so the warning also shows how much time is left and where it will hit.
-    const count = 4;
+    const count = Math.max(4, Math.round(plume.h / 18));
     const shown = Math.min(count, 1 + Math.floor((t / len.warn) * count));
     const rise = Math.floor(t / 4) % 3;
     const spacing = (plume.h - 14) / (count - 1);
@@ -256,8 +250,200 @@ function drawVent(ctx: Ctx, state: SimState, level: Level, tune: Tunables, camX:
       const sy = plume.y + 6 + ((i * 23 + (len.active - t) * 3) % (plume.h - 18));
       ctx.fillRect(px + 5 + i * 8, sy, 3, 10);
     }
-    // Notched top so the shape reads as a burst, not a pillar.
     rect(ctx, C.plumeEdge, px, plume.y, plume.w, 2);
+  }
+}
+
+// ---- Atoms and pickups -------------------------------------------------------
+
+/** A 2 px thick octagon outline: reads as a ring and stays crisp when scaled. */
+function ring(ctx: Ctx, cx: number, cy: number, r: number, color: string): void {
+  const k = Math.round(r * 0.45);
+  ctx.fillStyle = color;
+  ctx.fillRect(cx - k, cy - r, k * 2, 2);
+  ctx.fillRect(cx - k, cy + r - 2, k * 2, 2);
+  ctx.fillRect(cx - r, cy - k, 2, k * 2);
+  ctx.fillRect(cx + r - 2, cy - k, 2, k * 2);
+  for (let i = 1; i < r - k; i++) {
+    ctx.fillRect(cx - k - i - 1, cy - r + i, 2, 2);
+    ctx.fillRect(cx + k + i - 1, cy - r + i, 2, 2);
+    ctx.fillRect(cx - k - i - 1, cy + r - i - 2, 2, 2);
+    ctx.fillRect(cx + k + i - 1, cy + r - i - 2, 2, 2);
+  }
+}
+
+function disc(ctx: Ctx, cx: number, cy: number, r: number, color: string): void {
+  const k = Math.round(r * 0.45);
+  ctx.fillStyle = color;
+  ctx.fillRect(cx - k, cy - r, k * 2, r * 2);
+  ctx.fillRect(cx - r, cy - k, r * 2, k * 2);
+  for (let i = 1; i < r - k; i++) ctx.fillRect(cx - k - i, cy - r + i, (k + i) * 2, (r - i) * 2);
+}
+
+/** Main-route atom: one cyan ring. Detour atom: two amber rings. */
+export function drawAtom(ctx: Ctx, cx: number, cy: number, kind: 'main' | 'bonus'): void {
+  if (kind === 'main') {
+    disc(ctx, cx, cy, 8, C.atomBack);
+    ring(ctx, cx, cy, 7, C.atomMain);
+    rect(ctx, C.white, cx - 2, cy - 2, 4, 4);
+  } else {
+    disc(ctx, cx, cy, 10, C.atomBack);
+    ring(ctx, cx, cy, 9, C.atomBonus);
+    ring(ctx, cx, cy, 5, C.atomBonus);
+    rect(ctx, C.white, cx - 1, cy - 1, 2, 2);
+  }
+}
+
+export function drawGoggles(ctx: Ctx, cx: number, cy: number): void {
+  rect(ctx, C.outline, cx - 9, cy - 5, 18, 10);
+  rect(ctx, C.silver, cx - 8, cy - 4, 16, 8);
+  rect(ctx, C.lens, cx - 6, cy - 2, 5, 4);
+  rect(ctx, C.lens, cx + 1, cy - 2, 5, 4);
+  rect(ctx, C.white, cx - 6, cy - 2, 2, 1);
+  rect(ctx, C.white, cx + 1, cy - 2, 2, 1);
+}
+
+/** Mug with a handle. `level` is how full it is drawn, 0 to 1. */
+export function drawMug(ctx: Ctx, cx: number, cy: number, level: number, steamTick: number | null): void {
+  rect(ctx, C.outline, cx - 6, cy - 5, 11, 12);
+  rect(ctx, C.outline, cx + 4, cy - 3, 4, 8);
+  rect(ctx, C.mug, cx + 5, cy - 2, 2, 6);
+  rect(ctx, C.outline, cx + 5, cy, 1, 2);
+  rect(ctx, C.mug, cx - 5, cy - 4, 9, 10);
+  const fill = Math.round(8 * Math.max(0, Math.min(1, level)));
+  if (fill > 0) rect(ctx, C.coffee, cx - 4, cy + 5 - fill, 7, fill);
+  if (steamTick !== null) {
+    ctx.fillStyle = C.plumeStreak;
+    const a = Math.floor(steamTick / 12) % 2;
+    ctx.fillRect(cx - 3 + a, cy - 9, 2, 3);
+    ctx.fillRect(cx + 1 - a, cy - 11, 2, 3);
+  }
+}
+
+function drawCheckpoint(ctx: Ctx, level: Level, stamped: boolean, camX: number): void {
+  const x = Math.round(level.checkpoint.x - camX);
+  if (x > VIEW.width + 30 || x < -30) return;
+  const floorY = level.floorY;
+  // Attendance station: a post with a clipboard. The stamp is a big tick.
+  rect(ctx, C.metalDark, x - 1, floorY - 44, 3, 44);
+  rect(ctx, C.metalDark, x - 6, floorY - 2, 13, 2);
+  rect(ctx, C.outline, x - 12, floorY - 62, 25, 22);
+  rect(ctx, C.board, x - 11, floorY - 61, 23, 20);
+  rect(ctx, C.metal, x - 4, floorY - 64, 9, 4);
+  ctx.fillStyle = C.boardLine;
+  for (let i = 0; i < 4; i++) ctx.fillRect(x - 8, floorY - 56 + i * 4, 17, 1);
+  // Lamp on top: dark until stamped.
+  rect(ctx, C.outline, x - 3, floorY - 70, 7, 6);
+  rect(ctx, stamped ? C.stamp : C.metalDark, x - 2, floorY - 69, 5, 4);
+  if (stamped) {
+    ctx.fillStyle = C.stamp;
+    for (let i = 0; i < 4; i++) ctx.fillRect(x - 8 + i * 2, floorY - 53 + i * 2, 3, 3);
+    for (let i = 0; i < 7; i++) ctx.fillRect(x - 1 + i * 2, floorY - 47 - i * 2, 3, 3);
+    // Floor marker so the respawn spot is obvious.
+    rect(ctx, C.stamp, level.checkpoint.spawnX - camX - 4, floorY, 22, 4);
+  }
+}
+
+// ---- Runaway Projector -------------------------------------------------------
+
+/** The cart at body position x (left edge), standing on floorY. */
+export function drawProjector(
+  ctx: Ctx,
+  x: number,
+  floorY: number,
+  tune: Tunables,
+  pr: Pick<ProjectorState, 'dir' | 'phase' | 't' | 'stop'>,
+  tick: number,
+): void {
+  const w = tune.projectorWidth;
+  const top = floorY - tune.projectorHeight;
+  const d = pr.dir;
+  const lean = pr.phase === 'warn' ? -d * 3 : pr.phase === 'charge' ? d * 2 : 0;
+  const droop = pr.phase === 'recover' ? 2 : 0;
+  const frontLift = pr.phase === 'warn' ? 2 : 0;
+
+  // Wheels: the front one lifts while it leans back.
+  const frontX = d === 1 ? x + w - 8 : x + 3;
+  const backX = d === 1 ? x + 3 : x + w - 8;
+  const spin = pr.phase === 'roll' || pr.phase === 'charge' ? Math.floor(tick / (pr.phase === 'charge' ? 2 : 6)) % 2 : 0;
+  rect(ctx, C.outline, backX, floorY - 5, 5, 5);
+  rect(ctx, C.outline, frontX, floorY - 5 - frontLift, 5, 5);
+  rect(ctx, C.metal, backX + 1 + spin, floorY - 4, 2, 2);
+  rect(ctx, C.metal, frontX + 1 + spin, floorY - 4 - frontLift, 2, 2);
+
+  // Frame: two legs and two shelves.
+  rect(ctx, C.outline, x, top + 8, w, 14);
+  rect(ctx, C.cartDark, x + 1, top + 9, w - 2, 12);
+  rect(ctx, C.cart, x + 1, top + 9, w - 2, 3);
+  rect(ctx, C.cart, x + 1, top + 18, w - 2, 3);
+  rect(ctx, C.outline, x + 5, top + 12, w - 10, 6);
+
+  // Projector unit on top, with its lens on the travel side.
+  const ux = x + 4 + lean;
+  const uy = top + droop;
+  rect(ctx, C.outline, ux - 1, uy - 1, 22, 10);
+  rect(ctx, C.cartUnit, ux, uy, 20, 8);
+  rect(ctx, C.cartDark, ux + 2, uy + 5, 16, 1);
+  const lit = pr.phase === 'warn' || pr.phase === 'charge';
+  const lx = d === 1 ? ux + 20 : ux - 4;
+  rect(ctx, C.outline, lx - 1, uy + 1, 6, 6);
+  rect(ctx, pr.phase === 'recover' ? C.cartDark : lit ? C.white : C.beam, lx, uy + 2, 4, 4);
+
+  if (pr.phase === 'charge') {
+    // Speed lines trailing behind.
+    ctx.fillStyle = C.chalk;
+    const bx = d === 1 ? x - 14 : x + w + 2;
+    for (let i = 0; i < 3; i++) ctx.fillRect(bx + ((tick + i * 3) % 4), top + 4 + i * 8, 12 - i * 3, 2);
+  }
+  if (pr.phase === 'recover') {
+    // Countdown pips: one disappears per quarter of the recovery.
+    const total = frames(tune.projectorRecover);
+    const left = Math.max(1, Math.ceil(((total - pr.t) / total) * 4));
+    for (let i = 0; i < left; i++) {
+      rect(ctx, C.outline, x + 3 + i * 6 - 1, top - 9, 6, 6);
+      rect(ctx, C.chalk, x + 3 + i * 6, top - 8, 4, 4);
+    }
+    // Chalk mark where it stopped: a burst against furniture, a skid line otherwise.
+    ctx.fillStyle = C.chalk;
+    const ex = d === 1 ? x + w + 1 : x - 3;
+    if (pr.stop === 'wall') {
+      ctx.fillRect(ex, top + 6, 2, 2);
+      ctx.fillRect(ex - d * 3, top + 1, 2, 2);
+      ctx.fillRect(ex - d * 3, top + 11, 2, 2);
+      ctx.fillRect(ex, top + 15, 2, 2);
+    } else {
+      const sx = d === 1 ? x - 16 : x + w + 2;
+      ctx.fillRect(sx, floorY - 2, 14, 1);
+    }
+  }
+}
+
+/** The focus cone: where the cart is about to go. Dashed edges so it reads without colour. */
+function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
+  if (pr.phase !== 'warn' && pr.phase !== 'charge') return;
+  const floorY = level.floorY;
+  const top = floorY - tune.projectorHeight;
+  const from = pr.dir === 1 ? pr.x + tune.projectorWidth : pr.x;
+  const to = pr.dir === 1 ? def.xMax : def.xMin;
+  const length = Math.abs(to - from);
+  if (length < 2) return;
+  const x0 = Math.round(Math.min(from, to) - camX);
+  ctx.globalAlpha = 0.2;
+  rect(ctx, C.beam, x0, top + 2, length, tune.projectorHeight - 2);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = C.beam;
+  for (let dx = 0; dx < length; dx += 12) {
+    const seg = Math.min(6, length - dx);
+    ctx.fillRect(x0 + dx, top + 1, seg, 2);
+    ctx.fillRect(x0 + dx, floorY - 1, seg, 1);
+  }
+  // Arrowheads along the lane, pointing the way it will go.
+  for (let dx = 20; dx < length - 8; dx += 40) {
+    const ax = pr.dir === 1 ? x0 + dx : x0 + length - dx;
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(ax - pr.dir * i * 2, top + 11 - i * 2, 2, 2);
+      ctx.fillRect(ax - pr.dir * i * 2, top + 13 + i * 2, 2, 2);
+    }
   }
 }
 
@@ -295,7 +481,7 @@ function drawStart(ctx: Ctx, level: Level, camX: number): void {
   }
 }
 
-function drawPlayer(
+export function drawPlayer(
   ctx: Ctx,
   x: number,
   y: number,
@@ -331,6 +517,40 @@ function drawPlayer(
   rect(ctx, C.outline, facing === 1 ? headX + 7 : headX + 2, y + 3, 1, 2);
 }
 
+/** Hollow frame around the figure: steady, never flashing. */
+function outlineFrame(ctx: Ctx, x: number, y: number, color: string, dashed: boolean): void {
+  ctx.fillStyle = color;
+  const x0 = x - 3;
+  const y0 = y - 3;
+  const w = 20;
+  const h = 35;
+  if (!dashed) {
+    ctx.fillRect(x0, y0, w, 2);
+    ctx.fillRect(x0, y0 + h - 2, w, 2);
+    ctx.fillRect(x0, y0, 2, h);
+    ctx.fillRect(x0 + w - 2, y0, 2, h);
+    return;
+  }
+  for (let i = 0; i < w; i += 6) {
+    ctx.fillRect(x0 + i, y0, 3, 2);
+    ctx.fillRect(x0 + i, y0 + h - 2, 3, 2);
+  }
+  for (let i = 0; i < h; i += 6) {
+    ctx.fillRect(x0, y0 + i, 2, 3);
+    ctx.fillRect(x0 + w - 2, y0 + i, 2, 3);
+  }
+}
+
+function drawWornGoggles(ctx: Ctx, x: number, y: number, facing: -1 | 1): void {
+  const headX = x + 2 + (facing === 1 ? 1 : -1);
+  rect(ctx, C.silver, headX, y + 2, 10, 3);
+  rect(ctx, C.lens, facing === 1 ? headX + 5 : headX + 1, y + 2, 4, 3);
+}
+
+function pickupVisible(p: Point, camX: number): boolean {
+  return p.x - camX > -20 && p.x - camX < VIEW.width + 20;
+}
+
 export function render(
   ctx: Ctx,
   state: SimState,
@@ -341,45 +561,88 @@ export function render(
 ): void {
   const camX = Math.round(lerp(state.camera.prevX, state.camera.x, alpha));
   const p = state.player;
+  const bob = Math.floor(state.tick / 20) % 2;
 
   drawBackground(ctx, level, camX);
   drawExit(ctx, level, camX, state.tick);
   drawFloor(ctx, level, camX);
   drawStart(ctx, level, camX);
+  drawCheckpoint(ctx, level, state.checkpoint, camX);
   for (const s of level.solids) drawSolid(ctx, s, camX);
-  drawVent(ctx, state, level, tune, camX);
+  for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX);
 
-  if (state.mode === 'hit') {
-    // Non-flashing feedback: the figure lifts and fades with the plume, and a
-    // dashed outline marks where control returns.
+  // Beams go under the carts and the player; carts go under the pickups.
+  for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, level.projectors[i]!, state.projectors[i]!, level, tune, camX);
+  for (let i = 0; i < level.projectors.length; i++) {
+    const pr = state.projectors[i]!;
+    const x = Math.round(lerp(pr.prevX, pr.x, alpha) - camX);
+    if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
+    drawProjector(ctx, x, level.floorY, tune, pr, state.tick);
+  }
+
+  for (let i = 0; i < level.atoms.length; i++) {
+    if (state.atoms[i]) continue;
+    const a = level.atoms[i]!;
+    const x = a.x - camX;
+    if (x < -12 || x > VIEW.width + 12) continue;
+    drawAtom(ctx, Math.round(x), a.y + ((i + bob) % 2), a.kind);
+  }
+  if (level.goggles && state.goggles.available && pickupVisible(level.goggles, camX)) {
+    drawGoggles(ctx, Math.round(level.goggles.x - camX), level.goggles.y + bob);
+  }
+  if (level.coffee && state.coffee.available && pickupVisible(level.coffee, camX)) {
+    drawMug(ctx, Math.round(level.coffee.x - camX), level.coffee.y + bob, 1, state.tick);
+  }
+
+  if (state.mode === 'hit' || state.mode === 'gameover') {
+    // Non-flashing feedback: the figure lifts and fades where the wipeout happened.
     const total = frames(tune.respawnDelay);
-    const k = 1 - state.hitTimer / total;
-    ctx.globalAlpha = Math.max(0.15, 1 - k);
+    const k = state.mode === 'hit' ? 1 - state.hitTimer / total : 1;
+    ctx.globalAlpha = Math.max(0.25, 1 - k);
     drawPlayer(ctx, Math.round(state.hitAt.x - camX), Math.round(state.hitAt.y - k * 26), p.facing, 'rise', 0);
     ctx.globalAlpha = 1;
-    const rx = Math.round(level.vent.respawnX - camX);
-    const ry = level.floorY - tune.playerHeight;
-    ctx.fillStyle = C.wait;
-    for (let i = 0; i < 30; i += 6) {
-      ctx.fillRect(rx - 1, ry + i, 1, 3);
-      ctx.fillRect(rx + 14, ry + i, 1, 3);
-    }
-    for (let i = 0; i < 14; i += 6) ctx.fillRect(rx + i, ry - 1, 3, 1);
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha) - camX);
     const y = Math.round(lerp(p.prevY, p.y, alpha));
     const pose = !p.grounded ? (p.vy < 0 ? 'rise' : 'fall') : Math.abs(p.vx) > 20 ? 'run' : 'stand';
     drawPlayer(ctx, x, y, p.facing, pose, Math.floor(p.x / 10) & 1);
+    if (state.goggles.worn) drawWornGoggles(ctx, x, y, p.facing);
+    if (state.coffee.timer > 0) {
+      // Warm frame for the whole effect; it turns dashed for the last two
+      // seconds and is gone on the exact step protection ends.
+      const total = frames(tune.coffeeTime);
+      outlineFrame(ctx, x, y, C.warm, state.coffee.timer <= 120);
+      drawMug(ctx, x + 6, y - 14, Math.ceil((state.coffee.timer / total) * 4) / 4, null);
+    } else if (state.shieldTimer > 0) {
+      outlineFrame(ctx, x, y, C.shield, false);
+    }
   }
 
   if (options.boxes) {
-    ctx.strokeStyle = '#ff3bd4';
     ctx.lineWidth = 1;
+    ctx.strokeStyle = '#ff3bd4';
     ctx.strokeRect(Math.round(p.x - camX) + 0.5, Math.round(p.y) + 0.5, tune.playerWidth - 1, tune.playerHeight - 1);
-    const pr = plumeRect(level);
-    ctx.strokeRect(pr.x - camX + 0.5, pr.y + 0.5, pr.w - 1, pr.h - 1);
+    for (const v of level.vents) {
+      const pr = plumeRect(level, v);
+      ctx.strokeRect(pr.x - camX + 0.5, pr.y + 0.5, pr.w - 1, pr.h - 1);
+    }
+    for (const pr of state.projectors) {
+      const b = projectorRect(level, tune, pr.x);
+      ctx.strokeRect(Math.round(b.x - camX) + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    }
     ctx.strokeStyle = '#3bff8a';
     ctx.strokeRect(level.exit.x - camX + 0.5, level.exit.y + 0.5, level.exit.w - 1, level.exit.h - 1);
+    ctx.strokeRect(level.checkpoint.x - camX + 0.5, 0.5, 0, level.floorY);
+    ctx.strokeStyle = '#ffe14d';
+    const half = tune.atomHalf;
+    for (let i = 0; i < level.atoms.length; i++) {
+      if (state.atoms[i]) continue;
+      const a = level.atoms[i]!;
+      ctx.strokeRect(a.x - half - camX + 0.5, a.y - half + 0.5, half * 2 - 1, half * 2 - 1);
+    }
+    for (const r of [level.goggles && gogglesRect(level.goggles), level.coffee && coffeeRect(level.coffee)]) {
+      if (r) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    }
     ctx.strokeStyle = '#ffffff';
     for (const s of level.solids) ctx.strokeRect(s.x - camX + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
   }

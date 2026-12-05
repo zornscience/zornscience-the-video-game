@@ -1,0 +1,319 @@
+import { describe, expect, it } from 'vitest';
+import { ROUTE_ALL, ROUTE_MAIN, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
+import { LEVEL, coffeeRect, gogglesRect, plumeRect, solidById, type Rect, type Solid } from '../src/level';
+import { measureJump, measureReach } from '../src/measure';
+import { createState, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
+import { TUNE, VIEW } from '../src/tunables';
+
+const T = VIEW.tile;
+const H = TUNE.playerHeight;
+const FULL = measureJump(TUNE, Infinity).apex;
+const TAP = measureJump(TUNE, 1).apex;
+
+const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const furniture = LEVEL.solids.filter((s) => s.kind !== 'floor' && s.kind !== 'wall');
+
+/** The highest surface directly under a point. */
+function surfaceUnder(x: number, y: number): Solid {
+  const under = LEVEL.solids.filter((s) => s.x <= x && s.x + s.w >= x && s.y > y).sort((a, b) => a.y - b.y);
+  return under[0]!;
+}
+
+describe('Level 1 layout', () => {
+  it('uses the 16 px grid and fits the view height', () => {
+    expect(LEVEL.height).toBe(VIEW.height);
+    expect(LEVEL.width % T).toBe(0);
+    for (const s of furniture) {
+      expect(s.x % T, s.id).toBe(0);
+      expect(s.w % T, s.id).toBe(0);
+      expect((LEVEL.floorY - s.y) % T, s.id).toBe(0);
+    }
+  });
+
+  it('has five beats in order across the whole level', () => {
+    expect(LEVEL.beats).toHaveLength(6);
+    expect(LEVEL.beats[0]).toBe(0);
+    expect(LEVEL.beats[5]).toBe(LEVEL.width);
+    for (let i = 1; i < LEVEL.beats.length; i++) expect(LEVEL.beats[i]!).toBeGreaterThan(LEVEL.beats[i - 1]!);
+  });
+
+  it('has 25 uniquely named atoms: 16 on the main route and 9 on detours', () => {
+    expect(LEVEL.atoms).toHaveLength(25);
+    expect(new Set(LEVEL.atoms.map((a) => a.id)).size).toBe(25);
+    expect(LEVEL.atoms.filter((a) => a.kind === 'main')).toHaveLength(16);
+    expect(LEVEL.atoms.filter((a) => a.kind === 'bonus')).toHaveLength(9);
+  });
+
+  it('spreads them over the beats as the plan lists: 4/0, 3/2, 3/2, 3/3, 3/2', () => {
+    const perBeat = [1, 2, 3, 4, 5].map((beat) => {
+      const here = LEVEL.atoms.filter((a) => a.beat === beat);
+      return [here.filter((a) => a.kind === 'main').length, here.filter((a) => a.kind === 'bonus').length];
+    });
+    expect(perBeat).toEqual([[4, 0], [3, 2], [3, 2], [3, 3], [3, 2]]);
+    for (const a of LEVEL.atoms) {
+      expect(a.x, a.id).toBeGreaterThanOrEqual(LEVEL.beats[a.beat - 1]!);
+      expect(a.x, a.id).toBeLessThan(LEVEL.beats[a.beat]!);
+    }
+  });
+
+  it('every atom floats a short hop above a surface: walking passes under it, a tap reaches it', () => {
+    const half = TUNE.atomHalf;
+    for (const a of LEVEL.atoms) {
+      const box = { x: a.x - half, y: a.y - half, w: half * 2, h: half * 2 };
+      expect(LEVEL.solids.some((s) => overlaps(box, s)), a.id).toBe(false);
+      const ground = surfaceUnder(a.x, a.y);
+      const bottom = ground.y - (a.y + half); // gap from the surface to the atom's lower edge
+      expect(bottom, a.id).toBeGreaterThan(H); // a standing player's head is below it
+      expect(bottom, a.id).toBeLessThan(H + TAP - 4); // a tap hop reaches it with room to spare
+      // Main atoms are over the floor; detour atoms are up on ledges.
+      expect(ground.kind, a.id).toBe(a.kind === 'main' ? 'floor' : 'ledge');
+      // Nothing overhead stops the hop.
+      const hop = { x: a.x - 7, y: ground.y - H - TAP, w: 14, h: TAP };
+      expect(LEVEL.solids.some((s) => overlaps(hop, s)), a.id).toBe(false);
+    }
+  });
+
+  it('no climb on the ground route is more than three tiles, about 20 px inside a full jump', () => {
+    for (const s of furniture.filter((x) => x.kind !== 'ledge')) {
+      expect(LEVEL.floorY - s.y, s.id).toBeLessThanOrEqual(3 * T);
+    }
+    expect(FULL - 3 * T).toBeGreaterThan(19.9);
+  });
+
+  it('every jump between surfaces is inside the measured standing reach', () => {
+    const jumps: [string, string][] = [
+      ['S2', 'T2'],
+      ['T3', 'T4'],
+      ['T4', 'SH1'],
+      ['T5', 'SH2'],
+      ['C1', 'SH3'],
+      ['SH3', 'SH4'],
+      ['SH4', 'SH5'],
+      ['T8', 'SH6'],
+    ];
+    for (const [fromId, toId] of jumps) {
+      const from = solidById(LEVEL, fromId);
+      const to = solidById(LEVEL, toId);
+      const gap = to.x - (from.x + from.w);
+      const rise = from.y - to.y;
+      expect(gap, `${fromId} to ${toId}`).toBeGreaterThanOrEqual(0);
+      expect(rise, `${fromId} to ${toId}`).toBeLessThanOrEqual(3 * T);
+      const reach = measureReach(TUNE, rise, 'standing');
+      expect(reach - gap, `${fromId} to ${toId} spare reach`).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it('ledges leave headroom to walk underneath', () => {
+    for (const s of furniture.filter((x) => x.kind === 'ledge')) {
+      expect(LEVEL.floorY - (s.y + s.h), s.id).toBeGreaterThanOrEqual(H + 2 * T);
+    }
+  });
+
+  it('a full jump from the highest ledge stays inside the view', () => {
+    const top = Math.min(...furniture.map((s) => s.y));
+    expect(top - H - FULL).toBeGreaterThan(4);
+  });
+
+  it('every vent is taller than any jump that could cross it', () => {
+    for (const v of LEVEL.vents) {
+      // The highest take-off beside this vent: the floor, or a table next to it.
+      const beside = furniture.filter((s) => s.kind !== 'ledge' && s.x + s.w >= v.x - 2 * T && s.x <= v.x + v.w + 2 * T);
+      const takeoff = Math.max(0, ...beside.map((s) => LEVEL.floorY - s.y));
+      expect(v.plumeHeight, v.id).toBeGreaterThan(takeoff + FULL);
+      // And a ledge above it is out of the plume's reach.
+      const p = plumeRect(LEVEL, v);
+      for (const ledge of furniture.filter((s) => s.kind === 'ledge' && s.x < p.x + p.w && s.x + s.w > p.x)) {
+        expect(p.y, `${v.id} under ${ledge.id}`).toBeGreaterThanOrEqual(ledge.y + ledge.h);
+      }
+    }
+  });
+
+  it('the first vent is on open floor with a marked place to wait and watch', () => {
+    const v = LEVEL.vents[0]!;
+    const zone = v.waitZone!;
+    const plume = plumeRect(LEVEL, v);
+    expect(plume.x - (zone.x + zone.w)).toBeGreaterThanOrEqual(2 * T);
+    expect(furniture.some((s) => s.x < v.x + v.w + 3 * T && s.x + s.w > zone.x - T)).toBe(false);
+    // A player stopping from full speed needs under 6 px.
+    expect((TUNE.maxSpeed * TUNE.maxSpeed) / (2 * TUNE.groundDecel)).toBeLessThan(6);
+  });
+
+  it('threats are introduced one at a time, in the plan’s order', () => {
+    const firstVent = LEVEL.vents[0]!.x;
+    const firstCart = Math.min(...LEVEL.projectors.map((p) => p.xMin));
+    const beat = (x: number): number => LEVEL.beats.findIndex((b, i) => x >= b && x < LEVEL.beats[i + 1]!) + 1;
+    expect(beat(firstVent)).toBe(2);
+    expect(beat(firstCart)).toBe(3);
+    expect(LEVEL.vents.every((v) => v.x >= LEVEL.beats[1]!)).toBe(true); // beat 1 is safe
+    // No vent sits inside the first cart's lane; the first overlap is in beat 4.
+    const lanes = LEVEL.projectors;
+    const inLane = (x: number): number => lanes.findIndex((p) => x >= p.xMin && x < p.xMax);
+    expect(LEVEL.vents.filter((v) => inLane(v.x) === 0)).toHaveLength(0);
+    const combined = LEVEL.vents.filter((v) => inLane(v.x) >= 0);
+    expect(combined.length).toBeGreaterThanOrEqual(1);
+    expect(beat(combined[0]!.x)).toBe(4);
+  });
+
+  it('the checkpoint is near the middle, on clear floor, before the first cart', () => {
+    const c = LEVEL.checkpoint;
+    expect(c.x / LEVEL.width).toBeGreaterThan(0.4);
+    expect(c.x / LEVEL.width).toBeLessThan(0.6);
+    expect(c.spawnX).toBeGreaterThanOrEqual(c.x);
+    const body = { x: c.spawnX, y: LEVEL.floorY - H, w: TUNE.playerWidth, h: H };
+    expect(furniture.some((s) => overlaps(body, s))).toBe(false);
+    expect(LEVEL.vents.some((v) => Math.abs(v.x - c.spawnX) < 6 * T)).toBe(false);
+    expect(LEVEL.projectors.every((p) => p.xMin > c.spawnX + 6 * T)).toBe(true);
+    // A cart only wakes once the respawned player moves on.
+    expect(LEVEL.projectors.every((p) => p.wakeX > c.spawnX + TUNE.playerWidth / 2)).toBe(true);
+  });
+
+  it('each cart lane runs between two pieces of furniture and its cart starts in view of the wake line', () => {
+    for (const p of LEVEL.projectors) {
+      expect(furniture.some((s) => s.kind !== 'ledge' && s.x + s.w === p.xMin), `${p.id} left end`).toBe(true);
+      expect(furniture.some((s) => s.kind !== 'ledge' && s.x === p.xMax), `${p.id} right end`).toBe(true);
+      expect(p.startX).toBeGreaterThanOrEqual(p.xMin);
+      expect(p.startX + TUNE.projectorWidth).toBeLessThanOrEqual(p.xMax);
+      // Furniture at both ends is taller than the cart: standing on it is safe.
+      for (const s of furniture.filter((x) => x.kind !== 'ledge' && (x.x + x.w === p.xMin || x.x === p.xMax))) {
+        expect(LEVEL.floorY - s.y, s.id).toBeGreaterThan(TUNE.projectorHeight);
+      }
+      // Standing at the wake line, the parked cart is on screen (view centre leads by the look-ahead).
+      const viewRight = p.wakeX + TUNE.cameraLookAhead + VIEW.width / 2;
+      expect(p.startX + TUNE.projectorWidth, p.id).toBeLessThan(viewRight);
+      expect(p.wakeX).toBeLessThan(p.xMin);
+    }
+  });
+
+  it('Safety Goggles sit on the table before the first cart; Coffee on the counter before the combined lane', () => {
+    const g = gogglesRect(LEVEL.goggles!);
+    const c = coffeeRect(LEVEL.coffee!);
+    const t5 = solidById(LEVEL, 'T5');
+    const c1 = solidById(LEVEL, 'C1');
+    const [p1, p2] = LEVEL.projectors;
+    expect(g.x).toBeGreaterThanOrEqual(t5.x);
+    expect(g.x + g.w).toBeLessThanOrEqual(t5.x + t5.w);
+    expect(t5.x + t5.w).toBe(p1!.xMin);
+    // Goggles are at body height: crossing the table picks them up.
+    expect(g.y + g.h).toBeGreaterThan(t5.y - H);
+    expect(g.y + g.h).toBeLessThanOrEqual(t5.y);
+
+    expect(c.x).toBeGreaterThanOrEqual(c1.x);
+    expect(c.x + c.w).toBeLessThanOrEqual(c1.x + c1.w);
+    expect(c1.x + c1.w).toBe(p2!.xMin);
+    // The mug is a hop above the counter: walking under it leaves it there.
+    expect(c1.y - (c.y + c.h)).toBeGreaterThan(H);
+    expect(c1.y - (c.y + c.h)).toBeLessThan(H + TAP - 4);
+    // That lane is the one with a vent in it.
+    expect(LEVEL.vents.some((v) => v.x >= p2!.xMin && v.x < p2!.xMax)).toBe(true);
+  });
+
+  it('the exit is past the last hazard with clear floor in front of it', () => {
+    const lastHazard = Math.max(...LEVEL.vents.map((v) => v.x + v.w), ...LEVEL.projectors.map((p) => p.xMax));
+    expect(LEVEL.exit.x).toBeGreaterThan(lastHazard);
+    expect(LEVEL.exit.y + LEVEL.exit.h).toBe(LEVEL.floorY);
+    expect(LEVEL.exit.x + LEVEL.exit.w).toBeLessThanOrEqual(LEVEL.width);
+  });
+
+  it('captions cover the whole level without gaps', () => {
+    for (let i = 1; i < LEVEL.captions.length; i++) expect(LEVEL.captions[i]!.from).toBe(LEVEL.captions[i - 1]!.to);
+    expect(LEVEL.captions[0]!.from).toBe(-Infinity);
+    expect(LEVEL.captions[LEVEL.captions.length - 1]!.to).toBe(Infinity);
+  });
+});
+
+interface Clear {
+  state: SimState;
+  events: { tick: number; event: SimEvent; atoms: number }[];
+  longestWait: number;
+}
+
+function play(route: BotRoute): Clear {
+  const state = createState(LEVEL, TUNE);
+  const mem = newBotMemory();
+  const events: Clear['events'] = [];
+  let still = 0;
+  let longestWait = 0;
+  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
+    const input = botStep(state, mem, LEVEL, TUNE, route);
+    still = input.dir === 0 ? still + 1 : 0;
+    longestWait = Math.max(longestWait, still);
+    step(state, input, LEVEL, TUNE);
+    for (const event of state.events) events.push({ tick: state.tick, event, atoms: state.atomCount });
+  }
+  return { state, events, longestWait };
+}
+
+describe('scripted clears of the real level', () => {
+  const zero = play(ROUTE_ZERO);
+  const main = play(ROUTE_MAIN);
+  const all = play(ROUTE_ALL);
+  const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
+
+  it('zero atoms: the exit works with nothing collected', () => {
+    expect(zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, score: 0, lives: 3, wipeouts: 0 });
+    expect(only(zero, 'atom')).toHaveLength(0);
+    expect(only(zero, 'coffee')).toHaveLength(1);
+    expect(only(zero, 'shield')).toHaveLength(0);
+  });
+
+  it('main route without Coffee: 16 atoms, 1,600 points, one extra life', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 16, score: 1600, lives: 4, wipeouts: 0 });
+    expect(main.state.coffee.available).toBe(true); // the mug was left on its counter
+    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10]);
+    const collected = LEVEL.atoms.filter((_, i) => main.state.atoms[i]);
+    expect(collected.every((a) => a.kind === 'main')).toBe(true);
+  });
+
+  it('all 25: 2,500 points, extra lives at 10 and 20, nothing missed', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 25, score: 2500, lives: 5, wipeouts: 0 });
+    expect(all.state.atoms.every(Boolean)).toBe(true);
+    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20]);
+    expect(only(all, 'atom')).toHaveLength(25);
+  });
+
+  it('none of them needed the goggles’ shield or lost a life', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'wipeout')).toHaveLength(0);
+      expect(only(c, 'shield')).toHaveLength(0);
+      expect(c.state.goggles.worn).toBe(true);
+    }
+  });
+
+  it('each passes the checkpoint once and rings the bell once, at the exit', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'checkpoint')).toHaveLength(1);
+      expect(only(c, 'bell')).toHaveLength(1);
+      expect(c.events[c.events.length - 1]!.event).toBe('clear');
+      expect(c.events[c.events.length - 2]!.event).toBe('bell');
+      expect(c.state.checkpoint).toBe(true);
+    }
+  });
+
+  it('a practised run takes well under a minute, and no wait is longer than two vent cycles', () => {
+    const len = ventFrames(TUNE);
+    const cycle = len.safe + len.warn + len.active;
+    for (const c of [zero, main, all]) {
+      expect(c.state.run.ticks / 60).toBeGreaterThan(20);
+      expect(c.state.run.ticks / 60).toBeLessThan(60);
+      expect(c.longestWait).toBeLessThan(cycle * 2);
+    }
+  });
+
+  it('the same inputs always give the same run', () => {
+    const again = play(ROUTE_ALL);
+    expect(again.state).toEqual(all.state);
+    expect(again.events).toEqual(all.events);
+  });
+
+  it('the bell rings on its own at 1:50 for a player still in the lab', () => {
+    const state = createState(LEVEL, TUNE);
+    const ticks: number[] = [];
+    for (let i = 0; i < 60 * 115; i++) {
+      // Shuffle left and right at the entrance.
+      step(state, { dir: i % 120 < 60 ? 1 : -1, jumpHeld: false, jumpPressed: false }, LEVEL, TUNE);
+      if (state.events.includes('bell')) ticks.push(state.run.ticks);
+    }
+    expect(ticks).toEqual([110 * 60]);
+    expect(state.mode).toBe('play');
+  });
+});

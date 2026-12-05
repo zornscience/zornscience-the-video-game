@@ -10,7 +10,7 @@ describe('measured movement (60 Hz simulation)', () => {
   it('prints the jump table', () => {
     const lines: string[] = [];
     lines.push('');
-    lines.push('ZornScience movement test: measured at 60 Hz');
+    lines.push('ZornScience Level 1: measured at 60 Hz');
     lines.push(`gravity ${f(gravity(TUNE))} px/s^2, launch ${f(jumpSpeed(TUNE))} px/s, top speed ${TUNE.maxSpeed} px/s`);
     lines.push(
       `coyote ${frames(TUNE.coyoteTime)} steps (${f((frames(TUNE.coyoteTime) / 60) * 1000, 0)} ms), ` +
@@ -36,37 +36,45 @@ describe('measured movement (60 Hz simulation)', () => {
       lines.push(`  ${String(rise).padStart(5)}     ${String(r[0]).padStart(5)}      ${String(r[1]).padStart(8)}                ${String(r[2]).padStart(8)}`);
     }
 
-    const stool = solidById(LEVEL, 'stool');
-    const table = solidById(LEVEL, 'table');
-    const crate = solidById(LEVEL, 'crate');
-    const counter = solidById(LEVEL, 'counter');
-    const shelf = solidById(LEVEL, 'shelf');
-    const ceiling = solidById(LEVEL, 'low-ceiling');
-    const headroom = LEVEL.floorY - (ceiling.y + ceiling.h) - TUNE.playerHeight;
     const full = measureJump(TUNE, Infinity).apex;
-    const bonked = measureBonkedJump(TUNE, headroom);
+    const top = (id: string): number => LEVEL.floorY - solidById(LEVEL, id).y;
+    const between = (name: string, fromId: string, toId: string) => {
+      const from = solidById(LEVEL, fromId);
+      const to = solidById(LEVEL, toId);
+      return { name, gap: to.x - (from.x + from.w), rise: from.y - to.y };
+    };
 
     lines.push('');
-    lines.push('Required jumps on the route');
-    lines.push('  jump                rise px   gap px   spare height px   standing reach px   spare reach px');
+    lines.push('Required and optional jumps in Level 1');
+    lines.push('  jump                         rise px   gap px   spare height px   standing reach px   spare reach px');
     const required = [
-      { name: 'floor to stool', gap: 0, rise: stool.h },
-      { name: 'stool to table', gap: table.x - (stool.x + stool.w), rise: table.h - stool.h },
-      { name: 'floor to table', gap: 0, rise: table.h },
-      { name: 'floor to crate', gap: 0, rise: crate.h },
-      { name: 'floor to counter', gap: 0, rise: counter.h },
-      { name: 'counter to shelf', gap: shelf.x - (counter.x + counter.w), rise: shelf.h - counter.h },
+      { name: 'floor to stool', gap: 0, rise: top('S1') },
+      { name: 'floor to table', gap: 0, rise: top('T1') },
+      { name: 'floor to counter', gap: 0, rise: top('C1') },
+      between('stool to table (S2-T2)', 'S2', 'T2'),
+      between('table to table over vent', 'T3', 'T4'),
+      between('table to ledge (T4-SH1)*', 'T4', 'SH1'),
+      between('table to ledge (T5-SH2)*', 'T5', 'SH2'),
+      between('counter to ledge (C1-SH3)*', 'C1', 'SH3'),
+      between('ledge to ledge (SH3-SH4)*', 'SH3', 'SH4'),
+      between('ledge to ledge (SH4-SH5)*', 'SH4', 'SH5'),
+      between('table to ledge (T8-SH6)*', 'T8', 'SH6'),
     ];
     for (const j of required) {
       const standing = measureReach(TUNE, j.rise, 'standing');
       lines.push(
-        `  ${j.name.padEnd(18)}  ${String(j.rise).padStart(5)}   ${String(j.gap).padStart(6)}   ${f(full - j.rise).padStart(12)}   ${String(standing).padStart(14)}   ${String(standing - j.gap).padStart(12)}`,
+        `  ${j.name.padEnd(27)}  ${String(j.rise).padStart(5)}   ${String(j.gap).padStart(6)}   ${f(full - j.rise).padStart(12)}   ${String(standing).padStart(14)}   ${String(standing - j.gap).padStart(12)}`,
       );
       expect(standing).toBeGreaterThanOrEqual(j.gap);
     }
+    lines.push('  * optional detour');
+    const sh1 = solidById(LEVEL, 'SH1');
+    const headroom = LEVEL.floorY - (sh1.y + sh1.h) - TUNE.playerHeight;
+    const bonked = measureBonkedJump(TUNE, headroom);
     lines.push('');
-    lines.push(`Low ceiling: headroom ${headroom} px. A full jump is stopped at ${f(bonked.apex)} px (air time ${f(bonked.airTime, 3)} s); the crate is ${crate.h} px.`);
-    lines.push(`Vent plume: ${LEVEL.vent.plumeHeight} px tall against a ${f(full)} px full jump, so it is waited out.`);
+    lines.push(`Under a 5-tile ledge: headroom ${headroom} px. A full jump is stopped at ${f(bonked.apex)} px (air time ${f(bonked.airTime, 3)} s); a cart is ${TUNE.projectorHeight} px tall.`);
+    lines.push(`Vent plumes: ${LEVEL.vents.map((v) => `${v.id} ${v.plumeHeight}`).join(', ')} px against a ${f(full)} px full jump, so vents are waited out.`);
+    lines.push(`Cart: warning ${TUNE.projectorWarn} s, charge ${TUNE.projectorChargeSpeed} px/s, recovery ${TUNE.projectorRecover} s, body ${TUNE.projectorWidth} x ${TUNE.projectorHeight} px.`);
     lines.push('');
     console.log(lines.join('\n'));
 

@@ -1,6 +1,8 @@
-import type { Level } from '../src/level';
-import { step, type SimInput, type SimState } from '../src/sim';
-import type { Tunables } from '../src/tunables';
+import type { AtomDef, Level, Point, ProjectorDef, Solid, VentDef } from '../src/level';
+import { testLevel } from '../src/measure';
+import { step, type SimEvent, type SimInput, type SimState } from '../src/sim';
+import type { StorageLike } from '../src/storage';
+import { TUNE, type Tunables } from '../src/tunables';
 
 export type InputFn = (frame: number, state: SimState) => Partial<SimInput>;
 
@@ -26,6 +28,89 @@ export function run(
   return -1;
 }
 
+/** Run `count` steps and return every event with the tick it happened on. */
+export function record(
+  state: SimState,
+  level: Level,
+  tune: Tunables,
+  count: number,
+  inputFn: InputFn = () => ({}),
+  until?: (state: SimState) => boolean,
+): { tick: number; event: SimEvent }[] {
+  const log: { tick: number; event: SimEvent }[] = [];
+  run(state, level, tune, count, inputFn, (s) => {
+    for (const event of s.events) log.push({ tick: s.tick, event });
+    return until ? until(s) : false;
+  });
+  return log;
+}
+
 export function feet(state: SimState, tune: Tunables): number {
   return state.player.y + tune.playerHeight;
+}
+
+export interface RigParts {
+  solids?: Solid[];
+  vents?: VentDef[];
+  projectors?: ProjectorDef[];
+  atoms?: AtomDef[];
+  goggles?: Point | null;
+  coffee?: Point | null;
+  checkpointX?: number;
+  exitX?: number;
+}
+
+export const FLOOR = 224;
+
+/** A flat test floor (spawn at x = 64) with only the listed parts on it. */
+export function rig(parts: RigParts = {}): Level {
+  const level = testLevel(parts.solids ?? [], FLOOR);
+  level.vents = parts.vents ?? [];
+  level.projectors = parts.projectors ?? [];
+  level.atoms = parts.atoms ?? [];
+  level.goggles = parts.goggles ?? null;
+  level.coffee = parts.coffee ?? null;
+  if (parts.checkpointX !== undefined) level.checkpoint = { x: parts.checkpointX, spawnX: parts.checkpointX + 16 };
+  if (parts.exitX !== undefined) level.exit = { x: parts.exitX, y: FLOOR - 48, w: 32, h: 48 };
+  return level;
+}
+
+export function vent(x: number, offset = 0, plumeHeight = 72): VentDef {
+  return { id: `vent-${x}`, x, w: 32, plumeHeight, offset, waitZone: null };
+}
+
+/** Atoms at body height, so walking through one collects it. */
+export function floorAtoms(xs: number[]): AtomDef[] {
+  return xs.map((x, i) => ({ id: `t${i + 1}`, kind: 'main' as const, beat: 1, x, y: FLOOR - 15 }));
+}
+
+/** A point at body height above the floor. */
+export function atBody(x: number): Point {
+  return { x, y: FLOOR - 15 };
+}
+
+export function tuned(changes: Partial<Tunables>): Tunables {
+  return { ...TUNE, ...changes };
+}
+
+export function memoryStorage(): StorageLike & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+  };
+}
+
+export function blockedStorage(): StorageLike {
+  return {
+    getItem: () => {
+      throw new Error('storage is blocked');
+    },
+    setItem: () => {
+      throw new Error('storage is blocked');
+    },
+  };
 }

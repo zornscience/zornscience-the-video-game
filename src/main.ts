@@ -1,13 +1,16 @@
 // Browser entry point: page wiring, the 60 Hz loop, keyboard and touch
-// binding. All game rules live in sim.ts.
+// binding. Game rules live in sim.ts and the scene/results flow in game.ts.
 
 import './style.css';
 import { Sfx } from './audio';
+import { Game, SCENES, formatTime, type GameEvent } from './game';
 import { InputState, type Action } from './input';
 import { LEVEL } from './level';
 import { FixedStepClock, fitScale } from './loop';
 import { render } from './render';
-import { createState, step, type SimState } from './sim';
+import { drawScene } from './sceneart';
+import { BestStore, LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
+import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { TUNE, VIEW } from './tunables';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -22,122 +25,248 @@ ctx.imageSmoothingEnabled = false;
 
 const play = el('play');
 const stage = el('stage');
-const timerEl = el('timer');
-const hitsEl = el('hits');
 const captionEl = el('caption');
+const captionText = el('caption-text');
+const captionBell = document.getElementById('caption-bell')!;
 const overlay = el('overlay');
 const cardTitle = el('card-title');
-const cardText = el('card-text');
+const cardBody = el('card-body');
 const cardButton = el<HTMLButtonElement>('card-button');
 const btnRestart = el<HTMLButtonElement>('btn-restart');
 const btnPause = el<HTMLButtonElement>('btn-pause');
 const btnMute = el<HTMLButtonElement>('btn-mute');
+const btnLang = el<HTMLButtonElement>('btn-lang');
+const btnSkip = el<HTMLButtonElement>('btn-skip');
+const sceneHint = el('scene-hint');
 const zoneMove = el('zone-move');
 const zoneJump = el('zone-jump');
 const padLeft = el('pad-left');
 const padRight = el('pad-right');
 const padJump = el('pad-jump');
+const hudScore = el('hud-score');
+const hudAtoms = el('hud-atoms');
+const hudLives = el('hud-lives');
+const hudTime = el('hud-time');
+const statLives = el('stat-lives');
+const chipGoggles = el('chip-goggles');
+const chipCoffee = el('chip-coffee');
 
 const params = new URLSearchParams(location.search);
 const showBoxes = params.has('boxes');
 
+const storage = browserStorage();
 const input = new InputState();
 const clock = new FixedStepClock();
 const sfx = new Sfx();
+const game = new Game(LEVEL, TUNE, new BestStore(storage), { intro: !params.has('nointro') });
 
-let state: SimState = createState(LEVEL, TUNE);
+let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
 let paused = false;
 let touchSeen = false;
 // Which wording the captions use. Starts from the device type, then follows
 // whichever input the player last used.
 let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
-let bestTicks: number | null = null; // this page visit only; nothing is stored
-let clearedAtMs = 0;
+
+type CardKind = 'pause' | 'results' | 'gameover';
+let card: CardKind | null = null;
+let cardShownAtMs = 0;
+let gameOverAtMs = 0;
 
 const PORTRAIT_DECK_MIN = 132; // CSS px kept for the touch deck under the playfield
-const REPLAY_LOCKOUT_MS = 500;
+const CARD_LOCKOUT_MS = 500; // results and Game Over ignore presses this long after appearing
+const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card covers it
+const TOAST_MS = 2600;
 
-// ---- Game flow --------------------------------------------------------------
+const t = (key: StringKey): string => STRINGS[lang][key];
 
-function seconds(ticks: number): string {
-  return (ticks / 60).toFixed(1) + ' s';
+// ---- Language ---------------------------------------------------------------
+
+function applyLang(): void {
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  canvas.setAttribute('aria-label', t('canvasLabel'));
+  el('buttons').setAttribute('aria-label', t('toolbarLabel'));
+  btnRestart.textContent = t('restart');
+  btnRestart.setAttribute('aria-label', t('restartLabel'));
+  btnLang.textContent = t('langButton');
+  btnLang.setAttribute('aria-label', t('langLabel'));
+  btnLang.lang = lang === 'en' ? 'es' : 'en'; // the label is in the language it switches to
+  btnSkip.textContent = t('skip');
+  sceneHint.textContent = t('skipHint');
+  padLeft.textContent = t('padLeft');
+  padRight.textContent = t('padRight');
+  padJump.textContent = t('padJump');
+  el('lbl-score').textContent = t('hudScore');
+  el('lbl-atoms').textContent = t('hudAtoms');
+  el('lbl-lives').textContent = t('hudLives');
+  el('lbl-time').textContent = t('hudTime');
+  syncPauseButton();
+  syncMuteButton();
+  if (card) fillCard(card);
+  lastCaption = '';
+  lastChips = '';
 }
 
-// Keyboard focus follows the pause and results cards: it moves onto the card's
-// button when the card opens, and goes back to the control it came from when
-// the card closes. With no such control (focus was on the page, or the card
-// was opened or closed by mouse or touch) it lands on the playfield, so Space
-// is Jump again and never re-presses a button.
+function setLang(next: Lang): void {
+  lang = next;
+  writeSetting(storage, LANG_KEY, lang);
+  applyLang();
+}
+
+// ---- Cards: pause, results, Game Over ---------------------------------------
+
+// Keyboard focus follows the cards: it moves onto the card's button when the
+// card opens, and goes back to the control it came from when the card closes.
+// With no such control it lands on the playfield, so Space is Jump again and
+// never re-presses a button.
 let returnFocus: HTMLElement | null = null;
 let pointerActivation = false; // true while a mouse or touch click is being handled
 
-function showCard(title: string, text: string, button: string): void {
-  cardTitle.textContent = title;
-  cardText.textContent = text;
-  cardButton.textContent = button;
-  if (overlay.hidden) {
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className?: string): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  if (className) n.className = className;
+  return n;
+}
+
+function fillCard(kind: CardKind): void {
+  cardBody.replaceChildren();
+  if (kind === 'pause') {
+    cardTitle.textContent = t('pausedTitle');
+    cardBody.append(node('p', t('pausedText')));
+    cardButton.textContent = t('resume');
+    return;
+  }
+  if (kind === 'gameover') {
+    cardTitle.textContent = t('gameOverTitle');
+    cardBody.append(node('p', t('gameOverText')));
+    cardButton.textContent = t('retry');
+    return;
+  }
+  const r = game.result;
+  const o = game.outcome;
+  if (!r || !o) return;
+  cardTitle.textContent = t('resultsTitle');
+  if (r.gold) cardBody.append(node('p', `${t('resultsGold')} · ${r.atoms}/${r.total}`, 'stamp'));
+  const list = document.createElement('dl');
+  const row = (label: StringKey, value: string): void => {
+    list.append(node('dt', t(label)), node('dd', value));
+  };
+  row('resultsScore', r.score.toLocaleString(lang));
+  row('resultsAtoms', `${r.atoms}/${r.total}`);
+  row('resultsTime', formatTime(r.timeTicks));
+  row('resultsWipeouts', String(r.wipeouts));
+  cardBody.append(list);
+  if (!r.gold) cardBody.append(node('p', t('resultsGoldHint'), 'fine'));
+  const b = o.bests;
+  const anyNew = o.isNew.score || o.isNew.atoms || o.isNew.time;
+  const bestLine =
+    `${t('resultsBest')}: ${b.score.toLocaleString(lang)} · ${b.atoms}/${r.total} · ${formatTime(b.timeTicks)}` +
+    (anyNew ? ` (${t('resultsNewBest')})` : '');
+  cardBody.append(node('p', o.persistent ? bestLine : t('resultsNoStorage'), 'fine'));
+  cardBody.append(node('p', t('resultsNext'), 'next'));
+  cardBody.append(node('p', t('resultsSignoff')));
+  cardButton.textContent = t('replay');
+}
+
+function showCard(kind: CardKind): void {
+  if (card === null) {
     const active = document.activeElement;
-    const keep = !pointerActivation && active instanceof HTMLElement && active !== document.body && active !== canvas;
+    const keep =
+      !pointerActivation && active instanceof HTMLElement && active !== document.body && active !== canvas && active !== btnSkip;
     returnFocus = keep ? active : null;
   }
+  card = kind;
+  cardShownAtMs = performance.now();
+  fillCard(kind);
   overlay.hidden = false;
   cardButton.focus({ preventScroll: true });
 }
 
 function hideCard(): void {
-  if (overlay.hidden) return;
+  if (card === null) return;
   const active = document.activeElement;
   // Only move focus if it would otherwise be stranded on the hidden card.
-  // If the player has already put it somewhere else, leave it there.
   const stranded = pointerActivation || !active || active === document.body || overlay.contains(active);
+  card = null;
   overlay.hidden = true;
   if (stranded) {
-    const target = !pointerActivation && returnFocus && returnFocus.isConnected ? returnFocus : canvas;
+    const target = !pointerActivation && returnFocus && returnFocus.isConnected ? returnFocus : sceneTarget();
     target.focus({ preventScroll: true });
   }
   returnFocus = null;
 }
 
-function restart(): void {
-  state = createState(LEVEL, TUNE);
+/** Where focus rests when no control has it: Skip during a scene, otherwise the playfield. */
+function sceneTarget(): HTMLElement {
+  return game.scene ? btnSkip : canvas;
+}
+
+// ---- Game flow --------------------------------------------------------------
+
+/** Restart, Retry Level and Replay: a fresh attempt from the entrance. */
+function newAttempt(): void {
+  game.newAttempt();
   paused = false;
+  gameOverAtMs = 0;
   input.dropQueuedJump();
   clock.reset();
+  toastUntilMs = 0;
   hideCard();
+  syncScene();
   syncPauseButton();
 }
 
+function canPause(): boolean {
+  return game.phase === 'intro' || game.phase === 'play' || game.phase === 'outro';
+}
+
 function setPaused(next: boolean): void {
-  if (state.mode === 'cleared' || paused === next) return;
+  if (paused === next || (next && !canPause())) return;
   paused = next;
   input.dropQueuedJump();
   clock.reset();
-  if (paused) showCard('Paused', 'Nothing moves while paused.', 'Resume');
+  if (paused) showCard('pause');
   else hideCard();
   syncPauseButton();
 }
 
 function syncPauseButton(): void {
-  btnPause.textContent = paused ? 'Resume' : 'Pause';
+  btnPause.textContent = paused ? t('resume') : t('pause');
   btnPause.setAttribute('aria-pressed', String(paused));
 }
 
 function setMuted(muted: boolean): void {
   sfx.setMuted(muted);
-  btnMute.textContent = muted ? 'Muted' : 'Sound on';
-  btnMute.setAttribute('aria-pressed', String(muted));
-  btnMute.setAttribute('aria-label', muted ? 'Sound is off. Turn sound on.' : 'Sound is on. Mute.');
+  syncMuteButton();
 }
 
-function onClear(nowMs: number): void {
-  clearedAtMs = nowMs;
-  const ticks = state.run.ticks;
-  const isBest = bestTicks === null || ticks < bestTicks;
-  if (isBest) bestTicks = ticks;
-  const hits = state.run.hits;
-  const hitText = hits === 0 ? 'No vent hits.' : hits === 1 ? '1 vent hit.' : `${hits} vent hits.`;
-  const bestText = isBest ? 'Best this visit.' : `Best this visit: ${seconds(bestTicks!)}.`;
-  showCard('Route clear', `Time ${seconds(ticks)}. ${hitText} ${bestText}`, 'Play again');
+function syncMuteButton(): void {
+  btnMute.textContent = sfx.muted ? t('muted') : t('soundOn');
+  btnMute.setAttribute('aria-pressed', String(sfx.muted));
+  btnMute.setAttribute('aria-label', sfx.muted ? t('mutedLabel') : t('soundOnLabel'));
+}
+
+/** Show or hide the Skip control to match the game, and keep focus somewhere useful. */
+function syncScene(): void {
+  const inScene = game.scene !== null;
+  if (inScene === !btnSkip.hidden) return;
+  btnSkip.hidden = !inScene;
+  sceneHint.hidden = !inScene;
+  document.body.classList.toggle('scene', inScene);
+  const active = document.activeElement;
+  if (inScene) {
+    if (!active || active === document.body || active === canvas) btnSkip.focus({ preventScroll: true });
+  } else if (!active || active === document.body || active === btnSkip) {
+    canvas.focus({ preventScroll: true });
+  }
+}
+
+function skipScene(): void {
+  if (!game.scene || paused) return;
+  game.skipScene();
+  input.dropQueuedJump();
+  afterStep(performance.now());
 }
 
 /** Interrupted: drop every held control and stop the clock until the player resumes. */
@@ -145,6 +274,47 @@ function interrupt(): void {
   input.clearAll();
   setPaused(true);
   clock.reset();
+}
+
+// ---- Toasts -----------------------------------------------------------------
+// Short messages in the caption lane for things that also have a sound, so
+// they read with the sound off. The most important one wins.
+
+const TOASTS: Partial<Record<GameEvent, { key: StringKey; rank: number }>> = {
+  bell: { key: 'toastBell', rank: 8 },
+  extraLife: { key: 'toastExtraLife', rank: 7 },
+  checkpoint: { key: 'toastCheckpoint', rank: 6 },
+  wipeout: { key: 'toastWipeout', rank: 5 },
+  coffee: { key: 'toastCoffee', rank: 4 },
+  shield: { key: 'toastShield', rank: 4 },
+  goggles: { key: 'toastGoggles', rank: 3 },
+  coffeeEnd: { key: 'toastCoffeeEnd', rank: 2 },
+};
+
+let toastKey: StringKey | null = null;
+let toastRank = 0;
+let toastUntilMs = 0;
+let livesBumpUntilMs = 0;
+
+function onEvents(events: GameEvent[], nowMs: number): void {
+  for (const event of events) {
+    sfx.play(event);
+    const toast = TOASTS[event];
+    if (toast && (nowMs >= toastUntilMs || toast.rank >= toastRank)) {
+      toastKey = toast.key;
+      toastRank = toast.rank;
+      toastUntilMs = nowMs + TOAST_MS;
+    }
+    if (event === 'extraLife') livesBumpUntilMs = nowMs + 1500;
+    if (event === 'gameover') gameOverAtMs = nowMs;
+  }
+}
+
+/** Bring the page in line with the game after a step or a skip. */
+function afterStep(nowMs: number): void {
+  onEvents(game.events, nowMs);
+  syncScene();
+  if (game.phase === 'results' && card !== 'results') showCard('results');
 }
 
 // ---- Buttons ----------------------------------------------------------------
@@ -164,14 +334,16 @@ function onButton(button: HTMLButtonElement, action: () => void): void {
   });
 }
 
-onButton(btnRestart, restart);
+onButton(btnRestart, newAttempt);
 onButton(btnPause, () => setPaused(!paused));
 onButton(btnMute, () => setMuted(!sfx.muted));
+onButton(btnLang, () => setLang(lang === 'en' ? 'es' : 'en'));
+onButton(btnSkip, skipScene);
 onButton(cardButton, () => {
-  if (state.mode !== 'cleared') setPaused(false);
-  // The results card takes focus the moment the route is cleared. Ignore
-  // presses for a moment so a Jump still in progress cannot replay by accident.
-  else if (performance.now() - clearedAtMs > REPLAY_LOCKOUT_MS) restart();
+  if (card === 'pause') setPaused(false);
+  // Results and Game Over take focus the moment they appear. Ignore presses
+  // for a moment so a Jump still in progress cannot restart by accident.
+  else if (performance.now() - cardShownAtMs > CARD_LOCKOUT_MS) newAttempt();
 });
 
 // ---- Keyboard ---------------------------------------------------------------
@@ -181,7 +353,7 @@ window.addEventListener('keydown', (e) => {
   const target = e.target instanceof Element ? e.target.closest('button, a, input, select, textarea') : null;
   if (target && (e.code === 'Space' || e.code === 'Enter')) {
     // Let the focused control activate, but only from a fresh press. A key
-    // that was already down when a card took focus must not press its button.
+    // that was already down when a card or Skip took focus must not press it.
     if (e.repeat) e.preventDefault();
     return;
   }
@@ -192,7 +364,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.repeat) return;
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
-  else if (e.code === 'KeyR') restart();
+  else if (e.code === 'KeyR') newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
 });
 
@@ -290,20 +462,64 @@ layout();
 
 // ---- Per-frame page updates ---------------------------------------------------
 
-let lastTimer = '';
-let lastHits = '';
+let lastScore = '';
+let lastAtoms = '';
+let lastLives = '';
+let lastTime = '';
 let lastCaption = '';
+let lastChips = '';
 
-function updatePage(): void {
-  const timer = seconds(state.run.ticks);
-  if (timer !== lastTimer) timerEl.textContent = lastTimer = timer;
-  const hits = state.run.hits === 0 ? '' : state.run.hits === 1 ? '1 vent hit' : `${state.run.hits} vent hits`;
-  if (hits !== lastHits) hitsEl.textContent = lastHits = hits;
+function setText(target: HTMLElement, value: string, last: string): string {
+  if (value !== last) target.textContent = value;
+  return value;
+}
 
-  const centre = state.player.x + TUNE.playerWidth / 2;
-  const entry = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
-  const caption = entry ? (touchCaptions ? entry.touch : entry.keys) : '';
-  if (caption !== lastCaption) captionEl.textContent = lastCaption = caption;
+function updatePage(nowMs: number): void {
+  const s = game.sim;
+  lastScore = setText(hudScore, s.score.toLocaleString(lang), lastScore);
+  lastAtoms = setText(hudAtoms, `${s.atomCount}/${LEVEL.atoms.length}`, lastAtoms);
+  lastLives = setText(hudLives, String(s.lives), lastLives);
+  lastTime = setText(hudTime, formatTime(s.run.ticks), lastTime);
+  statLives.classList.toggle('bump', nowMs < livesBumpUntilMs);
+
+  // Effect chips: goggles worn or recovering, and the Coffee countdown.
+  const coffeeLeft = s.coffee.timer / 60;
+  const coffeeText = s.coffee.timer > 0 ? `${t('hudCoffee')} ${coffeeLeft < 2 ? coffeeLeft.toFixed(1) : Math.ceil(coffeeLeft)} s` : '';
+  const gogglesText = s.goggles.worn ? t('hudGoggles') : s.shieldTimer > 0 ? t('hudShield') : '';
+  const chips = `${gogglesText}|${coffeeText}`;
+  if (chips !== lastChips) {
+    lastChips = chips;
+    chipGoggles.hidden = gogglesText === '';
+    chipGoggles.textContent = gogglesText;
+    chipCoffee.hidden = coffeeText === '';
+    chipCoffee.textContent = coffeeText;
+    chipCoffee.classList.toggle('low', s.coffee.timer > 0 && coffeeLeft < 2);
+  }
+
+  // Caption lane: during a scene, the story caption; otherwise a toast, or
+  // the hint for this spot. The bell can ring as a scene starts, so there it
+  // shows as the bell icon beside the story caption instead of replacing it.
+  const toastOn = nowMs < toastUntilMs && toastKey !== null;
+  const isBell = toastOn && toastKey === 'toastBell';
+  let caption: string;
+  let isToast = false;
+  if (game.scene) {
+    caption = t(SCENES[game.scene.id][game.scene.panel]!.caption);
+  } else if (toastOn && toastKey) {
+    caption = t(toastKey);
+    isToast = true;
+  } else {
+    const centre = s.player.x + TUNE.playerWidth / 2;
+    const entry = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+    caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
+  }
+  const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
+  if (captionKey !== lastCaption) {
+    lastCaption = captionKey;
+    captionText.textContent = caption;
+    captionEl.classList.toggle('toast', isToast);
+    captionBell.toggleAttribute('hidden', !isBell);
+  }
 
   padLeft.classList.toggle('on', input.dir === -1);
   padRight.classList.toggle('on', input.dir === 1);
@@ -314,41 +530,50 @@ function updatePage(): void {
 
 let lastSteps = 0;
 
+/** True once the attempt has ended and a card is due. */
+function finished(): boolean {
+  return game.phase === 'results' || game.phase === 'gameover';
+}
+let beforeStep: (() => void) | null = null; // set by the check script's bot (?debug=1)
+
 function frame(nowMs: number): void {
   requestAnimationFrame(frame);
   if (document.hidden) return;
 
   lastSteps = 0;
-  if (state.mode === 'cleared') {
-    clock.reset();
-    // A fresh Jump press replays, once the results have been up for a moment.
-    if (input.takeJumpPress() && nowMs - clearedAtMs > REPLAY_LOCKOUT_MS) restart();
-  } else if (paused) {
+  if (paused || finished()) {
     clock.reset();
     input.dropQueuedJump();
+    if (game.phase === 'gameover' && card !== 'gameover' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('gameover');
   } else {
     const steps = clock.advance(nowMs);
     lastSteps = steps;
     for (let i = 0; i < steps; i++) {
-      step(state, input.sample(), LEVEL, TUNE);
-      for (const event of state.events) sfx.play(event);
-      if (state.events.includes('clear')) {
-        onClear(nowMs);
-        break;
-      }
+      beforeStep?.();
+      game.step(input.sample());
+      afterStep(nowMs);
+      if (finished()) break;
     }
   }
 
-  render(ctx, state, LEVEL, TUNE, paused || state.mode === 'cleared' ? 1 : clock.alpha, { boxes: showBoxes });
-  updatePage();
+  if (game.scene) {
+    drawScene(ctx, game.scene, TUNE);
+  } else {
+    const still = paused || game.phase !== 'play';
+    render(ctx, game.sim, LEVEL, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes });
+  }
+  updatePage(nowMs);
 }
 
-setMuted(true);
-syncPauseButton();
+sfx.setMuted(true);
+applyLang();
+syncScene();
 requestAnimationFrame(frame);
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------
-// Read-only view of the running game for the browser check script.
+// For the browser check script only. It can read the running game, place the
+// player in a known situation, and switch on the scripted player from bot.ts,
+// which presses the real keys or touch pads through DOM events.
 
 if (params.has('debug')) {
   let maxStepsInFrame = 0;
@@ -357,30 +582,131 @@ if (params.has('debug')) {
     requestAnimationFrame(watch);
   };
   requestAnimationFrame(watch);
-  (window as unknown as Record<string, unknown>).__zorn = {
-    level: LEVEL,
-    tune: TUNE,
-    snapshot: () => ({
-      tick: state.tick,
-      mode: state.mode,
-      paused,
-      muted: sfx.muted,
-      x: state.player.x,
-      y: state.player.y,
-      vx: state.player.vx,
-      vy: state.player.vy,
-      grounded: state.player.grounded,
-      vent: { ...state.vent },
-      hits: state.run.hits,
-      runTicks: state.run.ticks,
-      cameraX: state.camera.x,
-      dir: input.dir,
-      jumpHeld: input.isHeld('jump'),
-      touchSeen,
-      maxStepsInFrame,
-    }),
-    resetMaxSteps: () => {
-      maxStepsInFrame = 0;
-    },
-  };
+
+  void import('./bot').then((bot) => {
+    const routes = { zero: bot.ROUTE_ZERO, main: bot.ROUTE_MAIN, all: bot.ROUTE_ALL };
+    let held = { dir: 0 as -1 | 0 | 1, jump: false };
+
+    const key = (type: 'keydown' | 'keyup', code: string): void => {
+      window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
+    };
+    const pointer = (zone: HTMLElement, pad: HTMLElement, type: string, id: number): void => {
+      const r = pad.getBoundingClientRect();
+      zone.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: id,
+          pointerType: 'touch',
+          isPrimary: id === 101,
+          clientX: r.left + r.width / 2,
+          clientY: r.top + r.height / 2,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    const apply = (mode: 'keys' | 'touch', want: { dir: -1 | 0 | 1; jump: boolean }): void => {
+      if (want.dir !== held.dir) {
+        if (mode === 'keys') {
+          if (held.dir === 1) key('keyup', 'ArrowRight');
+          if (want.dir === 1) key('keydown', 'ArrowRight');
+        } else {
+          if (held.dir === 1) pointer(zoneMove, padRight, 'pointerup', 101);
+          if (want.dir === 1) pointer(zoneMove, padRight, 'pointerdown', 101);
+        }
+      }
+      if (want.jump !== held.jump) {
+        if (mode === 'keys') key(want.jump ? 'keydown' : 'keyup', 'Space');
+        else pointer(zoneJump, padJump, want.jump ? 'pointerdown' : 'pointerup', 102);
+      }
+      held = { ...want };
+    };
+
+    (window as unknown as Record<string, unknown>).__zorn = {
+      level: LEVEL,
+      tune: TUNE,
+      strings: STRINGS,
+      game,
+      input,
+      snapshot: () => ({
+        phase: game.phase,
+        scene: game.scene ? { ...game.scene } : null,
+        attempt: game.attempt,
+        clearsRecorded: game.clearsRecorded,
+        result: game.result,
+        outcome: game.outcome,
+        paused,
+        card,
+        muted: sfx.muted,
+        lang,
+        storage: storage !== null,
+        tick: game.sim.tick,
+        mode: game.sim.mode,
+        x: game.sim.player.x,
+        y: game.sim.player.y,
+        vx: game.sim.player.vx,
+        vy: game.sim.player.vy,
+        grounded: game.sim.player.grounded,
+        lives: game.sim.lives,
+        score: game.sim.score,
+        atomCount: game.sim.atomCount,
+        wipeouts: game.sim.wipeouts,
+        checkpoint: game.sim.checkpoint,
+        goggles: { ...game.sim.goggles },
+        shieldTimer: game.sim.shieldTimer,
+        coffee: { ...game.sim.coffee },
+        bellRung: game.sim.bellRung,
+        vents: game.sim.vents.map((v) => ({ ...v })),
+        projectors: game.sim.projectors.map((p) => ({ ...p })),
+        runTicks: game.sim.run.ticks,
+        atoms: [...game.sim.atoms],
+        hud: { score: hudScore.textContent, atoms: hudAtoms.textContent, lives: hudLives.textContent, time: hudTime.textContent },
+        caption: captionText.textContent,
+        toast: captionEl.classList.contains('toast'),
+        bellIcon: !captionBell.hasAttribute('hidden'),
+        focus: document.activeElement ? document.activeElement.id : '',
+        cameraX: game.sim.camera.x,
+        dir: input.dir,
+        jumpHeld: input.isHeld('jump'),
+        touchSeen,
+        maxStepsInFrame,
+      }),
+      resetMaxSteps: () => {
+        maxStepsInFrame = 0;
+      },
+      /** The same scripted run with no page involved, for comparison. */
+      dryRun: (name: keyof typeof routes) => bot.botDryRun(LEVEL, TUNE, routes[name]),
+      /** Put the player somewhere, standing still. Tiles across, pixels for the feet. */
+      place: (tileX: number, feetY: number) => {
+        const p = game.sim.player;
+        p.x = tileX * VIEW.tile - TUNE.playerWidth / 2;
+        p.prevX = p.x;
+        p.y = feetY - TUNE.playerHeight;
+        p.prevY = p.y;
+        p.vx = 0;
+        p.vy = 0;
+      },
+      /**
+       * Start a fresh attempt with the scripted player in control from its
+       * first step, so the run can be compared step for step with dryRun().
+       */
+      runBot: (name: keyof typeof routes, mode: 'keys' | 'touch') => {
+        const route = routes[name];
+        const mem = bot.newBotMemory();
+        newAttempt();
+        let attempt = game.attempt;
+        beforeStep = () => {
+          if (game.attempt !== attempt) {
+            attempt = game.attempt;
+            Object.assign(mem, bot.newBotMemory());
+          }
+          const want = game.phase === 'play' ? bot.botInput(game.sim, mem, LEVEL, TUNE, route) : { dir: 0 as const, jump: false };
+          apply(mode, want);
+        };
+      },
+      stopBot: (mode: 'keys' | 'touch') => {
+        beforeStep = null;
+        apply(mode, { dir: 0, jump: false });
+      },
+    };
+  });
 }

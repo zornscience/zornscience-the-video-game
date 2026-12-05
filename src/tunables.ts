@@ -36,8 +36,26 @@ export interface Tunables {
   ventWarn: number; // s
   ventActive: number; // s
 
-  // After a vent hit, control returns this many seconds later.
+  // After a wipeout, control returns this many seconds later.
   respawnDelay: number;
+
+  // Runaway Projector
+  projectorRoll: number; // s of slow rolling before each warning
+  projectorWarn: number; // s leaning back with the focus cone showing
+  projectorRecover: number; // s stopped after a charge
+  projectorRollSpeed: number; // px/s
+  projectorChargeSpeed: number; // px/s
+  projectorWidth: number;
+  projectorHeight: number;
+
+  // Pickups and rules
+  goggleRecovery: number; // s of protection after the goggles absorb a hit
+  coffeeTime: number; // s of invincibility
+  startLives: number; // extra lives in reserve at the start of an attempt
+  atomPoints: number;
+  atomsPerLife: number;
+  atomHalf: number; // half-size of an atom's pickup box, px
+  bellTime: number; // s of active play before the tardy bell rings on its own
 
   // Camera
   cameraDeadZone: number; // px, half-width around the look target
@@ -69,6 +87,22 @@ export const TUNE: Tunables = {
   ventActive: 0.95,
 
   respawnDelay: 0.5,
+
+  projectorRoll: 0.8,
+  projectorWarn: 0.6,
+  projectorRecover: 0.9,
+  projectorRollSpeed: 40,
+  projectorChargeSpeed: 240,
+  projectorWidth: 28,
+  projectorHeight: 26,
+
+  goggleRecovery: 1.0,
+  coffeeTime: 8,
+  startLives: 3,
+  atomPoints: 100,
+  atomsPerLife: 10,
+  atomHalf: 6,
+  bellTime: 110,
 
   cameraDeadZone: 24,
   cameraLookAhead: 56,

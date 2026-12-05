@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { BEST_KEY, BestStore, readSetting, writeSetting } from '../src/storage';
+import { STRINGS, chooseLang, type StringKey } from '../src/strings';
+import { LEVEL } from '../src/level';
+import { SCENES } from '../src/game';
+import { blockedStorage, memoryStorage } from './helpers';
+
+describe('local bests', () => {
+  it('the first clear sets all three', () => {
+    const store = new BestStore(memoryStorage());
+    expect(store.load()).toBeNull();
+    const out = store.record({ score: 900, atoms: 9, timeTicks: 5000 });
+    expect(out).toEqual({
+      bests: { score: 900, atoms: 9, timeTicks: 5000 },
+      isNew: { score: true, atoms: true, time: true },
+      persistent: true,
+    });
+  });
+
+  it('each best is kept on its own: highest score, most atoms, shortest time', () => {
+    const storage = memoryStorage();
+    const store = new BestStore(storage);
+    store.record({ score: 900, atoms: 9, timeTicks: 5000 });
+    const fast = store.record({ score: 0, atoms: 0, timeTicks: 2000 });
+    expect(fast.bests).toEqual({ score: 900, atoms: 9, timeTicks: 2000 });
+    expect(fast.isNew).toEqual({ score: false, atoms: false, time: true });
+    const full = store.record({ score: 2500, atoms: 25, timeTicks: 9000 });
+    expect(full.bests).toEqual({ score: 2500, atoms: 25, timeTicks: 2000 });
+    expect(full.isNew).toEqual({ score: true, atoms: true, time: false });
+    // A second store on the same storage sees them: they survive a reload.
+    expect(new BestStore(storage).load()).toEqual({ score: 2500, atoms: 25, timeTicks: 2000 });
+  });
+
+  it('damaged saved data is ignored rather than trusted', () => {
+    for (const bad of ['', 'not json', 'null', '[]', '{"score":"x"}', '{"score":1,"atoms":1,"timeTicks":-5}', '{"score":1e999,"atoms":1,"timeTicks":5}']) {
+      const storage = memoryStorage();
+      storage.data.set(BEST_KEY, bad);
+      const store = new BestStore(storage);
+      expect(store.load()).toBeNull();
+      expect(store.record({ score: 100, atoms: 1, timeTicks: 600 }).bests).toEqual({ score: 100, atoms: 1, timeTicks: 600 });
+    }
+  });
+
+  it('with storage blocked it keeps going and remembers for this visit only', () => {
+    for (const storage of [null, blockedStorage()]) {
+      const store = new BestStore(storage);
+      expect(store.load()).toBeNull();
+      const first = store.record({ score: 300, atoms: 3, timeTicks: 4000 });
+      expect(first.persistent).toBe(false);
+      const second = store.record({ score: 100, atoms: 1, timeTicks: 3000 });
+      expect(second.bests).toEqual({ score: 300, atoms: 3, timeTicks: 3000 });
+      expect(second.persistent).toBe(false);
+    }
+  });
+
+  it('settings read and write never throw', () => {
+    expect(readSetting(blockedStorage(), 'k')).toBeNull();
+    expect(readSetting(null, 'k')).toBeNull();
+    expect(() => writeSetting(blockedStorage(), 'k', 'v')).not.toThrow();
+    const storage = memoryStorage();
+    writeSetting(storage, 'k', 'v');
+    expect(readSetting(storage, 'k')).toBe('v');
+  });
+});
+
+describe('English and Spanish text', () => {
+  const keys = Object.keys(STRINGS.en) as StringKey[];
+
+  it('both languages have every line, none empty', () => {
+    expect(Object.keys(STRINGS.es).sort()).toEqual([...keys].sort());
+    for (const key of keys) {
+      expect(STRINGS.en[key].trim(), key).not.toBe('');
+      expect(STRINGS.es[key].trim(), key).not.toBe('');
+    }
+  });
+
+  it('the bell caption matches the plan in both languages', () => {
+    expect(STRINGS.en.toastBell).toBe('[TARDY BELL]');
+    expect(STRINGS.es.toastBell).toBe('[TIMBRE DE ENTRADA]');
+  });
+
+  it('every caption the level and the scenes use exists', () => {
+    for (const c of LEVEL.captions) {
+      expect(keys).toContain(c.keys);
+      expect(keys).toContain(c.touch);
+    }
+    for (const panel of [...SCENES.intro, ...SCENES.outro]) expect(keys).toContain(panel.caption);
+  });
+
+  it('captions stay short enough for the caption lane', () => {
+    for (const lang of ['en', 'es'] as const) {
+      for (const c of LEVEL.captions) {
+        expect(STRINGS[lang][c.keys].length, `${lang} ${c.keys}`).toBeLessThanOrEqual(90);
+        expect(STRINGS[lang][c.touch].length, `${lang} ${c.touch}`).toBeLessThanOrEqual(90);
+      }
+    }
+  });
+
+  it('the starting language follows an explicit choice, then the saved one, then the browser', () => {
+    expect(chooseLang('es', 'en', 'en-US')).toBe('es');
+    expect(chooseLang(null, 'es', 'en-US')).toBe('es');
+    expect(chooseLang('fr', 'bogus', 'es-MX')).toBe('es');
+    expect(chooseLang(null, null, 'en-GB')).toBe('en');
+    expect(chooseLang(null, null, undefined)).toBe('en');
+  });
+});

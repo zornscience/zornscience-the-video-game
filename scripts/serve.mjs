@@ -25,7 +25,7 @@ const root = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
 const port = Number(option('--port', process.env.PORT ?? 4173));
 const lan = flag('--lan');
 const host = lan ? '0.0.0.0' : '127.0.0.1';
-let base = option('--base', '/zornscience/movement-test/');
+let base = option('--base', '/zornscience/level-1/');
 if (!base.startsWith('/')) base = '/' + base;
 if (!base.endsWith('/')) base += '/';
 

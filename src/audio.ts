@@ -1,7 +1,7 @@
 // Tiny synthesized sound effects. Nothing is created until the player turns
 // sound on, so the game starts silent and works if audio is blocked.
 
-import type { SimEvent } from './sim';
+import type { GameEvent } from './game';
 
 type AudioCtor = typeof AudioContext;
 
@@ -25,7 +25,7 @@ export class Sfx {
     }
   }
 
-  play(event: SimEvent): void {
+  play(event: GameEvent): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     switch (event) {
       case 'jump':
@@ -43,14 +43,51 @@ export class Sfx {
       case 'ventActive':
         this.burst(0.5, 0.09);
         break;
-      case 'hit':
+      case 'projWarn':
+        this.tone('sawtooth', 110, 240, 0.5, 0.04);
+        break;
+      case 'projBonk':
+        this.tone('square', 120, 60, 0.12, 0.07);
+        break;
+      case 'atom':
+        this.tone('sine', 880, 1320, 0.08, 0.05);
+        break;
+      case 'extraLife':
+        this.tone('square', 659, 659, 0.1, 0.05);
+        this.tone('square', 988, 988, 0.16, 0.05, 0.11);
+        break;
+      case 'checkpoint':
+        this.tone('square', 150, 90, 0.07, 0.08);
+        break;
+      case 'goggles':
+        this.tone('triangle', 600, 900, 0.1, 0.05);
+        break;
+      case 'shield':
+        this.tone('triangle', 900, 300, 0.2, 0.06);
+        break;
+      case 'coffee':
+        this.tone('sine', 300, 500, 0.18, 0.06);
+        break;
+      case 'coffeeEnd':
+        this.tone('square', 240, 240, 0.03, 0.05);
+        break;
+      case 'bell':
+        this.tone('sine', 1568, 1568, 0.5, 0.07);
+        this.tone('sine', 2093, 2093, 0.4, 0.03);
+        break;
+      case 'wipeout':
         this.tone('sawtooth', 300, 90, 0.3, 0.07);
         break;
       case 'respawn':
         this.tone('triangle', 440, 660, 0.08, 0.04);
         break;
+      case 'gameover':
+        [392, 330, 262].forEach((f, i) => this.tone('square', f, f, 0.18, 0.05, 0.3 + i * 0.18));
+        break;
       case 'clear':
-        [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.12, 0.05, i * 0.1));
+        [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.12, 0.05, 0.5 + i * 0.1));
+        break;
+      default:
         break;
     }
   }

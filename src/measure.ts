@@ -7,23 +7,24 @@ import { DT, type Tunables } from './tunables';
 
 const FAR = 100000;
 
-/** A bare test level: one floor plus any extra solids. No vent or exit in reach. */
+/** A bare test level: one floor plus any extra solids. No hazards, pickups, or exit in reach. */
 export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Level {
   return {
+    name: 'test',
     width,
     height: 270,
     floorY,
     solids: [{ id: 'floor', kind: 'floor', x: -64, y: floorY, w: width + 128, h: 64 }, ...extra],
     spawn: { x: 64, y: floorY },
     startMat: { x: 0, y: floorY, w: 0, h: 0 },
-    vent: {
-      x: FAR,
-      w: 32,
-      plumeHeight: 72,
-      waitZone: { x: FAR - 100, y: floorY, w: 48, h: 4 },
-      respawnX: FAR - 100,
-    },
+    checkpoint: { x: FAR, spawnX: FAR },
+    vents: [],
+    projectors: [],
+    atoms: [],
+    goggles: null,
+    coffee: null,
     exit: { x: FAR * 2, y: floorY - 48, w: 32, h: 48 },
+    beats: [0, width],
     captions: [],
   };
 }
@@ -72,7 +73,7 @@ function reachRig(gap: number, rise: number): Level {
   return testLevel(
     [
       { id: 'takeoff', kind: 'counter', x: 0, y: TOP, w: LEDGE, h: 400 },
-      { id: 'landing', kind: 'shelf', x: LEDGE + gap, y: TOP - rise, w: 400, h: 400 + rise },
+      { id: 'landing', kind: 'ledge', x: LEDGE + gap, y: TOP - rise, w: 400, h: 400 + rise },
     ],
     500,
   );
@@ -139,7 +140,7 @@ export function measureReach(tune: Tunables, rise: number, takeoff: Takeoff): nu
 export function measureBonkedJump(tune: Tunables, headroom: number): JumpTrace {
   const floorY = 224;
   const level = testLevel(
-    [{ id: 'ceiling', kind: 'bulkhead', x: 0, y: floorY - tune.playerHeight - headroom - 64, w: 400, h: 64 }],
+    [{ id: 'ceiling', kind: 'wall', x: 0, y: floorY - tune.playerHeight - headroom - 64, w: 400, h: 64 }],
     floorY,
   );
   const state = createState(level, tune);

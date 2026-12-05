@@ -1,14 +1,14 @@
 // Deterministic 60 Hz simulation. No DOM, no timers, no randomness: the same
 // inputs always produce the same run, so tests and measurements use this code
-// directly.
+// directly. The state is plain data, so structuredClone gives an exact copy.
 //
 // Integrator: horizontal speed moves toward its target with a fixed
 // acceleration; vertical motion uses the exact constant-acceleration update
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { Level, Rect } from './level';
-import { plumeRect } from './level';
+import type { Level, ProjectorDef, Rect, VentDef } from './level';
+import { coffeeRect, gogglesRect, plumeRect } from './level';
 import { DT, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -20,8 +20,29 @@ export interface SimInput {
 export const NO_INPUT: SimInput = { dir: 0, jumpHeld: false, jumpPressed: false };
 
 export type VentPhase = 'safe' | 'warn' | 'active';
-export type SimMode = 'play' | 'hit' | 'cleared';
-export type SimEvent = 'jump' | 'land' | 'bonk' | 'ventWarn' | 'ventActive' | 'hit' | 'respawn' | 'clear';
+export type ProjectorPhase = 'idle' | 'roll' | 'warn' | 'charge' | 'recover';
+export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover';
+export type SimEvent =
+  | 'jump'
+  | 'land'
+  | 'bonk'
+  | 'ventWarn'
+  | 'ventActive'
+  | 'projWarn'
+  | 'projCharge'
+  | 'projBonk'
+  | 'atom'
+  | 'extraLife'
+  | 'checkpoint'
+  | 'goggles'
+  | 'shield'
+  | 'coffee'
+  | 'coffeeEnd'
+  | 'wipeout'
+  | 'respawn'
+  | 'gameover'
+  | 'bell'
+  | 'clear';
 
 export interface Player {
   x: number; // left edge
@@ -38,16 +59,62 @@ export interface Player {
   jumpSteps: number; // movement steps since the current jump launched
 }
 
+export interface VentState {
+  phase: VentPhase;
+  t: number; // frames into the phase
+}
+
+export interface ProjectorState {
+  x: number; // left edge of the cart body
+  prevX: number;
+  dir: -1 | 1; // direction of the current or next charge
+  phase: ProjectorPhase;
+  t: number; // frames into the phase
+  stop: 'wall' | 'limit' | null; // what ended the last charge
+}
+
 export interface SimState {
   tick: number;
   mode: SimMode;
   player: Player;
-  vent: { phase: VentPhase; t: number }; // t = frames into the phase
+  vents: VentState[];
+  projectors: ProjectorState[];
+  atoms: boolean[]; // collected flags, same order as level.atoms
+  atomCount: number;
+  score: number;
+  lives: number; // extra lives in reserve; zero means this is the last try
+  wipeouts: number;
+  checkpoint: boolean;
+  goggles: { available: boolean; worn: boolean };
+  shieldTimer: number; // frames of protection left after the goggles absorbed a hit
+  coffee: { available: boolean; timer: number }; // timer = frames of invincibility left
+  bellRung: boolean;
   hitTimer: number; // frames until respawn
-  hitAt: { x: number; y: number }; // where the last hit happened (for drawing)
+  hitAt: { x: number; y: number }; // where the last wipeout happened (for drawing)
   camera: { x: number; prevX: number; look: number };
-  run: { started: boolean; ticks: number; hits: number };
+  run: { started: boolean; ticks: number };
   events: SimEvent[];
+}
+
+export function ventFrames(tune: Tunables): Record<VentPhase, number> {
+  return {
+    safe: frames(tune.ventSafe),
+    warn: frames(tune.ventWarn),
+    active: frames(tune.ventActive),
+  };
+}
+
+function ventStart(def: VentDef, tune: Tunables): VentState {
+  const len = ventFrames(tune);
+  let t = Math.round(def.offset * 60) % (len.safe + len.warn + len.active);
+  if (t < len.safe) return { phase: 'safe', t };
+  t -= len.safe;
+  if (t < len.warn) return { phase: 'warn', t };
+  return { phase: 'active', t: t - len.warn };
+}
+
+function projectorStart(def: ProjectorDef): ProjectorState {
+  return { x: def.startX, prevX: def.startX, dir: def.dir, phase: 'idle', t: 0, stop: null };
 }
 
 export function createState(level: Level, tune: Tunables): SimState {
@@ -68,11 +135,22 @@ export function createState(level: Level, tune: Tunables): SimState {
       jumping: false,
       jumpSteps: 0,
     },
-    vent: { phase: 'safe', t: 0 },
+    vents: level.vents.map((v) => ventStart(v, tune)),
+    projectors: level.projectors.map(projectorStart),
+    atoms: level.atoms.map(() => false),
+    atomCount: 0,
+    score: 0,
+    lives: tune.startLives,
+    wipeouts: 0,
+    checkpoint: false,
+    goggles: { available: level.goggles !== null, worn: false },
+    shieldTimer: 0,
+    coffee: { available: level.coffee !== null, timer: 0 },
+    bellRung: false,
     hitTimer: 0,
     hitAt: { x: 0, y: 0 },
     camera: { x: 0, prevX: 0, look: 0 },
-    run: { started: false, ticks: 0, hits: 0 },
+    run: { started: false, ticks: 0 },
     events: [],
   };
   placePlayer(state, level, tune, level.spawn.x, level.spawn.y);
@@ -121,28 +199,113 @@ function approach(value: number, target: number, maxDelta: number): number {
   return value;
 }
 
-export function ventFrames(tune: Tunables): Record<VentPhase, number> {
-  return {
-    safe: frames(tune.ventSafe),
-    warn: frames(tune.ventWarn),
-    active: frames(tune.ventActive),
-  };
+/** True when x is close enough to the view to be worth a sound. */
+function inEarshot(state: SimState, x: number): boolean {
+  return x > state.camera.x - 64 && x < state.camera.x + VIEW.width + 64;
 }
 
-function stepVent(state: SimState, tune: Tunables): void {
+function stepVents(state: SimState, level: Level, tune: Tunables): void {
   const len = ventFrames(tune);
-  const v = state.vent;
-  v.t += 1;
-  if (v.t >= len[v.phase]) {
+  for (let i = 0; i < state.vents.length; i++) {
+    const v = state.vents[i]!;
+    v.t += 1;
+    if (v.t < len[v.phase]) continue;
     v.t = 0;
+    const near = inEarshot(state, level.vents[i]!.x);
     if (v.phase === 'safe') {
       v.phase = 'warn';
-      state.events.push('ventWarn');
+      if (near) state.events.push('ventWarn');
     } else if (v.phase === 'warn') {
       v.phase = 'active';
-      state.events.push('ventActive');
+      if (near) state.events.push('ventActive');
     } else {
       v.phase = 'safe';
+    }
+  }
+}
+
+/** Body of a cart. Only this rectangle, and only during a charge, does damage. */
+export function projectorRect(level: Level, tune: Tunables, x: number): Rect {
+  return { x, y: level.floorY - tune.projectorHeight, w: tune.projectorWidth, h: tune.projectorHeight };
+}
+
+// A cart parks until the player first comes near, then repeats one cycle:
+// roll slowly, stop and lean back (the warning), charge to the end of its
+// lane, sit still to recover, turn round. The direction is fixed from the
+// moment the warning starts, and never depends on where the player is.
+function stepProjectors(state: SimState, level: Level, tune: Tunables): void {
+  const centre = state.player.x + tune.playerWidth / 2;
+  for (let i = 0; i < state.projectors.length; i++) {
+    const pr = state.projectors[i]!;
+    const def = level.projectors[i]!;
+    const lo = def.xMin;
+    const hi = def.xMax - tune.projectorWidth;
+    pr.prevX = pr.x;
+    switch (pr.phase) {
+      case 'idle':
+        if (centre >= def.wakeX) {
+          pr.phase = 'roll';
+          pr.t = 0;
+        }
+        break;
+      case 'roll':
+        pr.x = Math.max(lo, Math.min(hi, pr.x + pr.dir * tune.projectorRollSpeed * DT));
+        pr.t += 1;
+        if (pr.t >= frames(tune.projectorRoll)) {
+          pr.phase = 'warn';
+          pr.t = 0;
+          pr.stop = null;
+          state.events.push('projWarn');
+        }
+        break;
+      case 'warn':
+        pr.t += 1;
+        if (pr.t >= frames(tune.projectorWarn)) {
+          pr.phase = 'charge';
+          pr.t = 0;
+          state.events.push('projCharge');
+        }
+        break;
+      case 'charge': {
+        pr.t += 1;
+        let next = pr.x + pr.dir * tune.projectorChargeSpeed * DT;
+        let stop: 'wall' | 'limit' | null = null;
+        if (next <= lo) {
+          next = lo;
+          stop = 'limit';
+        } else if (next >= hi) {
+          next = hi;
+          stop = 'limit';
+        }
+        const body = projectorRect(level, tune, next);
+        for (const s of level.solids) {
+          if (s.kind === 'floor' || !overlaps(body, s)) continue;
+          next = pr.dir > 0 ? s.x - tune.projectorWidth : s.x + s.w;
+          body.x = next;
+          stop = 'wall';
+        }
+        if (stop === 'limit') {
+          // Stopping flush against furniture counts as a bonk, not a brake.
+          const probe = projectorRect(level, tune, next + pr.dir);
+          if (level.solids.some((s) => s.kind !== 'floor' && overlaps(probe, s))) stop = 'wall';
+        }
+        pr.x = next;
+        if (stop) {
+          pr.phase = 'recover';
+          pr.t = 0;
+          pr.stop = stop;
+          state.events.push('projBonk');
+        }
+        break;
+      }
+      case 'recover':
+        pr.t += 1;
+        if (pr.t >= frames(tune.projectorRecover)) {
+          pr.phase = 'roll';
+          pr.t = 0;
+          pr.dir = pr.dir === 1 ? -1 : 1;
+        }
+        break;
     }
   }
 }
@@ -151,12 +314,9 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
   const cam = state.camera;
   const p = state.player;
   cam.prevX = cam.x;
-  // After a vent hit the camera eases back to the retry spot during the pause,
-  // so the view is already settled when control returns.
-  const focusX = state.mode === 'hit' ? level.vent.respawnX : p.x;
-  const facing = state.mode === 'hit' ? 1 : p.facing;
-  cam.look = approach(cam.look, facing * tune.cameraLookAhead, tune.cameraLookSpeed * DT);
-  const target = focusX + tune.playerWidth / 2 + cam.look;
+  if (state.mode === 'hit') return; // hold the view on the wipeout until the respawn
+  cam.look = approach(cam.look, p.facing * tune.cameraLookAhead, tune.cameraLookSpeed * DT);
+  const target = p.x + tune.playerWidth / 2 + cam.look;
   const centre = cam.x + VIEW.width / 2;
   let next = cam.x;
   if (target > centre + tune.cameraDeadZone) next = target - tune.cameraDeadZone - VIEW.width / 2;
@@ -167,17 +327,24 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
 /** Advance the simulation by exactly one 1/60 s step. */
 export function step(state: SimState, input: SimInput, level: Level, tune: Tunables): void {
   state.events.length = 0;
-  if (state.mode === 'cleared') return;
+  if (state.mode === 'cleared' || state.mode === 'gameover') return;
 
   state.tick += 1;
   const p = state.player;
   p.prevX = p.x;
   p.prevY = p.y;
 
+  // The clock starts with the first input and then counts every simulated
+  // step, wipeout pauses included. Paused and hidden time is never simulated.
   if (!state.run.started && (input.dir !== 0 || input.jumpPressed)) state.run.started = true;
   if (state.run.started) state.run.ticks += 1;
+  if (!state.bellRung && state.run.ticks >= frames(tune.bellTime)) {
+    state.bellRung = true;
+    state.events.push('bell');
+  }
 
-  stepVent(state, tune);
+  stepVents(state, level, tune);
+  stepProjectors(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -264,24 +431,108 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   }
   if (p.buffer > 0) p.buffer -= 1;
 
-  // --- Vent and exit -------------------------------------------------------
+  // --- Pickups, checkpoint, exit, hazards ----------------------------------
   const body: Rect = { x: p.x, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
-  if (state.vent.phase === 'active' && overlaps(body, plumeRect(level))) {
-    state.mode = 'hit';
-    state.hitTimer = frames(tune.respawnDelay);
-    state.hitAt = { x: p.x, y: p.y };
-    state.run.hits += 1;
-    p.vx = 0;
-    p.vy = 0;
-    p.jumping = false;
-    p.buffer = 0;
-    state.events.push('hit');
-  } else if (overlaps(body, level.exit) && p.x + tune.playerWidth / 2 >= level.exit.x + level.exit.w / 2) {
+  const centre = p.x + tune.playerWidth / 2;
+
+  collectAtoms(state, level, tune, body);
+
+  if (level.goggles && state.goggles.available && !state.goggles.worn && overlaps(body, gogglesRect(level.goggles))) {
+    state.goggles.available = false;
+    state.goggles.worn = true;
+    state.events.push('goggles');
+  }
+  if (level.coffee && state.coffee.available && overlaps(body, coffeeRect(level.coffee))) {
+    state.coffee.available = false;
+    state.coffee.timer = frames(tune.coffeeTime);
+    state.events.push('coffee');
+  }
+  if (!state.checkpoint && centre >= level.checkpoint.x) {
+    state.checkpoint = true;
+    state.events.push('checkpoint');
+  }
+
+  if (overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2) {
+    // The exit works at any atom count. The bell rings here unless the clock
+    // already rang it.
     state.mode = 'cleared';
+    if (!state.bellRung) {
+      state.bellRung = true;
+      state.events.push('bell');
+    }
     state.events.push('clear');
+  } else if (touchingHazard(state, level, tune, body)) {
+    if (state.coffee.timer > 0 || state.shieldTimer > 0) {
+      // Protected: the contact is ignored and nothing is spent.
+    } else if (state.goggles.worn) {
+      state.goggles.worn = false;
+      state.shieldTimer = frames(tune.goggleRecovery);
+      state.events.push('shield');
+    } else {
+      wipeout(state, tune);
+    }
+  }
+
+  // Protection timers count this step, then run out.
+  if (state.mode === 'play') {
+    if (state.coffee.timer > 0) {
+      state.coffee.timer -= 1;
+      if (state.coffee.timer === 0) state.events.push('coffeeEnd');
+    }
+    if (state.shieldTimer > 0 && !state.events.includes('shield')) state.shieldTimer -= 1;
   }
 
   stepCamera(state, level, tune);
+}
+
+function collectAtoms(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const half = tune.atomHalf;
+  for (let i = 0; i < level.atoms.length; i++) {
+    if (state.atoms[i]) continue;
+    const a = level.atoms[i]!;
+    if (!overlaps(body, { x: a.x - half, y: a.y - half, w: half * 2, h: half * 2 })) continue;
+    // Each atom has its own flag, so it can only ever pay out once, and the
+    // extra life is tied to the count of unique atoms.
+    state.atoms[i] = true;
+    state.atomCount += 1;
+    state.score += tune.atomPoints;
+    state.events.push('atom');
+    if (state.atomCount % tune.atomsPerLife === 0) {
+      state.lives += 1;
+      state.events.push('extraLife');
+    }
+  }
+}
+
+/** True when the body overlaps an active plume or a charging cart. */
+export function touchingHazard(state: SimState, level: Level, tune: Tunables, body: Rect): boolean {
+  for (let i = 0; i < state.vents.length; i++) {
+    if (state.vents[i]!.phase === 'active' && overlaps(body, plumeRect(level, level.vents[i]!))) return true;
+  }
+  for (const pr of state.projectors) {
+    if (pr.phase === 'charge' && overlaps(body, projectorRect(level, tune, pr.x))) return true;
+  }
+  return false;
+}
+
+function wipeout(state: SimState, tune: Tunables): void {
+  const p = state.player;
+  state.wipeouts += 1;
+  state.hitAt = { x: p.x, y: p.y };
+  state.coffee.timer = 0;
+  p.vx = 0;
+  p.vy = 0;
+  p.jumping = false;
+  p.buffer = 0;
+  state.events.push('wipeout');
+  if (state.lives > 0) {
+    state.lives -= 1;
+    state.mode = 'hit';
+    state.hitTimer = frames(tune.respawnDelay);
+  } else {
+    state.mode = 'gameover';
+    state.events.push('gameover');
+  }
 }
 
 function launch(state: SimState, v0: number): void {
@@ -295,11 +546,20 @@ function launch(state: SimState, v0: number): void {
   state.events.push('jump');
 }
 
+/** Where a wipeout puts the player back: the entrance, or the checkpoint once reached. */
+export function respawnX(state: SimState, level: Level): number {
+  return state.checkpoint ? level.checkpoint.spawnX : level.spawn.x;
+}
+
 function respawn(state: SimState, level: Level, tune: Tunables): void {
-  placePlayer(state, level, tune, level.vent.respawnX, level.floorY, false);
-  // Fresh cycle: the full safe phase and the full warning play before danger.
-  state.vent.phase = 'safe';
-  state.vent.t = 0;
+  placePlayer(state, level, tune, respawnX(state, level), level.floorY);
+  // Hazards and the goggles go back to their starting state. Atoms, score,
+  // extra lives already earned, the checkpoint and the coffee mug do not.
+  state.vents = level.vents.map((v) => ventStart(v, tune));
+  state.projectors = level.projectors.map(projectorStart);
+  state.goggles = { available: level.goggles !== null, worn: false };
+  state.shieldTimer = 0;
+  state.coffee.timer = 0;
   state.mode = 'play';
   state.events.push('respawn');
 }

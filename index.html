@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#121a23" />
-    <title>ZornScience: Movement Test</title>
+    <title>ZornScience: The Demo Went Fine</title>
     <!-- Inline empty icon: stops the browser asking the site root for /favicon.ico. -->
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
@@ -16,28 +16,31 @@
         <button id="btn-restart" type="button">Restart</button>
         <button id="btn-pause" type="button" aria-pressed="false">Pause</button>
         <button id="btn-mute" type="button" aria-pressed="true">Muted</button>
+        <button id="btn-lang" type="button" lang="es">ES</button>
       </div>
 
-      <p id="status"><span id="timer">0.0 s</span><span id="hits"></span></p>
+      <p id="status">
+        <span class="stat"><span id="lbl-score">Score</span> <b id="hud-score">0</b></span>
+        <span class="stat"><span id="lbl-atoms">Atoms</span> <b id="hud-atoms">0/25</b></span>
+        <span class="stat" id="stat-lives"><span id="lbl-lives">Extra lives</span> <b id="hud-lives">3</b></span>
+        <span class="stat"><span id="lbl-time" class="sr-only">Time</span> <b id="hud-time">0:00.0</b></span>
+        <span class="chip" id="chip-goggles" hidden></span>
+        <span class="chip" id="chip-coffee" hidden></span>
+      </p>
 
-      <p id="caption" aria-live="polite"></p>
+      <p id="caption" aria-live="polite">
+        <svg id="caption-bell" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" hidden>
+          <path fill="currentColor" d="M8 1a1 1 0 0 1 1 1v.6A4.5 4.5 0 0 1 12.5 7v3l1.5 2v1H2v-1l1.5-2V7A4.5 4.5 0 0 1 7 2.6V2a1 1 0 0 1 1-1zm-2 13h4a2 2 0 0 1-4 0z" />
+        </svg>
+        <span id="caption-text"></span>
+      </p>
 
       <main id="play">
         <div id="stage">
-          <canvas
-            id="game"
-            width="480"
-            height="270"
-            tabindex="-1"
-            role="img"
-            aria-label="Movement test: run and jump from the start mat to the exit door."
-          ></canvas>
-          <div id="overlay" hidden>
-            <div id="card" role="dialog" aria-labelledby="card-title">
-              <h1 id="card-title"></h1>
-              <p id="card-text"></p>
-              <button id="card-button" type="button"></button>
-            </div>
+          <div id="frame">
+            <canvas id="game" width="480" height="270" tabindex="-1" role="img" aria-label=""></canvas>
+            <button id="btn-skip" type="button" hidden>Skip</button>
+            <p id="scene-hint" hidden></p>
           </div>
         </div>
 
@@ -55,7 +58,15 @@
         </div>
       </main>
 
-      <noscript><p style="padding: 1rem">This game needs JavaScript.</p></noscript>
+      <div id="overlay" hidden>
+        <div id="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
+          <h1 id="card-title"></h1>
+          <div id="card-body"></div>
+          <button id="card-button" type="button"></button>
+        </div>
+      </div>
+
+      <noscript><p style="padding: 1rem">This game needs JavaScript. / Este juego necesita JavaScript.</p></noscript>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>

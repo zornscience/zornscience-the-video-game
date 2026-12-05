@@ -1,0 +1,127 @@
+// Personal bests, kept on the device when the browser allows it. Every access
+// is guarded: with storage blocked the game plays the same and simply keeps
+// the bests for this page visit.
+
+export interface Bests {
+  score: number;
+  atoms: number;
+  timeTicks: number;
+}
+
+export interface RunNumbers {
+  score: number;
+  atoms: number;
+  timeTicks: number;
+}
+
+export interface RecordOutcome {
+  bests: Bests; // after this run is counted
+  isNew: { score: boolean; atoms: boolean; time: boolean };
+  persistent: boolean; // false when nothing could be saved on the device
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const BEST_KEY = 'zornscience.level1.best.v1';
+export const LANG_KEY = 'zornscience.lang';
+
+function parseBests(raw: string | null): Bests | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<Bests> | null;
+    if (!v || typeof v !== 'object') return null;
+    const { score, atoms, timeTicks } = v;
+    if (
+      typeof score !== 'number' ||
+      typeof atoms !== 'number' ||
+      typeof timeTicks !== 'number' ||
+      !Number.isFinite(score) ||
+      !Number.isFinite(atoms) ||
+      !Number.isFinite(timeTicks) ||
+      score < 0 ||
+      atoms < 0 ||
+      timeTicks <= 0
+    ) {
+      return null;
+    }
+    return { score, atoms, timeTicks };
+  } catch {
+    return null;
+  }
+}
+
+export class BestStore {
+  private memory: Bests | null = null;
+
+  constructor(private readonly storage: StorageLike | null) {}
+
+  load(): Bests | null {
+    if (this.storage) {
+      try {
+        const saved = parseBests(this.storage.getItem(BEST_KEY));
+        if (saved) return saved;
+      } catch {
+        // Fall through to this visit's copy.
+      }
+    }
+    return this.memory;
+  }
+
+  /** Count one cleared run. Each of the three bests is kept on its own. */
+  record(run: RunNumbers): RecordOutcome {
+    const old = this.load();
+    const bests: Bests = {
+      score: old ? Math.max(old.score, run.score) : run.score,
+      atoms: old ? Math.max(old.atoms, run.atoms) : run.atoms,
+      timeTicks: old ? Math.min(old.timeTicks, run.timeTicks) : run.timeTicks,
+    };
+    const isNew = {
+      score: !old || run.score > old.score,
+      atoms: !old || run.atoms > old.atoms,
+      time: !old || run.timeTicks < old.timeTicks,
+    };
+    this.memory = bests;
+    let persistent = false;
+    if (this.storage) {
+      try {
+        this.storage.setItem(BEST_KEY, JSON.stringify(bests));
+        persistent = parseBests(this.storage.getItem(BEST_KEY)) !== null;
+      } catch {
+        persistent = false;
+      }
+    }
+    return { bests, isNew, persistent };
+  }
+}
+
+/** The browser's local storage, or null when it is blocked or missing. */
+export function browserStorage(): StorageLike | null {
+  try {
+    const s = window.localStorage;
+    const probe = 'zornscience.probe';
+    s.setItem(probe, '1');
+    s.removeItem(probe);
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+export function readSetting(storage: StorageLike | null, key: string): string | null {
+  try {
+    return storage ? storage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSetting(storage: StorageLike | null, key: string, value: string): void {
+  try {
+    storage?.setItem(key, value);
+  } catch {
+    // Not saved; the choice still holds for this visit.
+  }
+}
