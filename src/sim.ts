@@ -7,8 +7,8 @@
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { Level, ProjectorDef, Rect, VentDef } from './level';
-import { coffeeRect, gogglesRect, plumeRect } from './level';
+import type { Level, ProjectorDef, Rect, StaticlingDef, VentDef } from './level';
+import { coffeeRect, flameRect, gogglesRect, plumeRect, spillRect } from './level';
 import { DT, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -36,6 +36,10 @@ export type SimEvent =
   | 'checkpoint'
   | 'goggles'
   | 'shield'
+  | 'hurt'
+  | 'stomp'
+  | 'burnerWarn'
+  | 'burnerActive'
   | 'coffee'
   | 'coffeeEnd'
   | 'wipeout'
@@ -73,20 +77,33 @@ export interface ProjectorState {
   stop: 'wall' | 'limit' | null; // what ended the last charge
 }
 
+export interface StaticlingState {
+  x: number; // left edge
+  prevX: number;
+  dir: -1 | 1;
+  grounded: boolean; // landed on: discharged and harmless until the next respawn
+  t: number; // frames since it was grounded
+}
+
 export interface SimState {
   tick: number;
   mode: SimMode;
   player: Player;
   vents: VentState[];
   projectors: ProjectorState[];
+  burners: VentState[];
+  staticlings: StaticlingState[];
   atoms: boolean[]; // collected flags, same order as level.atoms
   atomCount: number;
   score: number;
   lives: number; // extra lives in reserve; zero means this is the last try
+  hp: number; // segments left in the life bar
   wipeouts: number;
-  checkpoint: boolean;
+  checkpoint: boolean; // the attendance station has been stamped
+  checkpointAt: number; // index of the last checkpoint stamped, -1 before any
   goggles: { available: boolean; worn: boolean };
-  shieldTimer: number; // frames of protection left after the goggles absorbed a hit
+  shieldTimer: number; // frames of protection left after a hit: one the goggles absorbed, or one that cost a segment
+  flinch: number; // frames left of the hit pose after losing a segment
   coffee: { available: boolean; timer: number }; // timer = frames of invincibility left
   bellRung: boolean;
   hitTimer: number; // frames until respawn
@@ -104,13 +121,36 @@ export function ventFrames(tune: Tunables): Record<VentPhase, number> {
   };
 }
 
-function ventStart(def: VentDef, tune: Tunables): VentState {
-  const len = ventFrames(tune);
-  let t = Math.round(def.offset * 60) % (len.safe + len.warn + len.active);
+export function burnerFrames(tune: Tunables): Record<VentPhase, number> {
+  return {
+    safe: frames(tune.burnerSafe),
+    warn: frames(tune.burnerWarn),
+    active: frames(tune.burnerActive),
+  };
+}
+
+function cycleStart(offset: number, len: Record<VentPhase, number>): VentState {
+  let t = Math.round(offset * 60) % (len.safe + len.warn + len.active);
   if (t < len.safe) return { phase: 'safe', t };
   t -= len.safe;
   if (t < len.warn) return { phase: 'warn', t };
   return { phase: 'active', t: t - len.warn };
+}
+
+function ventStart(def: VentDef, tune: Tunables): VentState {
+  return cycleStart(def.offset, ventFrames(tune));
+}
+
+function staticlingStart(def: StaticlingDef): StaticlingState {
+  return { x: def.startX, prevX: def.startX, dir: def.dir, grounded: false, t: 0 };
+}
+
+/** Vents, carts, burners and Staticlings as they are at the start of an attempt and after every respawn. */
+function resetThreats(state: SimState, level: Level, tune: Tunables): void {
+  state.vents = level.vents.map((v) => ventStart(v, tune));
+  state.projectors = level.projectors.map(projectorStart);
+  state.burners = level.burners.map((b) => cycleStart(b.offset, burnerFrames(tune)));
+  state.staticlings = level.staticlings.map(staticlingStart);
 }
 
 function projectorStart(def: ProjectorDef): ProjectorState {
@@ -135,16 +175,21 @@ export function createState(level: Level, tune: Tunables): SimState {
       jumping: false,
       jumpSteps: 0,
     },
-    vents: level.vents.map((v) => ventStart(v, tune)),
-    projectors: level.projectors.map(projectorStart),
+    vents: [],
+    projectors: [],
+    burners: [],
+    staticlings: [],
     atoms: level.atoms.map(() => false),
     atomCount: 0,
     score: 0,
     lives: tune.startLives,
+    hp: tune.health,
     wipeouts: 0,
     checkpoint: false,
+    checkpointAt: -1,
     goggles: { available: level.goggles !== null, worn: false },
     shieldTimer: 0,
+    flinch: 0,
     coffee: { available: level.coffee !== null, timer: 0 },
     bellRung: false,
     hitTimer: 0,
@@ -153,6 +198,7 @@ export function createState(level: Level, tune: Tunables): SimState {
     run: { started: false, ticks: 0 },
     events: [],
   };
+  resetThreats(state, level, tune);
   placePlayer(state, level, tune, level.spawn.x, level.spawn.y);
   return state;
 }
@@ -209,23 +255,60 @@ function cartInEarshot(state: SimState, tune: Tunables, pr: ProjectorState): boo
   return inEarshot(state, pr.x + tune.projectorWidth / 2);
 }
 
+/** One step of a safe-warn-active cycle. Returns the phase it just entered, if it changed. */
+function stepCycle(v: VentState, len: Record<VentPhase, number>): VentPhase | null {
+  v.t += 1;
+  if (v.t < len[v.phase]) return null;
+  v.t = 0;
+  v.phase = v.phase === 'safe' ? 'warn' : v.phase === 'warn' ? 'active' : 'safe';
+  return v.phase;
+}
+
 function stepVents(state: SimState, level: Level, tune: Tunables): void {
   const len = ventFrames(tune);
   for (let i = 0; i < state.vents.length; i++) {
-    const v = state.vents[i]!;
-    v.t += 1;
-    if (v.t < len[v.phase]) continue;
-    v.t = 0;
-    const near = inEarshot(state, level.vents[i]!.x);
-    if (v.phase === 'safe') {
-      v.phase = 'warn';
-      if (near) state.events.push('ventWarn');
-    } else if (v.phase === 'warn') {
-      v.phase = 'active';
-      if (near) state.events.push('ventActive');
-    } else {
-      v.phase = 'safe';
+    const entered = stepCycle(state.vents[i]!, len);
+    if (!entered || entered === 'safe' || !inEarshot(state, level.vents[i]!.x)) continue;
+    state.events.push(entered === 'warn' ? 'ventWarn' : 'ventActive');
+  }
+}
+
+function stepBurners(state: SimState, level: Level, tune: Tunables): void {
+  const len = burnerFrames(tune);
+  for (let i = 0; i < state.burners.length; i++) {
+    const entered = stepCycle(state.burners[i]!, len);
+    if (!entered || entered === 'safe' || !inEarshot(state, level.burners[i]!.x)) continue;
+    state.events.push(entered === 'warn' ? 'burnerWarn' : 'burnerActive');
+  }
+}
+
+/** Body of a Staticling at left edge x. */
+export function staticlingRect(def: StaticlingDef, tune: Tunables, x: number): Rect {
+  return { x, y: def.y - tune.staticHeight, w: tune.staticWidth, h: tune.staticHeight };
+}
+
+// A Staticling walks its beat at a steady pace and turns at each end. It never
+// reacts to the player, so its position at any moment is the same on every
+// attempt. Once grounded it stays where it is.
+function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
+  for (let i = 0; i < state.staticlings.length; i++) {
+    const st = state.staticlings[i]!;
+    const def = level.staticlings[i]!;
+    st.prevX = st.x;
+    if (st.grounded) {
+      st.t += 1;
+      continue;
     }
+    const hi = def.xMax - tune.staticWidth;
+    let next = st.x + st.dir * tune.staticSpeed * DT;
+    if (next <= def.xMin) {
+      next = def.xMin;
+      st.dir = 1;
+    } else if (next >= hi) {
+      next = hi;
+      st.dir = -1;
+    }
+    st.x = next;
   }
 }
 
@@ -350,6 +433,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   stepVents(state, level, tune);
   stepProjectors(state, level, tune);
+  stepBurners(state, level, tune);
+  stepStaticlings(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -452,8 +537,12 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.coffee.timer = frames(tune.coffeeTime);
     state.events.push('coffee');
   }
-  if (!state.checkpoint && centre >= level.checkpoint.x) {
+  // Checkpoints are stamped in order, each once. A stamp also refills the life bar.
+  const nextStop = level.checkpoints[state.checkpointAt + 1];
+  if (nextStop && centre >= nextStop.x) {
+    state.checkpointAt += 1;
     state.checkpoint = true;
+    state.hp = tune.health;
     state.events.push('checkpoint');
   }
 
@@ -466,14 +555,30 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       state.events.push('bell');
     }
     state.events.push('clear');
-  } else if (touchingHazard(state, level, tune, body)) {
-    if (state.coffee.timer > 0 || state.shieldTimer > 0) {
-      // Protected: the contact is ignored and nothing is spent.
+  } else {
+    stompStaticlings(state, level, tune, body);
+    const hazard = hazardTouched(state, level, tune, body);
+    if (!hazard || state.coffee.timer > 0 || state.shieldTimer > 0) {
+      // Nothing touched, or protected: the contact is ignored and nothing is spent.
     } else if (state.goggles.worn) {
       state.goggles.worn = false;
       state.shieldTimer = frames(tune.goggleRecovery);
       state.events.push('shield');
+    } else if (state.hp > 1) {
+      // A segment of the life bar. He is knocked a little away from whatever
+      // hit him and is protected while he gets his feet back.
+      state.hp -= 1;
+      state.shieldTimer = frames(tune.hurtRecovery);
+      state.flinch = frames(tune.hurtFlinch);
+      p.vx = (centre < hazard.x + hazard.w / 2 ? -1 : 1) * tune.hurtPush;
+      p.vy = -tune.hurtPop;
+      p.grounded = false;
+      p.jumping = false;
+      p.buffer = 0;
+      p.coyote = 0;
+      state.events.push('hurt');
     } else {
+      state.hp = 0;
       wipeout(state, tune);
     }
   }
@@ -484,7 +589,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       state.coffee.timer -= 1;
       if (state.coffee.timer === 0) state.events.push('coffeeEnd');
     }
-    if (state.shieldTimer > 0 && !state.events.includes('shield')) state.shieldTimer -= 1;
+    if (state.shieldTimer > 0 && !state.events.includes('shield') && !state.events.includes('hurt')) state.shieldTimer -= 1;
+    if (state.flinch > 0 && !state.events.includes('hurt')) state.flinch -= 1;
   }
 
   stepCamera(state, level, tune);
@@ -509,15 +615,54 @@ function collectAtoms(state: SimState, level: Level, tune: Tunables, body: Rect)
   }
 }
 
-/** True when the body overlaps an active plume or a charging cart. */
-export function touchingHazard(state: SimState, level: Level, tune: Tunables, body: Rect): boolean {
+/**
+ * Coming down onto a Staticling grounds it: it is harmless from then on, and
+ * he bounces off. Touching one any other way is a hit (see hazardTouched).
+ */
+function stompStaticlings(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const p = state.player;
+  if (p.vy <= 0) return;
+  const prevFeet = p.prevY + tune.playerHeight;
+  for (let i = 0; i < state.staticlings.length; i++) {
+    const st = state.staticlings[i]!;
+    if (st.grounded) continue;
+    const r = staticlingRect(level.staticlings[i]!, tune, st.x);
+    if (!overlaps(body, r) || prevFeet > r.y + 4) continue;
+    st.grounded = true;
+    st.t = 0;
+    p.vy = -tune.stompBounce;
+    p.jumping = false;
+    state.events.push('stomp');
+  }
+}
+
+/** The damaging thing the body overlaps, if any: an active plume, a charging cart, a lit burner, a live Staticling or a spill. */
+export function hazardTouched(state: SimState, level: Level, tune: Tunables, body: Rect): Rect | null {
   for (let i = 0; i < state.vents.length; i++) {
-    if (state.vents[i]!.phase === 'active' && overlaps(body, plumeRect(level, level.vents[i]!))) return true;
+    const r = plumeRect(level, level.vents[i]!);
+    if (state.vents[i]!.phase === 'active' && overlaps(body, r)) return r;
   }
   for (const pr of state.projectors) {
-    if (pr.phase === 'charge' && overlaps(body, projectorRect(level, tune, pr.x))) return true;
+    const r = projectorRect(level, tune, pr.x);
+    if (pr.phase === 'charge' && overlaps(body, r)) return r;
   }
-  return false;
+  for (let i = 0; i < state.burners.length; i++) {
+    const r = flameRect(tune, level.burners[i]!);
+    if (state.burners[i]!.phase === 'active' && overlaps(body, r)) return r;
+  }
+  for (let i = 0; i < state.staticlings.length; i++) {
+    const r = staticlingRect(level.staticlings[i]!, tune, state.staticlings[i]!.x);
+    if (!state.staticlings[i]!.grounded && overlaps(body, r)) return r;
+  }
+  for (const spill of level.spills) {
+    const r = spillRect(level, tune, spill);
+    if (overlaps(body, r)) return r;
+  }
+  return null;
+}
+
+export function touchingHazard(state: SimState, level: Level, tune: Tunables, body: Rect): boolean {
+  return hazardTouched(state, level, tune, body) !== null;
 }
 
 function wipeout(state: SimState, tune: Tunables): void {
@@ -553,17 +698,19 @@ function launch(state: SimState, v0: number): void {
 
 /** Where a wipeout puts the player back: the entrance, or the checkpoint once reached. */
 export function respawnX(state: SimState, level: Level): number {
-  return state.checkpoint ? level.checkpoint.spawnX : level.spawn.x;
+  return level.checkpoints[state.checkpointAt]?.spawnX ?? level.spawn.x;
 }
 
 function respawn(state: SimState, level: Level, tune: Tunables): void {
   placePlayer(state, level, tune, respawnX(state, level), level.floorY);
-  // Hazards and the goggles go back to their starting state. Atoms, score,
-  // extra lives already earned, the checkpoint and the coffee mug do not.
-  state.vents = level.vents.map((v) => ventStart(v, tune));
-  state.projectors = level.projectors.map(projectorStart);
+  // Hazards and the goggles go back to their starting state and the life bar
+  // is full again. Atoms, score, extra lives already earned, the checkpoints
+  // and the coffee mug do not change.
+  resetThreats(state, level, tune);
+  state.hp = tune.health;
   state.goggles = { available: level.goggles !== null, worn: false };
   state.shieldTimer = 0;
+  state.flinch = 0;
   state.coffee.timer = 0;
   state.mode = 'play';
   state.events.push('respawn');

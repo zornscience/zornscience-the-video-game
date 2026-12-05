@@ -300,6 +300,7 @@ describe('Replay and Retry Level', () => {
     s.coffee.available = false;
     s.goggles = { available: false, worn: false };
     s.lives = 0;
+    s.hp = 1;
     s.wipeouts = 4;
     // Stand in the first vent until it goes off.
     const v = LEVEL.vents[0]!;
@@ -321,7 +322,7 @@ describe('Replay and Retry Level', () => {
 
   it('with no bonus lives the whole level ends on the fourth wipeout', () => {
     const level = rig({ vents: [vent(48)] });
-    const game = new Game(level, TUNE, new BestStore(null), { intro: false });
+    const game = new Game(level, tuned({ health: 1 }), new BestStore(null), { intro: false });
     let respawns = 0;
     for (let i = 0; i < 60 * 20 && game.phase === 'play'; i++) {
       game.step(NO_INPUT);

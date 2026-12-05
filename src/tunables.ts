@@ -39,6 +39,29 @@ export interface Tunables {
   // After a wipeout, control returns this many seconds later.
   respawnDelay: number;
 
+  // Life bar. A hit costs one segment; the last one is a wipeout.
+  health: number; // segments in a full bar
+  hurtRecovery: number; // s of protection after losing a segment
+  hurtFlinch: number; // s the hit pose shows
+  hurtPop: number; // px/s upward when a hit lands
+  hurtPush: number; // px/s away from whatever hit him
+
+  // Bunsen burner: the same safe-warn-active cycle as a vent, on a table top.
+  burnerSafe: number; // s
+  burnerWarn: number; // s
+  burnerActive: number; // s
+  burnerFlameWidth: number;
+  burnerFlameHeight: number;
+
+  // Staticling: walks back and forth along its surface. Landing on it grounds it.
+  staticWidth: number;
+  staticHeight: number;
+  staticSpeed: number; // px/s
+  stompBounce: number; // px/s upward after landing on one
+
+  // Spill: a puddle on the floor that hurts feet standing in it.
+  spillDepth: number; // px of the damaging strip above the floor
+
   // Runaway Projector
   projectorRoll: number; // s of slow rolling before each warning
   projectorWarn: number; // s leaning back with the focus cone showing
@@ -87,6 +110,25 @@ export const TUNE: Tunables = {
   ventActive: 0.95,
 
   respawnDelay: 0.5,
+
+  health: 3,
+  hurtRecovery: 1.5,
+  hurtFlinch: 0.3,
+  hurtPop: 150,
+  hurtPush: 110,
+
+  burnerSafe: 1.3,
+  burnerWarn: 0.6,
+  burnerActive: 0.8,
+  burnerFlameWidth: 10,
+  burnerFlameHeight: 40,
+
+  staticWidth: 14,
+  staticHeight: 12,
+  staticSpeed: 34,
+  stompBounce: 250,
+
+  spillDepth: 3,
 
   projectorRoll: 0.8,
   projectorWarn: 0.6,

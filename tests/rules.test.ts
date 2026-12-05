@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { plumeRect } from '../src/level';
 import { createState, respawnX } from '../src/sim';
-import { TUNE, frames } from '../src/tunables';
+import { frames } from '../src/tunables';
 import { atBody, floorAtoms, record, rig, run, tuned, vent } from './helpers';
+
+// These tests are about the hit that empties the life bar, so the bar here has
+// one segment. The bar itself is covered in health.test.ts.
+const TUNE = tuned({ health: 1 });
 
 const W = TUNE.playerWidth;
 const count = (log: { event: string }[], event: string): number => log.filter((e) => e.event === event).length;
@@ -168,7 +172,7 @@ describe('halfway checkpoint', () => {
 
 describe('Safety Goggles', () => {
   // The vent stays on for a long time so the recovery window can be measured.
-  const tune = tuned({ ventSafe: 0.5, ventWarn: 0.5, ventActive: 20 });
+  const tune = tuned({ health: 1, ventSafe: 0.5, ventWarn: 0.5, ventActive: 20 });
   const level = rig({ goggles: atBody(140), vents: [vent(300)] });
   const plume = plumeRect(level, level.vents[0]!);
   const intoPlume = (_: number, s: { player: { x: number } }) => ({ dir: s.player.x < plume.x + 4 ? (1 as const) : (0 as const) });
@@ -208,7 +212,7 @@ describe('Safety Goggles', () => {
 });
 
 describe('Coffee', () => {
-  const tune = tuned({ ventSafe: 0.5, ventWarn: 0.5, ventActive: 30 });
+  const tune = tuned({ health: 1, ventSafe: 0.5, ventWarn: 0.5, ventActive: 30 });
   const level = rig({ coffee: atBody(140), vents: [vent(300)] });
   const plume = plumeRect(level, level.vents[0]!);
   const intoPlume = (_: number, s: { player: { x: number } }) => ({ dir: s.player.x < plume.x + 4 ? (1 as const) : (0 as const) });

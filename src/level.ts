@@ -60,6 +60,36 @@ export interface ProjectorDef {
   wakeX: number; // the cart starts its cycle once the player's centre passes this
 }
 
+/** A Bunsen burner standing on a table or counter. Its flame comes and goes on a fixed cycle. */
+export interface BurnerDef {
+  id: string;
+  x: number; // centre
+  baseY: number; // the surface it stands on
+  offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
+}
+
+/** A Staticling walking back and forth along one surface. */
+export interface StaticlingDef {
+  id: string;
+  y: number; // the surface it walks on
+  xMin: number; // its body stays between xMin and xMax
+  xMax: number;
+  startX: number; // left edge at the start of an attempt
+  dir: -1 | 1;
+}
+
+/** A puddle on the floor. */
+export interface SpillDef {
+  id: string;
+  x: number;
+  w: number;
+}
+
+export interface CheckpointDef {
+  x: number; // stamped when the player's centre passes this
+  spawnX: number;
+}
+
 export type AtomKind = 'main' | 'bonus';
 
 export interface AtomDef {
@@ -83,9 +113,13 @@ export interface Level {
   solids: Solid[];
   spawn: Point; // feet position at the entrance
   startMat: Rect;
-  checkpoint: { x: number; spawnX: number };
+  checkpoint: CheckpointDef; // the attendance station: the first of `checkpoints`
+  checkpoints: CheckpointDef[]; // every checkpoint, left to right
   vents: VentDef[];
   projectors: ProjectorDef[];
+  burners: BurnerDef[];
+  staticlings: StaticlingDef[];
+  spills: SpillDef[];
   atoms: AtomDef[];
   goggles: Point | null; // centre of the pickup
   coffee: Point | null;
@@ -288,6 +322,10 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     spawn: { x: px(lab.spawnTile), y: floorY },
     startMat: { x: px(lab.spawnTile - 1), y: floorY, w: 3 * T, h: 4 },
     checkpoint: { x: px(lab.checkpointTile), spawnX: px(lab.checkpointTile + 1) },
+    checkpoints: [{ x: px(lab.checkpointTile), spawnX: px(lab.checkpointTile + 1) }],
+    burners: [],
+    staticlings: [],
+    spills: [],
     vents: lab.vents.map((v) => ({
       id: v.id,
       x: px(v.x),
@@ -352,6 +390,22 @@ export function plumeRect(level: Level, vent: VentDef): Rect {
     w: vent.w - inset * 2,
     h: vent.plumeHeight,
   };
+}
+
+/** Damaging footprint of a burner's flame while it is lit. */
+export function flameRect(tune: { burnerFlameWidth: number; burnerFlameHeight: number }, burner: BurnerDef): Rect {
+  return {
+    x: burner.x - tune.burnerFlameWidth / 2,
+    y: burner.baseY - tune.burnerFlameHeight,
+    w: tune.burnerFlameWidth,
+    h: tune.burnerFlameHeight,
+  };
+}
+
+/** The strip of a spill that hurts: feet on the floor inside it. */
+export function spillRect(level: Level, tune: { spillDepth: number }, spill: SpillDef): Rect {
+  const inset = 2;
+  return { x: spill.x + inset, y: level.floorY - tune.spillDepth, w: spill.w - inset * 2, h: tune.spillDepth };
 }
 
 /** Pickup boxes for the goggles and the coffee mug, centred on their points. */

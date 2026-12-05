@@ -154,7 +154,7 @@ function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables,
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);
-    for (const e of s.events) if (e === 'shield' || e === 'wipeout' || e === 'gameover') return false;
+    for (const e of s.events) if (e === 'shield' || e === 'hurt' || e === 'wipeout' || e === 'gameover') return false;
     if (s.mode === 'cleared') return true;
     if (s.player.grounded && s.player.x + tune.playerWidth / 2 >= target - 4) return true;
   }
