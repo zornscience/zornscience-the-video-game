@@ -63,8 +63,8 @@ function zorn(ctx: Ctx, x: number, feetY: number, scale: number, facing: -1 | 1,
 }
 
 function room(ctx: Ctx): void {
-  drawRoom(ctx, FLOOR, 0, false);
-  drawFloorTiles(ctx, FLOOR, 0);
+  drawRoom(ctx, FLOOR, -31, false); // lights clear of the panel dots
+  drawFloorTiles(ctx, FLOOR, 0, 4);
 }
 
 function windowAt(ctx: Ctx, x: number): void {
@@ -305,7 +305,7 @@ const OUTRO: PanelArt[] = [
   // Into the blue-locker hall: a brass boot and the dial.
   (ctx, k, tick) => {
     rect(ctx, X.hall, 0, 0, W, FLOOR);
-    drawFloorTiles(ctx, FLOOR, 0);
+    drawFloorTiles(ctx, FLOOR, 0, 4);
     // Uneven runs of lockers.
     let lx = 130;
     for (const run of [4, 3, 5, 2]) {

@@ -118,9 +118,10 @@ export function plume(w: number, h: number, frame: number): Sprite {
     };
     // Clouds stacked from the top down; the lowest is drawn last, so each one's crown covers the stem above it.
     for (let y = (h - cloud.height) % 40; y <= h - cloud.height; y += 40) stamp(y);
-    px(g, '#2f7f22', 0, 0, 1, h);
-    px(g, '#2f7f22', w - 1, 0, 1, h);
-    px(g, '#2f7f22', 0, 0, w, 1);
+    // A firm dark edge, so the limit of the danger is a line that survives without colour.
+    px(g, '#1d5a16', 0, 0, 2, h);
+    px(g, '#1d5a16', w - 2, 0, 2, h);
+    px(g, '#1d5a16', 0, 0, w, 2);
     return g;
   });
 }

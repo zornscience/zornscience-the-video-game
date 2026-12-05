@@ -498,11 +498,12 @@ function layout(): void {
   const scale = fitScale(availW, availH, window.devicePixelRatio || 1, VIEW.width, VIEW.height);
   canvas.style.width = `${VIEW.width * scale}px`;
   canvas.style.height = `${VIEW.height * scale}px`;
-  // Hard pixel edges only when each art pixel covers a whole number of screen
-  // pixels (or is big enough for uneven ones not to show). Otherwise, as on
-  // most phones, the browser's smooth scaling keeps thin lines even.
-  const perArtPixel = (scale * (window.devicePixelRatio || 1)) / ART;
-  const crisp = perArtPixel >= 3 || Math.abs(perArtPixel - Math.round(perArtPixel)) < 0.01;
+  // The sprite art is one pixel per logical pixel and is shown with hard
+  // pixel edges. Only on a very small screen, where a logical pixel is under
+  // two screen pixels and not a whole number of them, does the browser's
+  // smooth scaling take over, so that no row or column is dropped.
+  const perPixel = scale * (window.devicePixelRatio || 1);
+  const crisp = perPixel >= 2 || Math.abs(perPixel - Math.round(perPixel)) < 0.01;
   canvas.style.imageRendering = crisp ? 'pixelated' : 'auto';
 }
 

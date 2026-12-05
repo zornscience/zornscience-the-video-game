@@ -12,7 +12,7 @@ import { projectorRect, ventFrames, type ProjectorState, type SimState, type Ven
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, drawDecor, drawFloorTiles, drawWall, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
-import { ART, put1 } from './pix';
+import { put1 } from './pix';
 import {
   PLUME_FRAMES,
   atom,
@@ -39,16 +39,16 @@ export interface RenderOptions {
   words: ScreenWords; // equipment screen text in the player's language
 }
 
-const H = 1 / ART; // one art pixel
+const H = 1; // edge width: one logical pixel, the sprite art's own pixel size
 const SHADE = 'rgba(70, 40, 20, 0.22)'; // a soft shadow on the floor
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-/** A rectangle with a one-art-pixel dark edge. */
+/** A rectangle with a one-pixel dark edge. */
 function edged(ctx: Ctx, color: string, x: number, y: number, w: number, h: number, edge: string = C.outline): void {
-  rect(ctx, edge, x - H, y - H, w + 1, h + 1);
+  rect(ctx, edge, x - H, y - H, w + 2 * H, h + 2 * H);
   rect(ctx, color, x, y, w, h);
 }
 
@@ -181,7 +181,7 @@ export function drawProjector(
   if (pr.phase === 'charge') {
     // Speed lines trailing behind.
     const bx = d === 1 ? x - 16 : x + w + 3;
-    for (let i = 0; i < 3; i++) edged(ctx, C.white, bx + ((tick + i * 3) % 4), top + 5 + i * 8, 12 - i * 3, 1.5, C.steelLo);
+    for (let i = 0; i < 3; i++) edged(ctx, C.white, bx + ((tick + i * 3) % 4), top + 5 + i * 8, 12 - i * 3, 1, C.steelLo);
   }
   if (pr.phase === 'recover') {
     // Countdown pips: one disappears per quarter of the recovery.
@@ -201,10 +201,10 @@ export function drawProjector(
       const ay = screenText ? top - 27 : top - 19;
       const tail = d === 1 ? x + w - 2 : x + 2; // starts over the contact side
       const tip = tail - d * 20;
-      rect(ctx, C.outline, Math.min(tail, tip) - H, ay - H, 21, 3);
+      rect(ctx, C.outline, Math.min(tail, tip) - H, ay - H, 22, 4);
       for (let i = 0; i < 4; i++) {
-        rect(ctx, C.outline, tip + d * i * 2 - H, ay - i * 2 - H, 3, 3);
-        rect(ctx, C.outline, tip + d * i * 2 - H, ay + i * 2 - H, 3, 3);
+        rect(ctx, C.outline, tip + d * i * 2 - H, ay - i * 2 - H, 4, 4);
+        rect(ctx, C.outline, tip + d * i * 2 - H, ay + i * 2 - H, 4, 4);
       }
       rect(ctx, C.chalk, Math.min(tail, tip), ay, 20, 2);
       for (let i = 0; i < 4; i++) {
@@ -239,7 +239,7 @@ function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level,
   ctx.globalAlpha = 1;
   for (let dx = 0; dx < length; dx += 12) {
     const seg = Math.min(6, length - dx);
-    edged(ctx, C.red, x0 + dx, top + 1, seg, 1.5, C.redLo);
+    edged(ctx, C.red, x0 + dx, top + 1, seg, 1, C.redLo);
     rect(ctx, C.redLo, x0 + dx, floorY - 1, seg, 1);
   }
   // Arrowheads along the lane, pointing the way it will go.
@@ -249,8 +249,8 @@ function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level,
       for (let i = 0; i < 8; i++) {
         const sx = ax - pr.dir * i;
         if (pass === 0) {
-          rect(ctx, C.redLo, sx - H, top + 12 - i - H, 3, 3);
-          rect(ctx, C.redLo, sx - H, top + 13 + i - H, 3, 3);
+          rect(ctx, C.redLo, sx - H, top + 12 - i - H, 4, 4);
+          rect(ctx, C.redLo, sx - H, top + 13 + i - H, 4, 4);
         } else {
           rect(ctx, C.white, sx, top + 12 - i, 2, 2);
           rect(ctx, C.white, sx, top + 13 + i, 2, 2);
@@ -273,8 +273,8 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number): void {
   for (let i = 0; i < 2; i++) {
     const ax = x + 5 + i * 11 + slide * 2;
     for (let k = 0; k < 4; k++) {
-      ctx.fillRect(ax + k, e.y - 19 + k, 2, 1.5);
-      ctx.fillRect(ax + k, e.y - 12.5 - k, 2, 1.5);
+      ctx.fillRect(ax + k, e.y - 19 + k, 2, 1);
+      ctx.fillRect(ax + k, e.y - 12 - k, 2, 1);
     }
   }
 }
@@ -313,8 +313,8 @@ function outlineFrame(ctx: Ctx, x: number, y: number, color: string, dashed: boo
 /** A four-point glint, growing then shrinking. k runs 0 to 1. */
 function sparkle(ctx: Ctx, cx: number, cy: number, k: number): void {
   const r = Math.max(1, Math.round(Math.sin(Math.min(1, k) * Math.PI) * 5));
-  rect(ctx, C.goldLo, cx - r - H, cy - H, r * 2 + 2, 2);
-  rect(ctx, C.goldLo, cx - H, cy - r - H, 2, r * 2 + 2);
+  rect(ctx, C.goldLo, cx - r - 1, cy - 1, r * 2 + 3, 3);
+  rect(ctx, C.goldLo, cx - 1, cy - r - 1, 3, r * 2 + 3);
   rect(ctx, C.white, cx - r, cy, r * 2 + 1, 1);
   rect(ctx, C.white, cx, cy - r, 1, r * 2 + 1);
   if (r > 2) rect(ctx, C.white, cx - 1, cy - 1, 3, 3);

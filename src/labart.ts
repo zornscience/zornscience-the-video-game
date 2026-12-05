@@ -119,12 +119,17 @@ export function drawRoom(ctx: Ctx, floorY: number, camX: number, counter: boolea
   }
 }
 
-/** The floor's tiles and the dark front edge of the room, from just behind the line he stands on. */
-export function drawFloorTiles(ctx: Ctx, floorY: number, camX: number): void {
+/**
+ * The floor's tiles and the dark front edge of the room, from just behind the
+ * line he stands on. `strips` is how many strips of tile deep the floor is.
+ */
+export function drawFloorTiles(ctx: Ctx, floorY: number, camX: number, strips = 1): void {
   const tile = floorTile();
   const top = floorY - FLOOR_BACK;
-  for (let x = -(((camX % tile.width) + tile.width) % tile.width); x < VIEW.width; x += tile.width) put1(ctx, tile, x, top);
-  const edge = top + tile.height;
+  for (let row = 0; row < strips; row++) {
+    for (let x = -(((camX % tile.width) + tile.width) % tile.width); x < VIEW.width; x += tile.width) put1(ctx, tile, x, top + row * tile.height);
+  }
+  const edge = top + tile.height * strips;
   rect(ctx, C.outline, 0, edge, VIEW.width, 1);
   rect(ctx, C.ledge, 0, edge + 1, VIEW.width, Math.max(0, VIEW.height - edge - 1));
   rect(ctx, C.ledgeHi, 0, edge + 1, VIEW.width, 2);
