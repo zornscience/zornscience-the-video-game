@@ -53,6 +53,46 @@ describe('local bests', () => {
     }
   });
 
+  it('saved bests readable but writes failing: this visit\'s better results are not lost', () => {
+    const storage = memoryStorage();
+    storage.data.set(BEST_KEY, JSON.stringify({ score: 100, atoms: 1, timeTicks: 9000 }));
+    const readOnly = {
+      getItem: storage.getItem,
+      setItem: () => {
+        throw new Error('quota exceeded');
+      },
+    };
+    const store = new BestStore(readOnly);
+    const full = store.record({ score: 2500, atoms: 25, timeTicks: 3000 });
+    expect(full.bests).toEqual({ score: 2500, atoms: 25, timeTicks: 3000 });
+    expect(full.isNew).toEqual({ score: true, atoms: true, time: true });
+    expect(full.persistent).toBe(false);
+    // The device still says 1 atom. The 25 from this visit must still win.
+    const weaker = store.record({ score: 1600, atoms: 16, timeTicks: 4000 });
+    expect(weaker.bests).toEqual({ score: 2500, atoms: 25, timeTicks: 3000 });
+    expect(weaker.isNew).toEqual({ score: false, atoms: false, time: false });
+    expect(store.load()).toEqual({ score: 2500, atoms: 25, timeTicks: 3000 });
+    expect(storage.data.get(BEST_KEY)).toBe(JSON.stringify({ score: 100, atoms: 1, timeTicks: 9000 }));
+  });
+
+  it('an older saved record still counts where it is better than this visit', () => {
+    const storage = memoryStorage();
+    storage.data.set(BEST_KEY, JSON.stringify({ score: 100, atoms: 1, timeTicks: 1500 }));
+    const store = new BestStore({ getItem: storage.getItem, setItem: () => { throw new Error('quota exceeded'); } });
+    const run = store.record({ score: 2500, atoms: 25, timeTicks: 3000 });
+    expect(run.bests).toEqual({ score: 2500, atoms: 25, timeTicks: 1500 });
+    expect(run.isNew).toEqual({ score: true, atoms: true, time: false });
+  });
+
+  it('a write that is accepted but quietly dropped is not reported as saved', () => {
+    const storage = memoryStorage();
+    storage.data.set(BEST_KEY, JSON.stringify({ score: 100, atoms: 1, timeTicks: 9000 }));
+    const store = new BestStore({ getItem: storage.getItem, setItem: () => {} });
+    const run = store.record({ score: 2500, atoms: 25, timeTicks: 3000 });
+    expect(run.persistent).toBe(false);
+    expect(store.record({ score: 1600, atoms: 16, timeTicks: 4000 }).bests.atoms).toBe(25);
+  });
+
   it('settings read and write never throw', () => {
     expect(readSetting(blockedStorage(), 'k')).toBeNull();
     expect(readSetting(null, 'k')).toBeNull();

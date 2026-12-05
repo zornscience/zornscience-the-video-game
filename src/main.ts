@@ -3,7 +3,7 @@
 
 import './style.css';
 import { Sfx } from './audio';
-import { Game, SCENES, formatTime, type GameEvent } from './game';
+import { Game, formatTime, type GameEvent } from './game';
 import { InputState, type Action } from './input';
 import { LEVEL } from './level';
 import { FixedStepClock, fitScale } from './loop';
@@ -115,11 +115,18 @@ function setLang(next: Lang): void {
 
 // ---- Cards: pause, results, Game Over ---------------------------------------
 
-// Keyboard focus follows the cards: it moves onto the card's button when the
-// card opens, and goes back to the control it came from when the card closes.
-// With no such control it lands on the playfield, so Space is Jump again and
-// never re-presses a button.
+// The cards are modal. While one is open, everything behind it is inert: it
+// cannot take focus, be clicked, or be reached by Tab in either direction, so
+// Restart cannot be pressed from behind a pause. Focus moves onto the card's
+// button when the card opens and goes back to the control it came from when
+// the card closes. With no such control it lands on the playfield, so Space is
+// Jump again and never re-presses a button.
 let returnFocus: HTMLElement | null = null;
+const behindCard: HTMLElement[] = [el('buttons'), play];
+
+function setBehindCardInert(inert: boolean): void {
+  for (const part of behindCard) part.inert = inert;
+}
 let pointerActivation = false; // true while a mouse or touch click is being handled
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className?: string): HTMLElementTagNameMap[K] {
@@ -181,6 +188,7 @@ function showCard(kind: CardKind): void {
   fillCard(kind);
   overlay.hidden = false;
   cardButton.focus({ preventScroll: true });
+  setBehindCardInert(true);
 }
 
 function hideCard(): void {
@@ -190,6 +198,7 @@ function hideCard(): void {
   const stranded = pointerActivation || !active || active === document.body || overlay.contains(active);
   card = null;
   overlay.hidden = true;
+  setBehindCardInert(false); // before moving focus: an inert control cannot take it
   if (stranded) {
     const target = !pointerActivation && returnFocus && returnFocus.isConnected ? returnFocus : sceneTarget();
     target.focus({ preventScroll: true });
@@ -350,6 +359,12 @@ onButton(cardButton, () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
+  if (card !== null && e.code === 'Tab') {
+    // The card has one control. Tab and Shift+Tab stay on it.
+    e.preventDefault();
+    cardButton.focus({ preventScroll: true });
+    return;
+  }
   const target = e.target instanceof Element ? e.target.closest('button, a, input, select, textarea') : null;
   if (target && (e.code === 'Space' || e.code === 'Enter')) {
     // Let the focused control activate, but only from a fresh press. A key
@@ -497,17 +512,20 @@ function updatePage(nowMs: number): void {
   }
 
   // Caption lane: during a scene, the story caption; otherwise a toast, or
-  // the hint for this spot. The bell can ring as a scene starts, so there it
-  // shows as the bell icon beside the story caption instead of replacing it.
-  const toastOn = nowMs < toastUntilMs && toastKey !== null;
-  const isBell = toastOn && toastKey === 'toastBell';
+  // the hint for this spot. If the bell rang as the player reached the exit,
+  // the first exit caption carries the bell cue. A bell that rang earlier, at
+  // its time limit, was captioned then and is not announced again.
+  const sceneCaption = game.sceneCaption();
   let caption: string;
   let isToast = false;
-  if (game.scene) {
-    caption = t(SCENES[game.scene.id][game.scene.panel]!.caption);
-  } else if (toastOn && toastKey) {
+  let isBell = false;
+  if (sceneCaption) {
+    isBell = sceneCaption.bell;
+    caption = (isBell ? `${t('toastBell')} ` : '') + t(sceneCaption.key);
+  } else if (nowMs < toastUntilMs && toastKey) {
     caption = t(toastKey);
     isToast = true;
+    isBell = toastKey === 'toastBell';
   } else {
     const centre = s.player.x + TUNE.playerWidth / 2;
     const entry = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
@@ -664,6 +682,7 @@ if (params.has('debug')) {
         toast: captionEl.classList.contains('toast'),
         bellIcon: !captionBell.hasAttribute('hidden'),
         focus: document.activeElement ? document.activeElement.id : '',
+        behindInert: behindCard.every((part) => part.inert),
         cameraX: game.sim.camera.x,
         dir: input.dir,
         jumpHeld: input.isHeld('jump'),

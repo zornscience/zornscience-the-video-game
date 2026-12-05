@@ -4,8 +4,9 @@ import { Game, OUTRO_LOCKOUT, SCENES, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
 import { BEST_KEY, BestStore } from '../src/storage';
+import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
-import { blockedStorage, memoryStorage, rig, vent } from './helpers';
+import { blockedStorage, memoryStorage, rig, tuned, vent } from './helpers';
 
 const sceneFrames = (id: 'intro' | 'outro'): number => SCENES[id].reduce((n, p) => n + frames(p.seconds), 0);
 const PRESS: SimInput = { dir: 0, jumpHeld: true, jumpPressed: true };
@@ -123,6 +124,48 @@ describe('clearing the level', () => {
     expect(game.phase).toBe('outro');
     game.step(NO_INPUT);
     expect(game.phase).toBe('results');
+  });
+
+  it('early clear: the bell rings at the exit, and only the first exit caption carries the bell cue', () => {
+    const game = clearWith(ROUTE_ZERO);
+    expect(game.events).toContain('bell');
+    expect(game.bellAtExit).toBe(true);
+    expect(game.sceneCaption()).toEqual({ key: 'outro1', bell: true });
+    for (let i = 0; i < frames(SCENES.outro[0]!.seconds); i++) game.step(NO_INPUT);
+    expect(game.sceneCaption()).toEqual({ key: 'outro2', bell: false });
+  });
+
+  it('late clear: a bell that already rang at its time is not announced again at the exit', () => {
+    const game = new Game(LEVEL, tuned({ bellTime: 2 }), new BestStore(memoryStorage()), { intro: false });
+    const mem = newBotMemory();
+    let bells = 0;
+    let bellTick = -1;
+    for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) {
+      game.step(botStep(game.sim, mem, LEVEL, game.tune, ROUTE_ZERO));
+      if (game.events.includes('bell')) {
+        bells += 1;
+        bellTick = game.sim.run.ticks;
+      }
+    }
+    expect(game.phase).toBe('outro');
+    expect(bells).toBe(1);
+    expect(bellTick).toBe(frames(2));
+    expect(game.events).not.toContain('bell');
+    expect(game.bellAtExit).toBe(false);
+    expect(game.sceneCaption()).toEqual({ key: 'outro1', bell: false });
+  });
+
+  it('neither language\'s first exit caption mentions the bell by itself', () => {
+    expect(STRINGS.en.outro1).not.toMatch(/bell/i);
+    expect(STRINGS.es.outro1).not.toMatch(/timbre/i);
+  });
+
+  it('a new attempt forgets the bell cue', () => {
+    const game = clearWith(ROUTE_ZERO);
+    game.skipScene();
+    game.newAttempt();
+    expect(game.bellAtExit).toBe(false);
+    expect(game.sceneCaption()).toBeNull();
   });
 
   it('watched and skipped exits land in the same state, counted once', () => {

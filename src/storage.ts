@@ -53,21 +53,36 @@ function parseBests(raw: string | null): Bests | null {
   }
 }
 
+/** The better of two records, metric by metric. */
+function mergeBests(a: Bests | null, b: Bests | null): Bests | null {
+  if (!a || !b) return a ?? b;
+  return {
+    score: Math.max(a.score, b.score),
+    atoms: Math.max(a.atoms, b.atoms),
+    timeTicks: Math.min(a.timeTicks, b.timeTicks),
+  };
+}
+
 export class BestStore {
   private memory: Bests | null = null;
 
   constructor(private readonly storage: StorageLike | null) {}
 
+  /**
+   * The saved bests combined with this visit's. When a save fails, the device
+   * still holds an older record while this visit's copy holds the better one,
+   * so neither is allowed to hide the other.
+   */
   load(): Bests | null {
+    let saved: Bests | null = null;
     if (this.storage) {
       try {
-        const saved = parseBests(this.storage.getItem(BEST_KEY));
-        if (saved) return saved;
+        saved = parseBests(this.storage.getItem(BEST_KEY));
       } catch {
-        // Fall through to this visit's copy.
+        // Unreadable: this visit's copy is all there is.
       }
     }
-    return this.memory;
+    return mergeBests(saved, this.memory);
   }
 
   /** Count one cleared run. Each of the three bests is kept on its own. */
@@ -87,8 +102,10 @@ export class BestStore {
     let persistent = false;
     if (this.storage) {
       try {
-        this.storage.setItem(BEST_KEY, JSON.stringify(bests));
-        persistent = parseBests(this.storage.getItem(BEST_KEY)) !== null;
+        // Read it back: some browsers accept a write and quietly drop it.
+        const text = JSON.stringify(bests);
+        this.storage.setItem(BEST_KEY, text);
+        persistent = this.storage.getItem(BEST_KEY) === text;
       } catch {
         persistent = false;
       }

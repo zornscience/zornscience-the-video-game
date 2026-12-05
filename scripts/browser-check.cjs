@@ -118,6 +118,7 @@ function levelFacts(page) {
       secondAtom: L.atoms[1],
       stool: solid('S1'),
       total: L.atoms.length,
+      bellTicks: Z.tune.bellTime * 60,
       w: Z.tune.playerWidth,
       h: Z.tune.playerHeight,
       en: Z.strings.en,
@@ -179,6 +180,25 @@ async function cardGeometry(page) {
 function cardReachable(g) {
   const inView = g.card.y >= -0.5 && g.card.bottom <= g.vh + 0.5 && g.card.x >= -0.5 && g.card.right <= g.vw + 0.5;
   return inView && !g.scrolls && Math.min(g.button.w, g.button.h) >= 48;
+}
+
+/** With a card open, press Tab and Shift+Tab and report where focus went and whether the page behind is inert. */
+async function tabBothWays(page) {
+  const out = [];
+  for (const keys of ['Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+    await page.keyboard.press(keys);
+    out.push((await snap(page)).focus);
+  }
+  const s = await snap(page);
+  const reachable = await page.evaluate(() =>
+    ['btn-restart', 'btn-pause', 'btn-mute', 'btn-lang', 'btn-skip'].filter((id) => {
+      const b = document.getElementById(id);
+      b.focus();
+      return document.activeElement === b;
+    }),
+  );
+  await page.evaluate(() => document.getElementById('card-button').focus());
+  return { stays: out.every((id) => id === 'card-button'), seen: out.join(','), inert: s.behindInert, reachable };
 }
 
 // Emulated multi-touch through the DevTools protocol: every finger is its own
@@ -363,6 +383,30 @@ async function desktopRules(browser) {
   check('keys: Enter on Mute mutes again', (await snap(page)).muted === true);
   await page.evaluate(() => document.getElementById('game').focus());
 
+  // The pause card is modal: Tab in either direction cannot reach the toolbar behind it.
+  await page.keyboard.press('KeyP');
+  s = await snap(page);
+  const pausedAt = { attempt: s.attempt, tick: s.tick };
+  let tabs = await tabBothWays(page);
+  check('pause card: Tab and Shift+Tab stay on Resume', s.paused && s.focus === 'card-button' && tabs.stays, tabs.seen);
+  check('pause card: the toolbar and playfield behind it are inert and cannot take focus', tabs.inert && tabs.reachable.length === 0, `focusable behind the card: ${tabs.reachable.join(',') || 'none'}`);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  s = await snap(page);
+  check('Shift+Tab then Enter resumes; it does not restart', !s.paused && s.attempt === pausedAt.attempt && s.tick >= pausedAt.tick && s.card === null);
+  check('opened from the playfield, focus goes back to the playfield', s.focus === 'game' && !s.behindInert, s.focus);
+  await page.focus('#btn-pause');
+  await page.keyboard.press('Enter');
+  s = await snap(page);
+  tabs = await tabBothWays(page);
+  check('opened from the Pause button by keyboard: focus moves to Resume and stays there', s.paused && s.focus === 'card-button' && tabs.stays && tabs.reachable.length === 0, tabs.seen);
+  await page.keyboard.press('Enter');
+  s = await snap(page);
+  check('closing gives focus back to the Pause button, and the toolbar works again', !s.paused && s.focus === 'btn-pause' && !s.behindInert, s.focus);
+  await page.keyboard.press('Tab');
+  check('Tab moves along the toolbar again after the card closes', (await snap(page)).focus === 'btn-mute');
+  await page.evaluate(() => document.getElementById('game').focus());
+
   // Movement keys.
   await page.keyboard.down('KeyD');
   await sleep(150);
@@ -449,6 +493,8 @@ async function desktopRules(browser) {
   s = await waitFor(page, (x) => x.card === 'gameover', 2000, 'the Game Over card');
   check('Game Over card appears with focus on Retry Level', (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.retry && s.focus === 'card-button');
   await shot(page, 'desktop-gameover');
+  tabs = await tabBothWays(page);
+  check('Game Over card: Tab and Shift+Tab stay on Retry Level; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await page.keyboard.press('Space');
   check('a press in the first half second of the card does nothing', (await snap(page)).card === 'gameover');
   await sleep(600);
@@ -525,7 +571,7 @@ async function desktopRules(browser) {
   await sleep(700);
   s = await snap(page);
   check('Jump and Right still held from play do not skip or advance the exit scene', s.phase === 'outro' && s.scene.panel === 0, `phase ${s.phase}`);
-  check('the tardy bell shows as an icon beside the first exit caption', s.bellIcon && s.caption === F.en.outro1 && s.bellRung, s.caption);
+  check('early clear: the bell rings at the exit and the first exit caption carries the bell cue', s.bellRung && s.bellIcon && s.caption === `${F.en.toastBell} ${F.en.outro1}`, s.caption);
   await shot(page, 'desktop-outro');
   await page.keyboard.up('KeyW');
   await page.keyboard.up('ArrowRight');
@@ -533,6 +579,9 @@ async function desktopRules(browser) {
   await page.keyboard.press('ArrowRight', { delay: 70 });
   s = await snap(page);
   check('keys: a fresh Right shows the next exit panel', s.phase === 'outro' && s.scene.panel === 1);
+  await sleep(60);
+  s = await snap(page);
+  check('the bell cue is gone on the second exit panel', !s.bellIcon && s.caption === F.en.outro2, s.caption);
   await page.keyboard.press('KeyW');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'the results card');
   check('keys: a fresh Jump skips to the results card', s.phase === 'results' && s.focus === 'card-button', s.focus);
@@ -540,10 +589,36 @@ async function desktopRules(browser) {
   const body = await page.textContent('#card-body');
   check('results card: Score, Atoms 0/25, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
   check('no Gold Lab Stamp below 25 atoms; the card says how to earn it', !(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGoldHint));
+  tabs = await tabBothWays(page);
+  check('results card: Tab and Shift+Tab stay on Replay; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await sleep(600);
   await page.click('#card-button');
   s = await snap(page);
   check('mouse: Replay is a fresh run from the entrance', s.phase === 'play' && s.lives === 3 && s.atomCount === 0 && s.runTicks < 5 && !s.checkpoint && s.focus === 'game', s.focus);
+
+  // Late clear: the bell rings at its time limit, its caption clears, then the exit.
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.runTicks > 5, 2000, 'the clock to start');
+  await page.keyboard.up('ArrowRight');
+  // The clock is moved to just before 1:50 with the inspection hook; the bell itself is the game's own.
+  await page.evaluate((t) => { window.__zorn.game.sim.run.ticks = t - 30; }, F.bellTicks);
+  s = await waitFor(page, (x) => x.bellRung, 3000, 'the 1:50 bell');
+  await sleep(80);
+  s = await snap(page);
+  check('late clear: at 1:50 the bell is captioned once, with its icon, during play', s.phase === 'play' && s.toast && s.bellIcon && s.caption === F.en.toastBell, s.caption);
+  await waitFor(page, (x) => !x.toast, 5000, 'the bell caption to clear');
+  await place(page, F.exitTile - 2, F.floorY);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
+  await page.keyboard.up('ArrowRight');
+  await sleep(120);
+  s = await snap(page);
+  check('late clear: the exit scene does not announce the bell a second time', s.phase === 'outro' && s.scene.panel === 0 && !s.bellIcon && s.caption === F.en.outro1 && !/bell/i.test(s.caption), s.caption);
+  await shot(page, 'desktop-outro-late');
+  await page.click('#btn-skip');
+  await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  await sleep(600);
+  await page.click('#card-button');
 
   // A long stall is not caught up.
   await page.evaluate(() => window.__zorn.resetMaxSteps());
@@ -932,7 +1007,7 @@ async function phoneSmallSpanish(browser) {
   const want = await dryRun(page, 'zero');
   const run = await botToExit(page, 'zero', 'touch');
   s = await snap(page);
-  check('exit scene captions are Spanish, with the bell icon', s.caption === F.es.outro1 && s.bellIcon, s.caption);
+  check('exit scene caption is Spanish and carries the bell cue on an early clear', s.caption === `${F.es.toastBell} ${F.es.outro1}` && s.bellIcon, s.caption);
   s = await waitFor(page, (x) => x.card === 'results', 15000, 'the exit scene to finish by itself');
   check('bot, touch pads: zero-atom clear', s.result.atoms === 0 && s.result.score === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);

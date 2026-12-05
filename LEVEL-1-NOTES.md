@@ -23,12 +23,12 @@ These are mine to defend and yours to overrule. Each is one or two constants.
 | Respawn | 0.5 s after a hit, at the entrance or the stamped checkpoint. Vents and carts restart their cycles, the goggles pickup comes back, the mug does not | Inside the plan's 0.65 s. A direction still held keeps working; a Jump pressed during the pause is dropped. |
 | Goggles | Absorb one hit, then 1.0 s in which nothing can hurt you | Enough time to walk out of a plume. |
 | Coffee | On the counter just before the vent-and-cart lane, a hop above head height. 8 s, steady warm outline that turns dashed for the last 2 s, countdown chip in the HUD | It has to be chosen, not walked into. |
-| Tardy bell | Rings once: at the exit, or at 1:50 of active play, whichever comes first. Captioned [TARDY BELL] with a bell icon | Works with the sound off. It changes nothing in play. |
+| Tardy bell | Rings once: at the exit, or at 1:50 of active play, whichever comes first. Captioned [TARDY BELL] with a bell icon. If it rings at the exit, the cue sits beside the first exit caption; if it already rang at 1:50, the exit scene does not mention it again | Works with the sound off. It changes nothing in play. |
 | Scenes | Opening 13.2 s, exit 7.4 s. A fresh Jump press or the Skip button skips; Right shows the next panel. The exit scene ignores presses for its first 0.25 s | A jump through the door cannot skip the scene by accident. The clear is saved before the exit scene starts. |
 | Opening scene | Plays on every page load, not on Restart, Retry, or Replay | No "seen it" flag is stored. `?nointro` skips it. |
 | Restart button | Always a new attempt from the entrance: 3 extra lives, atoms, score, checkpoint, and mug reset | Same as Retry Level and Replay. |
-| Bests | Best score, most atoms, and fastest time are kept separately | A fast zero-atom run and a slow 25/25 run both leave a mark. |
-| Cards | Results and Game Over ignore presses for 0.5 s. Game Over appears 0.6 s after the last hit | A Jump in progress cannot restart by accident, and the last hit can be seen. |
+| Bests | Best score, most atoms, and fastest time are kept separately. What is saved on the device and what was earned this visit are combined, so a failed save never hides a better run | A fast zero-atom run and a slow 25/25 run both leave a mark. |
+| Cards | Pause, results, and Game Over are modal: the page behind is inert and Tab stays on the card's one button. Results and Game Over ignore presses for 0.5 s. Game Over appears 0.6 s after the last hit | Restart cannot be reached from behind a card, a Jump in progress cannot restart by accident, and the last hit can be seen. |
 | Leaving the page | Losing focus or hiding the tab pauses and stays paused until Resume. Tabbing past the last toolbar button counts as leaving | Paused and hidden time never counts toward the clock, the Coffee, or the bell. |
 | HUD wording | "Extra lives" | It is the reserve, so 0 still means you are playing. |
 
@@ -77,7 +77,7 @@ Scripted clears, from the unit tests and repeated in the browser:
 
 ## What was verified, and how
 
-**Deterministic tests (`npm test`, 150 tests).** These call the same 60 Hz step the browser runs.
+**Deterministic tests (`npm test`, 157 tests).** These call the same 60 Hz step the browser runs.
 
 - Vents and carts: timing, the warning, damage only during the charge, the cart stopping at lane ends and tables, its direction never following the player.
 - Atoms and lives: 100 points each, +1 life exactly at the 10th and 20th atom, nothing counted twice after a respawn or on backtracking.
@@ -86,15 +86,15 @@ Scripted clears, from the unit tests and repeated in the browser:
 - Three respawns, then Game Over on the fourth hit with no bonus lives. Entrance and checkpoint respawns. Hazards reset on respawn.
 - Retry, Replay, and Restart: full reset, including the checkpoint.
 - Scenes: nothing is simulated while one shows, a held Jump or direction does nothing, a fresh Jump skips, watching and skipping give the same result, the clear is recorded once.
-- The bell: once at the exit, or once at 1:50 of play.
-- Bests with storage working, with storage throwing, and with stored junk. English and Spanish tables have the same keys.
+- The bell: once at the exit, or once at 1:50 of play, and the exit caption carrying the bell cue only in the first case.
+- Bests with storage working, with storage throwing, with reads working but writes failing or silently dropped, and with stored junk. English and Spanish tables have the same keys.
 - Layout rules: 16 + 9 atoms, the per-beat split, every atom a short hop above a surface, every jump inside the measured reach, pickups where the plan puts them, captions covering the whole level.
 - Three full scripted clears: zero atoms, the 16 main atoms, and all 25.
 
-**Headless Chromium against the built files (`npm run check:browser`, 168 checks, all passing), served from `/zornscience/level-1/`.**
+**Headless Chromium against the built files (`npm run check:browser`, 180 checks, all passing), served from `/zornscience/level-1/`.**
 
-- Delivery: every request stays under the nested path, the server answers 404 outside it, the cold load is 68,624 bytes uncompressed in three requests (limit 3 MB), no console errors or warnings on any page.
-- Keyboard, 1280 x 800: the opening scene watched to the end, skipped by mouse, by a held Jump key, and by Space on the Skip button; pausing a scene; backtracking for an atom; entrance and checkpoint respawns; control back 0.50 s after a hit; four hits to Game Over and Retry Level; goggles; Coffee through a pause and a hidden tab; the shielded hit; the exit with zero atoms while holding Jump; results card contents; Replay; language switch and memory; focus moving to and from cards.
+- Delivery: every request stays under the nested path, the server answers 404 outside it, the cold load is 69,123 bytes uncompressed in three requests (limit 3 MB), no console errors or warnings on any page.
+- Keyboard, 1280 x 800: the opening scene watched to the end, skipped by mouse, by a held Jump key, and by Space on the Skip button; pausing a scene; backtracking for an atom; entrance and checkpoint respawns; control back 0.50 s after a hit; four hits to Game Over and Retry Level; goggles; Coffee through a pause and a hidden tab; the shielded hit; the exit with zero atoms while holding Jump; results card contents; Replay; language switch and memory; focus moving to and from cards; Tab and Shift+Tab staying on the pause, results, and Game Over cards with nothing behind them focusable; the bell caption on an early clear and on a late one.
 - Three full keyboard clears (0, 16, and 25 atoms) with the exit scene watched once, skipped by mouse once, and skipped by keyboard once. Each matched the same route run with no page at all, step for step, and extra lives were 3 + one per ten atoms on every frame of the 25-atom run.
 - Touch, 360 x 740 and 320 x 568 portrait and 740 x 360 landscape: layout fits with no scrolling, pads and buttons at least 48 CSS px, no clipped labels in either language, two thumbs at once, sliding between LEFT and RIGHT, cancelled touches, app switch, toolbar by touch, the opening skipped by the JUMP pad and by the Skip button, full clears through the touch pads at each size, cards fully on screen.
 - Storage blocked: the level completes twice, the card says bests cannot be saved, Replay and the language button still work.
@@ -114,7 +114,7 @@ Scripted clears, from the unit tests and repeated in the browser:
 - A real phone and a real school laptop: thumb reach, palm contact, glare, the feel of the jump, real frame rate.
 - Safari, iOS, Firefox, and Chromebook builds of Chrome. Only desktop Chromium was run.
 - Whether the sounds are pleasant or even audible. The game starts muted; the sound code ran without errors and nobody listened to it.
-- The 1:50 bell in a browser. It is covered in the unit tests only.
+- A real 1:50 wait in a browser. The late-bell check moves the clock to just before 1:50 with the debug hook; the full wait is covered in the unit tests.
 - Notch and home-bar insets, screen readers, and sessions longer than a few minutes.
 
 ## Device checklist

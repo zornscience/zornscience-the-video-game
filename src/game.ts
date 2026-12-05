@@ -69,6 +69,8 @@ export class Game {
   attempt = 1;
   /** How many times a clear has been recorded. One per cleared attempt, whatever happens to its scene. */
   clearsRecorded = 0;
+  /** True when the tardy bell rang on the step the exit was crossed, not earlier at its time limit. */
+  bellAtExit = false;
   events: GameEvent[] = [];
   private prevDir: -1 | 0 | 1 = 0;
 
@@ -97,6 +99,20 @@ export class Game {
     this.prevDir = input.dir;
   }
 
+  /**
+   * The caption for the panel on screen. `bell` asks for the bell cue beside
+   * it: only on the first exit panel, and only if the bell rang at the exit.
+   * A bell that already rang at its time limit is not announced again.
+   */
+  sceneCaption(): { key: StringKey; bell: boolean } | null {
+    const sc = this.scene;
+    if (!sc) return null;
+    return {
+      key: SCENES[sc.id][sc.panel]!.caption,
+      bell: sc.id === 'outro' && sc.panel === 0 && this.bellAtExit,
+    };
+  }
+
   /** The Skip button. Same result as letting the scene play out. */
   skipScene(): void {
     if (this.scene) this.endScene();
@@ -109,6 +125,7 @@ export class Game {
     this.scene = null;
     this.result = null;
     this.outcome = null;
+    this.bellAtExit = false;
     this.attempt += 1;
     this.events = [];
   }
@@ -129,6 +146,7 @@ export class Game {
     };
     this.outcome = this.store.record(this.result);
     this.clearsRecorded += 1;
+    this.bellAtExit = this.events.includes('bell');
     this.startScene('outro');
   }
 

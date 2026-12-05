@@ -62,7 +62,7 @@ const en = {
   intro3: 'He plugs it in. The pointer jumps to OUT, foam hits the ceiling, and a portal opens.',
   intro4: 'The Brassman statue wakes, snatches the Return Dial, and runs. Follow the Brassman.',
 
-  outro1: 'The tardy bell rings. Mr. Zorn calmly flips the wall panel to HDMI 2.',
+  outro1: 'Mr. Zorn calmly flips the wall panel to HDMI 2.',
   outro2: 'The cart skids to a stop just short of his shoes. SIGNAL OK. “Let’s go!”',
   outro3: 'Down the blue-locker hall, a brass boot and the stolen dial disappear. Follow the Brassman.',
 
@@ -152,7 +152,7 @@ const es: Strings = {
   intro3: 'La enchufa. La aguja salta a OUT (FUERA), la espuma llega al techo y se abre un portal.',
   intro4: 'La estatua del Brassman despierta, arranca el Dial de Retorno y huye. Sigue al Brassman.',
 
-  outro1: 'Suena el timbre de entrada. El Sr. Zorn, tranquilo, cambia el panel de la pared a HDMI 2.',
+  outro1: 'El Sr. Zorn, tranquilo, cambia el panel de la pared a HDMI 2.',
   outro2: 'El carrito frena justo antes de sus zapatos. SIGNAL OK (SEÑAL OK). “¡Vamos!”',
   outro3: 'Por el pasillo de casilleros azules desaparecen una bota de latón y el dial robado. Sigue al Brassman.',
 
