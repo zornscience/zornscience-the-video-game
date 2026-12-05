@@ -65,6 +65,19 @@ export class Sfx {
       case 'shield':
         this.tone('triangle', 900, 300, 0.2, 0.06);
         break;
+      case 'hurt':
+        this.tone('sawtooth', 260, 140, 0.16, 0.07);
+        break;
+      case 'stomp':
+        this.tone('square', 520, 130, 0.12, 0.05);
+        this.tone('sine', 90, 60, 0.18, 0.05, 0.05);
+        break;
+      case 'burnerWarn':
+        for (let i = 0; i < 3; i++) this.tone('triangle', 520, 560, 0.04, 0.04, i * 0.12);
+        break;
+      case 'burnerActive':
+        this.burst(0.35, 0.06);
+        break;
       case 'coffee':
         this.tone('sine', 300, 500, 0.18, 0.06);
         break;

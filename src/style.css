@@ -131,6 +131,37 @@ button[aria-pressed='true'] {
   color: var(--good);
 }
 
+/* Life bar: one box per segment. A full box is filled, a spent one is hollow,
+   so it reads without colour; the Safety Goggles segment is a round one. */
+#hud-health {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: -1px;
+}
+
+.seg {
+  width: 13px;
+  height: 11px;
+  border: 2px solid var(--dim);
+  border-radius: 2px;
+}
+
+.seg.full {
+  background: var(--good);
+  border-color: var(--good);
+}
+
+.seg.full.last {
+  background: var(--warm);
+  border-color: var(--warm);
+}
+
+.seg.armor {
+  background: var(--accent);
+  border-color: var(--text);
+  border-radius: 6px;
+}
+
 .chip {
   padding: 0 8px;
   line-height: 18px;

@@ -25,7 +25,13 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export const BEST_KEY = 'zornscience.level1.best.v1';
+// Records belong to one course. When the course changes so that an old time,
+// score or atom count could not be earned on it, the key gets a new number and
+// the old record stays where it is, unread and unchanged.
+//   v1  the 276-tile course with 25 atoms (first published build)
+//   v2  the 503-tile course with 40 atoms
+export const BEST_KEY = 'zornscience.level1.best.v2';
+export const OLD_BEST_KEYS = ['zornscience.level1.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 
 function parseBests(raw: string | null): Bests | null {

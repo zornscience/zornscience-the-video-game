@@ -4,7 +4,7 @@ A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 scienc
 
 ## Level 1: The Demo Went Fine
 
-The complete opening level with a first pass of classroom art: five lab beats, 25 atoms, floor vents, the Runaway Projector cart, Safety Goggles, one Coffee, an attendance checkpoint, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
+The complete opening level with a first pass of classroom art: eight lab beats, 40 atoms, a three-segment life bar, floor vents, the Runaway Projector cart, Staticlings, Bunsen burners, floor spills, Safety Goggles, one Coffee, two attendance stations, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
 
 ### Run it
 
@@ -44,10 +44,15 @@ npm run preview:lan
 
 ### Rules in short
 
-- 16 small blue atoms mark the main route and 9 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life. All 25 in one run earns the Gold Lab Stamp. The exit works with any atom count.
-- You start with 3 extra lives. A hit spends one and puts you back at the entrance, or at the attendance station once it is stamped. With none left, the next hit is Game Over, and Retry Level starts the level over.
-- Safety Goggles absorb one hit. Coffee gives 8 seconds of invincibility, once per attempt.
+- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
+- The life bar has three segments. A hit costs one segment, knocks you back, and nothing can hurt you for the next 1.5 seconds. The hit that empties the bar is a wipeout.
+- You start with 3 extra lives. A wipeout spends one, refills the bar, and puts you back at the entrance or at the last attendance station you stamped. With none left, the next wipeout is Game Over, and Retry Level starts the level over.
+- There are two attendance stations. Walking past one stamps it, refills the life bar, and makes it the place you come back to.
+- Safety Goggles show as a fourth, round segment on the life bar and take the next hit. Coffee gives 8 seconds of invincibility, once per attempt.
 - Vents are waited out: chevrons rise during the warning, and the plume is exactly the area that hurts. The cart's lens turns amber and its lane lights up with arrows for 0.6 s, then it charges. Only the charge hurts.
+- A Staticling walks its own stretch of floor, table, or shelf. Touching it costs a segment. Landing on it grounds it until your next wipeout.
+- A Bunsen burner shows a small blue flame, then flares. Only the tall flame hurts. A spill on the floor always hurts: tap Jump over a small one, hold Jump for a wide one.
+- Best score, most atoms, and fastest time are kept on the device for this course. Records from the shorter first build are kept apart and are not shown.
 
 ### Address options
 
@@ -62,8 +67,8 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ### Tune it
 
-- `src/tunables.ts` holds speed, jump, vent and cart timing, goggles and Coffee times, lives, and points.
-- `src/level.ts` holds the level layout in 16 px tiles: furniture, vents, cart lanes, atoms, pickups, checkpoint, captions.
+- `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles and Coffee times, lives, and points.
+- `src/level.ts` holds the level layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite pack; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, and `src/palette.ts` hold the character, the things in play, the room, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.

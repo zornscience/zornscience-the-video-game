@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { plumeRect, type Level, type ProjectorDef, type Solid } from '../src/level';
 import { createState, projectorRect, ventFrames, type SimState } from '../src/sim';
-import { TUNE, frames } from '../src/tunables';
-import { FLOOR, record, rig, run, vent } from './helpers';
+import { frames } from '../src/tunables';
+import { FLOOR, record, rig, run, tuned, vent } from './helpers';
+
+// These tests are about the hit that empties the life bar, so the bar here has
+// one segment. The bar itself is covered in health.test.ts.
+const TUNE = tuned({ health: 1 });
 
 const LEN = ventFrames(TUNE);
 const CYCLE = LEN.safe + LEN.warn + LEN.active;

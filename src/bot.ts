@@ -1,14 +1,14 @@
 // A scripted player for tests and for the browser check. It plays through
 // the same step() as a person does and only ever produces Left/Right/Jump.
 //
-// It walks right, jumps onto whatever blocks it, and hops for the atoms its
-// route wants. At each "gate" (a spot that is always safe to stand on) it
+// It walks right, jumps onto whatever blocks it, jumps a spill or a
+// Staticling in its way, and hops for the atoms its route wants. At each "gate" (a spot that is always safe to stand on) it
 // copies the game state, plays ahead to the next gate, and only sets off when
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
 import type { Level } from './level';
-import { createState, step, type SimInput, type SimState } from './sim';
+import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, type Tunables } from './tunables';
 
 export interface BotRoute {
@@ -34,33 +34,39 @@ const T = VIEW.tile;
 const FULL = 30; // frames; longer than the rise, so a full jump
 const tiles = (list: number[]): number[] => list.map((x) => x * T);
 
-const LOWER_GATES = tiles([62.5, 80.5, 130.5, 156.5, 167, 199.5, 226.5, 237.5, 260.5]);
+// Gates stand clear of every plume, cart lane, flame, spill and Staticling beat.
+const LOWER_GATES = tiles([
+  62.5, 80.5, 130.5, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 487.5,
+]);
+const BENCH_ROW = { T11: 10, T12: 10, T15: 10 }; // table to table, over a spill or a vent
 
 /** Ground route. Minimal jumps, no atoms; takes the Coffee through the vent-and-cart lane. */
 export const ROUTE_ZERO: BotRoute = {
   name: 'zero atoms, with Coffee',
   atoms: 'none',
   coffee: true,
-  lipJumps: { T3: 10 },
+  lipJumps: { T3: 10, ...BENCH_ROW },
   gates: LOWER_GATES,
 };
 
-/** Ground route collecting the 16 main atoms, without the Coffee. */
+/** Ground route collecting the 25 main atoms, without the Coffee. */
 export const ROUTE_MAIN: BotRoute = {
   name: 'main route, no Coffee',
   atoms: 'main',
   coffee: false,
-  lipJumps: { T3: 10 },
+  lipJumps: { T3: 10, ...BENCH_ROW },
   gates: LOWER_GATES,
 };
 
-/** Every detour: all 25 atoms, upper shelves, without the Coffee. */
+/** Every detour: all 40 atoms, upper shelves, without the Coffee. */
 export const ROUTE_ALL: BotRoute = {
-  name: 'all 25 atoms, upper shelves',
+  name: 'all 40 atoms, upper shelves',
   atoms: 'all',
   coffee: false,
-  lipJumps: { T3: 10, T4: FULL, T5: FULL, C1: FULL, SH3: 1, SH4: 1, T8: FULL },
-  gates: tiles([62.5, 80.5, 130.5, 138, 156.5, 167, 199.5, 226.5, 237.5, 245.5, 260.5]),
+  lipJumps: { T3: 10, T4: FULL, T5: FULL, C1: FULL, SH3: 1, SH4: 1, T9: FULL, ...BENCH_ROW, C3: FULL, C4: FULL, T8: FULL },
+  gates: tiles([
+    62.5, 80.5, 130.5, 138, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 472.5, 487.5,
+  ]),
 };
 
 export function newBotMemory(): BotMemory {
@@ -114,6 +120,22 @@ function decide(
     }
   }
 
+  // A spill or a live Staticling just ahead on this surface: jump it.
+  if (hold === 0) {
+    if (feet === level.floorY) {
+      for (const sp of level.spills) {
+        if (sp.x >= right - 2 && sp.x <= right + 4) hold = FULL;
+      }
+    }
+    for (let i = 0; i < level.staticlings.length; i++) {
+      const st = state.staticlings[i]!;
+      const def = level.staticlings[i]!;
+      if (st.grounded || def.y !== feet) continue;
+      const r = staticlingRect(def, tune, st.x);
+      if (r.x + r.w > p.x && r.x <= right + 14) hold = FULL;
+    }
+  }
+
   // Leaving the right edge of a surface this route jumps from.
   if (hold === 0) {
     for (const s of level.solids) {
@@ -154,7 +176,7 @@ function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables,
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);
-    for (const e of s.events) if (e === 'shield' || e === 'wipeout' || e === 'gameover') return false;
+    for (const e of s.events) if (e === 'shield' || e === 'hurt' || e === 'wipeout' || e === 'gameover') return false;
     if (s.mode === 'cleared') return true;
     if (s.player.grounded && s.player.x + tune.playerWidth / 2 >= target - 4) return true;
   }

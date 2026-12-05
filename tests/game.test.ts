@@ -3,7 +3,7 @@ import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../
 import { Game, OUTRO_LOCKOUT, SCENES, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
-import { BEST_KEY, BestStore } from '../src/storage';
+import { BEST_KEY, BestStore, OLD_BEST_KEYS } from '../src/storage';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
 import { blockedStorage, memoryStorage, rig, tuned, vent } from './helpers';
@@ -110,9 +110,21 @@ describe('clearing the level', () => {
     expect(game.events).toContain('clear');
     expect(game.events).toContain('sceneStart');
     expect(game.clearsRecorded).toBe(1);
-    expect(game.result).toMatchObject({ score: 2500, atoms: 25, total: 25, gold: true, wipeouts: 0, livesLeft: 5 });
+    expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 7 });
     expect(game.result!.timeTicks).toBe(game.sim.run.ticks);
-    expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 2500, atoms: 25, timeTicks: game.result!.timeTicks });
+    expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 4000, atoms: 40, timeTicks: game.result!.timeTicks });
+  });
+
+  it('the first clear of this course is a new best even with a record saved by the published build', () => {
+    const storage = memoryStorage();
+    const published = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1709 }); // 28.48 s on the shorter course
+    storage.data.set(OLD_BEST_KEYS[0], published);
+    const game = clearWith(ROUTE_ZERO, newGame(false, new BestStore(storage)));
+    const ticks = game.result!.timeTicks;
+    // Nobody crosses 503 tiles at 160 px/s in under 49 s.
+    expect(ticks).toBeGreaterThan(Math.floor(((LEVEL.exit.x - LEVEL.spawn.x) / TUNE.maxSpeed) * 60));
+    expect(game.outcome).toEqual({ bests: { score: 0, atoms: 0, timeTicks: ticks }, isNew: { score: true, atoms: true, time: true }, persistent: true });
+    expect(storage.data.get(OLD_BEST_KEYS[0])).toBe(published);
   });
 
   it('a zero-atom clear is a clear: no stamp, score 0', () => {
@@ -285,7 +297,7 @@ describe('Replay and Retry Level', () => {
     clearWith(ROUTE_ZERO, game);
     expect(game.clearsRecorded).toBe(2);
     expect(game.result).toMatchObject({ score: 0, atoms: 0, gold: false, livesLeft: 3 });
-    expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+    expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });
     expect(game.outcome!.isNew).toMatchObject({ score: false, atoms: false });
   });
 
@@ -300,6 +312,7 @@ describe('Replay and Retry Level', () => {
     s.coffee.available = false;
     s.goggles = { available: false, worn: false };
     s.lives = 0;
+    s.hp = 1;
     s.wipeouts = 4;
     // Stand in the first vent until it goes off.
     const v = LEVEL.vents[0]!;
@@ -321,7 +334,7 @@ describe('Replay and Retry Level', () => {
 
   it('with no bonus lives the whole level ends on the fourth wipeout', () => {
     const level = rig({ vents: [vent(48)] });
-    const game = new Game(level, TUNE, new BestStore(null), { intro: false });
+    const game = new Game(level, tuned({ health: 1 }), new BestStore(null), { intro: false });
     let respawns = 0;
     for (let i = 0; i < 60 * 20 && game.phase === 'play'; i++) {
       game.step(NO_INPUT);
@@ -340,16 +353,16 @@ describe('completion without storage', () => {
   ] as const) {
     it(`${name}: the level still clears and shows results`, () => {
       const game = clearWith(ROUTE_ALL, newGame(false, new BestStore(storage)));
-      expect(game.result).toMatchObject({ score: 2500, atoms: 25, gold: true });
+      expect(game.result).toMatchObject({ score: 4000, atoms: 40, gold: true });
       expect(game.outcome!.persistent).toBe(false);
-      expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });
       passLockout(game);
       game.skipScene();
       expect(game.phase).toBe('results');
       // A replay in the same visit still compares against the earlier run.
       game.newAttempt();
       clearWith(ROUTE_ZERO, game);
-      expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });
       expect(game.outcome!.persistent).toBe(false);
     });
   }

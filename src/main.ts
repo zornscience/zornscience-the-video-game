@@ -58,6 +58,7 @@ const padJump = el('pad-jump');
 const hudScore = el('hud-score');
 const hudAtoms = el('hud-atoms');
 const hudLives = el('hud-lives');
+const hudHealth = el('hud-health');
 const hudTime = el('hud-time');
 const statLives = el('stat-lives');
 const chipGoggles = el('chip-goggles');
@@ -114,6 +115,7 @@ function applyLang(): void {
   el('lbl-score').textContent = t('hudScore');
   el('lbl-atoms').textContent = t('hudAtoms');
   el('lbl-lives').textContent = t('hudLives');
+  el('lbl-health').textContent = t('hudLife');
   el('lbl-time').textContent = t('hudTime');
   syncPauseButton();
   syncMuteButton();
@@ -121,6 +123,7 @@ function applyLang(): void {
   screenWords = { noSignal: t('osdNoSignal'), autofocus: t('osdAutofocus'), scalp: t('osdScalp'), input: t('osdInput'), ok: t('osdOk') };
   lastCaption = '';
   lastChips = '';
+  lastHealth = '';
 }
 
 function setLang(next: Lang): void {
@@ -336,7 +339,9 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   wipeout: { key: 'toastWipeout', rank: 5, cancels: 'all' }, // the respawn undoes whatever was waiting to be announced
   coffee: { key: 'toastCoffee', rank: 4 },
   shield: { key: 'toastShield', rank: 4, cancels: ['toastGoggles'] },
+  gagHurt: { key: 'toastHurt', rank: 4 }, // the first hit of an attempt explains the life bar
   goggles: { key: 'toastGoggles', rank: 3 },
+  gagGrounded: { key: 'toastGrounded', rank: 3 },
   gagPhysics: { key: 'toastPhysics', rank: 3 },
   gagInput: { key: 'toastInput', rank: 2 },
   coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
@@ -354,7 +359,8 @@ let livesBumpUntilMs = 0;
 function onEvents(events: GameEvent[], nowMs: number): void {
   for (const event of events) {
     sfx.play(event);
-    const toast = TOASTS[event];
+    // The second station has its own line.
+    const toast = event === 'checkpoint' && game.sim.checkpointAt > 0 ? { key: 'toastCheckpoint2' as const, rank: 6 } : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
       else if (toast.cancels) toasts.dropWaiting(toast.cancels);
@@ -537,6 +543,28 @@ let lastLives = '';
 let lastTime = '';
 let lastCaption = '';
 let lastChips = '';
+let lastHealth = '';
+
+/** The life bar: a box per segment, then a round one while the Safety Goggles are worn. */
+function drawHealth(hp: number, armor: boolean): void {
+  const key = `${hp}|${armor}`;
+  if (key === lastHealth) return;
+  lastHealth = key;
+  const boxes: HTMLElement[] = [];
+  for (let i = 0; i < TUNE.health; i++) {
+    const box = document.createElement('i');
+    box.className = i < hp ? (hp === 1 ? 'seg full last' : 'seg full') : 'seg';
+    boxes.push(box);
+  }
+  if (armor) {
+    const box = document.createElement('i');
+    box.className = 'seg armor';
+    boxes.push(box);
+  }
+  hudHealth.replaceChildren(...boxes);
+  const value = t('hudHealthValue').replace('{n}', String(hp)).replace('{max}', String(TUNE.health));
+  hudHealth.setAttribute('aria-label', `${t('hudHealth')}: ${value}${armor ? `, ${t('hudHealthGoggles')}` : ''}`);
+}
 
 function setText(target: HTMLElement, value: string, last: string): string {
   if (value !== last) target.textContent = value;
@@ -550,6 +578,7 @@ function updatePage(nowMs: number): void {
   lastLives = setText(hudLives, String(s.lives), lastLives);
   lastTime = setText(hudTime, formatTime(s.run.ticks), lastTime);
   statLives.classList.toggle('bump', nowMs < livesBumpUntilMs);
+  drawHealth(s.hp, s.goggles.worn);
 
   // Effect chips: goggles worn or recovering, and the Coffee countdown.
   const coffeeLeft = s.coffee.timer / 60;
@@ -570,6 +599,10 @@ function updatePage(nowMs: number): void {
   // the first exit caption carries the bell cue. A bell that rang earlier, at
   // its time limit, was captioned then and is not announced again.
   const sceneCaption = game.sceneCaption();
+  const centre = s.player.x + TUNE.playerWidth / 2;
+  const here = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+  // A hint that has to be read before the next thing ends the station's line early.
+  if (!sceneCaption && here?.takesOver) toasts.giveWay(here.takesOver, laneMs);
   const toastKey = toasts.current(laneMs);
   let caption: string;
   let isToast = false;
@@ -582,9 +615,8 @@ function updatePage(nowMs: number): void {
     isToast = true;
     isBell = toastKey === 'toastBell';
   } else {
-    const centre = s.player.x + TUNE.playerWidth / 2;
     // The joke keeps the lane for its minimum time even after he walks on past the board.
-    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : here;
     caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
@@ -736,6 +768,7 @@ if (params.has('debug')) {
       art: { ctx, drawZorn, drawText },
       level: LEVEL,
       tune: TUNE,
+      formatTime,
       strings: STRINGS,
       game,
       input,
@@ -766,6 +799,11 @@ if (params.has('debug')) {
         atomCount: game.sim.atomCount,
         wipeouts: game.sim.wipeouts,
         checkpoint: game.sim.checkpoint,
+        checkpointAt: game.sim.checkpointAt,
+        hp: game.sim.hp,
+        flinch: game.sim.flinch,
+        burners: game.sim.burners.map((b) => ({ ...b })),
+        staticlings: game.sim.staticlings.map((z) => ({ ...z })),
         goggles: { ...game.sim.goggles },
         shieldTimer: game.sim.shieldTimer,
         coffee: { ...game.sim.coffee },
@@ -774,7 +812,14 @@ if (params.has('debug')) {
         projectors: game.sim.projectors.map((p) => ({ ...p })),
         runTicks: game.sim.run.ticks,
         atoms: [...game.sim.atoms],
-        hud: { score: hudScore.textContent, atoms: hudAtoms.textContent, lives: hudLives.textContent, time: hudTime.textContent },
+        hud: {
+          score: hudScore.textContent,
+          atoms: hudAtoms.textContent,
+          lives: hudLives.textContent,
+          time: hudTime.textContent,
+          health: hudHealth.getAttribute('aria-label'),
+          segments: [...hudHealth.children].map((c) => c.className),
+        },
         caption: captionText.textContent,
         toast: captionEl.classList.contains('toast'),
         bellIcon: !captionBell.hasAttribute('hidden'),

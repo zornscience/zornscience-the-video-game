@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEST_KEY, BestStore, readSetting, writeSetting } from '../src/storage';
+import { BEST_KEY, BestStore, OLD_BEST_KEYS, readSetting, writeSetting } from '../src/storage';
 import { STRINGS, chooseLang, type StringKey } from '../src/strings';
 import { LEVEL } from '../src/level';
 import { SCENES } from '../src/game';
@@ -29,6 +29,22 @@ describe('local bests', () => {
     expect(full.isNew).toEqual({ score: true, atoms: true, time: false });
     // A second store on the same storage sees them: they survive a reload.
     expect(new BestStore(storage).load()).toEqual({ score: 2500, atoms: 25, timeTicks: 2000 });
+  });
+
+  it('a record from the shorter published course is neither counted nor touched', () => {
+    // 28.48 s and 25 of 25 on the 276-tile course. Neither can be earned on this one.
+    const published = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1709 });
+    expect(OLD_BEST_KEYS).not.toContain(BEST_KEY);
+    for (const oldKey of OLD_BEST_KEYS) {
+      const storage = memoryStorage();
+      storage.data.set(oldKey, published);
+      const store = new BestStore(storage);
+      expect(store.load()).toBeNull();
+      const first = store.record({ score: 0, atoms: 0, timeTicks: 3255 });
+      expect(first).toEqual({ bests: { score: 0, atoms: 0, timeTicks: 3255 }, isNew: { score: true, atoms: true, time: true }, persistent: true });
+      expect(storage.data.get(oldKey)).toBe(published);
+      expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 0, atoms: 0, timeTicks: 3255 });
+    }
   });
 
   it('damaged saved data is ignored rather than trusted', () => {

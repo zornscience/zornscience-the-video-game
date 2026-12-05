@@ -70,7 +70,10 @@ export function rig(parts: RigParts = {}): Level {
   level.atoms = parts.atoms ?? [];
   level.goggles = parts.goggles ?? null;
   level.coffee = parts.coffee ?? null;
-  if (parts.checkpointX !== undefined) level.checkpoint = { x: parts.checkpointX, spawnX: parts.checkpointX + 16 };
+  if (parts.checkpointX !== undefined) {
+    level.checkpoint = { x: parts.checkpointX, spawnX: parts.checkpointX + 16 };
+    level.checkpoints = [level.checkpoint];
+  }
   if (parts.exitX !== undefined) level.exit = { x: parts.exitX, y: FLOOR - 48, w: 32, h: 48 };
   return level;
 }
