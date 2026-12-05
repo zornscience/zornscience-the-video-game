@@ -197,6 +197,35 @@ describe('Runaway Projector', () => {
     expect(state.wipeouts).toBe(0);
   });
 
+  it('a cart far from the view keeps cycling but makes no sound events', () => {
+    const state = standAt(level, CART.wakeX);
+    run(state, level, TUNE, 2, () => ({}));
+    expect(state.projectors[0]!.phase).toBe('roll');
+    const twoCycles = 2 * (ROLL + WARN + RECOVER) + 240;
+    const moveTo = (x: number): void => {
+      state.player.x = x;
+      state.player.prevX = x;
+      state.camera.x = Math.max(0, x - 240);
+      state.camera.prevX = state.camera.x;
+    };
+    // The player, and the view with them, are several screens further on.
+    moveTo(3500);
+    const before = state.projectors[0]!.dir;
+    const far = record(state, level, TUNE, twoCycles);
+    expect(far.filter((e) => e.event.startsWith('proj'))).toEqual([]);
+    let turned = state.projectors[0]!.dir !== before;
+    // Back beside the lane, the same cart is heard again.
+    moveTo(150);
+    const near = record(state, level, TUNE, twoCycles, () => ({}), (s) => {
+      turned = turned || s.projectors[0]!.dir !== before;
+      return false;
+    });
+    expect(turned).toBe(true); // it kept cycling throughout
+    const heard = new Set(near.map((e) => e.event));
+    expect(heard.has('projWarn') && heard.has('projCharge') && heard.has('projBonk')).toBe(true);
+    expect(state.wipeouts).toBe(0);
+  });
+
   it('a wipeout sends every cart and vent back to its starting state', () => {
     const both = rig({ solids: [TABLE_L, TABLE_R], projectors: [CART], vents: [vent(900, 0.5)] });
     const state = standAt(both, CART.startX - ROLL_PX + 6);

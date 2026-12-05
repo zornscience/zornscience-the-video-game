@@ -204,6 +204,11 @@ function inEarshot(state: SimState, x: number): boolean {
   return x > state.camera.x - 64 && x < state.camera.x + VIEW.width + 64;
 }
 
+/** A cart keeps cycling once woken; its sounds are only for a cart near the view. */
+function cartInEarshot(state: SimState, tune: Tunables, pr: ProjectorState): boolean {
+  return inEarshot(state, pr.x + tune.projectorWidth / 2);
+}
+
 function stepVents(state: SimState, level: Level, tune: Tunables): void {
   const len = ventFrames(tune);
   for (let i = 0; i < state.vents.length; i++) {
@@ -255,7 +260,7 @@ function stepProjectors(state: SimState, level: Level, tune: Tunables): void {
           pr.phase = 'warn';
           pr.t = 0;
           pr.stop = null;
-          state.events.push('projWarn');
+          if (cartInEarshot(state, tune, pr)) state.events.push('projWarn');
         }
         break;
       case 'warn':
@@ -263,7 +268,7 @@ function stepProjectors(state: SimState, level: Level, tune: Tunables): void {
         if (pr.t >= frames(tune.projectorWarn)) {
           pr.phase = 'charge';
           pr.t = 0;
-          state.events.push('projCharge');
+          if (cartInEarshot(state, tune, pr)) state.events.push('projCharge');
         }
         break;
       case 'charge': {
@@ -294,7 +299,7 @@ function stepProjectors(state: SimState, level: Level, tune: Tunables): void {
           pr.phase = 'recover';
           pr.t = 0;
           pr.stop = stop;
-          state.events.push('projBonk');
+          if (cartInEarshot(state, tune, pr)) state.events.push('projBonk');
         }
         break;
       }

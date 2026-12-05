@@ -53,6 +53,7 @@ const en = {
   toastCoffeeEnd: 'Coffee has worn off.',
   toastBell: '[TARDY BELL]',
   toastWipeout: 'Wipeout. One extra life spent.',
+  toastGameOver: 'Wipeout. No extra lives left.',
 
   skip: 'Skip',
   skipHint: 'Jump skips. Right shows the next panel.',
@@ -143,6 +144,7 @@ const es: Strings = {
   toastCoffeeEnd: 'Se acabó el efecto del café.',
   toastBell: '[TIMBRE DE ENTRADA]',
   toastWipeout: 'Tropiezo. Gastas una vida extra.',
+  toastGameOver: 'Tropiezo. No quedan vidas extra.',
 
   skip: 'Saltar escena',
   skipHint: 'Saltar omite la escena. Derecha pasa al siguiente panel.',

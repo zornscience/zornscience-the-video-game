@@ -164,6 +164,9 @@ async function wipeoutOnVent(page, F) {
   return waitFor(page, (s) => s.wipeouts > before.wipeouts || s.shieldTimer > before.shieldTimer || s.mode === 'gameover', 9000, 'the vent to fire');
 }
 
+/** Wait, by the scene's own step count, until the exit scene accepts Skip and fresh presses. */
+const pastLockout = (page) => waitFor(page, (s) => s.phase === 'outro' && s.scene.t > 20, 3000, 'the exit scene lockout to pass');
+
 const sameResult = (a, b) => !!a && !!b && a.score === b.score && a.atoms === b.atoms && a.timeTicks === b.timeTicks && a.wipeouts === b.wipeouts && a.livesLeft === b.livesLeft;
 
 async function cardGeometry(page) {
@@ -491,6 +494,7 @@ async function desktopRules(browser) {
   s = await wipeoutOnVent(page, F);
   check('fourth wipeout with no atoms (so no bonus lives) is Game Over', s.mode === 'gameover' && s.atomCount === 0 && s.wipeouts === 4, `mode ${s.mode}, wipeouts ${s.wipeouts}`);
   s = await waitFor(page, (x) => x.card === 'gameover', 2000, 'the Game Over card');
+  check('the last wipeout is captioned as Game Over, not as a life spent', s.caption === F.en.toastGameOver && s.hud.lives === '0', s.caption);
   check('Game Over card appears with focus on Retry Level', (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.retry && s.focus === 'card-button');
   await shot(page, 'desktop-gameover');
   tabs = await tabBothWays(page);
@@ -563,9 +567,25 @@ async function desktopRules(browser) {
   // Exit with zero atoms, holding Jump through the door.
   await place(page, F.exitTile - 3, F.floorY);
   await sleep(100);
+  // On the first frame of the exit scene, press the Skip button from inside
+  // the page (a dispatched click, so the timing does not depend on this script).
+  await page.evaluate(() => {
+    window.__early = null;
+    const loop = () => {
+      const g = window.__zorn.game;
+      if (g.phase !== 'outro') return requestAnimationFrame(loop);
+      const skip = document.getElementById('btn-skip');
+      const before = { t: g.scene.t, focused: document.activeElement === skip };
+      skip.click();
+      window.__early = { ...before, phaseAfter: g.phase };
+    };
+    requestAnimationFrame(loop);
+  });
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('KeyW');
   const atExit = await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
+  const early = await page.evaluate(() => window.__early);
+  check('Skip takes focus as the exit scene starts, and a press on it in the first quarter second is ignored (dispatched click)', !!early && early.focused && early.t <= 15 && early.phaseAfter === 'outro', JSON.stringify(early));
   check('keys: the exit works with zero atoms', atExit.result && atExit.result.atoms === 0 && atExit.result.score === 0 && atExit.clearsRecorded === 1);
   check('the clear is recorded before the exit scene plays', atExit.outcome !== null && (await page.evaluate((k) => localStorage.getItem(k), BEST_KEY)) !== null);
   await sleep(700);
@@ -615,6 +635,7 @@ async function desktopRules(browser) {
   s = await snap(page);
   check('late clear: the exit scene does not announce the bell a second time', s.phase === 'outro' && s.scene.panel === 0 && !s.bellIcon && s.caption === F.en.outro1 && !/bell/i.test(s.caption), s.caption);
   await shot(page, 'desktop-outro-late');
+  await pastLockout(page);
   await page.click('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   await sleep(600);
@@ -679,6 +700,7 @@ async function desktopClears(browser) {
   // Main route, exit scene skipped with the mouse.
   want = await dryRun(page, 'main');
   run = await botToExit(page, 'main', 'keys');
+  await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check('bot, keys: main-route clear with 16 atoms for 1,600', s.result.atoms === 16 && s.result.score === 1600 && s.result.wipeouts === 0 && s.result.livesLeft === 4, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
@@ -695,7 +717,7 @@ async function desktopClears(browser) {
   const ladder = run.rows.filter((r) => r.phase === 'play');
   check('extra lives: exactly +1 at 10 atoms and +1 at 20, every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3 + Math.floor(r.atoms / 10)), `${ladder.length} frames`);
   check('no frame ran a burst of steps during the run', run.atExit.maxStepsInFrame <= 6, `max ${run.atExit.maxStepsInFrame} steps in one frame`);
-  await sleep(400);
+  await pastLockout(page);
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check('bot, keys: 25/25 clear worth 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.gold && s.result.livesLeft === 5, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
@@ -715,6 +737,7 @@ async function desktopClears(browser) {
   await page.keyboard.down('ArrowRight');
   await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
   await page.keyboard.up('ArrowRight');
+  await pastLockout(page);
   await page.click('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const line = await page.textContent('#card-body');
@@ -745,6 +768,7 @@ async function storageBlocked(browser) {
     await page.keyboard.down('ArrowRight');
     await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
     await page.keyboard.up('ArrowRight');
+    await pastLockout(page);
     await page.click('#btn-skip');
     s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
     const body = await page.textContent('#card-body');
@@ -958,7 +982,7 @@ async function phonePortrait(browser) {
   const want = await dryRun(page, 'all');
   const run = await botToExit(page, 'all', 'touch');
   await shot(page, 'phone-360-outro');
-  await sleep(350);
+  await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check('bot, touch pads: 25/25 clear worth 2,500 with the Gold Lab Stamp', s.result.atoms === 25 && s.result.score === 2500 && s.result.gold && s.result.livesLeft === 5 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
@@ -1021,6 +1045,7 @@ async function phoneSmallSpanish(browser) {
   await page.evaluate(() => { window.__zorn.game.sim.lives = 0; });
   s = await wipeoutOnVent(page, F);
   s = await waitFor(page, (x) => x.card === 'gameover', 2500, 'the Game Over card');
+  check('Spanish Game Over caption', s.caption === F.es.toastGameOver, s.caption);
   cg = await cardGeometry(page);
   check('Spanish Game Over card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.gameOverTitle && (await page.textContent('#card-button')) === F.es.retry, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'phone-320-gameover');
@@ -1050,8 +1075,7 @@ async function phoneLandscape(browser) {
   const want = await dryRun(page, 'main');
   const run = await botToExit(page, 'main', 'touch');
   await shot(page, 'landscape-outro');
-  await sleep(400); // past the scene's 0.25 s lockout, which the unit tests cover
-  let s = await snap(page);
+  let s = await pastLockout(page);
   check('the exit scene is still showing before any press', s.phase === 'outro');
   await rig.down(2, J);
   await sleep(40);

@@ -26,6 +26,11 @@ function clearWith(route: BotRoute, game = newGame()): Game {
   return game;
 }
 
+/** Let the exit scene run until its Skip control and fresh presses are accepted. */
+function passLockout(game: Game): void {
+  for (let i = 0; i <= frames(OUTRO_LOCKOUT); i++) game.step(NO_INPUT);
+}
+
 describe('opening scene', () => {
   it('runs about 10 to 15 seconds and then hands over control', () => {
     const total = sceneFrames('intro');
@@ -162,7 +167,8 @@ describe('clearing the level', () => {
 
   it('a new attempt forgets the bell cue', () => {
     const game = clearWith(ROUTE_ZERO);
-    game.skipScene();
+    passLockout(game);
+    expect(game.skipScene()).toBe(true);
     game.newAttempt();
     expect(game.bellAtExit).toBe(false);
     expect(game.sceneCaption()).toBeNull();
@@ -179,7 +185,8 @@ describe('clearing the level', () => {
     skipped.step(PRESS);
 
     const button = clearWith(ROUTE_ALL);
-    button.skipScene();
+    passLockout(button);
+    expect(button.skipScene()).toBe(true);
 
     for (const game of [watched, skipped, button]) {
       expect(game.phase).toBe('results');
@@ -190,6 +197,38 @@ describe('clearing the level', () => {
     expect(skipped.outcome).toEqual(watched.outcome);
     expect(skipped.sim).toEqual(watched.sim);
     expect(skippedStore.data).toEqual(watchedStore.data);
+  });
+
+  it('the Skip button is ignored for the first quarter second of the exit scene, then works', () => {
+    // The button takes keyboard focus as the scene starts, so a Space meant
+    // as a jump at the door would otherwise press it.
+    const game = clearWith(ROUTE_ZERO);
+    const atExit = [...game.events];
+    expect(game.skipScene()).toBe(false);
+    expect(game.phase).toBe('outro');
+    expect(game.events).toEqual(atExit); // nothing touched
+    for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) {
+      game.step(NO_INPUT);
+      expect(game.skipScene()).toBe(false);
+    }
+    game.step(NO_INPUT);
+    expect(game.skipScene()).toBe(true);
+    expect(game.phase).toBe('results');
+    expect(game.clearsRecorded).toBe(1);
+  });
+
+  it('skipping reports only the scene ending, not the previous step\'s events again', () => {
+    const intro = newGame(true);
+    expect(intro.events).toEqual(['sceneStart']);
+    expect(intro.skipScene()).toBe(true); // the opening has no lockout
+    expect(intro.events).toEqual(['sceneEnd']);
+    expect(intro.skipScene()).toBe(false); // nothing left to skip
+
+    const game = clearWith(ROUTE_ZERO);
+    expect(game.events).toEqual(expect.arrayContaining(['bell', 'clear']));
+    passLockout(game);
+    game.skipScene();
+    expect(game.events).toEqual(['sceneEnd']);
   });
 
   it('a Jump or Right held across the exit does not skip or advance the scene', () => {
@@ -304,6 +343,7 @@ describe('completion without storage', () => {
       expect(game.result).toMatchObject({ score: 2500, atoms: 25, gold: true });
       expect(game.outcome!.persistent).toBe(false);
       expect(game.outcome!.bests).toMatchObject({ score: 2500, atoms: 25 });
+      passLockout(game);
       game.skipScene();
       expect(game.phase).toBe('results');
       // A replay in the same visit still compares against the earlier run.

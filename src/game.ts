@@ -113,9 +113,19 @@ export class Game {
     };
   }
 
-  /** The Skip button. Same result as letting the scene play out. */
-  skipScene(): void {
-    if (this.scene) this.endScene();
+  /**
+   * The Skip button. Same result as letting the scene play out. Returns
+   * false when nothing was skipped: no scene is showing, or the exit scene is
+   * still inside its lockout. The button takes keyboard focus as the scene
+   * starts, so without this a Space or Enter meant for the game would skip it.
+   */
+  skipScene(): boolean {
+    const sc = this.scene;
+    if (!sc) return false;
+    if (sc.id === 'outro' && sc.t <= frames(OUTRO_LOCKOUT)) return false;
+    this.events = []; // the last step's events were already handled
+    this.endScene();
+    return true;
   }
 
   /** Retry Level, Replay and Restart: a fresh attempt from the entrance. */

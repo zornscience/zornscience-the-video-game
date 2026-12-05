@@ -273,7 +273,7 @@ function syncScene(): void {
 
 function skipScene(): void {
   if (!game.scene || paused) return;
-  game.skipScene();
+  if (!game.skipScene()) return; // too early in the exit scene
   input.dropQueuedJump();
   afterStep(performance.now());
 }
@@ -290,6 +290,7 @@ function interrupt(): void {
 // they read with the sound off. The most important one wins.
 
 const TOASTS: Partial<Record<GameEvent, { key: StringKey; rank: number }>> = {
+  gameover: { key: 'toastGameOver', rank: 9 }, // arrives with the last wipeout and replaces its caption
   bell: { key: 'toastBell', rank: 8 },
   extraLife: { key: 'toastExtraLife', rank: 7 },
   checkpoint: { key: 'toastCheckpoint', rank: 6 },
