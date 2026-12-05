@@ -914,7 +914,7 @@ async function jokesAndArt(browser) {
   await page.keyboard.up('ArrowRight');
   const roll = await waitFor(page, (x) => x.gags.rolling, 3000, 'the eye-roll');
   check('keys: at the board the caption lane shows the Joke of the Day', roll.caption === `${F.en.jokeLabel} ${F.en.joke1}` && !roll.toast, roll.caption);
-  check('the posters roll their eyes about a second after the joke appears, during his thumbs-up', roll.gags.jokeT >= 54 && roll.gags.thumb, `step ${roll.gags.jokeT}, thumbs-up ${roll.gags.thumb}`);
+  check('the posters roll their eyes about a second and a half after the joke appears, during his thumbs-up', roll.gags.jokeT >= 96 && roll.gags.thumb, `step ${roll.gags.jokeT}, thumbs-up ${roll.gags.thumb}`);
   await shot(page, 'joke-board');
   await page.keyboard.down('ArrowRight');
   await sleep(60);
@@ -954,6 +954,39 @@ async function jokesAndArt(browser) {
   await sleep(120);
   s = await snap(page);
   check('mouse: Replay brings the next joke again', s.gags.joke === 2 && s.caption === `${F.en.jokeLabel} ${F.en.joke3}`, s.caption);
+
+  // A player who never stops: Right held from the entrance, no jump. The joke keeps the caption lane for its
+  // minimum time, the posters answer under it, and the jump hint follows at the stool that stopped him.
+  await page.click('#btn-restart');
+  await waitFor(page, (x) => x.gags.joke === 3 && x.gags.jokeT === -1 && x.caption === F.en.hintMoveKeys, 3000, 'a fresh attempt at the entrance');
+  await page.evaluate(() => {
+    window.__lane = { on: true, rows: [] };
+    const loop = () => {
+      if (!window.__lane.on) return;
+      const z = window.__zorn.snapshot();
+      window.__lane.rows.push({ tick: z.tick, caption: z.caption, rolling: z.gags.rolling, x: z.x, vx: z.vx });
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.caption === F.en.hintHopKeys, 8000, 'the jump hint');
+  await sleep(200);
+  const lane = await page.evaluate(() => { window.__lane.on = false; return window.__lane.rows; });
+  await page.keyboard.up('ArrowRight');
+  {
+    const joke = `${F.en.jokeLabel} ${F.en.joke4}`;
+    const order = lane.map((r) => r.caption).filter((c, i, a) => c !== a[i - 1]);
+    const up = lane.filter((r) => r.caption === joke);
+    const steps = up.length ? up[up.length - 1].tick - up[0].tick + 1 : 0;
+    const rolls = lane.filter((r) => r.rolling);
+    const last = lane[lane.length - 1];
+    const stoolX = await page.evaluate(() => window.__zorn.level.solids.find((b) => b.id === 'S1').x - window.__zorn.tune.playerWidth);
+    check('keys: Right held from the entrance shows the controls hint, the joke, then the jump hint, each once', JSON.stringify(order) === JSON.stringify([F.en.hintMoveKeys, joke, F.en.hintHopKeys]), JSON.stringify(order));
+    check('the joke stays up for about 3 s (180 steps) although he never stops in front of the board', steps >= 174 && steps <= 186, `${steps} steps`);
+    check('the posters roll their eyes while the joke is still up, start to finish', rolls.length > 40 && rolls.every((r) => r.caption === joke), `${rolls.length} frames, ${rolls.filter((r) => r.caption !== joke).length} without the joke`);
+    check('the jump hint is showing where the first stool stopped him', last.caption === F.en.hintHopKeys && last.vx === 0 && Math.abs(last.x - stoolX) < 1.5, `x ${last.x.toFixed(1)}, stool ${stoolX}`);
+  }
 
   // AUTOFOCUS → SCALP, then straight on through the attendance station.
   await place(page, D.scalpZone.from / T - 1.5, F.floorY);
@@ -1028,6 +1061,14 @@ async function jokesAndArt(browser) {
   await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
   seen = await capStop(page);
   check('the INPUT? line shows once, and the physics line is not said again', count(seen, F.en.toastInput) === 1 && !seen.includes(F.en.toastPhysics), JSON.stringify(seen));
+
+  // A still of the same cart stopped at the far table, in Spanish (the wider word), to see the table's edge left clear.
+  await page.click('#btn-lang');
+  await place(page, 193, F.floorY - 32);
+  await settle(page);
+  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x > x.x - 120, 16000, 'the racks cart to stop at the far table');
+  await shot(page, 'cart-input-right-es');
+  await page.click('#btn-lang');
 
   // Stills with the colour removed, for a look at shape-only cues. Saved, not judged here.
   await page.addStyleTag({ content: '#game { filter: grayscale(1); }' });

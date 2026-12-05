@@ -32,7 +32,7 @@ export interface Caption {
 /** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
 export interface Decor {
   jokeBoard: Rect;
-  jokeZone: { from: number; to: number }; // px, player centre: where the joke is read
+  jokeZone: { from: number; to: number; hold: number }; // px, player centre: where the joke is read, and how far on it stays up for its minimum time
   eyePosters: [Rect, Rect]; // the atom poster and the flask poster
   candyJar: Point; // bottom centre
   screen: Rect; // the pull-down projector screen
@@ -318,7 +318,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     captions,
     decor: {
       jokeBoard: wallRect(lab.decor.jokeBoard),
-      jokeZone: { from: px(lab.decor.jokeFrom), to: px(11) },
+      jokeZone: { from: px(lab.decor.jokeFrom), to: px(11), hold: px(lab.beatStarts[1]!) }, // held to the end of the safe entry beat
       eyePosters: [wallRect(lab.decor.atomPoster), wallRect(lab.decor.flaskPoster)],
       candyJar: { x: px(lab.decor.candyJarX), y: floorY - 62 },
       screen: wallRect(lab.decor.screen),

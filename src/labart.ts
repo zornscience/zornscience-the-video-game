@@ -351,9 +351,31 @@ export function drawDecor(ctx: Ctx, level: Level, gags: GagState, words: ScreenW
  * INPUT? just above a recovering cart, in the same frame as the wall screen's
  * messages. The pips along its top count down the recovery.
  */
-export function drawCartOsd(ctx: Ctx, cx: number, bottom: number, text: string, pips: number): void {
+/**
+ * Where a stopped cart's screen is drawn, outline included: centred over the
+ * cart, then slid sideways until it is clear of any furniture beside it, so
+ * it never covers the edge of something that can be stood on. `cartX` is the
+ * cart's left edge; use the same units (world or view px) for everything.
+ */
+export function cartOsdRect(solids: readonly Rect[], cartX: number, cartW: number, cartTop: number, text: string): Rect {
+  const w = textWidth(text) + 10;
+  const r = { x: Math.round(cartX + cartW / 2 - w / 2), y: cartTop - 20, w, h: 19 };
+  const mid = cartX + cartW / 2;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const s of solids) {
+      const gap = 2;
+      if (r.y >= s.y + s.h || r.y + r.h <= s.y) continue;
+      if (r.x >= s.x + s.w + gap || r.x + r.w <= s.x - gap) continue;
+      r.x = s.x + s.w / 2 > mid ? s.x - gap - r.w : s.x + s.w + gap;
+    }
+  }
+  return r;
+}
+
+/** The screen itself. `left` is the left edge of its outline, from cartOsdRect; `bottom` is 2 px above the cart. */
+export function drawCartOsd(ctx: Ctx, left: number, bottom: number, text: string, pips: number): void {
   const w = textWidth(text) + 8;
-  const x = Math.round(cx - w / 2);
+  const x = left + 1;
   const y = bottom - 17;
   rect(ctx, C.outline, x - 1, y - 1, w + 2, 19);
   rect(ctx, L.osd, x, y, w, 17);

@@ -28,7 +28,7 @@ export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Leve
     captions: [],
     decor: {
       jokeBoard: { x: FAR * 3, y: 0, w: 0, h: 0 },
-      jokeZone: { from: FAR * 3, to: FAR * 3 },
+      jokeZone: { from: FAR * 3, to: FAR * 3, hold: FAR * 3 },
       eyePosters: [{ x: FAR * 3, y: 0, w: 0, h: 0 }, { x: FAR * 3, y: 0, w: 0, h: 0 }],
       candyJar: { x: FAR * 3, y: 0 },
       screen: { x: FAR * 3, y: 0, w: 0, h: 0 },

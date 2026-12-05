@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
-import { GAG, JOKE_COUNT, createGags, eyesRolling, stepGags, thumbsUp, type GagEvent } from '../src/gags';
+import { GAG, JOKE_COUNT, createGags, eyesRolling, jokeHeld, stepGags, thumbsUp, type GagEvent } from '../src/gags';
 import { Game } from '../src/game';
+import { cartOsdRect } from '../src/labart';
 import { LEVEL, plumeRect, type Rect } from '../src/level';
 import { NO_INPUT, createState, step, type SimInput, type SimState } from '../src/sim';
 import { BestStore } from '../src/storage';
@@ -59,6 +60,52 @@ describe('Joke of the Day', () => {
       expect(STRINGS.en[key].length).toBeGreaterThan(10);
       expect(STRINGS.es[key].length).toBeGreaterThan(10);
     }
+  });
+
+  /** What the caption lane does at his spot: the joke, in its zone or held past it. */
+  const jokeUp = (g: Game): boolean =>
+    (centre(g.sim) >= LEVEL.decor.jokeZone.from && centre(g.sim) < LEVEL.decor.jokeZone.to) || jokeHeld(g.gags, g.sim, LEVEL, TUNE);
+
+  it('stays up for its minimum time when he walks straight past, then gives way to the jump hint at the stool', () => {
+    const game = newGame();
+    const dwell = frames(GAG.jokeDwell);
+    // Hold Right from the entrance and never jump: the first stool stops him.
+    play(game, RIGHT, 600, (g) => g.gags.jokeT >= 0);
+    let shown = 0;
+    let rolled = 0;
+    while (jokeUp(game) && shown < 2000) {
+      shown += 1;
+      if (eyesRolling(game.gags)) rolled += 1;
+      game.step(RIGHT);
+    }
+    expect(shown).toBe(dwell);
+    expect(rolled).toBe(frames(GAG.eyeRollTime)); // the whole reaction happens under the joke
+    const stool = LEVEL.solids.find((s) => s.id === 'S1')!;
+    expect(game.sim.player.x + TUNE.playerWidth).toBeCloseTo(stool.x, 0);
+    const hint = LEVEL.captions.find((c) => centre(game.sim) >= c.from && centre(game.sim) < c.to)!;
+    expect(hint.keys).toBe('hintHopKeys');
+    // Coming back to the board later shows the joke again; walking on does not hold it a second time.
+    play(game, RIGHT, 30);
+    expect(jokeUp(game)).toBe(false);
+  });
+
+  it('is held just as long for a player who jumps on without stopping, and never past the safe entry area', () => {
+    const game = newGame();
+    const mem = newBotMemory();
+    let shown = 0;
+    for (let i = 0; i < 60 * 20 && centre(game.sim) < LEVEL.decor.jokeZone.hold; i++) {
+      game.step(botStep(game.sim, mem, LEVEL, TUNE, ROUTE_ZERO));
+      if (jokeUp(game)) shown += 1;
+    }
+    expect(shown).toBeGreaterThanOrEqual(frames(GAG.jokeDwell) - 1);
+    expect(shown).toBeLessThanOrEqual(frames(GAG.jokeDwell) + 1);
+    expect(LEVEL.decor.jokeZone.hold).toBeLessThanOrEqual(LEVEL.vents[0]!.x);
+    // Placed past the entry area with the clock still young, the joke is not held.
+    const fresh = newGame();
+    fresh.gags.jokeT = 10;
+    putAt(fresh.sim, LEVEL.decor.jokeZone.hold + 4);
+    expect(jokeHeld(fresh.gags, fresh.sim, LEVEL, TUNE)).toBe(false);
+    expect(GAG.eyeRollDelay + GAG.eyeRollTime).toBeLessThanOrEqual(GAG.jokeDwell);
   });
 
   it('the posters roll their eyes once, a moment after he reaches the board, not before', () => {
@@ -211,20 +258,37 @@ describe('wall art placement', () => {
     }
   });
 
-  it('the marks drawn over a stopped cart (arrow, pips, INPUT?) clear every ledge and plume', () => {
+  it('the marks drawn over a stopped cart (arrow, pips, INPUT?) clear every table, counter, ledge and plume', () => {
+    const top = LEVEL.floorY - TUNE.projectorHeight;
     LEVEL.projectors.forEach((p, i) => {
-      // The first cart shows pips and the arrow; later carts add the INPUT? screen (widest in Spanish).
-      const tall = i >= 1 ? 35 : 27;
-      const side = i >= 1 ? 18 : 14;
       for (const stopX of [p.xMin, p.xMax - TUNE.projectorWidth]) {
-        const marks = { x: stopX - side, y: LEVEL.floorY - TUNE.projectorHeight - tall, w: TUNE.projectorWidth + side * 2, h: tall };
-        for (const s of LEVEL.solids) {
-          if (s.kind !== 'ledge') continue;
-          expect(hit(marks, { x: s.x, y: s.y, w: s.w, h: s.h + 7 }), `${p.id} marks under ${s.id}`).toBe(false);
+        // Pips and the arrow sit over the cart, 1 px in from each side; the arrow is 8 px higher on a cart with a screen.
+        const marks: [string, Rect][] = [['arrow and pips', { x: stopX + 1, y: top - (i >= 1 ? 35 : 27), w: TUNE.projectorWidth - 2, h: i >= 1 ? 35 : 27 }]];
+        // Later carts add the INPUT? screen, in whichever language is longer.
+        if (i >= 1) for (const lang of ['en', 'es'] as const) marks.push([`${lang} screen`, cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, STRINGS[lang].osdInput)]);
+        for (const [name, r] of marks) {
+          for (const s of LEVEL.solids) {
+            // A ledge's brackets hang 7 px under it; every other piece is solid to the floor.
+            const body = s.kind === 'ledge' ? { x: s.x, y: s.y, w: s.w, h: s.h + 7 } : { x: s.x - 1, y: s.y - 1, w: s.w + 2, h: s.h + 1 };
+            expect(hit(r, body), `${p.id} ${name} over ${s.id}`).toBe(false);
+          }
+          for (const v of LEVEL.vents) expect(hit(r, plumeRect(LEVEL, v)), `${p.id} ${name} in ${v.id}`).toBe(false);
+          // Still over the cart, so it reads as the cart's own screen.
+          expect(hit(r, { x: stopX, y: top - 40, w: TUNE.projectorWidth, h: 40 }), `${p.id} ${name} over its cart`).toBe(true);
         }
-        for (const v of LEVEL.vents) expect(hit(marks, plumeRect(LEVEL, v)), `${p.id} marks in ${v.id}`).toBe(false);
       }
     });
+  });
+
+  it('without the sideways shift, the INPUT? screen would cover the furniture a cart stops against', () => {
+    // Guards the test above: centred over the cart, the screen does overlap the table at the right stop.
+    const p = LEVEL.projectors[1]!;
+    const top = LEVEL.floorY - TUNE.projectorHeight;
+    const stopX = p.xMax - TUNE.projectorWidth;
+    const centred = cartOsdRect([], stopX, TUNE.projectorWidth, top, STRINGS.es.osdInput);
+    const table = LEVEL.solids.find((s) => s.id === 'T7')!;
+    expect(hit(centred, table)).toBe(true);
+    expect(cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, STRINGS.es.osdInput).x + centred.w).toBeLessThanOrEqual(table.x - 2);
   });
 
   it('every word on an equipment screen can be drawn by the pixel font, in both languages', () => {

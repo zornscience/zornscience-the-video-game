@@ -15,7 +15,7 @@
 import { coffeeRect, gogglesRect, plumeRect, type Level, type Point, type ProjectorDef, type Solid, type VentDef } from './level';
 import { projectorRect, ventFrames, type ProjectorState, type SimState, type VentState } from './sim';
 import { GAG, thumbsUp, type GagState } from './gags';
-import { drawCartOsd, drawDecor, drawWall, type ScreenWords } from './labart';
+import { cartOsdRect, drawCartOsd, drawDecor, drawWall, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, zornHead, type ZornPose } from './zorn';
@@ -269,6 +269,7 @@ export function drawProjector(
   pr: Pick<ProjectorState, 'dir' | 'phase' | 't' | 'stop'>,
   tick: number,
   screenText: string | null = null, // shown above a recovering cart
+  screenLeft: number | null = null, // left edge of that screen, when furniture pushes it off centre
 ): void {
   const w = tune.projectorWidth;
   const top = floorY - tune.projectorHeight;
@@ -315,7 +316,7 @@ export function drawProjector(
     const total = frames(tune.projectorRecover);
     const left = Math.max(1, Math.ceil(((total - pr.t) / total) * 4));
     if (screenText) {
-      drawCartOsd(ctx, x + w / 2, top - 2, screenText, left);
+      drawCartOsd(ctx, screenLeft ?? cartOsdRect([], x, w, top, screenText).x, top - 2, screenText, left);
     } else {
       for (let i = 0; i < left; i++) {
         rect(ctx, C.outline, x + 3 + i * 6 - 1, top - 9, 6, 6);
@@ -491,8 +492,10 @@ export function render(
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha) - camX);
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
-    // From the racks on, a stopped cart's screen asks for its input.
-    drawProjector(ctx, x, level.floorY, tune, pr, state.tick, i >= 1 ? options.words.input : null);
+    // From the racks on, a stopped cart's screen asks for its input. It keeps off the furniture beside the cart.
+    const word = i >= 1 ? options.words.input : null;
+    const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - Math.round(pr.x) + x : null;
+    drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }
 
   for (let i = 0; i < level.atoms.length; i++) {

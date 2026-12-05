@@ -3,7 +3,7 @@
 
 import './style.css';
 import { Sfx } from './audio';
-import { eyesRolling, thumbsUp } from './gags';
+import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
@@ -551,7 +551,8 @@ function updatePage(nowMs: number): void {
     isBell = toastKey === 'toastBell';
   } else {
     const centre = s.player.x + TUNE.playerWidth / 2;
-    const entry = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+    // The joke keeps the lane for its minimum time even after he walks on past the board.
+    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
     caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }

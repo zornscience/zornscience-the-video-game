@@ -12,8 +12,9 @@ export const JOKE_COUNT = 6;
 
 /** Seconds. */
 export const GAG = {
-  eyeRollDelay: 0.9, // after reaching the board, so the roll answers the joke
-  eyeRollTime: 1.4,
+  jokeDwell: 3.0, // the joke stays in the caption lane at least this long, even for a player who keeps walking
+  eyeRollDelay: 1.6, // after reaching the board, so there is time to read and the roll answers the joke
+  eyeRollTime: 1.4, // over before the joke leaves the caption lane
   thumbTime: 3.2, // how long standing by the board earns the thumbs-up
   focusTime: 0.7, // AUTOFOCUS hunting before it finds the scalp
   scalpTime: 2.6, // SCALP held on the screen
@@ -64,6 +65,18 @@ export function eyesRolling(g: GagState): boolean {
 /** 0 to 1 through the eye-roll, for drawing. */
 export function eyeRollProgress(g: GagState): number {
   return Math.min(1, Math.max(0, (g.jokeT - frames(GAG.eyeRollDelay)) / frames(GAG.eyeRollTime)));
+}
+
+/**
+ * True while the joke keeps the caption lane after he has walked on past the
+ * board: a player who never stops still gets the minimum time to read it and
+ * sees the posters answer. It ends with the safe entry area, and the hint for
+ * the spot he is in (the jump hint, if the first stool stopped him) follows.
+ */
+export function jokeHeld(g: GagState, state: SimState, level: Level, tune: Tunables): boolean {
+  const centre = state.player.x + tune.playerWidth / 2;
+  const zone = level.decor.jokeZone;
+  return g.jokeT >= 0 && g.jokeT < frames(GAG.jokeDwell) && centre >= zone.to && centre < zone.hold;
 }
 
 /** Standing still by the board just after reading it: the proud thumbs-up. Any movement cancels it. */
