@@ -9,6 +9,7 @@ import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { LEVEL } from './level';
 import { FixedStepClock, fitScale } from './loop';
+import { loadPack } from './pack';
 import { ART } from './pix';
 import { render } from './render';
 import { drawScene } from './sceneart';
@@ -625,7 +626,13 @@ function frame(nowMs: number): void {
 sfx.setMuted(true);
 applyLang();
 syncScene();
-requestAnimationFrame(frame);
+// The game starts once its artwork has loaded. If a sheet is missing it still
+// starts, and whatever that sheet held is simply not drawn.
+const artReady = loadPack().then((ok) => {
+  if (!ok) console.error('Some artwork did not load.');
+  clock.reset();
+  requestAnimationFrame(frame);
+});
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------
 // For the browser check script only. It can read the running game, place the
@@ -640,7 +647,7 @@ if (params.has('debug')) {
   };
   requestAnimationFrame(watch);
 
-  void import('./bot').then((bot) => {
+  void Promise.all([import('./bot'), artReady]).then(([bot]) => {
     const routes = { zero: bot.ROUTE_ZERO, main: bot.ROUTE_MAIN, all: bot.ROUTE_ALL };
     let held = { dir: 0 as -1 | 0 | 1, jump: false };
 

@@ -6,8 +6,9 @@
 import type { SceneState } from './game';
 import { SCENES } from './game';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
+import { pack } from './pack';
+import { put1 } from './pix';
 import { furniture } from './props';
-import { ART, put } from './pix';
 import { C, drawProjector, rect, type Ctx } from './render';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -48,6 +49,12 @@ function label(ctx: Ctx, text: string, x: number, y: number, size: number, color
 }
 
 function zorn(ctx: Ctx, x: number, feetY: number, scale: number, facing: -1 | 1, pose: ZornPose = 'idle', frame = 0): void {
+  if (scale === 3) {
+    // Close shots use the pack's larger frames, at their own size: feet anchored at (60, 103) of a 120 x 112 tile.
+    const s = pack(pose === 'selfie' ? 'cutscene-selfie' : pose === 'lower' ? 'cutscene-selfie-lower' : 'cutscene-idle');
+    put1(ctx, s, x + 7 * scale - 60, feetY - 103, facing === -1);
+    return;
+  }
   ctx.save();
   ctx.translate(x, feetY - 30 * scale);
   ctx.scale(scale, scale);
@@ -61,12 +68,13 @@ function room(ctx: Ctx): void {
 }
 
 function windowAt(ctx: Ctx, x: number): void {
-  drawWindow(ctx, x, 36, Math.round(x / 40));
+  drawWindow(ctx, x, 36);
 }
 
-function bench(ctx: Ctx, x: number, w: number, h: number): void {
-  rect(ctx, C.tileShade, x - 2, FLOOR - 1, w + 4, 3);
-  put(ctx, furniture('counter', w, h), x - 1 / ART, FLOOR - h - 1 / ART);
+/** A run of lab cabinets, 80 px each, standing on the floor. */
+function bench(ctx: Ctx, x: number, cabinets: number): void {
+  rect(ctx, 'rgba(70, 40, 20, 0.22)', x - 2, FLOOR - 1, cabinets * 80 + 4, 3);
+  for (let i = 0; i < cabinets; i++) put1(ctx, furniture('counter', 80, 48), x + i * 80, FLOOR - 48);
 }
 
 /** The 1958 demonstrator: brass face, big dial, faded yellow label with a magenta trefoil. */
@@ -173,7 +181,7 @@ const INTRO: PanelArt[] = [
     room(ctx);
     windowAt(ctx, 40);
     windowAt(ctx, 330);
-    bench(ctx, 150, 150, 46);
+    bench(ctx, 150, 2);
     // Satchel on the bench, lunch bag sliding into it.
     rect(ctx, C.outline, 229, FLOOR - 84, 54, 40);
     rect(ctx, C.pants, 230, FLOOR - 83, 52, 38);
@@ -218,7 +226,7 @@ const INTRO: PanelArt[] = [
   // Plugged in: pointer to OUT, foam to the ceiling, the portal opens.
   (ctx, k, tick) => {
     room(ctx);
-    bench(ctx, 60, 150, 46);
+    bench(ctx, 50, 2);
     demonstrator(ctx, 96, FLOOR - 82, 2, 'out', true);
     label(ctx, 'OUT', 124, FLOOR - 92, 11, C.warn);
     // Cord to the wall socket.
@@ -240,7 +248,7 @@ const INTRO: PanelArt[] = [
   // The Brassman takes the Return Dial and leaves.
   (ctx, k, tick) => {
     room(ctx);
-    bench(ctx, 30, 120, 46);
+    bench(ctx, 36, 1);
     demonstrator(ctx, 52, FLOOR - 82, 2, 'out', false);
     portal(ctx, 210, 70, tick);
     // Doorway to the hall on the right.
@@ -292,7 +300,7 @@ const OUTRO: PanelArt[] = [
       rect(ctx, C.chalk, 60, FLOOR + 6, 100, 2);
     }
     // "Let's go!" and the selfie.
-    zorn(ctx, stopX + 14, FLOOR, 3, -1, stopped ? (k > 0.6 ? 'selfie' : 'thumb') : 'idle');
+    zorn(ctx, stopX + 14, FLOOR, 3, -1, !stopped || k <= 0.55 ? 'idle' : k > 0.85 ? 'lower' : 'selfie');
   },
   // Into the blue-locker hall: a brass boot and the dial.
   (ctx, k, tick) => {

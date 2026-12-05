@@ -1,7 +1,8 @@
 // Composes a frame: the lab, the furniture, the hazards, the pickups and
 // Mr. Zorn. Positions here are in logical pixels (480 x 270); the canvas
-// carries a 2x transform and the detailed art comes from sprites built at
-// art density (see pix.ts, props.ts, labart.ts, zorn.ts).
+// carries a 2x transform. The bitmap art is the sprite pack's, at logical
+// density (see pack.ts, props.ts, labart.ts, zorn.ts); whole-pixel positions
+// keep it crisp.
 //
 // No words for the player are drawn here: captions and status live in the
 // page so they stay legible when the playfield is scaled down on a phone.
@@ -11,15 +12,12 @@ import { projectorRect, ventFrames, type ProjectorState, type SimState, type Ven
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, drawDecor, drawFloorTiles, drawWall, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
-import { ART, put } from './pix';
+import { ART, put1 } from './pix';
 import {
-  ATOM_FRAMES,
-  CART_PAD,
   PLUME_FRAMES,
   atom,
   cart,
   chevron,
-  cone,
   door,
   furniture,
   goggles as gogglesSprite,
@@ -27,7 +25,7 @@ import {
   mug,
   plume as plumeSprite,
   station,
-  type CartLamp,
+  wisps,
   type CartPose,
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
@@ -42,6 +40,7 @@ export interface RenderOptions {
 }
 
 const H = 1 / ART; // one art pixel
+const SHADE = 'rgba(70, 40, 20, 0.22)'; // a soft shadow on the floor
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -64,8 +63,8 @@ export function drawSolid(ctx: Ctx, s: Solid, floorY: number, camX: number): voi
   if (x > VIEW.width || x + s.w < 0) return;
   if (s.kind === 'floor' || s.kind === 'wall') return;
   // A soft shadow on the floor under anything that stands on it.
-  if (s.kind !== 'ledge') rect(ctx, C.tileShade, x - 2, floorY - 1, s.w + 4, 3);
-  put(ctx, furniture(s.kind, s.w, s.h), x - H, s.y - H);
+  if (s.kind !== 'ledge') rect(ctx, SHADE, x - 2, floorY - 1, s.w + 4, 3);
+  put1(ctx, furniture(s.kind, s.w, s.h), x, s.y);
 }
 
 function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunables, camX: number): void {
@@ -81,15 +80,16 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
   const z = v.waitZone;
   if (z) {
     edged(ctx, C.wait, z.x - camX, floorY, z.w, 3);
-    edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 22, 5, 9, C.ledgeLo);
-    edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 22, 5, 9, C.ledgeLo);
+    edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
+    edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
   }
   hazardStripe(ctx, x - 16, floorY, 16, 3);
   hazardStripe(ctx, x + v.w, floorY, 16, 3);
 
   // Grate. It rattles during the warning.
   const rattle = phase === 'warn' ? (Math.floor(t / 3) % 2 === 0 ? -1 : 1) : 0;
-  put(ctx, grate(v.w), x + rattle - H, floorY - 3);
+  const g = grate();
+  put1(ctx, g, x + v.w / 2 - g.width / 2 + rattle, floorY - g.height);
 
   if (phase === 'warn') {
     // Chevrons stack up one by one until they span the plume's full height,
@@ -100,15 +100,13 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
     const spacing = (plume.h - 14) / (count - 1);
     const mark = chevron();
     const cx = px + plume.w / 2;
-    for (let i = 0; i < shown; i++) put(ctx, mark, cx - mark.width / ART / 2, floorY - 14 - i * spacing - rise);
-    // Wisps of gas.
-    for (let i = 0; i < 3; i++) {
-      const wy = floorY - 6 - ((t * 2 + i * 13) % 34);
-      edged(ctx, C.gasB, px + 5 + i * 9, wy, 2, 2.5, C.gasD);
-    }
+    // Wisps of gas curl up from the grate, behind the chevrons.
+    const gas = wisps();
+    put1(ctx, gas, cx - gas.width / 2, floorY - 4 - gas.height - (Math.floor(t / 10) % 2), Math.floor(t / 20) % 2 === 1);
+    for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, floorY - 14 - i * spacing - rise);
   } else if (phase === 'active') {
     // Solid plume. Its drawn footprint is exactly the damaging rectangle.
-    put(ctx, plumeSprite(plume.w, plume.h, Math.floor(t / 8) % PLUME_FRAMES), px, plume.y);
+    put1(ctx, plumeSprite(plume.w, plume.h, Math.floor(t / 12) % PLUME_FRAMES), px, plume.y);
   }
 }
 
@@ -130,26 +128,20 @@ function popRing(ctx: Ctx, cx: number, cy: number, r: number, color: string): vo
   }
 }
 
-/** Main-route atom: gold, one orbit. Detour atom: violet, two crossed orbits. Centred on cx, cy. */
-export function drawAtom(ctx: Ctx, cx: number, cy: number, kind: 'main' | 'bonus', frame = 0): void {
-  const s = atom(kind, frame);
-  put(ctx, s, cx - s.width / ART / 2, cy - s.height / ART / 2);
+/** Main-route atom: small and blue. Detour atom: larger and gold. Centred on cx, cy. */
+export function drawAtom(ctx: Ctx, cx: number, cy: number, kind: 'main' | 'bonus'): void {
+  const s = atom(kind);
+  put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
 }
 
 export function drawGoggles(ctx: Ctx, cx: number, cy: number): void {
   const s = gogglesSprite();
-  put(ctx, s, cx - s.width / ART / 2, cy - s.height / ART / 2);
+  put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
 }
 
-/** Mug with a handle. `level` is how full it is drawn, 0 to 1. */
-export function drawMug(ctx: Ctx, cx: number, cy: number, level: number, steamTick: number | null): void {
-  const s = mug(Math.ceil(Math.max(0, Math.min(1, level)) * 4));
-  put(ctx, s, cx - 6, cy - s.height / ART / 2);
-  if (steamTick !== null) {
-    const a = Math.floor(steamTick / 12) % 2;
-    edged(ctx, C.white, cx - 3 + a, cy - 11, 1.5, 3, C.steelLo);
-    edged(ctx, C.white, cx + 1 - a, cy - 13, 1.5, 3, C.steelLo);
-  }
+/** The steaming mug, centred on cx, cy. */
+export function drawMug(ctx: Ctx, cx: number, cy: number): void {
+  put1(ctx, mug(), cx - 8, cy - 9);
 }
 
 function drawCheckpoint(ctx: Ctx, level: Level, stamped: boolean, camX: number): void {
@@ -158,7 +150,7 @@ function drawCheckpoint(ctx: Ctx, level: Level, stamped: boolean, camX: number):
   const floorY = level.floorY;
   // Floor marker so the respawn spot is obvious once it is stamped.
   if (stamped) edged(ctx, C.stamp, level.checkpoint.spawnX - camX - 4, floorY, 22, 3);
-  put(ctx, station(stamped), x - 15, floorY - 72.5);
+  put1(ctx, station(stamped), x - 16, floorY - 73);
 }
 
 // ---- Runaway Projector -------------------------------------------------------
@@ -177,17 +169,14 @@ export function drawProjector(
   const w = tune.projectorWidth;
   const top = floorY - tune.projectorHeight;
   const d = pr.dir;
-  const pose: CartPose = pr.phase === 'warn' ? 'back' : pr.phase === 'charge' ? 'fwd' : pr.phase === 'recover' ? 'slump' : 'up';
-  const lamp: CartLamp = pr.phase === 'warn' || pr.phase === 'charge' ? 'lit' : pr.phase === 'recover' ? 'off' : 'idle';
-  const spin = pr.phase === 'roll' || pr.phase === 'charge' ? Math.floor(tick / (pr.phase === 'charge' ? 2 : 6)) % 2 : 0;
-
-  rect(ctx, C.tileShade, x - 1, floorY - 1, w + 2, 3);
-  if (pr.phase === 'warn' || pr.phase === 'charge') {
-    // Light spilling from the lamp, in front of the cart.
-    const light = cone();
-    put(ctx, light, d === 1 ? x + w - 1 : x + 1 - light.width / ART, top + 13 - light.height / ART / 2, d === -1);
-  }
-  put(ctx, cart(pose, lamp, spin), x - CART_PAD / ART, top - CART_PAD / ART, d === -1);
+  // The lens tells the state: red while it rolls, amber for the warning, tipped forward for the charge, dark while it recovers.
+  const pose: CartPose = pr.phase === 'warn' ? 'warn' : pr.phase === 'charge' ? 'charge' : pr.phase === 'recover' ? 'recover' : 'roll';
+  const body = cart(pose);
+  // Centred on the collision box and standing on the floor. It jolts a pixel while it moves.
+  const jolt = pr.phase === 'roll' || pr.phase === 'charge' ? Math.floor(tick / (pr.phase === 'charge' ? 4 : 9)) % 2 : 0;
+  const half = Math.floor(body.width / 2);
+  rect(ctx, SHADE, x - 1, floorY - 1, w + 2, 3);
+  put1(ctx, body, Math.round(x) + w / 2 - (d === 1 ? half : body.width - half), floorY - body.height - jolt, d === -1);
 
   if (pr.phase === 'charge') {
     // Speed lines trailing behind.
@@ -275,7 +264,7 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number): void {
   const e = level.exit;
   const x = e.x - camX;
   if (x > VIEW.width + 16 || x + e.w < -16) return;
-  put(ctx, door(e.w, e.h), x - 5.5, e.y - 5.5);
+  put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
   rect(ctx, C.white, x - 1, e.y - 21, e.w + 2, H);
@@ -343,8 +332,8 @@ export function render(
   alpha: number,
   options: RenderOptions,
 ): void {
-  // The camera settles on the art grid, half a logical pixel at a time.
-  const camX = Math.round(lerp(state.camera.prevX, state.camera.x, alpha) * ART) / ART;
+  // The camera settles on whole logical pixels, so the bitmap art never lands between them.
+  const camX = Math.round(lerp(state.camera.prevX, state.camera.x, alpha));
   const p = state.player;
   const bob = Math.floor(state.tick / 20) % 2;
 
@@ -362,7 +351,7 @@ export function render(
   for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, level.projectors[i]!, state.projectors[i]!, level, tune, camX);
   for (let i = 0; i < level.projectors.length; i++) {
     const pr = state.projectors[i]!;
-    const x = Math.round(lerp(pr.prevX, pr.x, alpha) * ART) / ART - camX;
+    const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
     // From the racks on, a stopped cart's screen asks for its input. It keeps off the furniture beside the cart.
     const word = i >= 1 ? options.words.input : null;
@@ -370,26 +359,25 @@ export function render(
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }
 
-  const turn = Math.floor(state.tick / 7);
   for (let i = 0; i < level.atoms.length; i++) {
     if (state.atoms[i]) continue;
     const a = level.atoms[i]!;
     const x = a.x - camX;
     if (x < -14 || x > VIEW.width + 14) continue;
-    drawAtom(ctx, x, a.y + ((i + bob) % 2), a.kind, (turn + i * 3) % ATOM_FRAMES);
+    drawAtom(ctx, x, a.y + ((i + bob) % 2), a.kind);
   }
   // A collected atom's ring collapses inward once.
   for (const pop of gags.pops) {
     const k = pop.t / frames(GAG.popTime);
     const r = Math.max(1, Math.round(10 * (1 - k)));
     popRing(ctx, Math.round(pop.x - camX), pop.y, r + 1, C.outline);
-    popRing(ctx, Math.round(pop.x - camX), pop.y, r, pop.kind === 'main' ? C.gold : C.violet);
+    popRing(ctx, Math.round(pop.x - camX), pop.y, r, pop.kind === 'main' ? C.cyan : C.gold);
   }
   if (level.goggles && state.goggles.available && pickupVisible(level.goggles, camX)) {
     drawGoggles(ctx, level.goggles.x - camX, level.goggles.y + bob);
   }
   if (level.coffee && state.coffee.available && pickupVisible(level.coffee, camX)) {
-    drawMug(ctx, level.coffee.x - camX, level.coffee.y + bob, 1, state.tick);
+    drawMug(ctx, level.coffee.x - camX, level.coffee.y + bob);
   }
 
   if (state.mode === 'hit' || state.mode === 'gameover') {
@@ -400,8 +388,8 @@ export function render(
     drawZorn(ctx, state.hitAt.x - camX, state.hitAt.y - k * 26, p.facing, 'hit');
     ctx.globalAlpha = 1;
   } else {
-    const x = Math.round(lerp(p.prevX, p.x, alpha) * ART) / ART - camX;
-    const y = Math.round(lerp(p.prevY, p.y, alpha) * ART) / ART;
+    const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
+    const y = Math.round(lerp(p.prevY, p.y, alpha));
     const pose: ZornPose = !p.grounded
       ? p.vy < 0
         ? 'rise'
@@ -413,7 +401,6 @@ export function render(
           : 'idle';
     // Run frames follow distance covered, so the feet match the ground speed.
     const frame = pose === 'run' ? Math.floor(Math.abs(p.x) / 11) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
-    rect(ctx, C.tileShade, x + 1, level.floorY - 1, tune.playerWidth - 2, 2);
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
@@ -425,7 +412,10 @@ export function render(
       // seconds and is gone on the exact step protection ends.
       const total = frames(tune.coffeeTime);
       outlineFrame(ctx, x, y, C.warm, state.coffee.timer <= 120);
-      drawMug(ctx, x + 6, y - 15, Math.ceil((state.coffee.timer / total) * 4) / 4, null);
+      // The mug rides above his head; a pip goes out for each quarter of the time used.
+      drawMug(ctx, x + 7, y - 20);
+      const left = Math.ceil((state.coffee.timer / total) * 4);
+      for (let i = 0; i < left; i++) edged(ctx, C.warm, x - 2 + i * 5, y - 9, 3, 2);
     } else if (state.shieldTimer > 0) {
       outlineFrame(ctx, x, y, C.shield, false);
     }

@@ -51,6 +51,57 @@ export function put(ctx: Ctx, s: Sprite, x: number, y: number, flip = false): vo
   } else ctx.drawImage(s, px, py, w, h);
 }
 
+/**
+ * Stamp a sprite that was drawn at logical density (one sprite pixel per
+ * logical pixel, as the sprite pack is), at a whole logical position.
+ */
+export function put1(ctx: Ctx, s: Sprite, x: number, y: number, flip = false, scale = 1): void {
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const w = s.width * scale;
+  const h = s.height * scale;
+  if (flip) {
+    ctx.save();
+    ctx.translate(px + w, py);
+    ctx.scale(-1, 1);
+    ctx.drawImage(s, 0, 0, w, h);
+    ctx.restore();
+  } else ctx.drawImage(s, px, py, w, h);
+}
+
+/**
+ * Which source line each line of a resized sprite copies. `at` names lines
+ * that are safe to repeat (to grow) or to start cutting from (to shrink); the
+ * change is shared between them.
+ */
+export function fitLines(n: number, target: number, at: readonly number[]): number[] {
+  const count = new Array<number>(n).fill(1);
+  const delta = target - n;
+  const each = Math.trunc(delta / at.length);
+  let spare = delta - each * at.length;
+  for (const line of at) {
+    let d = each;
+    if (spare !== 0) {
+      d += Math.sign(spare);
+      spare -= Math.sign(spare);
+    }
+    if (d >= 0) count[line] = count[line]! + d;
+    else for (let k = 0; k < -d; k++) count[line + k] = 0;
+  }
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) for (let k = 0; k < count[i]!; k++) out.push(i);
+  return out;
+}
+
+/** A copy of `src` whose columns and rows are picked by index, for fitting furniture to a collision box. */
+export function refit(src: Sprite, cols: readonly number[], rows: readonly number[]): Ctx {
+  const mid = blank(cols.length, src.height);
+  cols.forEach((c, x) => mid.drawImage(src, c, 0, 1, src.height, x, 0, 1, src.height));
+  const g = blank(cols.length, rows.length);
+  rows.forEach((r, y) => g.drawImage(mid.canvas, 0, r, cols.length, 1, 0, y, cols.length, 1));
+  return g;
+}
+
 // ---- Drawing into a sprite, in art pixels -------------------------------------
 
 export function px(g: Ctx, color: string, x: number, y: number, w: number, h: number): void {

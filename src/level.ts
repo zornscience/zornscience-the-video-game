@@ -224,7 +224,7 @@ const LAB = {
 export const LEDGE_THICKNESS = 12;
 
 /** The long counter along the back wall is scenery; its worktop is this far above the floor line, in px. */
-export const BACK_COUNTER_TOP = 74;
+export const BACK_COUNTER_TOP = 60;
 
 // ---- Builder ----------------------------------------------------------------
 
