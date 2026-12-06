@@ -7,8 +7,8 @@
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { Level, ProjectorDef, Rect, StaticlingDef, VentDef } from './level';
-import { coffeeRect, flameRect, gogglesRect, plumeRect, spillRect } from './level';
+import type { BookCartDef, Level, ProjectorDef, Rect, StaticlingDef, VentDef } from './level';
+import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, passRect, plumeRect, riderRect, spillRect } from './level';
 import { DT, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -40,6 +40,12 @@ export type SimEvent =
   | 'stomp'
   | 'burnerWarn'
   | 'burnerActive'
+  | 'doorWarn'
+  | 'doorOpen'
+  | 'pass'
+  | 'passEnd'
+  | 'notice' // the two-minute announcement
+  | 'rush' // one minute left: the late rush starts
   | 'coffee'
   | 'coffeeEnd'
   | 'wipeout'
@@ -85,6 +91,17 @@ export interface StaticlingState {
   t: number; // frames since it was grounded
 }
 
+/** The Staticling on a cart: not there, gathering (a harmless warning), live, or landed on. */
+export type RiderPhase = 'none' | 'gather' | 'live' | 'grounded';
+
+export interface BookCartState {
+  x: number; // left edge
+  prevX: number;
+  dir: -1 | 1;
+  rider: RiderPhase;
+  riderT: number; // frames in the rider's current phase
+}
+
 export interface SimState {
   tick: number;
   mode: SimMode;
@@ -93,6 +110,11 @@ export interface SimState {
   projectors: ProjectorState[];
   burners: VentState[];
   staticlings: StaticlingState[];
+  doors: VentState[];
+  carts: BookCartState[];
+  riding: number; // index of the book cart under his feet, -1 when not on one
+  rush: boolean; // the late rush has started
+  pass: { available: boolean; timer: number }; // timer = frames of extra speed left
   atoms: boolean[]; // collected flags, same order as level.atoms
   atomCount: number;
   score: number;
@@ -129,6 +151,14 @@ export function burnerFrames(tune: Tunables): Record<VentPhase, number> {
   };
 }
 
+export function doorFrames(tune: Tunables): Record<VentPhase, number> {
+  return {
+    safe: frames(tune.doorSafe),
+    warn: frames(tune.doorWarn),
+    active: frames(tune.doorOpen),
+  };
+}
+
 function cycleStart(offset: number, len: Record<VentPhase, number>): VentState {
   let t = Math.round(offset * 60) % (len.safe + len.warn + len.active);
   if (t < len.safe) return { phase: 'safe', t };
@@ -151,13 +181,21 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.projectors = level.projectors.map(projectorStart);
   state.burners = level.burners.map((b) => cycleStart(b.offset, burnerFrames(tune)));
   state.staticlings = level.staticlings.map(staticlingStart);
+  state.doors = level.doors.map((d) => cycleStart(d.offset, doorFrames(tune)));
+  // Once the rush has started, the riders are already aboard after a respawn.
+  state.carts = level.bookCarts.map((c) => cartStart(c, state.rush));
+  state.riding = -1;
+}
+
+function cartStart(def: BookCartDef, rush: boolean): BookCartState {
+  return { x: def.startX, prevX: def.startX, dir: def.dir, rider: rush && def.rider ? 'live' : 'none', riderT: 0 };
 }
 
 function projectorStart(def: ProjectorDef): ProjectorState {
   return { x: def.startX, prevX: def.startX, dir: def.dir, phase: 'idle', t: 0, stop: null };
 }
 
-export function createState(level: Level, tune: Tunables): SimState {
+export function createState(level: Level, tune: Tunables, lives: number = tune.startLives): SimState {
   const state: SimState = {
     tick: 0,
     mode: 'play',
@@ -179,10 +217,15 @@ export function createState(level: Level, tune: Tunables): SimState {
     projectors: [],
     burners: [],
     staticlings: [],
+    doors: [],
+    carts: [],
+    riding: -1,
+    rush: false,
+    pass: { available: level.pass !== null, timer: 0 },
     atoms: level.atoms.map(() => false),
     atomCount: 0,
     score: 0,
-    lives: tune.startLives,
+    lives,
     hp: tune.health,
     wipeouts: 0,
     checkpoint: false,
@@ -279,6 +322,42 @@ function stepBurners(state: SimState, level: Level, tune: Tunables): void {
     const entered = stepCycle(state.burners[i]!, len);
     if (!entered || entered === 'safe' || !inEarshot(state, level.burners[i]!.x)) continue;
     state.events.push(entered === 'warn' ? 'burnerWarn' : 'burnerActive');
+  }
+}
+
+function stepDoors(state: SimState, level: Level, tune: Tunables): void {
+  const len = doorFrames(tune);
+  for (let i = 0; i < state.doors.length; i++) {
+    const entered = stepCycle(state.doors[i]!, len);
+    if (!entered || entered === 'safe' || !inEarshot(state, level.doors[i]!.x)) continue;
+    state.events.push(entered === 'warn' ? 'doorWarn' : 'doorOpen');
+  }
+}
+
+// A book cart rolls its lane at a steady pace and turns at each end. Like a
+// Staticling it never reacts to the player. A rider that boards during the
+// rush first gathers for a moment, harmless, so nobody standing on the cart is
+// hit without warning.
+function stepCarts(state: SimState, level: Level, tune: Tunables): void {
+  for (let i = 0; i < state.carts.length; i++) {
+    const c = state.carts[i]!;
+    const def = level.bookCarts[i]!;
+    c.prevX = c.x;
+    const hi = def.xMax - tune.bookCartWidth;
+    let next = c.x + c.dir * tune.bookCartSpeed * DT;
+    if (next <= def.xMin) {
+      next = def.xMin;
+      c.dir = 1;
+    } else if (next >= hi) {
+      next = hi;
+      c.dir = -1;
+    }
+    c.x = next;
+    if (c.rider !== 'none') c.riderT += 1;
+    if (c.rider === 'gather' && c.riderT >= frames(tune.riderGather)) {
+      c.rider = 'live';
+      c.riderT = 0;
+    }
   }
 }
 
@@ -425,7 +504,10 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   // The clock starts with the first input and then counts every simulated
   // step, wipeout pauses included. Paused and hidden time is never simulated.
   if (!state.run.started && (input.dir !== 0 || input.jumpPressed)) state.run.started = true;
-  if (state.run.started) state.run.ticks += 1;
+  if (state.run.started) {
+    state.run.ticks += 1;
+    if (level.countdown) stepCountdown(state, level, tune);
+  }
   if (!state.bellRung && state.run.ticks >= frames(tune.bellTime)) {
     state.bellRung = true;
     state.events.push('bell');
@@ -435,6 +517,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepProjectors(state, level, tune);
   stepBurners(state, level, tune);
   stepStaticlings(state, level, tune);
+  stepDoors(state, level, tune);
+  stepCarts(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -445,6 +529,18 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   const g = gravity(tune);
   const v0 = jumpSpeed(tune);
+
+  // A cart carries whoever stood on it at the end of the last step.
+  if (state.riding >= 0) {
+    const c = state.carts[state.riding]!;
+    const dx = c.x - c.prevX;
+    const carried: Rect = { x: p.x + dx, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
+    for (const s of level.solids) {
+      if (!overlaps(carried, s)) continue;
+      carried.x = dx > 0 ? s.x - carried.w : s.x + s.w; // furniture in the way: he is pushed along the cart's top
+    }
+    p.x = carried.x;
+  }
 
   // --- Jump buffer, coyote time, variable height ---------------------------
   if (input.jumpPressed) p.buffer = frames(tune.jumpBuffer);
@@ -477,7 +573,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     : input.dir !== 0
       ? tune.airAccel
       : tune.airDecel;
-  p.vx = approach(p.vx, input.dir * tune.maxSpeed, accel * DT);
+  // The Express Hall Pass raises the top speed and nothing else.
+  const top = state.pass.timer > 0 ? tune.passSpeed : tune.maxSpeed;
+  p.vx = approach(p.vx, input.dir * top, accel * DT);
 
   const box: Rect = { x: p.x + p.vx * DT, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
   for (const s of level.solids) {
@@ -507,6 +605,22 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     p.vy = 0;
     p.jumping = false;
   }
+  // Coming down onto a book cart: its top holds him, like any furniture.
+  state.riding = -1;
+  if (dy >= 0 && !p.grounded) {
+    const prevFeet = p.y + box.h;
+    for (let i = 0; i < state.carts.length; i++) {
+      const r = bookCartRect(level, tune, state.carts[i]!.x);
+      if (box.x >= r.x + r.w || box.x + box.w <= r.x) continue;
+      if (prevFeet > r.y + CART_STEP_UP || box.y + box.h < r.y) continue;
+      box.y = r.y - box.h;
+      p.grounded = true;
+      p.vy = 0;
+      p.jumping = false;
+      state.riding = i;
+      break;
+    }
+  }
   p.y = box.y;
   if (p.jumping) p.jumpSteps += 1;
   if (p.vy >= 0) p.jumping = false;
@@ -532,6 +646,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.goggles.worn = true;
     state.events.push('goggles');
   }
+  if (level.pass && state.pass.available && overlaps(body, passRect(level.pass))) {
+    state.pass.available = false;
+    state.pass.timer = frames(tune.passTime);
+    state.events.push('pass');
+  }
   if (level.coffee && state.coffee.available && overlaps(body, coffeeRect(level.coffee))) {
     state.coffee.available = false;
     state.coffee.timer = frames(tune.coffeeTime);
@@ -547,16 +666,18 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   }
 
   if (overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2) {
-    // The exit works at any atom count. The bell rings here unless the clock
-    // already rang it.
+    // The exit works at any atom count. In the lab the bell rings here unless
+    // the clock already rang it. On a countdown level an early arrival is on
+    // time, and the bell has not rung.
     state.mode = 'cleared';
-    if (!state.bellRung) {
+    if (!state.bellRung && !level.countdown) {
       state.bellRung = true;
       state.events.push('bell');
     }
     state.events.push('clear');
   } else {
     stompStaticlings(state, level, tune, body);
+    stompRiders(state, level, tune, body);
     const hazard = hazardTouched(state, level, tune, body);
     if (!hazard || state.coffee.timer > 0 || state.shieldTimer > 0) {
       // Nothing touched, or protected: the contact is ignored and nothing is spent.
@@ -589,11 +710,34 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       state.coffee.timer -= 1;
       if (state.coffee.timer === 0) state.events.push('coffeeEnd');
     }
+    if (state.pass.timer > 0 && !state.events.includes('pass')) {
+      state.pass.timer -= 1;
+      if (state.pass.timer === 0) state.events.push('passEnd');
+    }
     if (state.shieldTimer > 0 && !state.events.includes('shield') && !state.events.includes('hurt')) state.shieldTimer -= 1;
     if (state.flinch > 0 && !state.events.includes('hurt')) state.flinch -= 1;
   }
 
   stepCamera(state, level, tune);
+}
+
+/** How far below a cart's top his feet may have been, the step before, and still count as landing on it. */
+const CART_STEP_UP = 4;
+
+// The announcement and the late rush, counted back from the bell.
+function stepCountdown(state: SimState, level: Level, tune: Tunables): void {
+  const left = frames(tune.bellTime) - state.run.ticks;
+  if (left === frames(tune.noticeTime)) state.events.push('notice');
+  if (!state.rush && left <= frames(tune.rushTime)) {
+    state.rush = true;
+    state.events.push('rush');
+    for (let i = 0; i < state.carts.length; i++) {
+      const c = state.carts[i]!;
+      if (!level.bookCarts[i]!.rider || c.rider !== 'none') continue;
+      c.rider = 'gather';
+      c.riderT = 0;
+    }
+  }
 }
 
 function collectAtoms(state: SimState, level: Level, tune: Tunables, body: Rect): void {
@@ -636,7 +780,29 @@ function stompStaticlings(state: SimState, level: Level, tune: Tunables, body: R
   }
 }
 
-/** The damaging thing the body overlaps, if any: an active plume, a charging cart, a lit burner, a live Staticling or a spill. */
+/** The same for a Staticling riding a book cart. */
+function stompRiders(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const p = state.player;
+  if (p.vy <= 0) return;
+  const prevFeet = p.prevY + tune.playerHeight;
+  for (const c of state.carts) {
+    if (c.rider !== 'live') continue;
+    const r = riderRect(level, tune, c.x);
+    if (!overlaps(body, r) || prevFeet > r.y + 4) continue;
+    c.rider = 'grounded';
+    c.riderT = 0;
+    p.vy = -tune.stompBounce;
+    p.jumping = false;
+    state.events.push('stomp');
+  }
+}
+
+/**
+ * The damaging thing the body overlaps, if any: an active plume, a charging
+ * cart, a lit burner, a live Staticling, a spill, an open locker door, or the
+ * side of a book cart. Standing on a book cart is not a touch: his feet rest
+ * on its top edge and do not overlap it.
+ */
 export function hazardTouched(state: SimState, level: Level, tune: Tunables, body: Rect): Rect | null {
   for (let i = 0; i < state.vents.length; i++) {
     const r = plumeRect(level, level.vents[i]!);
@@ -658,6 +824,18 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     const r = spillRect(level, tune, spill);
     if (overlaps(body, r)) return r;
   }
+  for (let i = 0; i < state.doors.length; i++) {
+    const r = doorRect(level, tune, level.doors[i]!);
+    if (state.doors[i]!.phase === 'active' && overlaps(body, r)) return r;
+  }
+  for (const c of state.carts) {
+    if (c.rider === 'live') {
+      const rider = riderRect(level, tune, c.x);
+      if (overlaps(body, rider)) return rider;
+    }
+    const r = bookCartRect(level, tune, c.x);
+    if (overlaps(body, r)) return r;
+  }
   return null;
 }
 
@@ -670,6 +848,7 @@ function wipeout(state: SimState, tune: Tunables): void {
   state.wipeouts += 1;
   state.hitAt = { x: p.x, y: p.y };
   state.coffee.timer = 0;
+  state.pass.timer = 0; // the Hall Pass ends with the wipeout
   p.vx = 0;
   p.vy = 0;
   p.jumping = false;
@@ -704,14 +883,15 @@ export function respawnX(state: SimState, level: Level): number {
 function respawn(state: SimState, level: Level, tune: Tunables): void {
   placePlayer(state, level, tune, respawnX(state, level), level.floorY);
   // Hazards and the goggles go back to their starting state and the life bar
-  // is full again. Atoms, score, extra lives already earned, the checkpoints
-  // and the coffee mug do not change.
+  // is full again. Atoms, score, extra lives already earned, the checkpoints,
+  // the coffee mug and the Hall Pass (once used, it stays gone) do not change.
   resetThreats(state, level, tune);
   state.hp = tune.health;
   state.goggles = { available: level.goggles !== null, worn: false };
   state.shieldTimer = 0;
   state.flinch = 0;
   state.coffee.timer = 0;
+  state.pass.timer = 0;
   state.mode = 'play';
   state.events.push('respawn');
 }

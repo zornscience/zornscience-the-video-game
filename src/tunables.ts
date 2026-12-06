@@ -71,6 +71,27 @@ export interface Tunables {
   projectorWidth: number;
   projectorHeight: number;
 
+  // Locker door: the same safe-warn-active cycle as a vent. Open, it stands in the route.
+  doorSafe: number; // s shut
+  doorWarn: number; // s rattling
+  doorOpen: number; // s swung out
+  doorWidth: number;
+  doorHeight: number;
+
+  // Book cart: rolls back and forth along its lane. Its top can be stood on; its sides bump.
+  bookCartSpeed: number; // px/s
+  bookCartWidth: number;
+  bookCartHeight: number;
+  riderGather: number; // s of warning before a Staticling that boards a cart can hurt
+
+  // Express Hall Pass
+  passTime: number; // s of extra speed
+  passSpeed: number; // px/s top speed while it lasts
+
+  // Countdown levels
+  noticeTime: number; // s before the bell when the announcement is made
+  rushTime: number; // s before the bell when the late rush starts
+
   // Pickups and rules
   goggleRecovery: number; // s of protection after the goggles absorb a hit
   coffeeTime: number; // s of invincibility
@@ -137,6 +158,23 @@ export const TUNE: Tunables = {
   projectorChargeSpeed: 240,
   projectorWidth: 28,
   projectorHeight: 26,
+
+  doorSafe: 1.6,
+  doorWarn: 0.7,
+  doorOpen: 0.9,
+  doorWidth: 14,
+  doorHeight: 64,
+
+  bookCartSpeed: 60,
+  bookCartWidth: 44,
+  bookCartHeight: 26,
+  riderGather: 1.2,
+
+  passTime: 6,
+  passSpeed: 210,
+
+  noticeTime: 120,
+  rushTime: 60,
 
   goggleRecovery: 1.0,
   coffeeTime: 8,

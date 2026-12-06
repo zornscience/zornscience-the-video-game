@@ -120,6 +120,30 @@ export const C = {
   shoe: '#14151b',
   eye: '#1d1a22',
 
+  // Locker hall. The lockers along the wall are scenery and sit back; a door
+  // that swings is in play and takes the brighter blue and a dark outline.
+  hallWall: '#e6e9ea',
+  hallWallLo: '#d6dbde',
+  hallTrim: '#3f69a8',
+  hallCeil: '#eef0ec',
+  hallCeilLine: '#d3d7d1',
+  locker: '#4a6ea8',
+  lockerHi: '#6688bf',
+  lockerLo: '#3b5b90',
+  lockerLine: '#30497a',
+  lockerDark: '#1a2740',
+  doorFace: '#5b9cf0',
+  doorHi: '#a9cdfb',
+  doorLo: '#2f62b8',
+  recess: '#b6bec6',
+  recessLo: '#98a2ad',
+  hallFloor: '#dde2e4',
+  hallFloorHi: '#f0f3f4',
+  hallFloorLine: '#c6cdd1',
+  hallFloorBlue: '#c3d0e0',
+  signYellow: '#f6c21c',
+  cork: '#c9a57a',
+
   // Equipment screens
   osd: '#1b2f55',
   osdBar: '#2c4a82',

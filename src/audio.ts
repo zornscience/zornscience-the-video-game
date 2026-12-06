@@ -78,6 +78,25 @@ export class Sfx {
       case 'burnerActive':
         this.burst(0.35, 0.06);
         break;
+      case 'doorWarn':
+        for (let i = 0; i < 3; i++) this.tone('square', 210, 180, 0.04, 0.04, i * 0.1);
+        break;
+      case 'doorOpen':
+        this.tone('square', 160, 70, 0.1, 0.07);
+        break;
+      case 'pass':
+        this.tone('sawtooth', 300, 900, 0.25, 0.05);
+        break;
+      case 'passEnd':
+        this.tone('sawtooth', 500, 250, 0.12, 0.04);
+        break;
+      case 'notice':
+        this.tone('sine', 784, 784, 0.18, 0.05);
+        this.tone('sine', 587, 587, 0.3, 0.05, 0.2);
+        break;
+      case 'rush':
+        [392, 494, 587, 784].forEach((f, i) => this.tone('square', f, f, 0.09, 0.05, i * 0.09));
+        break;
       case 'coffee':
         this.tone('sine', 300, 500, 0.18, 0.06);
         break;
@@ -113,6 +132,32 @@ export class Sfx {
         break;
       default:
         break;
+    }
+  }
+
+  // The late-rush music: a quick eight-step bass line, scheduled a little ahead of the clock.
+  private nextStep = 0;
+  private stepAt = 0;
+
+  /** Call every frame. While `on`, the rush loop plays; otherwise it stops after the note in progress. */
+  music(on: boolean): void {
+    const ctx = this.ctx;
+    if (!on || this.muted || !ctx || ctx.state !== 'running') {
+      this.nextStep = 0;
+      return;
+    }
+    const now = ctx.currentTime;
+    if (this.nextStep < now) {
+      this.nextStep = now + 0.03;
+      this.stepAt = 0;
+    }
+    const line = [196, 196, 233, 196, 262, 196, 233, 294];
+    while (this.nextStep < now + 0.2) {
+      const f = line[this.stepAt % line.length]!;
+      this.tone('triangle', f, f, 0.1, 0.045, this.nextStep - now);
+      if (this.stepAt % 4 === 0) this.tone('square', f * 2, f * 2, 0.05, 0.02, this.nextStep - now);
+      this.nextStep += 0.14;
+      this.stepAt += 1;
     }
   }
 

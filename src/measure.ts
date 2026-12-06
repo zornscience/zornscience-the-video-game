@@ -10,6 +10,7 @@ const FAR = 100000;
 /** A bare test level: one floor plus any extra solids. No hazards, pickups, or exit in reach. */
 export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Level {
   return {
+    id: 'lab',
     name: 'test',
     width,
     height: 270,
@@ -22,6 +23,11 @@ export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Leve
     burners: [],
     staticlings: [],
     spills: [],
+    doors: [],
+    bookCarts: [],
+    pass: null,
+    countdown: false,
+    hall: null,
     vents: [],
     projectors: [],
     atoms: [],

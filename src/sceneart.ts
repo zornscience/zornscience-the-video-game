@@ -3,12 +3,14 @@
 // few words drawn here are labels on objects in the fictional school.
 // Art stays in the upper two thirds: the caption bar covers the rest.
 
-import type { SceneState } from './game';
+import type { SceneId, SceneState } from './game';
 import { SCENES } from './game';
+import { drawBrassPoster, drawHallFloorDeep } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { pack } from './pack';
 import { put1 } from './pix';
-import { furniture } from './props';
+import { bookCart, furniture, galleriaDoor, groundMark, staticling, staticlingGrounded } from './props';
+import { brassman } from './brass';
 import { C, drawProjector, rect, type Ctx } from './render';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -106,46 +108,6 @@ function demonstrator(ctx: Ctx, x: number, y: number, s: number, pointer: 'rest'
   rect(ctx, X.magenta, x + u(18), y + u(9), u(2), u(1));
   rect(ctx, X.magenta, x + u(22), y + u(9), u(2), u(1));
   rect(ctx, C.paper, x + u(17), y + u(13), u(8), u(2));
-}
-
-/** The Brassman: stocky cast-brass statue, bell shoulders, big boots, a round recess in the chest. */
-function brassman(ctx: Ctx, x: number, feetY: number, s: number, withDial: boolean, stride: number): void {
-  const u = (n: number): number => n * s;
-  const y = feetY - u(34);
-  // Outline block.
-  rect(ctx, C.outline, x - u(1), y + u(7), u(24), u(27));
-  rect(ctx, C.outline, x + u(6), y - u(1), u(10), u(9));
-  // Boots.
-  rect(ctx, X.brassDark, x + u(1) + stride, y + u(28), u(9), u(6));
-  rect(ctx, X.brassDark, x + u(12) - stride, y + u(28), u(9), u(6));
-  rect(ctx, X.brassLight, x + u(1) + stride, y + u(28), u(9), u(1));
-  rect(ctx, X.brassLight, x + u(12) - stride, y + u(28), u(9), u(1));
-  // Legs and chest.
-  rect(ctx, X.brass, x + u(3), y + u(22), u(6), u(6));
-  rect(ctx, X.brass, x + u(13), y + u(22), u(6), u(6));
-  rect(ctx, X.brass, x + u(2), y + u(10), u(18), u(12));
-  rect(ctx, X.brassLight, x + u(2), y + u(10), u(18), u(1));
-  // Bell shoulders.
-  rect(ctx, X.brass, x, y + u(8), u(6), u(7));
-  rect(ctx, X.brass, x + u(16), y + u(8), u(6), u(7));
-  rect(ctx, X.brassDark, x, y + u(14), u(6), u(1));
-  rect(ctx, X.brassDark, x + u(16), y + u(14), u(6), u(1));
-  // Head.
-  rect(ctx, X.brass, x + u(7), y, u(8), u(8));
-  rect(ctx, X.brassDark, x + u(7), y + u(3), u(8), u(1));
-  rect(ctx, C.outline, x + u(12), y + u(4), u(1), u(1));
-  // Rivets and patina.
-  ctx.fillStyle = X.brassDark;
-  for (const [rx, ry] of [[3, 12], [18, 12], [3, 20], [18, 20]] as const) ctx.fillRect(x + u(rx), y + u(ry), u(1), u(1));
-  rect(ctx, X.patina, x + u(4), y + u(16), u(3), u(2));
-  rect(ctx, X.patina, x + u(15), y + u(24), u(3), u(2));
-  rect(ctx, X.patina, x + u(8), y + u(1), u(2), u(1));
-  // Badge recess, holding the Return Dial once it has it.
-  rect(ctx, C.outline, x + u(8), y + u(12), u(6), u(6));
-  if (withDial) {
-    rect(ctx, C.paper, x + u(9), y + u(13), u(4), u(4));
-    rect(ctx, X.red, x + u(10), y + u(14), u(2), u(2));
-  }
 }
 
 function chevrons(ctx: Ctx, x: number, y: number, color: string, count: number, tick: number): void {
@@ -330,7 +292,55 @@ const OUTRO: PanelArt[] = [
   },
 ];
 
-const PANELS: Record<'intro' | 'outro', PanelArt[]> = { intro: INTRO, outro: OUTRO };
+/** The end of the locker hall: pale wall, a run of lockers, and the galleria doors on the right. */
+function hallEnd(ctx: Ctx): void {
+  rect(ctx, C.hallWall, 0, 0, W, FLOOR);
+  rect(ctx, C.hallCeil, 0, 0, W, 24);
+  rect(ctx, C.ceilEdge, 0, 22, W, 2);
+  rect(ctx, C.hallTrim, 0, 30, W, 3);
+  drawHallFloorDeep(ctx, FLOOR);
+  for (let i = 0; i < 4; i++) {
+    const lx = 20 + i * 24;
+    rect(ctx, C.lockerLine, lx, 62, 24, FLOOR - 62);
+    rect(ctx, C.locker, lx + 1, 63, 22, FLOOR - 64);
+    rect(ctx, C.lockerHi, lx + 1, 63, 22, 1);
+    rect(ctx, C.lockerLo, lx + 6, 72, 12, 2);
+    rect(ctx, C.steel, lx + 18, 104, 2, 6);
+  }
+  put1(ctx, galleriaDoor(96, 110), 360, FLOOR - 116);
+}
+
+const HALL_OUTRO: PanelArt[] = [
+  // On time or not, the poster by the doors is empty: the figure has stepped out of it.
+  (ctx, k) => {
+    hallEnd(ctx);
+    drawBrassPoster(ctx, 170, 40, 128, 80, k > 0.35 ? false : true);
+    zorn(ctx, 96, FLOOR, 3, 1);
+  },
+  // The Staticlings hop off the cart, discharged, and a brass boot leaves through the galleria doors.
+  (ctx, k, tick) => {
+    hallEnd(ctx);
+    drawBrassPoster(ctx, 170, 40, 128, 80, false);
+    ctx.save();
+    ctx.translate(40, FLOOR);
+    ctx.scale(2, 2);
+    put1(ctx, bookCart(44, 26, 0), 0, -26);
+    const flat = staticlingGrounded();
+    put1(ctx, flat, 12, -26 - flat.height);
+    const mark = groundMark();
+    put1(ctx, mark, 22 - mark.width / 2, -26 - flat.height - 12);
+    // A second one hops down and away, a step at a time.
+    const hop = Math.min(1, k * 1.6);
+    const s = staticling(Math.floor(tick / 10) % 2);
+    put1(ctx, s, 48 + hop * 18, -s.height - Math.round(Math.sin(hop * Math.PI) * 14));
+    ctx.restore();
+    zorn(ctx, 268, FLOOR, 3, 1);
+    brassman(ctx, 396 + k * 80, FLOOR, 3, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
+    chevrons(ctx, 300, 16, C.exitSign, 4, tick);
+  },
+];
+
+const PANELS: Record<SceneId, PanelArt[]> = { intro: INTRO, outro: OUTRO, hallOutro: HALL_OUTRO };
 
 export function drawScene(ctx: Ctx, scene: SceneState, tune: Tunables, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;

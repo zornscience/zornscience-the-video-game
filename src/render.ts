@@ -7,8 +7,28 @@
 // No words for the player are drawn here: captions and status live in the
 // page so they stay legible when the playfield is scaled down on a phone.
 
-import { coffeeRect, flameRect, gogglesRect, plumeRect, spillRect, type BurnerDef, type Level, type Point, type ProjectorDef, type Solid, type SpillDef, type StaticlingDef, type VentDef } from './level';
-import { burnerFrames, projectorRect, staticlingRect, ventFrames, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import {
+  bookCartRect,
+  coffeeRect,
+  doorRect,
+  flameRect,
+  gogglesRect,
+  passRect,
+  plumeRect,
+  riderRect,
+  spillRect,
+  type BurnerDef,
+  type Level,
+  type LockerDoorDef,
+  type Point,
+  type ProjectorDef,
+  type Solid,
+  type SpillDef,
+  type StaticlingDef,
+  type VentDef,
+} from './level';
+import { burnerFrames, doorFrames, projectorRect, staticlingRect, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { LOCKER_H, drawHallFloor, drawHallWall, lockerTop } from './hallart';
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, drawDecor, drawFloorTiles, drawWall, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
@@ -18,16 +38,23 @@ import {
   PLUME_FRAMES,
   SPILL_FRAMES,
   atom,
+  bookCart,
   burner as burnerSprite,
   cart,
   chevron,
   door,
+  doorMark,
   flame as flameSprite,
   flameMark,
   furniture,
+  galleriaDoor,
   goggles as gogglesSprite,
   grate,
   groundMark,
+  hallPass,
+  lockerDoor,
+  lockerInside,
+  lockerShut,
   mug,
   pilot,
   plume as plumeSprite,
@@ -170,6 +197,96 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
   }
   const s = staticlingSprite(Math.floor(tick / 8) % 2);
   put1(ctx, s, x - 3, def.y - s.height, st.dir === -1);
+}
+
+// ---- Locker doors, book carts, the Hall Pass -------------------------------------
+
+function drawLockerDoor(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tune: Tunables, camX: number): void {
+  const r = doorRect(level, tune, d);
+  const x = r.x - camX;
+  if (x > VIEW.width + 40 || x + r.w < -40) return;
+  const floorY = level.floorY;
+  const { phase, t } = ds;
+
+  // A marked place to wait (first door only) and the same floor stripes that flank a vent.
+  const z = d.waitZone;
+  if (z) {
+    edged(ctx, C.wait, z.x - camX, floorY, z.w, 3);
+    edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
+    edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
+  }
+  hazardStripe(ctx, x - 13, floorY, 12, 3);
+  hazardStripe(ctx, x + r.w + 1, floorY, 12, 3);
+
+  // The locker itself is on the wall, one tile wide, just left of where its
+  // door will stand: the door swings out on its right-hand hinge, toward the
+  // route, and leaves the locker's dark inside showing beside it.
+  const face = VIEW.tile;
+  const lx = x - 1 - face;
+  const top = lockerTop(floorY);
+  if (phase === 'active') {
+    put1(ctx, lockerInside(face, LOCKER_H), lx, top);
+    // The door stands out in the route. Its drawn slab is exactly the rectangle that hurts.
+    put1(ctx, lockerDoor(r.w, r.h), x, r.y);
+    return;
+  }
+  // It rattles during the warning.
+  const rattle = phase === 'warn' ? (Math.floor(t / 3) % 2 === 0 ? -1 : 1) : 0;
+  put1(ctx, lockerShut(face, LOCKER_H), lx + rattle, top);
+  if (phase === 'warn') {
+    // Bars stack up from the floor until they span the open door's full
+    // height: how long is left, and exactly where it will stand.
+    const len = doorFrames(tune);
+    const count = 6;
+    const shown = Math.min(count, 1 + Math.floor((t / len.warn) * count));
+    const spacing = (r.h - 5) / (count - 1);
+    const mark = doorMark(r.w);
+    for (let i = 0; i < shown; i++) put1(ctx, mark, x, floorY - 5 - Math.round(i * spacing));
+  }
+}
+
+function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables, alpha: number, camX: number, tick: number): void {
+  const wx = Math.round(lerp(cs.prevX, cs.x, alpha));
+  const x = wx - camX;
+  if (x > VIEW.width + 20 || x + tune.bookCartWidth < -20) return;
+  const r = bookCartRect(level, tune, wx);
+  rect(ctx, SHADE, x - 1, level.floorY - 1, r.w + 2, 3);
+  // The wheels turn with the distance rolled.
+  put1(ctx, bookCart(r.w, r.h, Math.floor(Math.abs(wx) / 6) & 1), x, r.y);
+  if (cs.rider === 'none') return;
+  const rr = riderRect(level, tune, wx);
+  const rx = rr.x - camX;
+  if (cs.rider === 'grounded') {
+    const flat = staticlingGrounded();
+    put1(ctx, flat, rx - 3, r.y - flat.height);
+    const mark = groundMark();
+    const lift = Math.min(10, Math.floor(cs.riderT / 2));
+    put1(ctx, mark, rx + rr.w / 2 - mark.width / 2, r.y - flat.height - 4 - lift);
+    return;
+  }
+  const s = staticlingSprite(Math.floor(tick / 8) % 2);
+  if (cs.rider === 'gather') {
+    // Gathering: a faint shape that firms up, with a dashed frame where it will stand. It cannot hurt yet.
+    const k = Math.min(1, cs.riderT / frames(tune.riderGather));
+    ctx.globalAlpha = 0.25 + 0.5 * k;
+    put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < rr.w; i += 6) {
+      rect(ctx, C.warnEdge, rx + i, rr.y - 3, 3, 1);
+    }
+    for (let i = 0; i < rr.h; i += 6) {
+      rect(ctx, C.warnEdge, rx - 3, rr.y + i, 1, 3);
+      rect(ctx, C.warnEdge, rx + rr.w + 2, rr.y + i, 1, 3);
+    }
+    return;
+  }
+  put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
+}
+
+/** The Express Hall Pass, centred on cx, cy. */
+export function drawPass(ctx: Ctx, cx: number, cy: number): void {
+  const s = hallPass();
+  put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
 }
 
 // ---- Atoms and pickups -------------------------------------------------------
@@ -330,7 +447,7 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number): void {
   const e = level.exit;
   const x = e.x - camX;
   if (x > VIEW.width + 16 || x + e.w < -16) return;
-  put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
+  put1(ctx, level.id === 'hall' ? galleriaDoor(e.w, e.h) : door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
   rect(ctx, C.white, x - 1, e.y - 21, e.w + 2, H);
@@ -404,14 +521,20 @@ export function render(
   const bob = Math.floor(state.tick / 20) % 2;
 
   const gags = options.gags;
-  drawWall(ctx, level, camX);
-  drawDecor(ctx, level, gags, options.words, camX);
-  drawFloorTiles(ctx, level.floorY, camX);
+  if (level.id === 'hall') {
+    drawHallWall(ctx, level, camX, state.tick, state.rush);
+    drawHallFloor(ctx, level.floorY, camX);
+  } else {
+    drawWall(ctx, level, camX);
+    drawDecor(ctx, level, gags, options.words, camX);
+    drawFloorTiles(ctx, level.floorY, camX);
+  }
   drawExit(ctx, level, camX, state.tick);
   drawStart(ctx, level, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick);
   for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
+  for (let i = 0; i < level.doors.length; i++) drawLockerDoor(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
@@ -427,6 +550,7 @@ export function render(
     const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - pr.x + x : null;
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }
+  for (const cs of state.carts) drawBookCart(ctx, cs, level, tune, alpha, camX, state.tick);
 
   for (let i = 0; i < level.atoms.length; i++) {
     if (state.atoms[i]) continue;
@@ -448,6 +572,9 @@ export function render(
   if (level.coffee && state.coffee.available && pickupVisible(level.coffee, camX)) {
     drawMug(ctx, level.coffee.x - camX, level.coffee.y + bob);
   }
+  if (level.pass && state.pass.available && pickupVisible(level.pass, camX)) {
+    drawPass(ctx, level.pass.x - camX, level.pass.y + bob);
+  }
 
   if (state.mode === 'hit' || state.mode === 'gameover') {
     // Non-flashing feedback: the figure lifts and fades where the wipeout happened.
@@ -459,6 +586,7 @@ export function render(
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
     const y = Math.round(lerp(p.prevY, p.y, alpha));
+    const passOn = state.pass.timer > 0;
     const pose: ZornPose = state.flinch > 0
       ? 'hit'
       : !p.grounded
@@ -466,12 +594,26 @@ export function render(
         ? 'rise'
         : 'fall'
       : Math.abs(p.vx) > 20
-        ? 'run'
+        ? passOn
+          ? 'sprint'
+          : 'run'
         : thumbsUp(gags, state, level, tune)
           ? 'thumb'
           : 'idle';
     // Run frames follow distance covered, so the feet match the ground speed.
-    const frame = pose === 'run' ? Math.floor(Math.abs(p.x) / 16) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
+    const running = pose === 'run' || pose === 'sprint';
+    const frame = running ? Math.floor(Math.abs(p.x) / 16) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
+    if (passOn && Math.abs(p.vx) > tune.maxSpeed * 0.75) {
+      // Speed lines trail behind him for as long as the Hall Pass lasts. They thin out in its last two seconds.
+      const back = p.facing === 1 ? x - 4 : x + tune.playerWidth + 4;
+      const count = state.pass.timer <= 120 ? 2 : 4;
+      for (let i = 0; i < count; i++) {
+        const len = 16 - ((i * 5) % 9);
+        const off = (state.tick * 2 + i * 7) % 8;
+        const lx = p.facing === 1 ? back - len - off : back + off;
+        edged(ctx, C.signYellow, lx, y + 10 + i * 11, len, 1, C.goldLo);
+      }
+    }
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
@@ -518,6 +660,9 @@ export function render(
       ...level.burners.map((b) => flameRect(tune, b)),
       ...level.spills.map((sp) => spillRect(level, tune, sp)),
       ...level.staticlings.map((def, i) => staticlingRect(def, tune, state.staticlings[i]!.x)),
+      ...level.doors.map((d) => doorRect(level, tune, d)),
+      ...state.carts.map((c) => bookCartRect(level, tune, c.x)),
+      ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
     ];
     for (const r of hurts) ctx.strokeRect(Math.round(r.x - camX) + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     ctx.strokeStyle = '#3bff8a';
@@ -530,7 +675,7 @@ export function render(
       const a = level.atoms[i]!;
       ctx.strokeRect(a.x - half - camX + 0.5, a.y - half + 0.5, half * 2 - 1, half * 2 - 1);
     }
-    for (const r of [level.goggles && gogglesRect(level.goggles), level.coffee && coffeeRect(level.coffee)]) {
+    for (const r of [level.goggles && gogglesRect(level.goggles), level.coffee && coffeeRect(level.coffee), level.pass && passRect(level.pass)]) {
       if (r) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     }
     ctx.strokeStyle = '#ffffff';

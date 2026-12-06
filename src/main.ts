@@ -4,19 +4,19 @@
 import './style.css';
 import { Sfx } from './audio';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
-import { Game, formatTime, type GameEvent } from './game';
+import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { LEVEL } from './level';
+import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack } from './pack';
 import { ART } from './pix';
 import { render } from './render';
 import { drawScene } from './sceneart';
-import { BestStore, LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
+import { LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
-import { TUNE, VIEW } from './tunables';
+import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn } from './zorn';
 import { drawText } from './font';
 
@@ -44,6 +44,8 @@ const overlay = el('overlay');
 const cardTitle = el('card-title');
 const cardBody = el('card-body');
 const cardButton = el<HTMLButtonElement>('card-button');
+const cardNext = el<HTMLButtonElement>('card-next');
+const cardBack = el<HTMLButtonElement>('card-back');
 const btnRestart = el<HTMLButtonElement>('btn-restart');
 const btnPause = el<HTMLButtonElement>('btn-pause');
 const btnMute = el<HTMLButtonElement>('btn-mute');
@@ -60,9 +62,12 @@ const hudAtoms = el('hud-atoms');
 const hudLives = el('hud-lives');
 const hudHealth = el('hud-health');
 const hudTime = el('hud-time');
+const lblTime = el('lbl-time');
 const statLives = el('stat-lives');
+const statTime = el('stat-time');
 const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
+const chipPass = el('chip-pass');
 
 const params = new URLSearchParams(location.search);
 const showBoxes = params.has('boxes');
@@ -71,7 +76,9 @@ const storage = browserStorage();
 const input = new InputState();
 const clock = new FixedStepClock();
 const sfx = new Sfx();
-const game = new Game(LEVEL, TUNE, new BestStore(storage), { intro: !params.has('nointro') });
+// ?level=2 starts in the locker hall. There is no level select yet; this is how a tester gets there directly.
+const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('level')) || 1) - 1));
+const game = new Game(LEVELS, TUNE, storage, { intro: !params.has('nointro'), start: startLevel });
 
 let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
 let paused = false;
@@ -99,8 +106,8 @@ let screenWords: ScreenWords = { noSignal: '', autofocus: '', scalp: '', input: 
 
 function applyLang(): void {
   document.documentElement.lang = lang;
-  document.title = t('title');
-  canvas.setAttribute('aria-label', t('canvasLabel'));
+  document.title = t(game.entry.text.title);
+  canvas.setAttribute('aria-label', t(game.entry.text.canvas));
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
   btnRestart.textContent = t('restart');
   btnRestart.setAttribute('aria-label', t('restartLabel'));
@@ -116,7 +123,6 @@ function applyLang(): void {
   el('lbl-atoms').textContent = t('hudAtoms');
   el('lbl-lives').textContent = t('hudLives');
   el('lbl-health').textContent = t('hudLife');
-  el('lbl-time').textContent = t('hudTime');
   syncPauseButton();
   syncMuteButton();
   if (card) fillCard(card);
@@ -124,6 +130,7 @@ function applyLang(): void {
   lastCaption = '';
   lastChips = '';
   lastHealth = '';
+  lastTimeLabel = '';
 }
 
 function setLang(next: Lang): void {
@@ -158,6 +165,8 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, class
 function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
   if (kind === 'loaderror') {
+    cardNext.hidden = true;
+    cardBack.hidden = true;
     // This card can open before the player has had a chance to pick a language,
     // and the Language button is behind it, so it says everything in both.
     const other: Lang = lang === 'en' ? 'es' : 'en';
@@ -172,6 +181,8 @@ function fillCard(kind: CardKind): void {
     return;
   }
   cardButton.removeAttribute('aria-disabled');
+  cardNext.hidden = true;
+  cardBack.hidden = true;
   if (kind === 'pause') {
     cardTitle.textContent = t('pausedTitle');
     cardBody.append(node('p', t('pausedText')));
@@ -180,15 +191,20 @@ function fillCard(kind: CardKind): void {
   }
   if (kind === 'gameover') {
     cardTitle.textContent = t('gameOverTitle');
-    cardBody.append(node('p', t('gameOverText')));
+    cardBody.append(node('p', t(game.entry.text.gameOver)));
     cardButton.textContent = t('retry');
     return;
   }
   const r = game.result;
   const o = game.outcome;
   if (!r || !o) return;
-  cardTitle.textContent = t('resultsTitle');
-  if (r.gold) cardBody.append(node('p', `${t('resultsGold')} · ${r.atoms}/${r.total}`, 'stamp'));
+  const words = game.entry.text;
+  cardTitle.textContent = t(words.cleared);
+  const stamps = node('p', '', 'stamps');
+  // A countdown level stamps the hall pass: on time, or late but present. Either way the level is cleared.
+  if (r.onTime !== null) stamps.append(node('span', t(r.onTime ? 'resultsOnTime' : 'resultsLate'), r.onTime ? 'stamp ontime' : 'stamp late'));
+  if (r.gold) stamps.append(node('span', `${t(words.gold)} · ${r.atoms}/${r.total}`, 'stamp'));
+  if (stamps.childElementCount > 0) cardBody.append(stamps);
   const list = document.createElement('dl');
   const row = (label: StringKey, value: string): void => {
     list.append(node('dt', t(label)), node('dd', value));
@@ -196,9 +212,13 @@ function fillCard(kind: CardKind): void {
   row('resultsScore', r.score.toLocaleString(lang));
   row('resultsAtoms', `${r.atoms}/${r.total}`);
   row('resultsTime', formatTime(r.timeTicks));
+  if (r.spareTicks !== null) row(r.spareTicks >= 0 ? 'resultsSpare' : 'resultsLateBy', formatTime(Math.abs(r.spareTicks)));
   row('resultsWipeouts', String(r.wipeouts));
+  // The run across levels: shown once there is more than one level's score in it.
+  if (r.campaignScore !== null && game.levelIndex > 0) row('resultsCampaign', r.campaignScore.toLocaleString(lang));
+  if (r.campaignScore !== null && game.hasNext) row('resultsLivesCarried', String(r.livesLeft));
   cardBody.append(list);
-  if (!r.gold) cardBody.append(node('p', t('resultsGoldHint'), 'fine'));
+  if (!r.gold) cardBody.append(node('p', t(words.goldHint), 'fine'));
   const b = o.bests;
   const anyNew = o.isNew.score || o.isNew.atoms || o.isNew.time;
   // When nothing can be saved, the bests kept in memory are still shown,
@@ -208,9 +228,20 @@ function fillCard(kind: CardKind): void {
     `${b.score.toLocaleString(lang)} · ${b.atoms}/${r.total} · ${formatTime(b.timeTicks)}` +
     (anyNew ? ` (${t('resultsNewBest')})` : '');
   cardBody.append(node('p', o.persistent ? bestLine : `${bestLine}. ${t('resultsNoStorage')}`, 'fine'));
-  cardBody.append(node('p', t('resultsNext'), 'next'));
+  cardBody.append(node('p', t(words.next), 'next'));
   cardBody.append(node('p', t('resultsSignoff')));
+  cardBody.append(node('p', t('resultsReplayNote'), 'fine'));
   cardButton.textContent = t('replay');
+  // With a level after this one, going on is the main choice. On the last level, the way back to the start is offered.
+  cardNext.hidden = !game.hasNext;
+  cardNext.textContent = t('nextLevel');
+  cardBack.hidden = game.hasNext || game.levelIndex === 0;
+  cardBack.textContent = t('backToLab');
+}
+
+/** The card's buttons that are showing, in reading order. */
+function cardControls(): HTMLButtonElement[] {
+  return [cardNext, cardButton, cardBack].filter((b) => !b.hidden);
 }
 
 function showCard(kind: CardKind): void {
@@ -224,7 +255,7 @@ function showCard(kind: CardKind): void {
   cardShownAtMs = performance.now();
   fillCard(kind);
   overlay.hidden = false;
-  cardButton.focus({ preventScroll: true });
+  cardControls()[0]!.focus({ preventScroll: true });
   setBehindCardInert(true);
 }
 
@@ -253,6 +284,25 @@ function sceneTarget(): HTMLElement {
 /** Restart, Retry Level and Replay: a fresh attempt from the entrance. */
 function newAttempt(): void {
   game.newAttempt();
+  freshStart();
+}
+
+/** From a results card: on to the next level, with the campaign's score and extra lives. */
+function nextLevel(): void {
+  if (!game.nextLevel()) return;
+  applyLang(); // the page's title and the playfield's label are the level's
+  freshStart();
+}
+
+/** From the last level's results card: a new campaign from Level 1. */
+function backToStart(): void {
+  game.restartCampaign();
+  applyLang();
+  freshStart();
+}
+
+/** Bring the page in line with a level that has just been (re)started. */
+function freshStart(): void {
   paused = false;
   gameOverAtMs = 0;
   input.dropQueuedJump();
@@ -345,7 +395,14 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagPhysics: { key: 'toastPhysics', rank: 3 },
   gagInput: { key: 'toastInput', rank: 2 },
   coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
+  rush: { key: 'toastRush', rank: 7 }, // the music cue, for a player with the sound off
+  notice: { key: 'toastNotice', rank: 6 },
+  pass: { key: 'toastPass', rank: 4 },
+  gagRide: { key: 'toastRide', rank: 3 },
+  passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
+// On a countdown level the bell rings at its time, mid-hall, and says what it means there.
+const BELL_LATE: ToastSpec = { key: 'toastBellLate', rank: 8 };
 
 const JOKES: StringKey[] = ['joke1', 'joke2', 'joke3', 'joke4', 'joke5', 'joke6'];
 
@@ -360,7 +417,12 @@ function onEvents(events: GameEvent[], nowMs: number): void {
   for (const event of events) {
     sfx.play(event);
     // The second station has its own line.
-    const toast = event === 'checkpoint' && game.sim.checkpointAt > 0 ? { key: 'toastCheckpoint2' as const, rank: 6 } : TOASTS[event];
+    const toast: ToastSpec | undefined =
+      event === 'checkpoint' && game.sim.checkpointAt > 0
+        ? { key: 'toastCheckpoint2', rank: 6 }
+        : event === 'bell' && game.level.countdown && game.phase === 'play'
+          ? BELL_LATE
+          : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
       else if (toast.cancels) toasts.dropWaiting(toast.cancels);
@@ -389,7 +451,7 @@ function onButton(button: HTMLButtonElement, action: () => void): void {
     } finally {
       // After a mouse or touch click, give Space back to Jump. A keyboard
       // activation keeps focus where the player put it.
-      if (pointerActivation && button !== cardButton && document.activeElement === button) button.blur();
+      if (pointerActivation && !overlay.contains(button) && document.activeElement === button) button.blur();
       pointerActivation = false;
     }
   });
@@ -405,17 +467,30 @@ onButton(cardButton, () => {
   else if (card === 'pause') setPaused(false);
   // Results and Game Over take focus the moment they appear. Ignore presses
   // for a moment so a Jump still in progress cannot restart by accident.
-  else if (performance.now() - cardShownAtMs > CARD_LOCKOUT_MS) newAttempt();
+  else if (cardOpenLongEnough()) newAttempt();
 });
+onButton(cardNext, () => {
+  if (card === 'results' && cardOpenLongEnough()) nextLevel();
+});
+onButton(cardBack, () => {
+  if (card === 'results' && cardOpenLongEnough()) backToStart();
+});
+
+function cardOpenLongEnough(): boolean {
+  return performance.now() - cardShownAtMs > CARD_LOCKOUT_MS;
+}
 
 // ---- Keyboard ---------------------------------------------------------------
 
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
   if (card !== null && e.code === 'Tab') {
-    // The card has one control. Tab and Shift+Tab stay on it.
+    // Tab and Shift+Tab go round the card's own buttons and nowhere else.
     e.preventDefault();
-    cardButton.focus({ preventScroll: true });
+    const controls = cardControls();
+    const at = controls.indexOf(document.activeElement as HTMLButtonElement);
+    const next = at < 0 ? 0 : (at + (e.shiftKey ? controls.length - 1 : 1)) % controls.length;
+    controls[next]!.focus({ preventScroll: true });
     return;
   }
   const target = e.target instanceof Element ? e.target.closest('button, a, input, select, textarea') : null;
@@ -544,6 +619,7 @@ let lastTime = '';
 let lastCaption = '';
 let lastChips = '';
 let lastHealth = '';
+let lastTimeLabel = '';
 
 /** The life bar: a box per segment, then a round one while the Safety Goggles are worn. */
 function drawHealth(hp: number, armor: boolean): void {
@@ -573,10 +649,23 @@ function setText(target: HTMLElement, value: string, last: string): string {
 
 function updatePage(nowMs: number): void {
   const s = game.sim;
-  lastScore = setText(hudScore, s.score.toLocaleString(lang), lastScore);
-  lastAtoms = setText(hudAtoms, `${s.atomCount}/${LEVEL.atoms.length}`, lastAtoms);
+  const level = game.level;
+  lastScore = setText(hudScore, game.shownScore.toLocaleString(lang), lastScore);
+  lastAtoms = setText(hudAtoms, `${s.atomCount}/${level.atoms.length}`, lastAtoms);
   lastLives = setText(hudLives, String(s.lives), lastLives);
-  lastTime = setText(hudTime, formatTime(s.run.ticks), lastTime);
+  // The clock: time taken, or on a countdown level the time left before the
+  // bell and, after it, how late he is. The countdown's label is always shown.
+  const bellTicks = frames(TUNE.bellTime);
+  const late = level.countdown && s.run.ticks >= bellTicks;
+  const timeLabel = !level.countdown ? 'hudTime' : late ? 'hudLate' : 'hudBellIn';
+  if (timeLabel !== lastTimeLabel) {
+    lastTimeLabel = timeLabel;
+    lblTime.textContent = t(timeLabel);
+    lblTime.classList.toggle('sr-only', !level.countdown);
+  }
+  const timeText = !level.countdown ? formatTime(s.run.ticks) : late ? `+${formatTime(s.run.ticks - bellTicks)}` : formatCountdown(bellTicks - s.run.ticks);
+  lastTime = setText(hudTime, timeText, lastTime);
+  statTime.classList.toggle('rush', level.countdown && s.rush);
   statLives.classList.toggle('bump', nowMs < livesBumpUntilMs);
   drawHealth(s.hp, s.goggles.worn);
 
@@ -584,7 +673,9 @@ function updatePage(nowMs: number): void {
   const coffeeLeft = s.coffee.timer / 60;
   const coffeeText = s.coffee.timer > 0 ? `${t('hudCoffee')} ${coffeeLeft < 2 ? coffeeLeft.toFixed(1) : Math.ceil(coffeeLeft)} s` : '';
   const gogglesText = s.goggles.worn ? t('hudGoggles') : s.shieldTimer > 0 ? t('hudShield') : '';
-  const chips = `${gogglesText}|${coffeeText}`;
+  const passLeft = s.pass.timer / 60;
+  const passText = s.pass.timer > 0 ? `${t('hudPass')} ${passLeft < 2 ? passLeft.toFixed(1) : Math.ceil(passLeft)} s` : '';
+  const chips = `${gogglesText}|${coffeeText}|${passText}`;
   if (chips !== lastChips) {
     lastChips = chips;
     chipGoggles.hidden = gogglesText === '';
@@ -592,6 +683,9 @@ function updatePage(nowMs: number): void {
     chipCoffee.hidden = coffeeText === '';
     chipCoffee.textContent = coffeeText;
     chipCoffee.classList.toggle('low', s.coffee.timer > 0 && coffeeLeft < 2);
+    chipPass.hidden = passText === '';
+    chipPass.textContent = passText;
+    chipPass.classList.toggle('low', s.pass.timer > 0 && passLeft < 2);
   }
 
   // Caption lane: during a scene, the story caption; otherwise a toast, or
@@ -600,7 +694,7 @@ function updatePage(nowMs: number): void {
   // its time limit, was captioned then and is not announced again.
   const sceneCaption = game.sceneCaption();
   const centre = s.player.x + TUNE.playerWidth / 2;
-  const here = LEVEL.captions.find((c) => centre >= c.from && centre < c.to);
+  const here = level.captions.find((c) => centre >= c.from && centre < c.to);
   // A hint that has to be read before the next thing ends the station's line early.
   if (!sceneCaption && here?.takesOver) toasts.giveWay(here.takesOver, laneMs);
   const toastKey = toasts.current(laneMs);
@@ -613,11 +707,12 @@ function updatePage(nowMs: number): void {
   } else if (toastKey) {
     caption = t(toastKey);
     isToast = true;
-    isBell = toastKey === 'toastBell';
+    isBell = toastKey === 'toastBell' || toastKey === 'toastBellLate';
   } else {
     // The joke keeps the lane for its minimum time even after he walks on past the board.
-    const entry = jokeHeld(game.gags, s, LEVEL, TUNE) ? LEVEL.captions.find((c) => c.joke) : here;
-    caption = entry ? t(touchCaptions ? entry.touch : entry.keys) : '';
+    const entry = jokeHeld(game.gags, s, level, TUNE) ? level.captions.find((c) => c.joke) : here;
+    // Once the late rush has started, a hint that would no longer be true gives way to its rush wording.
+    caption = entry ? t(entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys) : '';
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
   const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
@@ -669,8 +764,10 @@ function frame(nowMs: number): void {
     drawScene(ctx, game.scene, TUNE, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
-    render(ctx, game.sim, LEVEL, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
+    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
   }
+  // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
+  sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
   updatePage(nowMs);
 }
 
@@ -727,7 +824,8 @@ if (params.has('debug')) {
   requestAnimationFrame(watch);
 
   void Promise.all([import('./bot'), artReady]).then(([bot]) => {
-    const routes = { zero: bot.ROUTE_ZERO, main: bot.ROUTE_MAIN, all: bot.ROUTE_ALL };
+    type RouteName = 'zero' | 'main' | 'all';
+    const route = (name: RouteName): import('./bot').BotRoute => bot.ROUTES[game.level.id][name];
     let held = { dir: 0 as -1 | 0 | 1, jump: false };
 
     const key = (type: 'keydown' | 'keyup', code: string): void => {
@@ -750,11 +848,11 @@ if (params.has('debug')) {
     const apply = (mode: 'keys' | 'touch', want: { dir: -1 | 0 | 1; jump: boolean }): void => {
       if (want.dir !== held.dir) {
         if (mode === 'keys') {
-          if (held.dir === 1) key('keyup', 'ArrowRight');
-          if (want.dir === 1) key('keydown', 'ArrowRight');
+          if (held.dir !== 0) key('keyup', held.dir === 1 ? 'ArrowRight' : 'ArrowLeft');
+          if (want.dir !== 0) key('keydown', want.dir === 1 ? 'ArrowRight' : 'ArrowLeft');
         } else {
-          if (held.dir === 1) pointer(zoneMove, padRight, 'pointerup', 101);
-          if (want.dir === 1) pointer(zoneMove, padRight, 'pointerdown', 101);
+          if (held.dir !== 0) pointer(zoneMove, held.dir === 1 ? padRight : padLeft, 'pointerup', 101);
+          if (want.dir !== 0) pointer(zoneMove, want.dir === 1 ? padRight : padLeft, 'pointerdown', 101);
         }
       }
       if (want.jump !== held.jump) {
@@ -766,7 +864,10 @@ if (params.has('debug')) {
 
     (window as unknown as Record<string, unknown>).__zorn = {
       art: { ctx, drawZorn, drawText },
-      level: LEVEL,
+      get level() {
+        return game.level;
+      },
+      levels: LEVELS,
       tune: TUNE,
       formatTime,
       strings: STRINGS,
@@ -774,6 +875,14 @@ if (params.has('debug')) {
       input,
       snapshot: () => ({
         phase: game.phase,
+        levelId: game.level.id,
+        levelIndex: game.levelIndex,
+        campaign: { ...game.campaign },
+        standalone: game.standalone,
+        entryLives: game.entryLives,
+        shownScore: game.shownScore,
+        hasNext: game.hasNext,
+        title: document.title,
         scene: game.scene ? { ...game.scene } : null,
         attempt: game.attempt,
         clearsRecorded: game.clearsRecorded,
@@ -781,7 +890,7 @@ if (params.has('debug')) {
         outcome: game.outcome,
         paused,
         card,
-        gags: { ...game.gags, pops: game.gags.pops.length, rolling: eyesRolling(game.gags), thumb: thumbsUp(game.gags, game.sim, LEVEL, TUNE) },
+        gags: { ...game.gags, pops: game.gags.pops.length, rolling: eyesRolling(game.gags), thumb: thumbsUp(game.gags, game.sim, game.level, TUNE) },
         cardAgeMs: card ? performance.now() - cardShownAtMs : null,
         nowMs: performance.now(),
         muted: sfx.muted,
@@ -807,6 +916,11 @@ if (params.has('debug')) {
         goggles: { ...game.sim.goggles },
         shieldTimer: game.sim.shieldTimer,
         coffee: { ...game.sim.coffee },
+        pass: { ...game.sim.pass },
+        rush: game.sim.rush,
+        riding: game.sim.riding,
+        doors: game.sim.doors.map((d) => ({ ...d })),
+        carts: game.sim.carts.map((c) => ({ ...c })),
         bellRung: game.sim.bellRung,
         vents: game.sim.vents.map((v) => ({ ...v })),
         projectors: game.sim.projectors.map((p) => ({ ...p })),
@@ -817,6 +931,9 @@ if (params.has('debug')) {
           atoms: hudAtoms.textContent,
           lives: hudLives.textContent,
           time: hudTime.textContent,
+          timeLabel: lblTime.textContent,
+          timeLabelShown: !lblTime.classList.contains('sr-only'),
+          chips: [chipGoggles, chipCoffee, chipPass].filter((c) => !c.hidden).map((c) => c.textContent),
           health: hudHealth.getAttribute('aria-label'),
           segments: [...hudHealth.children].map((c) => c.className),
         },
@@ -824,6 +941,7 @@ if (params.has('debug')) {
         toast: captionEl.classList.contains('toast'),
         bellIcon: !captionBell.hasAttribute('hidden'),
         focus: document.activeElement ? document.activeElement.id : '',
+        cardButtons: card ? cardControls().map((b) => b.id) : [],
         behindInert: behindCard.every((part) => part.inert),
         cameraX: game.sim.camera.x,
         dir: input.dir,
@@ -834,14 +952,14 @@ if (params.has('debug')) {
       /** Average milliseconds to issue one frame's drawing commands. */
       drawCost: (n: number) => {
         const t0 = performance.now();
-        for (let i = 0; i < n; i++) render(ctx, game.sim, LEVEL, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
+        for (let i = 0; i < n; i++) render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
         return (performance.now() - t0) / n;
       },
       resetMaxSteps: () => {
         maxStepsInFrame = 0;
       },
       /** The same scripted run with no page involved, for comparison. */
-      dryRun: (name: keyof typeof routes) => bot.botDryRun(LEVEL, TUNE, routes[name]),
+      dryRun: (name: RouteName) => bot.botDryRun(game.level, TUNE, route(name), game.entryLives),
       /** Put the player somewhere, standing still. Tiles across, pixels for the feet. */
       place: (tileX: number, feetY: number) => {
         const p = game.sim.player;
@@ -856,8 +974,8 @@ if (params.has('debug')) {
        * Start a fresh attempt with the scripted player in control from its
        * first step, so the run can be compared step for step with dryRun().
        */
-      runBot: (name: keyof typeof routes, mode: 'keys' | 'touch') => {
-        const route = routes[name];
+      runBot: (name: RouteName, mode: 'keys' | 'touch') => {
+        const chosen = route(name);
         const mem = bot.newBotMemory();
         newAttempt();
         let attempt = game.attempt;
@@ -866,7 +984,7 @@ if (params.has('debug')) {
             attempt = game.attempt;
             Object.assign(mem, bot.newBotMemory());
           }
-          const want = game.phase === 'play' ? bot.botInput(game.sim, mem, LEVEL, TUNE, route) : { dir: 0 as const, jump: false };
+          const want = game.phase === 'play' ? bot.botInput(game.sim, mem, game.level, TUNE, chosen) : { dir: 0 as const, jump: false };
           apply(mode, want);
         };
       },

@@ -180,8 +180,19 @@ button[aria-pressed='true'] {
   color: var(--warm);
 }
 
-#chip-coffee.low {
+#chip-coffee.low,
+#chip-pass.low {
   border-style: dashed;
+}
+
+#chip-pass {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* The last minute before the bell: the countdown takes the warm colour and stays that way. No flashing. */
+#stat-time.rush b {
+  color: var(--warm);
 }
 
 .sr-only {
@@ -367,6 +378,28 @@ button[aria-pressed='true'] {
   transform: rotate(-3deg);
 }
 
+/* Stamps sit side by side and wrap on a narrow card. */
+#card .stamps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 0;
+}
+
+#card .stamp.ontime {
+  border-color: var(--good);
+  color: var(--good);
+  transform: rotate(2deg);
+}
+
+#card .stamp.late {
+  border-style: dashed;
+  border-color: var(--warm);
+  color: var(--warm);
+  transform: rotate(2deg);
+}
+
 #card .fine {
   font-size: 13px;
   color: var(--dim);
@@ -378,9 +411,25 @@ button[aria-pressed='true'] {
   font-weight: 600;
 }
 
+#card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+}
+
 #card button {
-  min-width: 160px;
+  min-width: 140px;
   border-color: var(--accent);
+}
+
+#card button[hidden] {
+  display: none;
+}
+
+/* The second choice on a card with two is quieter than the first. */
+#card-actions button:not(:first-of-type):not([hidden]) {
+  border-color: var(--dim);
 }
 
 #card button[aria-disabled='true'] {

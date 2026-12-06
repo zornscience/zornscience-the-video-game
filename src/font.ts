@@ -1,5 +1,5 @@
 // A 5 x 7 pixel font for the few words that appear on equipment in the lab:
-// the projector screens and the input panel. Everything a player has to read
+// the projector screens, the input panel, and the signs in the hall. Everything a player has to read
 // to play is in the page's caption lane, not here.
 
 import type { Ctx } from './palette';
@@ -14,6 +14,7 @@ const G: Record<string, string[]> = {
   G: ['01110', '10001', '10000', '10111', '10001', '10001', '01110'],
   H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
   I: ['111', '010', '010', '010', '010', '010', '111'],
+  Í: ['011', '000', '111', '010', '010', '010', '111'],
   K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
   L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
   M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],

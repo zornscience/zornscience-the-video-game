@@ -51,6 +51,60 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
       }
       return g;
     }
+    case 'bench': {
+      // A hallway bench: a slatted wooden seat on a steel frame.
+      const g = blank(w, h);
+      px(g, C.steelLo, 3, 5, 2, h - 5);
+      px(g, C.steelLo, w - 5, 5, 2, h - 5);
+      px(g, C.steelDark, 3, 9, w - 6, 1);
+      px(g, C.woodLo, 1, 1, w - 2, 5);
+      px(g, C.wood, 1, 1, w - 2, 3);
+      for (let x = 8; x < w - 4; x += 9) px(g, C.woodLo, x, 2, 1, 3);
+      px(g, C.lip, 1, 1, w - 2, 1); // the pale edge that marks a surface he can stand on
+      outline(g, C.outline);
+      return g;
+    }
+    case 'bin': {
+      // A lidded steel recycling bin.
+      const g = blank(w, h);
+      px(g, C.steelLo, 3, 5, w - 6, h - 6);
+      px(g, C.steel, 5, 5, w - 12, h - 6);
+      px(g, C.steelHi, 5, 5, 2, h - 6);
+      px(g, C.steelDark, 3, 12, w - 6, 1);
+      px(g, C.steelDark, 3, h - 6, w - 6, 1);
+      // The recycling mark: three small arrows as a triangle of dots.
+      px(g, C.exitSign, w / 2 - 1, 16, 2, 2);
+      px(g, C.exitSign, w / 2 - 4, 21, 2, 2);
+      px(g, C.exitSign, w / 2 + 2, 21, 2, 2);
+      px(g, C.steelDark, 1, 1, w - 2, 4);
+      px(g, C.lip, 1, 1, w - 2, 1);
+      outline(g, C.outline);
+      return g;
+    }
+    case 'case': {
+      // A trophy case: a wooden cabinet with a glass front.
+      const g = blank(w, h);
+      px(g, C.woodLo, 1, 1, w - 2, h - 2);
+      px(g, C.wood, 1, 1, w - 2, 5);
+      px(g, C.lip, 1, 1, w - 2, 1);
+      px(g, C.woodDark, 1, h - 6, w - 2, 5);
+      px(g, C.exitDark, 4, 8, w - 8, h - 16);
+      px(g, C.blindC, 5, 9, w - 10, h - 18);
+      px(g, C.blindA, 5, 9, w - 10, 2);
+      px(g, C.woodDark, 5, 9 + Math.floor((h - 18) / 2), w - 10, 1); // the shelf inside
+      // Trophies on both shelves.
+      const shelf = 9 + Math.floor((h - 18) / 2);
+      for (let x = 10, i = 0; x < w - 12; x += 13, i++) {
+        const base = i % 2 === 0 ? shelf : h - 10;
+        px(g, C.goldLo, x + 1, base - 2, 4, 2);
+        px(g, C.gold, x + 2, base - 5, 2, 3);
+        px(g, C.gold, x, base - 9, 6, 4);
+        px(g, C.goldHi, x + 1, base - 9, 1, 3);
+      }
+      px(g, C.skyHi, 7, 11, 1, h - 24); // a glint on the glass
+      outline(g, C.outline);
+      return g;
+    }
     case 'floor':
     case 'wall':
       return blank(1, 1);
@@ -342,6 +396,157 @@ export function door(w: number, h: number): Sprite {
     }
     px(g, C.winFrame, 6, h, w, 6);
     px(g, C.winFrameHi, 6, h, w, 1);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+// ---- Locker hall: doors, book carts, the Hall Pass --------------------------------
+// The pack has no art for the hall yet. These are drawn here at the pack's
+// pixel size as stand-ins, each with a dark edge so its limit reads without colour.
+
+/** A live locker's door, shut: the in-play blue with a dark edge and a yellow tag. w x h is the locker's face. */
+export function lockerShut(w: number, h: number): Sprite {
+  return sprite(`locker:shut:${w}:${h}`, () => {
+    const g = blank(w, h);
+    px(g, C.doorLo, 1, 1, w - 2, h - 2);
+    px(g, C.doorFace, 2, 1, w - 4, h - 3);
+    px(g, C.doorHi, 2, 1, w - 4, 1);
+    for (let i = 0; i < 3; i++) px(g, C.doorLo, 4, 6 + i * 3, w - 8, 1);
+    px(g, C.steelHi, w - 5, 26, 2, 6);
+    // A hazard tag: this one opens.
+    px(g, C.hazardB, 4, 17, w - 8, 5);
+    px(g, C.hazardA, 5, 18, w - 10, 3);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The same locker standing open: its dark inside, seen once the door has swung out. */
+export function lockerInside(w: number, h: number): Sprite {
+  return sprite(`locker:inside:${w}:${h}`, () => {
+    const g = blank(w, h);
+    px(g, C.lockerDark, 1, 1, w - 2, h - 2);
+    px(g, C.lockerLine, 2, 14, w - 4, 1); // a shelf
+    px(g, C.inkRed, 4, 9, 3, 5); // a book
+    px(g, C.gold, 8, 8, 2, 6);
+    px(g, C.steelLo, 5, 22, 6, 12); // a jacket on a hook
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The open door standing in the route, w x h: the whole rectangle that hurts, with a firm dark edge. */
+export function lockerDoor(w: number, h: number): Sprite {
+  return sprite(`locker:door:${w}:${h}`, () => {
+    const g = blank(w, h);
+    px(g, C.outline, 0, 0, w, h);
+    px(g, C.doorFace, 1, 1, w - 2, h - 2);
+    px(g, C.doorHi, 1, 1, 2, h - 2);
+    px(g, C.doorLo, w - 3, 1, 2, h - 2);
+    for (let i = 0; i < 4; i++) px(g, C.doorLo, 4, 7 + i * 3, w - 8, 1);
+    px(g, C.steelHi, 4, 30, 2, 7);
+    // Hazard bands at head and knee height, so the slab reads as a thing to stay out of.
+    for (const y of [22, h - 16]) {
+      px(g, C.hazardB, 1, y, w - 2, 5);
+      for (let x = 1; x < w - 1; x += 4) px(g, C.hazardA, x, y + 1, 2, 3);
+    }
+    return g;
+  });
+}
+
+/** One bar of the door's warning: as wide as the open door. */
+export function doorMark(w: number): Sprite {
+  return sprite(`doorMark:${w}`, () => {
+    const g = blank(w, 5);
+    px(g, C.warn, 1, 1, w - 2, 3);
+    outline(g, C.warnEdge);
+    return g;
+  });
+}
+
+/**
+ * A book cart, w x h: a steel library cart with two shelves of books. Its flat
+ * top carries the pale edge that marks a surface he can stand on. Two frames
+ * turn the wheels.
+ */
+export function bookCart(w: number, h: number, frame: number): Sprite {
+  return sprite(`bookCart:${w}:${h}:${frame}`, () => {
+    const g = blank(w, h);
+    const spines = [C.inkRed, C.exitSign, C.gold, C.purple, C.shirt, C.warm, C.cyanLo, C.inkRed, C.gold, C.exitSign];
+    px(g, C.steelDark, 1, 1, w - 2, h - 5);
+    px(g, C.steelLo, 1, 1, 2, h - 5);
+    px(g, C.steelLo, w - 3, 1, 2, h - 5);
+    px(g, C.steel, 1, 1, w - 2, 3);
+    px(g, C.lip, 1, 1, w - 2, 1);
+    // Two shelves of books, spines out, some leaning short.
+    for (const [top, tall] of [[5, 7], [14, 6]] as const) {
+      for (let x = 4, i = top; x < w - 5; x += 3, i++) {
+        const short = (i * 7) % 5 === 0 ? 2 : (i * 3) % 4 === 0 ? 1 : 0;
+        px(g, spines[(i * 3) % spines.length]!, x, top + short, 2, tall - short);
+      }
+      px(g, C.steel, 3, top + tall, w - 6, 1);
+    }
+    // Wheels.
+    for (const x of [5, w - 9]) {
+      px(g, C.shoe, x, h - 4, 4, 3);
+      px(g, C.steelHi, x + (frame ? 2 : 1), h - 3, 1, 1);
+    }
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The Express Hall Pass: a yellow card on a lanyard, with a double arrow. 18 x 14. */
+export function hallPass(): Sprite {
+  return sprite('hallPass', () => {
+    const g = blank(18, 14);
+    px(g, C.strap, 7, 1, 4, 3);
+    px(g, C.signYellow, 1, 3, 16, 10);
+    px(g, C.goldHi, 1, 3, 16, 1);
+    px(g, C.goldLo, 1, 12, 16, 1);
+    // Two arrowheads pointing the way.
+    for (const x of [4, 9]) {
+      limb(g, C.outline, [x, 5], [x + 3, 8], 0.6);
+      limb(g, C.outline, [x + 3, 8], [x, 11], 0.6);
+    }
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The galleria doors: a steel frame, glass, and daylight past it. The opening is w x h and starts 6 px in. */
+export function galleriaDoor(w: number, h: number): Sprite {
+  return sprite(`galleria:${w}:${h}`, () => {
+    const g = blank(w + 12, h + 7);
+    px(g, C.steelLo, 1, 1, w + 10, h + 5);
+    px(g, C.steelHi, 1, 1, w + 10, 1);
+    px(g, C.skyHi, 6, 6, w, h);
+    px(g, C.sky, 6, 6, w, Math.floor(h * 0.45));
+    // A planter and a tree in the light.
+    px(g, C.leafB, 6 + w - 16, 16, 12, 14);
+    px(g, C.leafA, 6 + w - 14, 14, 8, 8);
+    px(g, C.potLo, 6 + w - 11, 30, 2, h - 30);
+    px(g, C.pot, 6 + w - 15, h - 6, 10, 12);
+    // The mullion between the two doors, and their push bars.
+    px(g, C.steelLo, 6 + Math.floor(w / 2) - 1, 6, 2, h);
+    px(g, C.steel, 8, Math.floor(h * 0.55) + 6, Math.floor(w / 2) - 5, 2);
+    px(g, C.steel, 6 + Math.floor(w / 2) + 3, Math.floor(h * 0.55) + 6, Math.floor(w / 2) - 5, 2);
+    px(g, C.hallFloorHi, 6, h, w, 6);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** A fold-out wet-floor sign with a warning mark. 14 x 20, standing on the floor. */
+export function wetSign(): Sprite {
+  return sprite('wetSign', () => {
+    const g = blank(14, 20);
+    poly(g, C.signYellow, [[5, 1], [9, 1], [13, 19], [1, 19]]);
+    px(g, C.goldHi, 5, 1, 4, 1);
+    px(g, C.outline, 6, 6, 2, 6);
+    px(g, C.outline, 6, 14, 2, 2);
+    px(g, C.goldLo, 2, 18, 10, 1);
     outline(g, C.outline);
     return g;
   });

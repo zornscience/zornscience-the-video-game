@@ -6,12 +6,13 @@ import { Game } from '../src/game';
 import { cartOsdRect } from '../src/labart';
 import { LEVEL, plumeRect, type Rect } from '../src/level';
 import { NO_INPUT, createState, step, type SimInput, type SimState } from '../src/sim';
-import { BestStore } from '../src/storage';
+import { LEVELS } from '../src/levels';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
 import { memoryStorage } from './helpers';
 
-const newGame = (): Game => new Game(LEVEL, TUNE, new BestStore(memoryStorage()), { intro: false });
+const DECOR = LEVEL.decor!;
+const newGame = (): Game => new Game(LEVELS, TUNE, memoryStorage(), { intro: false });
 const RIGHT: SimInput = { dir: 1, jumpHeld: false, jumpPressed: false };
 const centre = (s: SimState): number => s.player.x + TUNE.playerWidth / 2;
 const putAt = (s: SimState, x: number): void => {
@@ -52,7 +53,7 @@ describe('Joke of the Day', () => {
   it('has a caption zone in the safe entry area and a joke in both languages for every slot', () => {
     const zone = LEVEL.captions.find((c) => c.joke);
     expect(zone).toBeDefined();
-    expect(zone!.from).toBe(LEVEL.decor.jokeZone.from);
+    expect(zone!.from).toBe(DECOR.jokeZone.from);
     expect(zone!.to).toBeLessThanOrEqual(LEVEL.solids.find((s) => s.id === 'S1')!.x);
     expect(LEVEL.vents.every((v) => v.x > zone!.to)).toBe(true);
     for (let i = 1; i <= JOKE_COUNT; i++) {
@@ -64,7 +65,7 @@ describe('Joke of the Day', () => {
 
   /** What the caption lane does at his spot: the joke, in its zone or held past it. */
   const jokeUp = (g: Game): boolean =>
-    (centre(g.sim) >= LEVEL.decor.jokeZone.from && centre(g.sim) < LEVEL.decor.jokeZone.to) || jokeHeld(g.gags, g.sim, LEVEL, TUNE);
+    (centre(g.sim) >= DECOR.jokeZone.from && centre(g.sim) < DECOR.jokeZone.to) || jokeHeld(g.gags, g.sim, LEVEL, TUNE);
 
   it('stays up for its minimum time when he walks straight past, then gives way to the jump hint at the stool', () => {
     const game = newGame();
@@ -93,17 +94,17 @@ describe('Joke of the Day', () => {
     const game = newGame();
     const mem = newBotMemory();
     let shown = 0;
-    for (let i = 0; i < 60 * 20 && centre(game.sim) < LEVEL.decor.jokeZone.hold; i++) {
+    for (let i = 0; i < 60 * 20 && centre(game.sim) < DECOR.jokeZone.hold; i++) {
       game.step(botStep(game.sim, mem, LEVEL, TUNE, ROUTE_ZERO));
       if (jokeUp(game)) shown += 1;
     }
     expect(shown).toBeGreaterThanOrEqual(frames(GAG.jokeDwell) - 1);
     expect(shown).toBeLessThanOrEqual(frames(GAG.jokeDwell) + 1);
-    expect(LEVEL.decor.jokeZone.hold).toBeLessThanOrEqual(LEVEL.vents[0]!.x);
+    expect(DECOR.jokeZone.hold).toBeLessThanOrEqual(LEVEL.vents[0]!.x);
     // Placed past the entry area with the clock still young, the joke is not held.
     const fresh = newGame();
     fresh.gags.jokeT = 10;
-    putAt(fresh.sim, LEVEL.decor.jokeZone.hold + 4);
+    putAt(fresh.sim, DECOR.jokeZone.hold + 4);
     expect(jokeHeld(fresh.gags, fresh.sim, LEVEL, TUNE)).toBe(false);
     expect(GAG.eyeRollDelay + GAG.eyeRollTime).toBeLessThanOrEqual(GAG.jokeDwell);
   });
@@ -114,7 +115,7 @@ describe('Joke of the Day', () => {
     expect(game.gags.jokeT).toBe(-1);
     const seen = play(game, RIGHT, 600, (g) => g.gags.jokeT >= 0);
     expect(seen).toEqual([]);
-    expect(centre(game.sim)).toBeGreaterThanOrEqual(LEVEL.decor.jokeZone.from);
+    expect(centre(game.sim)).toBeGreaterThanOrEqual(DECOR.jokeZone.from);
     expect(eyesRolling(game.gags)).toBe(false);
     const after = play(game, NO_INPUT, frames(GAG.eyeRollDelay));
     expect(after).toEqual(['gagEyeRoll']);
@@ -142,21 +143,21 @@ describe('Joke of the Day', () => {
 describe('AUTOFOCUS → SCALP', () => {
   it('plays once when he walks under the screen, and not again after a respawn', () => {
     const game = newGame();
-    putAt(game.sim, LEVEL.decor.scalpZone.from - 40);
+    putAt(game.sim, DECOR.scalpZone.from - 40);
     expect(game.gags.scalp).toBe('waiting');
     const seen = play(game, RIGHT, 400, (g) => g.gags.scalp === 'found');
     expect(seen).toEqual(['gagScalp']);
     expect(game.gags.scalp).toBe('found');
     play(game, NO_INPUT, frames(GAG.scalpTime) + 2);
     expect(game.gags.scalp).toBe('done');
-    putAt(game.sim, LEVEL.decor.scalpZone.from - 40);
-    expect(play(game, RIGHT, 400, (g) => centre(g.sim) > LEVEL.decor.scalpZone.to + 16)).toEqual([]);
+    putAt(game.sim, DECOR.scalpZone.from - 40);
+    expect(play(game, RIGHT, 400, (g) => centre(g.sim) > DECOR.scalpZone.to + 16)).toEqual([]);
     expect(game.gags.scalp).toBe('done');
   });
 
   it('sits on safe ground: no vent or cart lane under the screen or its trigger', () => {
-    const z = LEVEL.decor.scalpZone;
-    const s = LEVEL.decor.screen;
+    const z = DECOR.scalpZone;
+    const s = DECOR.screen;
     const lo = Math.min(z.from, s.x);
     const hi = Math.max(z.to, s.x + s.w);
     expect(LEVEL.vents.every((v) => v.x + v.w < lo || v.x > hi)).toBe(true);
@@ -223,7 +224,7 @@ describe('jokes never change play', () => {
 });
 
 describe('wall art placement', () => {
-  const d = LEVEL.decor;
+  const d = DECOR;
   const art: [string, Rect][] = [
     ['joke board', { ...d.jokeBoard, h: d.jokeBoard.h + 6 }],
     ['atom poster', d.eyePosters[0]],
@@ -303,7 +304,7 @@ describe('wall art placement', () => {
 
   it('every word fits the screen it is drawn on, in both languages', () => {
     // The picture area of the pull-down screen is its width less a 6 px border each side (see drawDecor).
-    const picture = LEVEL.decor.screen.w - 12;
+    const picture = DECOR.screen.w - 12;
     for (const lang of ['en', 'es'] as const) {
       const w = STRINGS[lang];
       expect(textWidth(w.osdNoSignal, 2), `${lang} NO SIGNAL`).toBeLessThanOrEqual(picture - 4);

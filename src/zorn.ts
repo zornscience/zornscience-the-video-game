@@ -13,9 +13,9 @@
 
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
-import { put1 } from './pix';
+import { blank, put1, sprite, type Sprite } from './pix';
 
-export type ZornPose = 'idle' | 'run' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower';
+export type ZornPose = 'idle' | 'run' | 'sprint' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower';
 
 const TILE_W = 96;
 const ANCHOR = { x: 48, y: 70 };
@@ -26,12 +26,32 @@ function frameId(pose: ZornPose, frame: number): PackId {
     case 'idle':
       return frame & 1 ? 'idle-1' : 'idle-0';
     case 'run':
+    case 'sprint':
       return (['run-0', 'run-1', 'run-2', 'run-3'] as const)[frame & 3]!;
     case 'lower':
       return 'selfie-lower';
     default:
       return pose;
   }
+}
+
+// The Hall Pass sprint has no drawn frames yet. As a stand-in, each run frame
+// is leaned forward: every band of rows is shifted a little further toward the
+// front the higher it is, with the feet left where they were.
+const LEAN_BAND = 6; // rows per one-pixel step
+const LEAN_MAX = 7;
+
+function leanAt(row: number): number {
+  return Math.max(0, Math.min(LEAN_MAX, Math.floor((ANCHOR.y - 8 - row) / LEAN_BAND)));
+}
+
+function leaned(id: PackId): Sprite {
+  return sprite(`zorn:lean:${id}`, () => {
+    const src = pack(id);
+    const g = blank(src.width, src.height);
+    for (let row = 0; row < src.height; row++) g.drawImage(src, 0, row, src.width, 1, leanAt(row), row, src.width, 1);
+    return g;
+  });
 }
 
 // Where the head is in each tile, facing right: left and right columns, top row, eye row.
@@ -59,11 +79,12 @@ export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Z
   // The tile is mirrored about its foot anchor, which is its own centre line.
   const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x;
   const ty = Math.round(y) + BOX.h - ANCHOR.y;
-  put1(ctx, pack(id), tx, ty, facing === -1);
+  put1(ctx, pose === 'sprint' ? leaned(id) : pack(id), tx, ty, facing === -1);
   if (!goggles) return;
   const [lo, hi, , eye] = HEAD[id]!;
   // A lens over the eyes at the front of the head, a strap round the back.
-  const at = (col: number, w: number): number => (facing === 1 ? tx + col : tx + TILE_W - col - w);
+  const lean = pose === 'sprint' ? leanAt(eye) : 0;
+  const at = (col: number, w: number): number => (facing === 1 ? tx + col + lean : tx + TILE_W - col - lean - w);
   const strap = hi - 8 - lo;
   rect(ctx, C.outline, at(lo + 1, strap), ty + eye - 1, strap, 3);
   rect(ctx, C.strap, at(lo + 1, strap), ty + eye, strap, 1);
@@ -76,7 +97,7 @@ export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Z
 /** Offsets of the centre of the top of his head from the top-left of the collision box, in logical pixels. */
 export function zornHead(facing: -1 | 1, pose: ZornPose, frame = 0): { x: number; y: number } {
   const [lo, hi, top] = HEAD[frameId(pose, frame)]!;
-  const centre = (lo + hi + 1) / 2;
+  const centre = (lo + hi + 1) / 2 + (pose === 'sprint' ? leanAt(top) : 0);
   const col = facing === 1 ? centre : TILE_W - centre;
   return { x: col + BOX.w / 2 - ANCHOR.x, y: top + BOX.h - ANCHOR.y };
 }

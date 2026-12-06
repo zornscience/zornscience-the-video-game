@@ -153,6 +153,7 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
   const floorY = level.floorY;
   const d = level.decor;
   drawRoom(ctx, floorY, camX, true);
+  if (!d) return;
 
   // Windows, now and then a periodic table, wall cabinets between them and
   // plants on the counter. Skipped where a joke prop hangs.
@@ -239,6 +240,7 @@ function posterArt(which: number): Ctx {
 
 export function drawDecor(ctx: Ctx, level: Level, gags: GagState, words: ScreenWords, camX: number): void {
   const d = level.decor;
+  if (!d) return;
   const h = 1 / ART; // one art pixel, for fine edges
 
   // Joke of the Day board: a whiteboard in a metal frame.
