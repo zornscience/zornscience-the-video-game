@@ -66,6 +66,17 @@ A review of the first Level 3 commit found three things, all fixed here.
 - **The statue stopped half-way through the cafeteria doorway** in the first exit panel and a slice of it stayed in the second. The scenes were reworked on this branch at the same time (new statue art, the plutonium capsule), and that rework is what ships: he walks wholly behind the far jamb before the first panel ends and is not drawn in the second. The browser check measures both on the canvas.
 - **The small Staticling stopped short of the tear.** In the level each try is now a run-up, a leap, a moment pressed into the opening, and a drop back. In the reworked exit scene it touches the fading tear and bounces away.
 
+## A second review, of the whole branch
+
+A review of the merged branch found four more things in Level 3, all fixed here. None changes how the level plays on its routes.
+
+- **A hop on a well floor flipped the caption lane** to the gallery's hint and back, because the well-floor hint only held while his feet were on the floor. It now holds up to the landing's height, which a full jump from the floor does not reach.
+- **A rising lift could step him up into a deck.** A lift picks up whoever stands across its shaft within a small step of its surface. After a bonk under a deck that step could put his head 0.7 px into the deck beside the shaft, once in 600 four-minute runs of random presses. The step is now refused when it would put him inside anything solid; the lift passes and he stays where he is. The run that found it is a test.
+- **Three atoms carried the wrong beat number.** Nothing reads it in play. The labels are corrected and a test checks every atom against its beat, as the lab and the hall already did.
+- **A timed ledge's starting offset was converted with a literal 60** where everything beside it uses the simulation rate. Same result at 60 Hz.
+
+Left as it is: when a lift rises past a deck edge with him overhanging it, he is slid back onto the platform in one step, by 8 to 13 px in the runs above (about once per four-minute run of random presses). That is the rule working as written; easing it over a few steps would be a change of feel to try on a real play.
+
 ## Merged with the title screen and the new scenes
 
 While the review fixes were being made, three commits were pushed to this branch from the owner's account: a clearer opening scene with new sprites, level transitions that follow the stolen plutonium capsule, and a title screen with About and Options. They are merged here. Where they overlapped with the review fixes (the exit scene), their version is the one kept.
@@ -98,7 +109,7 @@ Five of the six Level 3 sheets are under 4 kB and are built into the script, so 
 All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
-- **Unit tests:** `npm test`. 386 tests pass, 66 of them for this level. They cover lift travel, waiting, boarding, stepping off, being picked up from below, and pairs staying in step; the view in a tall room; the raised check-ins and where a wipeout puts him back; the bleacher and Champion cycles, their ledges matching their art, and neither ever hurting; the layout rules (every lift stops level with a floor and has a clear shaft, a fall into a well lands on clear floor, four clear tiles after furniture before a grille, each bleacher one jump above its bench); captions in both languages within 90 characters; canvas words inside the pixel font; three scripted full clears (0, 31 and 41 atoms); and a three-level campaign carrying lives and score.
+- **Unit tests:** `npm test`. 388 tests pass, 68 of them for this level. They cover lift travel, waiting, boarding, stepping off, being picked up from below, and pairs staying in step; the view in a tall room; the raised check-ins and where a wipeout puts him back; the bleacher and Champion cycles, their ledges matching their art, and neither ever hurting; the layout rules (every lift stops level with a floor and has a clear shaft, a fall into a well lands on clear floor, four clear tiles after furniture before a grille, each bleacher one jump above its bench); captions in both languages within 90 characters; canvas words inside the pixel font; three scripted full clears (0, 31 and 41 atoms); and a three-level campaign carrying lives and score.
 - **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 418 checks pass across the three levels and the title screen. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
   - the galleria opens from `?level=3` in play, with a plain clock and the sound muted;
   - a lift measured at 80 px/s between its two stops, every pair summing to the same height at every step, a ride from the concourse to the landing with his feet on the plate throughout, and a step off at the top by key;

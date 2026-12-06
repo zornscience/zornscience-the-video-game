@@ -595,6 +595,41 @@ describe('Level 3 layout', () => {
     expect(GALLERIA.goggles).toBeNull();
   });
 
+  it('every atom is labelled with the beat it is in', () => {
+    for (const a of GALLERIA.atoms) {
+      expect(a.x, a.id).toBeGreaterThanOrEqual(GALLERIA.beats[a.beat - 1]!);
+      expect(a.x, a.id).toBeLessThan(GALLERIA.beats[a.beat]!);
+    }
+  });
+
+  it('a rising lift never steps him up into a deck: a run of seeded random presses that once did ends no step inside a solid', () => {
+    // Found by review with random input: after a bonk under a deck he came down across a rising lift
+    // within its small step-up, and the step put his head 0.7 px into the deck beside the shaft.
+    let r = (499 * 2654435761) % 4294967296;
+    const rnd = (): number => (r = (r * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const s = createState(GALLERIA, TUNE);
+    let dir: -1 | 0 | 1 = 1;
+    let held = false;
+    let left = 0;
+    for (let t = 0; t < 11000; t++) {
+      let pressed = false;
+      if (left-- <= 0) {
+        const k = rnd();
+        dir = k < 0.55 ? 1 : k < 0.8 ? -1 : 0;
+        const j = rnd() < 0.5;
+        pressed = j && !held;
+        held = j;
+        left = Math.floor(rnd() * 50) + 3;
+      }
+      s.hp = 3; // the run is about where he can be put, not what hurts him
+      s.lives = 3;
+      step(s, { dir, jumpHeld: held, jumpPressed: pressed }, GALLERIA, TUNE);
+      const body: Rect = { x: s.player.x, y: s.player.y, w: W, h: H };
+      const inside = GALLERIA.solids.find((q) => body.x < q.x + q.w - 1e-6 && body.x + body.w > q.x + 1e-6 && body.y < q.y + q.h - 1e-6 && body.y + body.h > q.y + 1e-6);
+      if (inside) throw new Error(`step ${t}: inside ${inside.id} at ${s.player.x.toFixed(1)}, ${s.player.y.toFixed(1)}`);
+    }
+  });
+
   it('41 atoms: 31 on the main route, hovering a short hop over a floor, and 10 gold on the detours', () => {
     expect(GALLERIA.atoms.filter((a) => a.kind === 'main')).toHaveLength(31);
     expect(GALLERIA.atoms.filter((a) => a.kind === 'bonus')).toHaveLength(10);
@@ -676,6 +711,8 @@ describe('Level 3 captions and words', () => {
         expect(captionAt(GALLERIA, x, FLOOR)!.keys, `floor at ${x}`).toBe('hintWellFloor');
         expect(captionAt(GALLERIA, x, G)!.keys, `gallery at ${x}`).not.toBe('hintWellFloor');
         expect(captionAt(GALLERIA, x, (FLOOR + G) / 2)!.keys, `riding at ${x}`).not.toBe('hintWellFloor'); // part-way up a lift he is on the route
+        // A hop on the well floor must not flip the lane to the gallery's hint and back.
+        expect(captionAt(GALLERIA, x, FLOOR - FULL)!.keys, `top of a full jump at ${x}`).toBe('hintWellFloor');
       }
     }
     // The spot the review named: under the second check-in after a missed hop.

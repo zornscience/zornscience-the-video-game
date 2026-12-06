@@ -179,7 +179,7 @@ const PLAN = {
     { kind: 'main', beat: 3, x: 117.25, on: G },
     { kind: 'bonus', beat: 3, x: 146.5, on: U },
     { kind: 'bonus', beat: 3, x: 149.5, on: U },
-    { kind: 'bonus', beat: 3, x: 152.5, on: U },
+    { kind: 'bonus', beat: 4, x: 152.5, on: U }, // the last of the three is past the beat line
 
     { kind: 'main', beat: 4, x: 155.75, on: G },
     { kind: 'main', beat: 4, x: 157.25, on: G },
@@ -190,8 +190,8 @@ const PLAN = {
     { kind: 'bonus', beat: 5, x: 207.5, on: G, height: HIGH_ATOM }, // over the Cardboard Champion
     { kind: 'main', beat: 5, x: 219.5, on: G },
     { kind: 'main', beat: 5, x: 224.5, on: G },
-    { kind: 'main', beat: 5, x: 230.25, on: G },
-    { kind: 'main', beat: 5, x: 231.75, on: G },
+    { kind: 'main', beat: 6, x: 230.25, on: G },
+    { kind: 'main', beat: 6, x: 231.75, on: G },
 
     { kind: 'main', beat: 6, x: 236, on: G }, // over the lift, when it is up
     { kind: 'main', beat: 6, x: 239.5, on: G },
@@ -331,7 +331,8 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
     beats: [...plan.beatStarts.map(px), width],
     captions,
     // Down in a well the route's hint is about the gallery overhead. This one says how to get back to it.
-    lowCaptions: wells.map((w): Caption => ({ from: w.x, to: w.x + w.w, keys: 'hintWellFloor', touch: 'hintWellFloor', atOrBelow: floorY - 1 })),
+    // It holds up to the landing's height, which a full jump from the floor does not reach, so hopping does not flip the lane.
+    lowCaptions: wells.map((w): Caption => ({ from: w.x, to: w.x + w.w, keys: 'hintWellFloor', touch: 'hintWellFloor', atOrBelow: at(M) + 1 })),
     decor: null,
     hall: null,
     galleria: {

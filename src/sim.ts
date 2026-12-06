@@ -9,7 +9,7 @@
 
 import type { BookCartDef, Level, LiftDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
 import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
-import { DT, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
+import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
   dir: -1 | 0 | 1;
@@ -221,7 +221,7 @@ export function ledgeFrames(def: TimedLedgeDef, tune: Tunables): number[] {
 
 function ledgeStart(def: TimedLedgeDef, tune: Tunables): LedgeState {
   const len = ledgeFrames(def, tune);
-  let t = Math.round(def.offset * 60) % len.reduce((a, b) => a + b, 0);
+  let t = Math.round(def.offset * SIM_HZ) % len.reduce((a, b) => a + b, 0);
   let phase = 0;
   while (t >= len[phase]!) {
     t -= len[phase]!;
@@ -809,10 +809,18 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       state.ledge = i;
     }
     if (state.lift >= 0 || state.ledge >= 0) {
-      box.y = best - box.h;
-      p.grounded = true;
-      p.vy = 0;
-      p.jumping = false;
+      // The small step up onto a rising platform must not lift his head into a deck:
+      // there the platform passes and he stays where he is.
+      const stepped: Rect = { x: box.x, y: best - box.h, w: box.w, h: box.h };
+      if (stepped.y < box.y && level.solids.some((s) => overlaps(stepped, s))) {
+        state.lift = -1;
+        state.ledge = -1;
+      } else {
+        box.y = stepped.y;
+        p.grounded = true;
+        p.vy = 0;
+        p.jumping = false;
+      }
     }
   } else state.ledge = -1;
   p.y = box.y;
