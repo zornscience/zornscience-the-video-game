@@ -59,7 +59,7 @@ State `brass: { phase, t, x, dir, targetX, relays: [boolean, boolean], capsule: 
 - While the Coffee lasts he cannot be hurt, as everywhere else. The relays still have to be lit the normal way.
 - Relays may be lit in either order. Relay 1 is by the door, so the game plan's order is the natural one.
 - When the second relay lights, both show the homeward arrow and the capsule drops out of its chest onto the marked patch on the catwalk.
-- Walking over the loose capsule picks it up (`carried`). Touching the station while carrying it sets `home`: the pointer swings to HOME, the Brassman freezes on that step whatever its phase, and the level is complete.
+- Walking over the loose capsule picks it up (`carried`). Touching the station while carrying it sets `home`: the pointer swings to HOME, and the Brassman freezes on that step whatever its phase: its position on the track is kept, but its drawing switches at once to one shared `frozen` pose (mid-stride, one boot in the air, facing the station), defined once in `src/brass.ts` and used again by both `ending` panels that show it. The level is then complete.
 - Why this meets "without precise baiting": to light a relay he stands anywhere on an 80 px strip until the Brassman leans, then climbs the tier beside it. From the far end of a strip that takes about 1.0 s; he has 1.5 s plus the dash.
 - A refuge must be safe for his whole body wherever on it he can stand, including hanging over its inner edge. That is why the track stops 24 px short of each tier (section 3, and rule 1 in section 6).
 - Why he can never be trapped: the dash stops at its target, and on the side of the target away from the Brassman there is always a tier.
@@ -93,7 +93,8 @@ State `brass: { phase, t, x, dir, targetX, relays: [boolean, boolean], capsule: 
 7. The capsule cannot be picked up before both relays are lit, and the station does nothing unless he carries it.
 8. After a wipeout he respawns at the chamber door; `brass` equals its starting value; both relays are dark; the awakening scene does not replay. After Game Over, Retry Level starts at tile 0.
 9. Tiers, catwalk, relays, the target mark, the floor arrow, the capsule and the station are all inside the view on desktop and in the portrait-phone crop, and all are drawn at full brightness.
-10. The level is clearable by scripted players for: relay 1 then 2, relay 2 then 1, and a run that wastes two dashes on the bare floor first.
+10. Returning the capsule switches the Brassman to the shared `frozen` pose from every phase. Test at least from `idle` and from mid-dash; in both cases the pose drawn on the HOME frame is the same `frozen` pose that `ending` panel 2 draws.
+11. The level is clearable by scripted players for: relay 1 then 2, relay 2 then 1, and a run that wastes two dashes on the bare floor first.
 
 ## 7. Captions and scenes
 
@@ -108,7 +109,7 @@ English and Spanish, 90 characters or fewer. Canvas words (1958, HOME) must pass
 
 - `basementIntro` (skippable): the ladder down from the Field House's maintenance hatch.
 - `brassAwake` (skippable, once per level start, never on respawn), from the game plan: he slides the box into the station; the Brassman plants its feet in front of the arch with the capsule in its chest; a Staticling peers from behind a pipe and points at the homeward arrow.
-- `ending` (skippable): the capsule goes back in the box, the portal reverses, the Staticlings go home, and the school settles. Nine panels, specified in `ENDING-SCENE-OUTLINE.md`. Build it from that file.
+- `ending` (skippable): the capsule goes back in the box, the portal reverses, the Staticlings go home, and the school settles. `ENDING-SCENE-OUTLINE.md` is the one source for its panels, count and timing. Build it from that file.
 - After `ending`, the results card shows the campaign total and offers what it offers today minus Next level. There is no level-select screen in the game; do not add one here.
 
 ## 8. Art
