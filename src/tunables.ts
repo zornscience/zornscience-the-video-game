@@ -93,6 +93,12 @@ export interface Tunables {
   bleacherCycle: readonly number[]; // s in each phase: retracted, cue, half out, fully out, half out again
   championCycle: readonly number[]; // s in each phase: dry, damp, flop, folded, drying
 
+  // Tray belts (Level 4)
+  beltSpeed: number; // px/s a tray belt carries him, and a tray
+  trayWidth: number;
+  trayHeight: number;
+  trayAway: number; // s a tray is out of sight between two trips along its belt
+
   // Express Hall Pass
   passTime: number; // s of extra speed
   passSpeed: number; // px/s top speed while it lasts
@@ -188,6 +194,11 @@ export const TUNE: Tunables = {
   liftDwell: 1.3,
   bleacherCycle: [1.6, 0.7, 0.25, 2.2, 0.25],
   championCycle: [2.3, 0.7, 0.5, 1.2, 0.8],
+
+  beltSpeed: 60,
+  trayWidth: 28,
+  trayHeight: 6,
+  trayAway: 1.6,
 
   passTime: 6,
   passSpeed: 210,

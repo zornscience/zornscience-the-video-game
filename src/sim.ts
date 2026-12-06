@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
-import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
+import { trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -135,6 +135,7 @@ export interface SimState {
   lift: number; // index of the lift under his feet, -1 when not on one
   ledges: LedgeState[];
   ledge: number; // index of the timed ledge under his feet, -1 when not on one
+  belt: number; // index of the tray belt under his feet, -1 when not on one
   rush: boolean; // the late rush has started
   pass: { available: boolean; timer: number }; // timer = frames of extra speed left
   puff: { available: boolean; charged: boolean }; // charged = he carries the one extra jump
@@ -212,6 +213,7 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.lift = -1;
   state.ledges = level.ledges.map((d) => ledgeStart(d, tune));
   state.ledge = -1;
+  state.belt = -1;
 }
 
 /** Frames in each phase of a timed ledge's cycle. */
@@ -283,6 +285,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     lift: -1,
     ledges: [],
     ledge: -1,
+    belt: -1,
     rush: false,
     pass: { available: level.pass !== null, timer: 0 },
     puff: { available: level.puff !== null, charged: false },
@@ -663,6 +666,17 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     p.x = carried.x;
   }
 
+  // A tray belt carries whoever stood on it at the end of the last step, and only then.
+  if (state.belt >= 0) {
+    const dx = level.belts![state.belt]!.dir * tune.beltSpeed * DT;
+    const carried: Rect = { x: p.x + dx, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
+    for (const s of level.solids) {
+      if (!overlaps(carried, s)) continue;
+      carried.x = dx > 0 ? s.x - carried.w : s.x + s.w;
+    }
+    p.x = carried.x;
+  }
+
   // A lift carries whoever stood on it at the end of the last step. Going up,
   // the edge of a deck beside the shaft nudges him back onto the platform.
   // Going down, anything solid under him keeps him and the lift goes on alone.
@@ -782,6 +796,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     for (let i = 0; i < state.doors.length && !p.grounded; i++) {
       if (state.doors[i]!.phase === 'active') lands(doorRect(level, tune, level.doors[i]!));
     }
+    // A table top holds him from above and lets him walk past in front of it.
+    for (const top of level.tops ?? []) {
+      if (p.grounded) break;
+      lands(top);
+    }
   }
   // A lift is a floor from above only. Its surface holds him when it is at
   // his feet, or up to a small step above them: so a platform flush with the
@@ -824,6 +843,12 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
   } else state.ledge = -1;
   p.y = box.y;
+  // Standing on a tray belt: more of him over the belt than off it.
+  state.belt = -1;
+  if (p.grounded && level.belts) {
+    const mid = box.x + box.w / 2;
+    state.belt = level.belts.findIndex((b) => Math.abs(box.y + box.h - b.y) < 0.01 && mid >= b.x && mid < b.x + b.w);
+  }
   if (p.jumping) p.jumpSteps += 1;
   if (p.vy >= 0) p.jumping = false;
   if (p.grounded) {
@@ -1036,6 +1061,13 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     const r = doorRect(level, tune, level.doors[i]!);
     if (state.doors[i]!.phase === 'active' && overlaps(body, r)) return r;
   }
+  for (const def of level.trays ?? []) {
+    const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
+    if (!tray) continue;
+    const rider = def.rider ? trayRiderRect(tray, tune) : null;
+    if (rider && overlaps(body, rider)) return rider;
+    if (overlaps(body, tray)) return tray;
+  }
   for (const c of state.carts) {
     if (c.rider === 'live') {
       const rider = riderRect(level, tune, c.x);
@@ -1081,6 +1113,7 @@ function launch(state: SimState, v0: number): void {
   p.buffer = 0;
   p.coyote = 0;
   state.lift = -1; // he has left whatever lift he stood on
+  state.belt = -1; // and whatever belt: it carries him only while he stands on it
   state.events.push('jump');
 }
 

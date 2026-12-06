@@ -8,7 +8,7 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { captionAt, ledgeRect } from './level';
+import { captionAt, ledgeRect, trayRect } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
@@ -155,6 +155,7 @@ function applyLang(): void {
     ok: t('osdOk'),
     brainBreak: [t('ventSignTop'), t('ventSignBottom')],
     champion: [t('championTop'), t('championBottom')],
+    lunch: { special: t('wordSpecial'), bread: t('wordBread'), tag: t('wordLunchTag'), please: t('wordTrayPlease'), archive: t('wordArchive') },
   };
   lastCaption = '';
   lastChips = '';
@@ -447,6 +448,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagRide: { key: 'toastRide', rank: 3 },
   gagLift: { key: 'toastLift', rank: 3 },
   gagBrass: { key: 'toastBrass', rank: 5 },
+  gagBelt: { key: 'toastBelt', rank: 3 },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
@@ -1003,6 +1005,8 @@ if (params.has('debug')) {
         rush: game.sim.rush,
         riding: game.sim.riding,
         lift: game.sim.lift,
+        belt: game.sim.belt,
+        trays: (game.level.trays ?? []).map((def) => trayRect(game.level.belts![def.belt]!, TUNE, def, game.sim.tick)),
         lifts: game.sim.lifts.map((l) => ({ ...l })),
         ledge: game.sim.ledge,
         ledges: game.sim.ledges.map((l) => ({ ...l })),

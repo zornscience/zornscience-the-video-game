@@ -44,7 +44,19 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'galleriaOutro1', seconds: 4.0 },
     { caption: 'galleriaOutro2', seconds: 3.9 },
   ],
+  lunchIntro: [
+    { caption: 'lunchIntro1', seconds: 4.6 },
+    { caption: 'lunchIntro2', seconds: 4.2 },
+    { caption: 'lunchIntro3', seconds: 3.8 },
+  ],
+  lunchOutro: [
+    { caption: 'lunchOutro1', seconds: 3.6 },
+    { caption: 'lunchOutro2', seconds: 5.0 },
+  ],
 };
+
+/** Scenes that play before a level. Every other scene is an exit scene and ends on the results card. */
+const ARRIVALS: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'lunchIntro']);
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
@@ -75,7 +87,7 @@ export interface RunResult {
 export type GameEvent = SimEvent | GagEvent | 'sceneStart' | 'panel' | 'sceneEnd';
 
 export interface GameOptions {
-  intro: boolean; // play the opening scene before the first attempt
+  intro: boolean; // play a level's arrival scene: before the first attempt of the visit, and on Next level
   start?: number; // index of the level to begin on
 }
 
@@ -108,6 +120,8 @@ export class Game {
   /** The campaign score when this level was entered. */
   bankedAtEntry = 0;
   private prevDir: -1 | 0 | 1 = 0;
+  /** Whether arrival scenes are played at all. */
+  private readonly intros: boolean;
   private readonly stores: BestStore[];
 
   constructor(
@@ -123,6 +137,7 @@ export class Game {
     this.sim = createState(this.level, tune, this.entryLives);
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
+    this.intros = options.intro;
     const intro = this.entry.intro;
     if (options.intro && intro) this.startScene(intro);
   }
@@ -215,6 +230,7 @@ export class Game {
   /**
    * Go on to the next level after a clear. It starts with the extra lives the
    * campaign carried out of the last level cleared, and the campaign's score.
+   * A level with an arrival scene plays it first.
    * Returns false when there is no next level or this one is not cleared.
    */
   nextLevel(): boolean {
@@ -224,6 +240,9 @@ export class Game {
     this.entryLives = this.campaign.carry;
     this.bankedAtEntry = this.campaign.banked;
     this.begin();
+    // Arriving somewhere new gets its scene, where the level has one and scenes are wanted.
+    const intro = this.entry.intro;
+    if (this.intros && intro) this.startScene(intro);
     return true;
   }
 
@@ -280,7 +299,7 @@ export class Game {
 
   private startScene(id: SceneId): void {
     this.scene = { id, t: 0, panel: 0, panelT: 0 };
-    this.phase = id === 'intro' ? 'intro' : 'outro';
+    this.phase = ARRIVALS.has(id) ? 'intro' : 'outro';
     this.events.push('sceneStart');
   }
 

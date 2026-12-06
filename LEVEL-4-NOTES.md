@@ -1,0 +1,136 @@
+# Level 4 notes: Lunch Rush
+
+Built and checked on December 6, 2026, on top of the first three levels. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots. The game plan's uncoached student playtest has still not happened.
+
+## What is in the build
+
+- Eight beats, 6,272 px long (392 tiles), from the cafeteria doors to the SERVICE door. One screen high, like the lab and the hall.
+- 46 atoms: 32 blue on the main route and 14 gold over the table tops and over the jump between the last two belts.
+- Ten tables in three groups (one to practise on, then three, four and two), four benches, the closed serving line (two cabinets end to end), three stacks of chairs.
+- Five tray belts in two lines, with a steel counter between each pair. Two run with him and three against him. Four trays ride the three opposing belts: one, then two on the long belt, then one with a Staticling sitting on it.
+- Nine Staticlings on foot (eight in the aisle, five of those under tables; one on the far half of the serving counter), five steam grilles, two spills of milk.
+- Two check-ins: before the serving line, and after the first tray return. One Coffee, over the steel counter between the first two belts, where the plan puts it.
+- Story: an arrival scene of three panels (the menu board flips to TODAY'S SPECIAL · BREAD WITH A SIDE OF BREAD; his own lunch and its GLUTEN-FREE · VEGETARIAN label; the tray return rattles and he follows it), a tray return up on the wall near each end with one tray going round on it, and an exit scene of two panels (PLEASE RETURN YOUR TRAY; the scrap stamped 1958 · STAFF ARCHIVE).
+- The first ride on a belt puts one line in the caption lane.
+- Level 3's results card now offers Next level into the cafeteria. This level's card offers Replay and Back to Level 1. Arriving from Level 3 carries the extra lives and the score, and plays the arrival scene.
+- English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
+
+## Rules that are new here
+
+- **A table top is a floor from above only.** He walks past in front of a table in the aisle, and a jump from the aisle comes up through the top and lands on it. Walking off the end sets him down in the aisle. A missed jump costs nothing.
+- **A tray belt carries him only while he stands on it,** at 60 px/s, the way its arrows and its moving slats point. He walks at 160 px/s, so against a belt he still makes 100. A jump leaves the belt behind. The machine itself is solid, 28 px high, level with the steel counters beside it.
+- **A tray is low and it hurts.** It comes out of the hatch at the upstream end of its belt, rides the belt at belt speed, goes in at the other end, and is away for 1.6 s before it comes round again. The lamp on the hatch lights for the second before it comes out. One tray has a Staticling on it and takes a held jump.
+- Steel counters do not move, and no tray reaches them.
+
+## How dense it is, against Level 3
+
+You said Level 2 was not challenging enough. Level 3 was built dense in answer. This level has fewer things that hurt per tile than Level 3 does, and I am saying so here instead of leaving it for you to find.
+
+| | Level 3 | Level 4 |
+| --- | --- | --- |
+| Length | 346 tiles | 392 tiles |
+| Staticlings | 12 | 9 on foot, 1 on a tray |
+| Timed hazards | 12 steam grilles | 5 steam grilles, 4 trays |
+| Standing hazards | none | 2 spills |
+| Things to time that do not hurt | 6 lifts, 2 bleachers, the Champion | 5 belts |
+| Scripted clear, no hit | 48 to 56 s | 42 to 48 s |
+
+Where the difference is: the first beat (46 tiles) has nothing that hurts, as the plan's practice table asks; and the plan's tray return is two belts, which I doubled into two lines to give the level a second half. The opposing belts are the hard part, and whether a tray against a moving floor is harder than it counts for is something only play will show.
+
+If it is too easy, the levers in order: a second tray on the first opposing belt (one number), a Staticling on the first steel counter, a grille in the floor gap between the last two belts (which removes the safe wait), shorter gaps between tables in the second group. Each is an edit to `PLAN` in `src/lunch.ts`; the scripted routes in `src/bot.ts` then need their waiting points re-timed.
+
+## Choices I made that you have not confirmed
+
+1. **Staticlings walk under the tables, not on them.** The plan's table islands are an optional detour for atoms. With a Staticling under a table, the top is also the safe way across, and the aisle is the risky one. A Staticling on a table top would have hit a player walking the aisle at chest height, which reads as unfair.
+2. **Steam, milk and Staticlings are not in the plan's cafeteria.** The plan has the tray as its only hazard. I added the others because of your note on Level 2.
+3. **Dish steam is drawn pale here, not lab green.** In Level 3's notes I kept the green plume because white steam would be lost against pale stone. Here the plume stands in front of the sage tile dado for most of its height and keeps the pack's dark edge, and it read clearly in the 360 px screenshots. The grate, the stripes, the chevrons, the timing and the blue waiting line are unchanged. This breaks colour consistency with the first three levels; it is one call in `src/render.ts` to put the green back.
+4. **The second line of belts is mine.** A long belt against him with two trays, a belt with him that ends in a jump over 48 px of bare floor, and the belt with the ridden tray. The floor in the gap is a safe place to stop.
+5. **The tray return "seen before the first crossing" is on the wall.** One tray goes round a short belt mounted over head height before the serving line, and again beside the exit. It is scenery. A full jump under it does overlap its picture; nothing there can be stood on.
+6. **The arrival scene plays when the level is reached by Next level, and at `?level=4`.** Restart, Retry and Replay do not replay it, and `?nointro` skips it. This is the first level other than the lab with a scene on the way in.
+7. **The plan has him put the lunch box back in his bag.** The scene shows the box closed, then open with its label, then him running to the tray return. The bag sprite in the pack is not used.
+8. **The lamp on the hatch** is not in the plan or the pack. It is the tray's "readable approach".
+9. **A stack of chairs is solid and 44 px tall.** A tap does not clear it; a held jump does. Its hint says so.
+
+## What departs from the sprite pack
+
+- **Used as supplied:** round and long tables, bench, serving cabinet, belt ends and middle, steel counter, tray, floor arrows, window, pier, strip light, mural, chair stack, wood chair, far tables, plank floor, entry doors, service door, serving shutter, speaker, wall grille, menu board, lunch box closed and open, the cutscene tray with and without its tag, the tag, the return hatch.
+- **Not used:** the tipping-tray frame (a tray goes in under the belt's end cap instead) and the lunch bag.
+- **Drawn in code:** the stone courses and the tile dado (tiled from the pack's colours), the moving belt slats, the hatch box and its lamp, the milk, the signs (TRAY RETURN / CHAROLAS, SERVICE / SERVICIO), and the words on the menu board. The far tables and chairs are the pack's, washed toward the wall colour so none reads as an obstacle.
+- **Two seams in the pack are covered:** the plank floor's outer columns are ragged, so each length laps the last by a pixel; the belt frames have a clear column where they join, so a second run of middles lies behind each join.
+- **The pack's source sheets, README, previews and manifest are not in the repository.** Only the three processed PNG sheets are.
+
+## Faults this pass found and fixed
+
+- **The hint for the ridden tray started too late to read.** It began six pixels before the belt, so on the floor between the belts, the one place he can stop, the lane still showed the previous hint. It now starts with that floor. The browser check found it; a unit test holds it.
+- **One atom carried the wrong beat number.** Nothing reads it in play. Corrected, and the test that checks every atom against its beat is part of this level's tests too.
+- **The browser check ran every section at once, and with three more it began to fail by timing.** On this four-core machine two touch checks from earlier levels (a held touch, a second jump in mid-air) failed in full runs and passed alone, because the pages lost their frame rate. Sections now run six at a time (`JOBS=3` sets another number), and the full run passes. No game code changed for it.
+- **Layout rules that came out of the scripted routes,** now tests: no atom floats over a belt that runs against him; a main-route atom in the aisle under a table has no Staticling under that table; no grille or spill is where a walk off the end of furniture sets him down; spilled milk lies in front of a table, so the table is the way over it; a high gold atom is out of reach from the aisle.
+
+## Artwork that does not load
+
+All three Level 4 sheets are separate files (63 kB, 247 kB and 189 kB). If one fails, Levels 1 to 3 play as before and the artwork card opens at the step into the cafeteria, with Try again and Replay. They are fetched in the background while earlier levels are played.
+
+## What I would look at first when you play
+
+1. Do you find that you can jump up through a table top, or do you read the tables as walls or as background?
+2. On the first belt against you, do you see the tray in time? Do you notice the lamp at all?
+3. Is the belt speed right? At 60 px/s it is a little over a third of his walk.
+4. Does the long belt with two trays feel like a rush, or like a wait?
+5. Is the ridden tray fair with a held jump?
+6. Is pale steam as clear to you as the green was?
+7. Are five grilles, nine Staticlings and four trays enough?
+8. Does the arrival scene earn its eleven seconds, or do you reach for Skip?
+
+## What was verified, and how
+
+All of this is automated. None of it is a person playing.
+
+- **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
+- **Unit tests:** `npm test`. 455 tests pass, 67 of them in `tests/lunch.test.ts`. They cover the belt (carrying at the tuned speed both ways, adding to and taking from his walk, a jump leaving it, setting him down at its end, stopping at a solid); the tray (its loop, coming out and going in a sliver at a time, never past either end of its belt, the lamp's notice, the rider only on a tray that is all the way out, a touch costing one segment, a jump clearing it, with and without the rider); table tops (walked past, jumped onto from below, walked off, a Staticling underneath never meeting him); the layout rules above and the sizes of everything he stands on against the frames cut from the pack; captions in both languages within 90 characters and covering the level without gaps; the painted words inside the pixel font; three scripted clears (0, 32 and 46 atoms; 0, 3,200 and 4,600 points; no hit; all five belts ridden; the same run every time); and the campaign from the galleria into the cafeteria, with and without the arrival scene.
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 484 checks pass across the four levels and the title screen. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
+  - the cafeteria opens from `?level=4` in play with `?nointro`, and on its arrival scene without it; the three panels in order with nothing in the level moving, Skip starting the level, Restart not replaying the scene;
+  - a table walked past in the aisle with his feet on the floor throughout, jumped onto from below by key and by thumb, and walked off;
+  - four seconds on a table island with a Staticling passing under him and no touch;
+  - both check-ins stamped by walking past with one segment left, the life bar refilled;
+  - the first belt measured at 60 px/s with no key down, its caption with the sound muted; the second measured at 60 px/s the other way; a jump on it with no drift in the air;
+  - a tray watched for a whole loop from the steel counter: inside its belt at every step, at belt speed, away between trips, never reaching him; then walked into, costing one segment;
+  - a whole loop of the ridden tray waited out on the floor between the last two belts without a touch;
+  - the steam's drawn pixels read back from the playfield as pale with none green, and a grille costing one segment;
+  - the hints for tables, both kinds of belt and the ridden tray each showing where they apply;
+  - the service door, both panels of the exit scene, and the results card, in English and Spanish, fitting the screen at 360 x 740 and at 740 x 360 without scrolling; the arrival scene's Spanish caption fitting at 360 px;
+  - every one of the level's 23 captions shown in Spanish over its own stretch and fitting the caption lane at 360 px;
+  - Level 1 to 2 to 3 to 4 through Next level with the extra lives carried and the campaign score adding up, and back to Level 1;
+  - the room sheet blocked: the galleria starts and plays, Next level opens the artwork card instead of the cafeteria, and after the retry the plank floor is read back from the playfield;
+  - the scripted player clearing the level with real key events (0 atoms) and on the touch pads (46 of 46, gold stamp), step for step the same as the page-free simulation.
+- **Screenshots** of each of those moments are written to `test-results/browser-check/` (not tracked). I looked at every stretch of the level, the belts and trays close up, the steam through a cycle, all five scene panels in both languages, and the phone portrait views.
+
+Emulated, not measured on a device: touch (DevTools touch points), the phone viewport sizes, and drawing cost. Not checked at all: how a belt feels under a thumb, whether the tray is seen in time by a person, sound, and whether the level is fun.
+
+## Device checklist
+
+Run `npm run build`, then `npm run preview:lan`, and open the printed address with `?level=4` added. For the full path, clear Levels 1 to 3 and choose Next level each time.
+
+School laptop, keyboard:
+
+1. Watch the arrival scene once, then Restart and check it does not play again.
+2. Use the bench to reach the practice table, take the gold atom, and walk off the end.
+3. Walk past the next table in the aisle. Then jump up through one from underneath.
+4. Cross the three islands on top, then come back and take the aisle past the Staticling.
+5. Clear a stack of chairs. Does a tap ever seem like it should have been enough?
+6. Stand on the first belt with your hands off the keys.
+7. Take the Coffee, wait on the steel counter, and watch the tray come round once before you go.
+8. On the long belt, try it without stopping.
+9. Wait on the floor between the last two belts for the ridden tray, then jump it instead.
+10. Press ES and read the Spanish.
+
+Phone, portrait, two thumbs, sound off:
+
+1. Does the page fit with no scrolling?
+2. Can you tell which way a belt runs at arm's length, from the arrows and the slats?
+3. Can you see a tray on a belt at this size? The lamp?
+4. Can you jump a tray with RIGHT held and one tap on JUMP?
+5. Can you land on a table top and stop on it?
+6. Is the pale steam visible against the wall above the tile?
+7. Turn the phone sideways. Are the belts still readable?
+
+Anything that felt unfair, unclear, or too small is what the next round should fix.

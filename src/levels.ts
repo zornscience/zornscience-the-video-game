@@ -4,15 +4,16 @@
 import { GALLERIA } from './galleria';
 import { HALL } from './hall';
 import { LEVEL, type Level } from './level';
+import { LUNCH } from './lunch';
 import type { ArtSet } from './pack';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro';
 
 export interface LevelEntry {
   level: Level;
-  intro: SceneId | null; // played once, before the first attempt of a visit that starts here
+  intro: SceneId | null; // played on arriving here: at the start of a visit, or by Next level. Not on a restart or a replay.
   outro: SceneId; // the handoff scene at the exit
   bestKey: string; // where this course's records are kept on the device
   art: ArtSet; // the sprite sheets it cannot be played without
@@ -74,6 +75,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintGalleria',
       next: 'resultsNextGalleria',
       gameOver: 'gameOverTextGalleria',
+    },
+  },
+  {
+    level: LUNCH,
+    intro: 'lunchIntro',
+    outro: 'lunchOutro',
+    bestKey: LUNCH_BEST_KEY,
+    art: 'lunch',
+    text: {
+      title: 'titleLunch',
+      canvas: 'canvasLabelLunch',
+      cleared: 'resultsTitleLunch',
+      gold: 'resultsGoldLunch',
+      goldHint: 'resultsGoldHintLunch',
+      next: 'resultsNextLunch',
+      gameOver: 'gameOverTextLunch',
     },
   },
 ];

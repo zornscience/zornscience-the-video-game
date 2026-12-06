@@ -35,6 +35,7 @@ export interface StorageLike {
 export const BEST_KEY = 'zornscience.level1.best.v2';
 export const HALL_BEST_KEY = 'zornscience.level2.best.v2';
 export const GALLERIA_BEST_KEY = 'zornscience.level3.best.v1';
+export const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 

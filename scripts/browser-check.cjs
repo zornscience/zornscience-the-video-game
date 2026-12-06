@@ -4,10 +4,12 @@
 // Optional developer tool. It needs Playwright with a Chromium build, which is
 // not a dependency of this project:  npm i -D playwright && npx playwright install chromium
 // Run:  npm run build && npm run check:browser
-//       (add SERIAL=1 to run the device sections one after another,
-//        or ONLY=lifeAndThreats to run named sections; the Level 2 sections are
-//        hallDesktop, campaign, hallPhone and hallArtFails, and the Level 3 ones
-//        galleriaDesktop, galleriaPhone and galleriaArtFails)
+//       (sections run six at a time; JOBS=3 sets another number, SERIAL=1 runs
+//        them one after another, and ONLY=lifeAndThreats runs named sections;
+//        the Level 2 sections are
+//        hallDesktop, campaign, hallPhone and hallArtFails, the Level 3 ones
+//        galleriaDesktop, galleriaPhone and galleriaArtFails, and the Level 4 ones
+//        lunchDesktop, lunchPhone and lunchArtFails)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -39,6 +41,7 @@ mkdirSync(OUT, { recursive: true });
 const BEST_KEY = 'zornscience.level1.best.v2';
 const HALL_BEST_KEY = 'zornscience.level2.best.v2';
 const GALLERIA_BEST_KEY = 'zornscience.level3.best.v1';
+const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
 const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 
 const results = [];
@@ -1835,8 +1838,25 @@ async function campaign(browser) {
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check('on results, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   const body3 = await page.textContent('#card-body');
-  check('Level 3 results add to the campaign score and offer the way back to Level 1', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === G.en.backToLab, `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
+  check('Level 3 results add to the campaign score and offer Next level first, focused', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
+  const carried3 = s.result.livesLeft;
+  const banked3 = s.result.campaignScore;
   await shot(page, 'campaign-results-3');
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (x) => x.levelIndex === 3 && x.card === null, 4000, 'the cafeteria');
+  await sleep(150);
+  s = await snap(page);
+  const C = await lunchFacts(page);
+  check('Enter on Next level starts the cafeteria with the extra lives and the score carried over, and no scene with nointro', s.levelId === C.id && s.lives === carried3 && s.shownScore === banked3 && s.title === C.en.titleLunch && s.phase === 'play' && !s.standalone, `${s.lives} of ${carried3} extra lives, ${s.title}, ${s.phase}`);
+  const serviceScene = await reachService(page, C, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the service door has its story over the picture', serviceScene.caption.includes(C.en.lunchOutro1) && await page.locator('#picture > #caption').count() === 1, serviceScene.caption);
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  const body4 = await page.textContent('#card-body');
+  check('Level 4 results add to the campaign score and offer the way back to Level 1', body4.includes(C.en.resultsCampaign) && s.result.campaignScore === banked3 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === C.en.backToLab, `${s.cardButtons.join()}; ${banked3} + ${s.result.score} = ${s.result.campaignScore}`);
+  await shot(page, 'campaign-results-4');
   await sleep(600);
   await page.click('#card-back');
   s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
@@ -2411,7 +2431,7 @@ async function galleriaDesktop(browser) {
   s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
   const body = await page.textContent('#card-body');
   const stamps = await page.$$('#card-body .stamp.ontime, #card-body .stamp.late');
-  check('results card: Galleria cleared, no bell stamp, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleGalleria && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextGalleria) && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === F.en.backToLab, s.cardButtons.join());
+  check('results card: Galleria cleared, no bell stamp, Next level to the cafeteria first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleGalleria && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextGalleria) && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   const tabs = await tabBothWays(page);
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'galleria-desktop-results');
@@ -2671,6 +2691,504 @@ async function galleriaArtFails(browser) {
   await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   s = await snap(direct.page);
   check('Try again starts the galleria once the sheet loads', s.card === null && s.levelIndex === 2 && s.phase === 'play');
+  await direct.ctx.close();
+}
+
+
+// ---- Level 4: the cafeteria -------------------------------------------------------
+// The cafeteria is opened directly with ?level=4. Situations are set up with the
+// ?debug=1 hook (placing the player); the presses that follow are synthesized
+// keys or emulated touch points.
+
+function lunchFacts(page) {
+  return page.evaluate(() => {
+    const Z = window.__zorn;
+    const L = Z.level;
+    return {
+      id: L.id, floorY: L.floorY, belts: L.belts, trays: L.trays, tops: L.tops, vents: L.vents, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      staticlings: L.staticlings, coffee: L.coffee,
+      captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
+      solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
+      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, beltSpeed: Z.tune.beltSpeed, trayWidth: Z.tune.trayWidth, trayHeight: Z.tune.trayHeight,
+      en: Z.strings.en, es: Z.strings.es,
+    };
+  });
+}
+
+/** What he, the belt under him and the trays do, step by step, for a while. */
+const traceLunch = (page, ms) =>
+  page.evaluate((dur) => new Promise((done) => {
+    const Z = window.__zorn;
+    const rows = [];
+    const t0 = performance.now();
+    let last = -1;
+    const loop = () => {
+      const s = Z.game.sim;
+      if (s.tick !== last) {
+        last = s.tick;
+        rows.push({ tick: s.tick, x: s.player.x, feet: s.player.y + Z.tune.playerHeight, belt: s.belt, hp: s.hp, grounded: s.player.grounded, trays: Z.snapshot().trays, statics: s.staticlings.map((z) => z.x) });
+      }
+      if (performance.now() - t0 < dur) requestAnimationFrame(loop);
+      else done(rows);
+    };
+    requestAnimationFrame(loop);
+  }), ms);
+
+/** px/s between the first and last rows of a trace. */
+const paceOf = (rows) => ((rows[rows.length - 1].x - rows[0].x) / (rows[rows.length - 1].tick - rows[0].tick)) * 60;
+
+/** Walk into the service door from just short of it. */
+async function reachService(page, F, hold, release) {
+  await stand(page, F.exit.x - 40, F.floorY);
+  await hold();
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the service door');
+  await release();
+  return s;
+}
+
+async function lunchDesktop(browser) {
+  const check = checker('lunch desktop');
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=4' });
+  const F = await lunchFacts(page);
+  const feet = (z) => z.y + F.h;
+  const keys = { hold: () => page.keyboard.down('ArrowRight'), release: () => page.keyboard.up('ArrowRight') };
+  const top = (id) => F.tops.find((t) => t.id === id);
+
+  // The opening: straight into play in the cafeteria, a plain clock, sound off.
+  let s = await snap(page);
+  check('?level=4 opens the cafeteria, in play, with its own page title', s.levelId === F.id && s.levelIndex === 3 && s.phase === 'play' && s.title === F.en.titleLunch, `${s.levelId}, ${s.title}`);
+  check('no bell here: the clock counts up under the plain Time label, with sound muted', s.muted && s.hud.timeLabel === F.en.hudTime && !s.bellRung, `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the first caption says where he is', s.caption === F.en.hintLunchStart, s.caption);
+  check('the level is the last: no Next level beyond it', !s.hasNext);
+  await settle(page);
+  await shot(page, 'lunch-desktop-opening');
+
+  // A table: walked past in the aisle, then jumped onto.
+  const RT1 = top('RT1');
+  await stand(page, RT1.x - 18, F.floorY); // between the bench and the table
+  await settle(page);
+  await page.keyboard.down('ArrowRight');
+  const past = await traceLunch(page, 1100);
+  await page.keyboard.up('ArrowRight');
+  check('keys: he walks past in front of a table: the aisle is not blocked and his feet stay on the floor', past[past.length - 1].x > RT1.x + RT1.w && past.every((r) => Math.abs(r.feet - F.floorY) < 0.01), `x ${Math.round(past[0].x)} to ${Math.round(past[past.length - 1].x)}`);
+  await stand(page, RT1.x + RT1.w / 2, F.floorY);
+  await sleep(120);
+  await page.keyboard.down('Space');
+  await sleep(320);
+  await page.keyboard.up('Space');
+  s = await waitFor(page, (x) => x.grounded && x.vy === 0 && feet(x) < F.floorY - 1, 2000, 'landing on the table');
+  check('keys: a held jump from the aisle comes up through the table top and lands on it', Math.abs(feet(s) - RT1.y) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, top ${RT1.y}`);
+  await settle(page);
+  await shot(page, 'lunch-desktop-table');
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.grounded && Math.abs(feet(x) - F.floorY) < 0.01, 2500, 'walking off the table');
+  await page.keyboard.up('ArrowRight');
+  check('keys: walking off the end of the table sets him back down in the aisle, unhurt', s.x > RT1.x + RT1.w - F.w && s.hp === F.hp, `x ${Math.round(s.x)}`);
+
+  // An island: a Staticling walks under the table he stands on.
+  const RT2 = top('RT2');
+  const under = F.staticlings.findIndex((z) => z.y === F.floorY && z.xMin < RT2.x + RT2.w && z.xMax > RT2.x);
+  await stand(page, RT2.x + RT2.w / 2, RT2.y);
+  await settle(page);
+  const island = await traceLunch(page, 4200);
+  const mid = RT2.x + RT2.w / 2;
+  const passes = island.some((r) => r.statics[under] < mid) && island.some((r) => r.statics[under] > mid - 18);
+  check('on a table island a Staticling walks under him and never touches him', under >= 0 && passes && island.every((r) => r.hp === F.hp && Math.abs(r.feet - RT2.y) < 0.01), `${island.length} steps on the table`);
+  await shot(page, 'lunch-desktop-island');
+
+  // The first check-in, on the way to the serving line.
+  const cp1 = F.checkpoints[0];
+  await stand(page, cp1.x - 30, F.floorY);
+  await setLife(page, 1);
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.checkpointAt === 0, 3000, 'the first check-in');
+  await page.keyboard.up('ArrowRight');
+  await sleep(300);
+  const stamped1 = await capStop(page);
+  check('keys: walking past the first check-in stamps it, refills the life bar, and says so', s.hp === F.hp && stamped1.includes(F.en.toastCheckpoint), `life ${s.hp}; ${stamped1.join(' | ')}`);
+  await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
+
+  // The first belt runs with him.
+  const B1 = F.belts[0];
+  await capStart(page);
+  await stand(page, B1.x + 40, B1.y);
+  await sleep(200);
+  const carried = await traceLunch(page, 1200);
+  const heard = await capStop(page);
+  check('standing still on the first belt, it carries him the way its arrows point at its set speed', B1.dir === 1 && carried.every((r) => r.belt === 0 && r.grounded) && Math.abs(paceOf(carried) - F.beltSpeed) < 2, `${paceOf(carried).toFixed(1)} px/s`);
+  check('the first ride is confirmed in the caption lane, sound muted', heard.includes(F.en.toastBelt), heard.join(' | '));
+  await shot(page, 'lunch-desktop-belt-with');
+
+  // The second runs against him, and a jump leaves it behind.
+  const B2 = F.belts[1];
+  await waitFor(page, (x) => x.trays[0] === null, 8000, 'the tray on the second belt to be away');
+  await stand(page, B2.x + B2.w - 60, B2.y);
+  await sleep(200);
+  const back = await traceLunch(page, 500);
+  check('the second belt runs against him: standing still, he is carried back at the same speed', B2.dir === -1 && back.every((r) => r.belt === 1) && Math.abs(paceOf(back) + F.beltSpeed) < 2, `${paceOf(back).toFixed(1)} px/s`);
+  await page.keyboard.down('Space');
+  const hop = await traceLunch(page, 420);
+  await page.keyboard.up('Space');
+  const air = hop.filter((r) => !r.grounded);
+  const drift = air.length ? Math.max(...air.map((r) => r.x)) - Math.min(...air.map((r) => r.x)) : NaN;
+  check('keys: a jump leaves the belt behind: in the air nothing carries him', air.length > 12 && drift < 0.01 && air.every((r) => r.belt === -1), `${air.length} steps in the air, drift ${drift.toFixed(2)} px`);
+
+  // The tray: watched for a whole loop from the steel counter, then met.
+  const ST1 = F.solids.ST1;
+  await stand(page, ST1.x + ST1.w / 2, ST1.y);
+  await settle(page);
+  const loop = await traceLunch(page, 6400);
+  const out = loop.filter((r) => r.trays[0]);
+  const whole = out.filter((r) => Math.abs(r.trays[0].w - F.trayWidth) < 0.01);
+  // Its speed, from each pair of samples a few steps apart in which all of it is out on the
+  // belt: a busy machine drops samples, and a gap that short cannot span two trips.
+  const strides = whole.slice(1).map((r, k) => ({ dt: r.tick - whole[k].tick, dx: r.trays[0].x - whole[k].trays[0].x })).filter((d) => d.dt >= 1 && d.dt <= 6);
+  const trayPace = (strides.reduce((sum, d) => sum + d.dx, 0) / strides.reduce((sum, d) => sum + d.dt, 0)) * 60;
+  // Steps with the tray out and with it away, counted by the sim's clock rather than by samples.
+  const stepsWhere = (want) => loop.slice(1).reduce((sum, r, k) => sum + (!!r.trays[0] === want ? r.tick - loop[k].tick : 0), 0);
+  const [stepsOut, stepsAway] = [stepsWhere(true), stepsWhere(false)];
+  check('a tray comes out at the far end of the belt, rides it against him at belt speed, and is away for a moment before it comes round again', stepsOut > 100 && stepsAway > 60 && strides.length > 60 && out.every((r) => r.trays[0].x >= B2.x - 0.01 && r.trays[0].x + r.trays[0].w <= B2.x + B2.w + 0.01) && Math.abs(trayPace + F.beltSpeed) < 2, `${stepsOut} steps out, ${stepsAway} away, ${trayPace.toFixed(1)} px/s over ${strides.length} strides`);
+  check('on the steel counter beside the belt he is not carried and the tray never reaches him', loop.every((r) => r.belt === -1 && r.hp === F.hp && Math.abs(r.x - loop[0].x) < 0.01));
+  s = await waitFor(page, (x) => x.trays[0] && Math.abs(x.trays[0].w - F.trayWidth) < 0.01 && x.trays[0].x < B2.x + B2.w - 70 && x.trays[0].x > B2.x + 90, 9000, 'the tray out on the belt');
+  await shot(page, 'lunch-desktop-tray');
+  await stand(page, s.trays[0].x - 34, B2.y);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.hp < F.hp || x.x > B2.x + B2.w, 2500, 'meeting the tray');
+  await page.keyboard.up('ArrowRight');
+  check('keys: walking into the tray costs one segment of the life bar', s.hp === F.hp - 1 && s.wipeouts === 0, `life ${s.hp}`);
+
+  // The second check-in.
+  const cp2 = F.checkpoints[1];
+  await stand(page, cp2.x - 30, F.floorY);
+  await setLife(page, 1);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
+  await page.keyboard.up('ArrowRight');
+  check('keys: walking past the second check-in stamps it and refills the life bar', s.hp === F.hp, `life ${s.hp}`);
+  await settle(page);
+  await shot(page, 'lunch-desktop-checkin');
+
+  // The tray with a rider, and the safe floor before it.
+  const B4 = F.belts[3];
+  const B5 = F.belts[4];
+  const riderTray = F.trays.findIndex((t) => t.rider);
+  await stand(page, B4.x + B4.w + 24, F.floorY);
+  await settle(page);
+  const waited = await traceLunch(page, 6200);
+  check('the floor between the last two belts is safe: a whole loop of the tray with the Staticling on it passes without a touch', riderTray >= 0 && F.trays[riderTray].belt === 4 && waited.some((r) => r.trays[riderTray]) && waited.some((r) => !r.trays[riderTray]) && waited.every((r) => r.hp === F.hp && r.belt === -1), `${waited.length} steps`);
+  await waitFor(page, (x) => x.trays[riderTray] && Math.abs(x.trays[riderTray].w - F.trayWidth) < 0.01 && x.trays[riderTray].x < B5.x + 150 && x.trays[riderTray].x > B5.x + 60, 9000, 'the ridden tray out on the belt');
+  await shot(page, 'lunch-desktop-rider');
+
+  // Dish steam: the same hazard as every floor vent, drawn pale.
+  const V = F.vents[0];
+  await stand(page, V.x - 60, F.floorY);
+  await settle(page);
+  await waitFor(page, (x) => x.vents[0].phase === 'active' && x.vents[0].t > 6 && x.vents[0].t < 30, 9000, 'the first grille to vent');
+  const cloud = await blockAt(page, V.x + 6, F.floorY - 56, V.w - 12, 40);
+  await shot(page, 'lunch-desktop-steam');
+  const rgb = cloud.map((c) => c.split(',').map(Number));
+  const green = rgb.filter(([r, g, b]) => g > r + 40 && g > b + 40).length;
+  const pale = rgb.filter(([r, g, b]) => r > 170 && g > 190 && b > 200).length;
+  check('dish steam is drawn pale, not lab green', green === 0 && pale > rgb.length * 0.3, `${pale} pale and ${green} green of ${rgb.length} pixels`);
+  await stand(page, V.x + V.w / 2, F.floorY);
+  s = await waitFor(page, (x) => x.hp < F.hp, 9000, 'the steam to reach him');
+  check('standing on a grille when it vents costs one segment, like every vent before it', s.hp === F.hp - 1 && s.wipeouts === 0, `life ${s.hp}`);
+
+  // Captions for the new things, each over its own stretch.
+  await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
+  const lanes = [];
+  for (const [key, x, y] of [['hintLunchTable', RT1.x - 60, F.floorY], ['hintBeltWith', B1.x - 40, F.floorY], ['hintBeltAgainst', B2.x + 60, B2.y], ['hintTrayRider', B4.x + B4.w + 24, F.floorY]]) {
+    await stand(page, x, y);
+    await sleep(160);
+    lanes.push({ key, text: (await snap(page)).caption });
+  }
+  check('the hints for tables, both kinds of belt and the ridden tray show where they apply', lanes.every((l) => l.text === F.en[l.key]), lanes.filter((l) => l.text !== F.en[l.key]).map((l) => l.key).join(', '));
+
+  // The service door, its scene and the results card.
+  await stand(page, F.exit.x - 150, F.floorY);
+  await settle(page);
+  await shot(page, 'lunch-desktop-exit');
+  s = await reachService(page, F, keys.hold, keys.release);
+  check('the service door ends the level and starts its exit scene, with the story over the picture', s.phase === 'outro' && s.caption.includes(F.en.lunchOutro1) && await page.locator('#picture > #caption').count() === 1, s.caption);
+  await sleep(1500);
+  await shot(page, 'lunch-desktop-outro-1');
+  s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.lunchOutro2), 8000, 'the second panel');
+  check('the second panel is the scrap from 1958', s.phase === 'outro' && s.scene.panel === 1 && s.caption.includes(F.en.lunchOutro2), s.caption);
+  await sleep(2600);
+  await shot(page, 'lunch-desktop-outro-2');
+  if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
+  const body = await page.textContent('#card-body');
+  const stamps = await page.$$('#card-body .stamp.ontime, #card-body .stamp.late');
+  check('results card: Cafeteria cleared, no bell stamp, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleLunch && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextLunch) && body.includes(F.en.resultsGoldHintLunch) && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === F.en.backToLab, s.cardButtons.join());
+  const tabs = await tabBothWays(page);
+  check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
+  await shot(page, 'lunch-desktop-results');
+  await sleep(600);
+  await page.click('#card-button');
+  s = await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
+  check('Replay starts the cafeteria again with no scene', s.scene === null && s.levelIndex === 3 && s.tick < 30);
+
+  // A whole run by the scripted player, with real key events.
+  const want = await dryRun(page, 'zero');
+  const run = await botToExit(page, 'zero', 'keys');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('bot, keys: over the tables, along all five belts and past every tray to the service door without a hit, touching no atom', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.wipeouts === 0 && s.hp === F.hp && s.gags.beltSaid, `${secs(s.result.timeTicks)}`);
+  check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
+
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Arriving: the scene before the first step, at ?level=4 without nointro.
+  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=4' });
+  s = await snap(arrive.page);
+  check('without nointro the cafeteria opens on its arrival scene, with the story over the picture', s.phase === 'intro' && s.scene.id === 'lunchIntro' && s.caption.includes(F.en.lunchIntro1) && await arrive.page.locator('#picture > #caption').count() === 1, `${s.phase}; ${s.caption}`);
+  await sleep(2400);
+  await shot(arrive.page, 'lunch-desktop-intro-1');
+  const seen = [s.caption];
+  for (const [n, line] of [[2, F.en.lunchIntro2], [3, F.en.lunchIntro3]]) {
+    s = await waitFor(arrive.page, (x) => x.phase !== 'intro' || x.caption.includes(line), 9000, `panel ${n}`);
+    seen.push(s.caption);
+    await sleep(n === 2 ? 2400 : 1500);
+    await shot(arrive.page, `lunch-desktop-intro-${n}`);
+  }
+  check('three panels in order: the menu board, his own lunch, the tray return', seen[1].includes(F.en.lunchIntro2) && seen[2].includes(F.en.lunchIntro3), seen.join(' | '));
+  s = await snap(arrive.page);
+  check('nothing in the level moves while the scene is up', s.tick === 0 && s.runTicks === 0, `tick ${s.tick}`);
+  if (s.phase === 'intro') await arrive.page.click('#btn-skip');
+  await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play after the scene');
+  await sleep(150); // one frame for the caption lane to follow
+  s = await snap(arrive.page);
+  check('Skip starts the level at its doors', s.levelIndex === 3 && s.scene === null && s.caption === F.en.hintLunchStart, s.caption);
+  await arrive.page.click('#btn-restart');
+  await sleep(300);
+  s = await snap(arrive.page);
+  check('Restart does not replay the scene', s.phase === 'play' && s.scene === null);
+  check('arrival: no console errors or warnings', arrive.log.console.length === 0, arrive.log.console.join(' | '));
+  await arrive.ctx.close();
+}
+
+async function lunchPhone(browser) {
+  const check = checker('lunch phone 360x740');
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=4' });
+  const F = await lunchFacts(page);
+  const feet = (z) => z.y + F.h;
+  const rig = await touchRig(page);
+  const R = await rig.centre('pad-right');
+  const J = await rig.centre('pad-jump');
+  const thumb = { hold: () => rig.down(1, R), release: () => rig.up(1) };
+
+  let g = await pageGeometry(page);
+  check('the cafeteria fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  await settle(page);
+  await shot(page, 'lunch-phone-opening');
+
+  // A table by thumb: jump up from the aisle, then walk off its end.
+  const RT1 = F.tops.find((t) => t.id === 'RT1');
+  await stand(page, RT1.x + RT1.w / 2 - 8, F.floorY);
+  await settle(page);
+  await rig.down(2, J);
+  await sleep(320);
+  await rig.up(2);
+  let s = await waitFor(page, (x) => x.grounded && x.vy === 0 && feet(x) < F.floorY - 1, 2000, 'landing on the table');
+  check('multi-touch: a thumb held on JUMP takes him from the aisle up onto the table top', Math.abs(feet(s) - RT1.y) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, top ${RT1.y}`);
+  await shot(page, 'lunch-phone-table');
+  await thumb.hold();
+  s = await waitFor(page, (x) => x.grounded && Math.abs(feet(x) - F.floorY) < 0.01, 2500, 'walking off the table');
+  await thumb.release();
+  check('multi-touch: a thumb on RIGHT walks him off the table and back into the aisle', s.x > RT1.x && s.hp === F.hp, `x ${Math.round(s.x)}`);
+
+  // A belt, with both thumbs up. The check-in on the way to it is passed first, so its stamp is not in the lane.
+  const B1 = F.belts[0];
+  await stand(page, F.checkpoints[0].x + 20, F.floorY);
+  await sleep(300);
+  await waitFor(page, (x) => x.checkpointAt === 0 && !x.toast, 8000, 'the first check-in stamped and the lane clear');
+  await capStart(page);
+  await stand(page, B1.x + 40, B1.y);
+  await sleep(200);
+  const carried = await traceLunch(page, 900);
+  g = await pageGeometry(page);
+  const lane = await snap(page);
+  const heard = await capStop(page);
+  check('with no thumb down the belt still carries him', carried.every((r) => r.belt === 0) && Math.abs(paceOf(carried) - F.beltSpeed) < 2, `${paceOf(carried).toFixed(1)} px/s`);
+  check('muted on a phone, the belt caption shows and fits its lane', lane.muted && heard.includes(F.en.toastBelt) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, heard.join(' | '));
+  await shot(page, 'lunch-phone-belt');
+
+  // The trays at phone size.
+  const B3 = F.belts[2];
+  await stand(page, B3.x - 40, F.floorY);
+  await settle(page);
+  await waitFor(page, (x) => x.trays[1] && x.trays[1].x < B3.x + 150 && Math.abs(x.trays[1].w - F.trayWidth) < 0.01, 9000, 'a tray near this end of the long belt');
+  await shot(page, 'lunch-phone-trays');
+  await stand(page, F.exit.x - 60, F.floorY);
+  await settle(page);
+  await shot(page, 'lunch-phone-exit');
+
+  // Every atom, by the scripted player on the touch pads.
+  const want = await dryRun(page, 'all');
+  const run = await botToExit(page, 'all', 'touch');
+  await shot(page, 'lunch-phone-outro');
+  await pastLockout(page);
+  await rig.down(2, J);
+  await sleep(40);
+  await rig.up(2);
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, every table top included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
+  let cg = await cardGeometry(page);
+  check('results card fits on screen without scrolling; buttons at least 48 CSS px', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'lunch-phone-results');
+  const stored = JSON.parse(await page.evaluate((k) => localStorage.getItem(k), LUNCH_BEST_KEY));
+  check('the cafeteria keeps its own best on the device', !!stored && stored.atoms === F.total && stored.timeTicks === s.result.timeTicks, JSON.stringify(stored));
+  await sleep(600);
+  await page.tap('#card-button');
+  await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
+
+  // Spanish.
+  await page.tap('#btn-lang');
+  await sleep(150);
+  s = await snap(page);
+  check('Spanish: the page title and the first caption change', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === F.es[F.captions[0].touch], `${s.title}; ${s.caption}`);
+  const bar = await toolbarFits(page);
+  check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  // Every caption of the level, shown in turn by holding him in the air over its stretch.
+  const lanes = await page.evaluate(async ([spots, y]) => {
+    const Z = window.__zorn;
+    const el = document.getElementById('caption');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const out = [];
+    for (const c of spots) {
+      // A check-in can put its own message in the lane first: wait that out.
+      for (let i = 0; i < 600 && (i < 4 || Z.snapshot().toast); i++) {
+        Z.place(c.at / 16, y);
+        await frame();
+      }
+      out.push({ key: c.touch, text: Z.snapshot().caption, clipped: el.scrollHeight > el.clientHeight + 1 });
+    }
+    Z.place(4, Z.level.floorY);
+    return out;
+  }, [F.captions, 96]);
+  const wrong = lanes.filter((l) => l.text !== F.es[l.key]);
+  const clipped = lanes.filter((l) => l.clipped);
+  check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  await waitFor(page, (x) => !x.toast && x.mode === 'play', 8000, 'the caption lane to clear');
+  await stand(page, F.solids.SC1.x - 40, F.floorY);
+  await settle(page);
+  await shot(page, 'lunch-phone-es');
+  await reachService(page, F, thumb.hold, thumb.release);
+  await pastLockout(page);
+  await rig.down(2, J);
+  await sleep(40);
+  await rig.up(2);
+  await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  cg = await cardGeometry(page);
+  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleLunch, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'lunch-phone-results-es');
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // The arrival scene on a phone, in Spanish from the start.
+  const scene = await openPage(browser, { width: 360, height: 740, touch: true, query: '&level=4&lang=es' });
+  s = await snap(scene.page);
+  g = await pageGeometry(scene.page);
+  check('the arrival scene fits a 360 px phone in Spanish: its caption is not clipped and nothing scrolls', s.phase === 'intro' && s.caption.includes(F.es.lunchIntro1) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, s.caption);
+  await sleep(2400);
+  await shot(scene.page, 'lunch-phone-intro-es');
+  await scene.page.tap('#btn-skip');
+  s = await waitFor(scene.page, (x) => x.phase === 'play', 3000, 'play after the scene');
+  check('a tap on Skip starts the level', s.levelIndex === 3 && s.scene === null);
+  check('arrival: no console errors or warnings', scene.log.console.length === 0, scene.log.console.join(' | '));
+  await scene.ctx.close();
+
+  // Landscape.
+  const wide = await openPage(browser, { width: 740, height: 360, touch: true, query: '&nointro&level=4' });
+  const rig2 = await touchRig(wide.page);
+  const R2 = await rig2.centre('pad-right');
+  const J2 = await rig2.centre('pad-jump');
+  g = await pageGeometry(wide.page);
+  check('landscape: the cafeteria fits with no scrolling and the pads sit beside the playfield', g.sw <= g.vw && g.sh <= g.vh && g.right.right <= g.canvas.x + 0.5 && g.jump.x >= g.canvas.right - 0.5, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  await stand(wide.page, F.belts[3].x + 60, F.belts[3].y);
+  await settle(wide.page);
+  await shot(wide.page, 'lunch-landscape-belts');
+  await reachService(wide.page, F, () => rig2.down(1, R2), () => rig2.up(1));
+  await pastLockout(wide.page);
+  await rig2.down(2, J2);
+  await sleep(40);
+  await rig2.up(2);
+  await waitFor(wide.page, (x) => x.card === 'results', 1500, 'results');
+  cg = await cardGeometry(wide.page);
+  check('landscape: the results card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(wide.page, 'lunch-landscape-results');
+  check('landscape: no console errors or warnings', wide.log.console.length === 0, wide.log.console.join(' | '));
+  await wide.ctx.close();
+}
+
+// ---- A Level 4 sprite sheet that does not load -----------------------------------
+// The galleria draws nothing from the Level 4 pack, so it starts and plays
+// without it. The artwork card opens at the step into the cafeteria. All three
+// Level 4 sheets are separate files; the room sheet is the one blocked here.
+
+async function lunchArtFails(browser) {
+  const check = checker('lunch art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/assets/lunch-') && asked.push(r.url().replace(PAGE, '')));
+  const blocked = /\/assets\/lunch-cafeteria-[^/]*\.png/;
+  const abort = (route) => route.abort();
+  await page.route(blocked, abort);
+  await page.goto(`${PAGE}?debug=1&nointro&level=3`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const G = await galleriaFacts(page);
+  let s = await snap(page);
+  let c = await cardText(page);
+  check('with a Level 4 sheet blocked, the galleria starts: no card, the galleria is drawn', s.phase === 'play' && s.card === null && s.levelIndex === 2 && !c.open && !c.blank, `phase ${s.phase}, card ${s.card}`);
+  await reachCafeteria(page, G, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  await sleep(600);
+  check('the galleria can be cleared and offers Next level', s.focus === 'card-next' && s.result !== null && s.hasNext);
+  asked.length = 0;
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.card === 'loaderror', 3000, 'the artwork card at the step into Level 4');
+  c = await cardText(page);
+  check('Next level does not start the cafeteria without its sheet: the artwork card opens, in both languages', s.levelIndex === 2 && c.open && c.title === G.en.loadErrorTitle && c.body.length === 2 && c.body[1].lang === 'es' && c.button === `${G.en.loadRetry} · ${G.es.loadRetry}`, `${c.title} / ${c.button}`);
+  const retried = asked.filter((u) => /retry=\d+$/.test(u));
+  check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && retried.length === 1 && /lunch-cafeteria-[^/]*\.png\?retry=\d+$/.test(retried[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
+  await shot(page, 'lunch-art-fails');
+
+  // The sheet comes back.
+  await page.unroute(blocked, abort);
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.levelIndex === 3 && x.card === null, 4000, 'the cafeteria once its sheet loads');
+  await sleep(300);
+  c = await cardText(page);
+  const F = await lunchFacts(page);
+  check('once the sheet loads, Try again starts the cafeteria, drawn', s.levelId === F.id && s.phase === 'play' && !c.blank && !c.open);
+  // The plank floor is from the sheet that failed at first: its warm boards are on the playfield.
+  await settle(page);
+  const boards = (await blockAt(page, 40, F.floorY + 14, 60, 16)).map((p) => p.split(',').map(Number));
+  const warm = boards.filter(([r, g, b]) => r > 150 && r > b + 50 && g > b + 20).length;
+  await shot(page, 'lunch-art-recovered');
+  check('the sheet that failed at first is drawn after the retry: the plank floor is on the playfield', warm > boards.length * 0.8, `${warm} of ${boards.length} floor pixels are warm wood`);
+  check('the only console errors are the blocked requests', log.console.length >= 2 && log.console.every((m) => /Failed to load resource|net::ERR_FAILED/.test(m)), log.console.join(' | '));
+  await ctx.close();
+
+  // Straight into Level 4 with its sheet blocked: the card opens before anything is drawn.
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=4', sheet: 'lunch-cafeteria' });
+  c = await cardText(direct.page);
+  check('?level=4 with a cafeteria sheet blocked: the artwork card opens instead of the cafeteria, with Try again only', c.open && c.hook === 'undefined' && c.blank && c.focus === 'card-button' && !(await direct.page.isVisible('#card-back')), `hook ${c.hook}`);
+  await direct.unblock();
+  await direct.page.click('#card-button');
+  await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  s = await snap(direct.page);
+  check('Try again starts the cafeteria once the sheet loads', s.card === null && s.levelIndex === 3 && s.phase === 'play');
   await direct.ctx.close();
 }
 
@@ -3100,13 +3618,18 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails];
+  const all = [delivery, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
   const runOne = (fn) => fn(browser).catch((err) => crashes.push(`${fn.name}: ${err.message}`));
-  if (process.env.SERIAL) for (const fn of sections) await runOne(fn);
-  else await Promise.all(sections.map(runOne));
+  // A few sections at a time: the timing checks (a held touch, a mid-air second jump) need
+  // the page to keep its frame rate, and every section at once starves them on a small machine.
+  const jobs = process.env.SERIAL ? 1 : Math.max(1, Number(process.env.JOBS) || 6);
+  const queue = sections.slice();
+  await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
+    for (let fn = queue.shift(); fn; fn = queue.shift()) await runOne(fn);
+  }));
   await browser.close();
   server.kill();
 

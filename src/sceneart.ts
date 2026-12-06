@@ -6,6 +6,7 @@ import { SCENES } from './game';
 import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop } from './galleriaart';
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
+import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { pack } from './pack';
 import { put1 } from './pix';
 import { furniture, groundMark, staticlingGrounded } from './props';
@@ -303,7 +304,102 @@ const GALLERIA_OUTRO: PanelArt[] = [
   },
 ];
 
-const PANELS: Record<SceneId, PanelArt[]> = { intro: INTRO, outro: OUTRO, hallOutro: HALL_OUTRO, galleriaOutro: GALLERIA_OUTRO };
+/** A pack frame cut at art density, drawn `scale` times its logical size with its top-left at x, y. */
+function big(ctx: Ctx, id: Parameters<typeof pack>[0], x: number, y: number, scale = 1): void {
+  const s = pack(id);
+  ctx.drawImage(s, Math.round(x), Math.round(y), Math.round((s.width / 2) * scale), Math.round((s.height / 2) * scale));
+}
+
+/** A printed card: dark words on pale paper, centred on cx. */
+function card(ctx: Ctx, text: string, cx: number, y: number, size: number): void {
+  ctx.font = `bold ${size}px ui-monospace, Menlo, Consolas, monospace`;
+  const w = Math.ceil(ctx.measureText(text).width) + 12;
+  rect(ctx, C.outline, Math.round(cx - w / 2) - 1, y - 1, w + 2, size + 9);
+  rect(ctx, C.paper, Math.round(cx - w / 2), y, w, size + 7);
+  label(ctx, text, cx, y + (size + 7) / 2 + 0.5, size, C.outline);
+}
+
+/** The tray return in the wall, over a steel counter: where the trays go, and where one comes back. */
+function trayReturn(ctx: Ctx, x: number): void {
+  big(ctx, 'steel-counter', x - 100, FLOOR - 56, 2);
+  big(ctx, 'steel-counter', x + 60, FLOOR - 56, 2);
+  big(ctx, 'return-hatch', x, 10);
+}
+
+const LUNCH_INTRO: PanelArt[] = [
+  // The menu board flips to today's special.
+  (ctx, k, _tick, words) => {
+    drawLunchBackdrop(ctx, FLOOR);
+    const cx = 300;
+    drawMenu(ctx, cx, 6, 1.1);
+    // The dark panel at the top of the board: blank, a flap turning over, then the special.
+    const flip = Math.min(1, Math.max(0, (k - 0.22) / 0.12));
+    if (flip > 0 && flip < 1) rect(ctx, LUNCH_K.steelHi, cx - 38, 26 - Math.round(8 * (1 - Math.abs(2 * flip - 1))), 96, 2);
+    if (flip >= 1) label(ctx, words.lunch.special, cx + 10, 27, 9, C.signText);
+    if (k >= 0.45) card(ctx, words.lunch.bread, cx, 116, 9);
+    zorn(ctx, 78, FLOOR, 3, 1);
+  },
+  // His own lunch, and what the label on it says.
+  (ctx, k, _tick, words) => {
+    drawLunchBackdrop(ctx, FLOOR);
+    big(ctx, 'table-long', 214, FLOOR - 80, 2);
+    const open = k >= 0.38;
+    if (open) {
+      big(ctx, 'lunchbox-open', 268, FLOOR - 62 - 81, 0.8);
+      card(ctx, words.lunch.tag, 306, 20, 9);
+    } else big(ctx, 'lunchbox', 268, FLOOR - 62 - 65, 0.8);
+    zorn(ctx, 104, FLOOR, 3, 1);
+  },
+  // The tray return rattles, and he goes to look.
+  (ctx, k, tick) => {
+    drawLunchBackdrop(ctx, FLOOR);
+    trayReturn(ctx, 318);
+    // The tray in the hatch shivers a pixel from side to side: a rattle, not a flash.
+    const shiver = Math.floor(tick / 5) % 2;
+    big(ctx, 'scene-tray', 318 + shiver, 76, 1);
+    chevrons(ctx, 196, 44, C.exitSign, 3, tick);
+    zorn(ctx, 34 + k * 96, FLOOR, 2, 1, 'run', Math.floor(tick / 6) & 3);
+  },
+];
+
+const LUNCH_OUTRO: PanelArt[] = [
+  // A tray slides out of the return, under its sign.
+  (ctx, k, _tick, words) => {
+    drawLunchBackdrop(ctx, FLOOR);
+    trayReturn(ctx, 318);
+    card(ctx, words.lunch.please, 176, 30, 9);
+    const out = 1 - Math.pow(1 - Math.min(1, k / 0.55), 2);
+    // From the hatch's mouth, where the arrival scene left one rattling, out along the counter.
+    big(ctx, 'scene-tray-tag', 318 - out * 118, 62 - out * 18);
+    zorn(ctx, 62, FLOOR, 3, 1);
+  },
+  // The scrap on it, and the tray going round again without it.
+  (ctx, k, _tick, words) => {
+    drawLunchBackdrop(ctx, FLOOR);
+    trayReturn(ctx, 318);
+    const taken = k >= 0.3;
+    if (!taken) big(ctx, 'scene-tray-tag', 200, 44);
+    else {
+      // The empty tray goes back the way it came.
+      const back = Math.min(1, (k - 0.3) / 0.5);
+      const slid = back * back;
+      big(ctx, 'scene-tray', 200 + slid * 118, 58 + slid * 18);
+      big(ctx, 'scene-tag', 150, 8, 1.25);
+      label(ctx, '1958', 222, 38, 13, C.outline);
+      label(ctx, words.lunch.archive, 222, 58, 8, C.outline);
+    }
+    zorn(ctx, 62, FLOOR, 3, 1);
+  },
+];
+
+const PANELS: Record<SceneId, PanelArt[]> = {
+  intro: INTRO,
+  outro: OUTRO,
+  hallOutro: HALL_OUTRO,
+  galleriaOutro: GALLERIA_OUTRO,
+  lunchIntro: LUNCH_INTRO,
+  lunchOutro: LUNCH_OUTRO,
+};
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;

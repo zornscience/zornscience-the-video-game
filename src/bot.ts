@@ -8,7 +8,7 @@
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
-import { LEDGE_SIZE, bookCartRect, ledgeRect, type Level, type LevelId, type LiftDef } from './level';
+import { LEDGE_SIZE, bookCartRect, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
 import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -21,6 +21,8 @@ export interface BotRoute {
   carefulHops?: boolean; // leave a pickup for after the next gate when a hop for it now would carry him past that gate
   highAtoms?: boolean; // stop under a wanted atom that only a full jump from this spot reaches, and jump straight up
   ledgeSteps?: boolean; // climb by the bleachers, and wait for the Cardboard Champion to fold when a wanted atom is over it
+  tables?: boolean; // climb onto table tops and cross from one to the next
+  strict?: boolean; // a rehearsal that picks up an atom this route does not want is no good
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
   gates: number[]; // px, player centre, in route order
 }
@@ -40,6 +42,8 @@ export interface BotInput {
 
 const T = VIEW.tile;
 const FULL = 30; // frames; longer than the rise, so a full jump
+const TOP_RISE = 44; // px: the highest table top he jumps up onto
+const HOP_REACH = 64; // px: a little more than a running tap of Jump carries him
 const tiles = (list: number[]): number[] => list.map((x) => x * T);
 
 // Gates stand clear of every plume, cart lane, flame, spill and Staticling beat.
@@ -155,11 +159,58 @@ export const GALLERIA_ALL: BotRoute = {
   gates: GALLERIA_GATES,
 };
 
+// ---- Level 4: the cafeteria ----
+// Gates stand clear of every Staticling beat, spill and grille. None is on a
+// belt: the ones in the tray returns are the steel counters, which do not move.
+const LUNCH_GATES = tiles([
+  45, 56, 69.5, 90, 115.6, 137, 142.25, 150, 171.8, 190.1, 206.25, 218.75, 232.25, 246.75, 255, 262, 284.56, 319.2, 332.9, 341.75, 355, 360.25, 371,
+]);
+/** Up on the table tops nothing reaches him, so the route over them has no need of the gates in the aisle underneath. */
+const LUNCH_AISLE_GATES = new Set(tiles([69.5, 232.25, 246.75, 341.75]));
+
+/** Cafeteria, the aisle. No atoms; takes the Coffee from the steel counter. */
+export const LUNCH_ZERO: BotRoute = {
+  name: 'cafeteria: zero atoms, with Coffee',
+  atoms: 'none',
+  coffee: true,
+  shortHops: true,
+  carefulHops: true,
+  strict: true,
+  lipJumps: {},
+  gates: LUNCH_GATES,
+};
+
+/** Cafeteria, the aisle and the belts, collecting the main atoms, without the Coffee. */
+export const LUNCH_MAIN: BotRoute = {
+  name: 'cafeteria: main route, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  shortHops: true,
+  carefulHops: true,
+  strict: true,
+  lipJumps: {},
+  gates: LUNCH_GATES,
+};
+
+/** Cafeteria, every detour: all the table tops and the jump between the belts, without the Coffee. */
+export const LUNCH_ALL: BotRoute = {
+  name: 'cafeteria: all atoms, over the table tops',
+  atoms: 'all',
+  coffee: false,
+  shortHops: true,
+  carefulHops: true,
+  highAtoms: true,
+  tables: true,
+  lipJumps: { B4: FULL },
+  gates: LUNCH_GATES.filter((x) => !LUNCH_AISLE_GATES.has(x)),
+};
+
 /** The three routes for each level: no atoms, the main route, and everything. */
 export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
   lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
   hall: { zero: HALL_ZERO, main: HALL_MAIN, all: HALL_ALL },
   galleria: { zero: GALLERIA_ZERO, main: GALLERIA_MAIN, all: GALLERIA_ALL },
+  lunch: { zero: LUNCH_ZERO, main: LUNCH_MAIN, all: LUNCH_ALL },
 };
 
 export function newBotMemory(): BotMemory {
@@ -343,6 +394,48 @@ function decide(
     }
   }
 
+  const tops = route.tables ? level.tops ?? [] : [];
+  const on = tops.find((t) => t.y === feet && right > t.x && p.x < t.x + t.w);
+  if (route.tables) {
+    if (on) {
+      // A wanted atom over this table that a running hop would not do for: one only a full jump reaches,
+      // or one over the far end, where a running hop would carry him off. Stop under it and jump on the spot.
+      const nearEnd = right + HOP_REACH > on.x + on.w;
+      const atom = level.atoms.find((a, k) => {
+        const up = feet - a.y;
+        if (state.atoms[k] || a.x <= on.x || a.x >= on.x + on.w || Math.abs(a.x - centre) > 48 || up <= tune.playerHeight) return false;
+        return up <= tune.playerHeight + 30 ? nearEnd : up <= tune.playerHeight + tune.jumpHeight - 4;
+      });
+      if (atom) {
+        if (Math.abs(atom.x - centre) > 3) return { dir: steer(centre, atom.x), jump: false };
+        if (Math.abs(p.vx) > 12) return { dir: 0, jump: false };
+        mem.hold = feet - atom.y > tune.playerHeight + 30 ? FULL - 1 : 0;
+        mem.aim = atom.x; // and stay under it on the way down
+        return { dir: 0, jump: true };
+      }
+      // At the end of a table: jump for the next one, when there is one within a jump.
+      const next = tops.find((t) => t.y === on.y && t.x > on.x && t.x - (on.x + on.w) <= 4.5 * T);
+      if (next && right >= on.x + on.w - 1) {
+        mem.hold = FULL - 1;
+        mem.aim = next.x + 22;
+        return { dir: 1, jump: true };
+      }
+    } else {
+      // A table just ahead, from the aisle or from the end of a bench: jump up onto it.
+      const lip = level.solids.some((s) => s.kind !== 'floor' && s.y === feet && p.x < s.x + s.w && right >= s.x + s.w - 1);
+      for (const t of tops) {
+        const gap = t.x - right;
+        const rise = feet - t.y;
+        if (rise <= 0 || rise > TOP_RISE) continue;
+        if ((gap >= -1 && gap < 3) || (lip && gap >= 3 && gap < 2.5 * T)) {
+          mem.hold = (rise > 32 ? FULL : 9) - 1;
+          mem.aim = t.x + 22;
+          return { dir: 1, jump: true };
+        }
+      }
+    }
+  }
+
   let hold = 0;
   let stand = false; // jump straight up
 
@@ -367,6 +460,16 @@ function decide(
       if (st.grounded || def.y !== feet) continue;
       const r = staticlingRect(def, tune, st.x);
       if (r.x + r.w > p.x && r.x <= right + 14) hold = FULL;
+    }
+  }
+
+  // A tray coming along the belt he is on, or is about to step onto: jump it. One with a rider needs the whole jump.
+  if (hold === 0) {
+    for (const def of level.trays ?? []) {
+      const belt = level.belts![def.belt]!;
+      if (belt.y !== feet) continue;
+      const r = trayRect(belt, tune, def, state.tick);
+      if (r && r.x + r.w > p.x && r.x <= right + (def.rider ? 22 : 14)) hold = def.rider ? FULL : 9;
     }
   }
 
@@ -446,11 +549,15 @@ function decide(
 /** Play a copy of the game ahead to the next gate. True if nothing touched the bot unprotected. */
 function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute): boolean {
   const s = structuredClone(state);
+  const unwanted = (): number =>
+    route.atoms === 'none' ? s.atomCount : route.atoms === 'main' ? level.atoms.filter((a, i) => s.atoms[i] && a.kind !== 'main').length : 0;
+  const before = route.strict ? unwanted() : 0;
   const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim };
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);
     for (const e of s.events) if (e === 'shield' || e === 'hurt' || e === 'wipeout' || e === 'gameover') return false;
+    if (route.strict && unwanted() > before) return false;
     if (s.mode === 'cleared') return true;
     if (s.player.grounded && s.player.x + tune.playerWidth / 2 >= target - 4) return true;
   }

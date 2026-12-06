@@ -61,7 +61,7 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2`, `?level=3` | Start in Level 2, the locker hall, or Level 3, the galleria, as a stand-alone run. There is no level select yet |
+| `?level=2`, `?level=3`, `?level=4` | Start in Level 2, the locker hall, Level 3, the galleria, or Level 4, the cafeteria, as a stand-alone run. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. Not for play |
 
@@ -70,9 +70,9 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles and Coffee times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
-- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, and the colours.
+- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
 ### Check it
@@ -122,9 +122,27 @@ The galleria, from the locker hall's doors to the cafeteria doors upstairs: eigh
 - Both check-ins are up on the gallery. Each refills the life bar, and a wipeout after one puts you back beside it, upstairs.
 - There is no bell and no countdown here: the clock counts up, as in Level 1.
 - 31 blue atoms mark the main route and 10 gold atoms sit on detours. All 41 in one run earns the Gold Galleria Stamp.
-- Arriving from Level 2 carries the extra lives and the score over. This is the last level built: its results card offers Replay and Back to Level 1.
+- Arriving from Level 2 carries the extra lives and the score over, and the results card offers Next level into the cafeteria.
 
 [LEVEL-3-NOTES.md](LEVEL-3-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, what was verified and how, and the device checklist.
+
+## Level 4: Lunch Rush
+
+The cafeteria after lunch, from its doors to the SERVICE door: eight beats, 46 atoms, ten tables, five tray belts in two lines with steel counters between them, four trays, five steam grilles, nine Staticlings, two spills of milk, three stacks of chairs, two check-ins, one Coffee. It is one screen high. The tables, bench, serving cabinet, belts, counters, tray, windows, piers, lights, mural, chairs, floor, doors and the scene art come from the Level 4 sprite pack; the stone courses, the tile dado, the moving belt slats, the hatch lamp, the milk and the signs are drawn in code.
+
+### Rules that are new here
+
+- A table top is a floor from above only. Walk past in front of a table in the aisle, or jump up through its top and land on it. Walking off the end sets you down in the aisle.
+- Some tables have a Staticling walking under them. On top is the safe way across; the gold atoms are up there too.
+- A tray belt carries you only while you stand on it, at 60 px/s, the way its arrows and slats point. A jump leaves it behind. The steel counters between belts do not move.
+- On a belt that runs against you a tray comes round and round. It is low and costs one segment of the life bar; jump it. The lamp on the hatch lights a second before a tray comes out. The last tray has a Staticling on it and takes a held jump.
+- A stack of chairs is solid: hold the jump to clear it.
+- Dish steam is the lab's vent with the same warning and the same timing, drawn pale.
+- There is no bell and no countdown: the clock counts up.
+- 32 blue atoms mark the main route and 14 gold atoms sit over the tables and over the jump between the last two belts. All 46 in one run earns the Gold Lunch Stamp.
+- Arriving from Level 3 carries the extra lives and the score over and plays a short arrival scene. This is the last level built: its results card offers Replay and Back to Level 1.
+
+[LEVEL-4-NOTES.md](LEVEL-4-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, how its density compares with Level 3, what was verified and how, and the device checklist.
 
 ## Development reference
 
@@ -133,7 +151,7 @@ The galleria, from the locker hall's doors to the cafeteria doors upstairs: eigh
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Levels 2 and 3 were built ahead of the student playtest the plan puts before them. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Levels 2, 3 and 4 were built ahead of the student playtest the plan puts before them. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
 ## License
 
