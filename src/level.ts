@@ -1,4 +1,5 @@
-// Level 1, "The Demo Went Fine", laid out on the 16 px tile grid.
+// What a level is made of, and Level 1, "The Demo Went Fine", laid out on the
+// 16 px tile grid. Level 2 is in hall.ts; levels.ts lists them in order.
 // Edit the numbers in LAB to move or resize things. Horizontal positions and
 // sizes are in tiles; "high" and "above" are tiles above the floor.
 
@@ -7,7 +8,8 @@ import { VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker';
+export type LevelId = 'lab' | 'hall';
 
 export interface Rect {
   x: number;
@@ -27,6 +29,7 @@ export interface Caption {
   keys: StringKey; // shown to keyboard players
   touch: StringKey; // shown once a touch has been seen
   joke?: boolean; // show the Joke of the Day here instead
+  rush?: StringKey; // shown instead once the late rush has started
   takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
 }
 
@@ -86,6 +89,39 @@ export interface SpillDef {
   w: number;
 }
 
+/**
+ * A free-standing locker. Its body is furniture (a solid with the same id in
+ * `solids`); its door swings out to the right of the body on a fixed cycle.
+ */
+export interface LockerDoorDef {
+  id: string;
+  x: number; // left edge of the locker's body
+  offset: number; // seconds into the shut-rattle-open cycle at the start of an attempt
+}
+
+/** The locker's body, in px. It matches the sprite pack's locker frames: 27 wide, cap 41 above the floor. */
+export const LOCKER = { w: 27, h: 41 } as const;
+
+/** A book cart rolling back and forth along its lane. */
+export interface BookCartDef {
+  id: string;
+  xMin: number; // the cart's body stays between xMin and xMax
+  xMax: number;
+  startX: number; // left edge at the start of an attempt
+  dir: -1 | 1;
+  rider: boolean; // a Staticling rides it during the late rush
+}
+
+/** Scenery for the locker hall. Nothing here can be stood on or touched. */
+export interface HallDecor {
+  recesses: { x: number; w: number }[]; // classroom doorways set back into the wall
+  banner: Rect; // FAIR VERONA HIGH SCHOOL
+  poster: Rect; // BRASSMEN: BUILT TO STAND STILL
+  champion: number; // centre of the Cardboard Champion poster
+  signs: number[]; // centre of each hanging wayfinding sign
+  wetSigns: number[]; // centre of the floor sign beside each wet floor
+}
+
 export interface CheckpointDef {
   x: number; // stamped when the player's centre passes this
   spawnX: number;
@@ -107,6 +143,7 @@ export interface Point {
 }
 
 export interface Level {
+  id: LevelId;
   name: string;
   width: number;
   height: number;
@@ -121,20 +158,27 @@ export interface Level {
   burners: BurnerDef[];
   staticlings: StaticlingDef[];
   spills: SpillDef[];
+  doors: LockerDoorDef[];
+  bookCarts: BookCartDef[];
   atoms: AtomDef[];
   goggles: Point | null; // centre of the pickup
   coffee: Point | null;
+  pass: Point | null; // the Express Hall Pass
+  puff: Point | null; // the Dry-Ice Puff jar
+  /** The clock counts down to the bell, with an announcement, a late rush, and an On Time stamp. */
+  countdown: boolean;
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];
-  decor: Decor;
+  decor: Decor | null; // the lab's joke props
+  hall: HallDecor | null; // the locker hall's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------
 
-const ATOM_HOVER = 74; // px from a surface to an atom's centre: just over his head, so a short hop reaches it and walking does not
+export const ATOM_HOVER = 74; // px from a surface to an atom's centre: just over his head, so a short hop reaches it and walking does not
 
-interface Block {
+export interface Block {
   id: string;
   kind: SolidKind;
   x: number;
@@ -335,24 +379,28 @@ export const BACK_COUNTER_TOP = 36;
 
 // ---- Builder ----------------------------------------------------------------
 
-function blockToSolid(b: Block, floorY: number): Solid {
+export function blockToSolid(b: Block, floorY: number): Solid {
   const top = floorY - b.high * T;
   if (b.kind === 'ledge') return { id: b.id, kind: b.kind, x: b.x * T, y: top, w: b.wide * T, h: LEDGE_THICKNESS };
   return { id: b.id, kind: b.kind, x: b.x * T, y: top, w: b.wide * T, h: b.high * T };
+}
+
+/** The floor and the two end walls of a level `width` px long. */
+export function roomSolids(width: number, floorY: number): Solid[] {
+  const wall = 32;
+  return [
+    { id: 'floor', kind: 'floor', x: -wall, y: floorY, w: width + wall * 2, h: VIEW.height - floorY + 32 },
+    { id: 'wall-left', kind: 'wall', x: -wall, y: -200, w: wall, h: floorY + 200 },
+    { id: 'wall-right', kind: 'wall', x: width, y: -200, w: wall, h: floorY + 200 },
+  ];
 }
 
 export function buildLevel(lab: typeof LAB = LAB): Level {
   const width = lab.widthTiles * T;
   const height = VIEW.height;
   const floorY = lab.floorRow * T;
-  const wall = 32;
 
-  const solids: Solid[] = [
-    { id: 'floor', kind: 'floor', x: -wall, y: floorY, w: width + wall * 2, h: height - floorY + 32 },
-    { id: 'wall-left', kind: 'wall', x: -wall, y: -200, w: wall, h: floorY + 200 },
-    { id: 'wall-right', kind: 'wall', x: width, y: -200, w: wall, h: floorY + 200 },
-    ...lab.blocks.map((b) => blockToSolid(b, floorY)),
-  ];
+  const solids: Solid[] = [...roomSolids(width, floorY), ...lab.blocks.map((b) => blockToSolid(b, floorY))];
 
   const px = (tile: number): number => tile * T;
   const block = (id: string): Block => {
@@ -397,6 +445,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
   block('C1');
 
   return {
+    id: 'lab',
     name: lab.name,
     width,
     height,
@@ -419,6 +468,12 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       dir: z.dir,
     })),
     spills: lab.spills.map((sp) => ({ id: sp.id, x: px(sp.x), w: px(sp.wide) })),
+    doors: [],
+    bookCarts: [],
+    pass: null,
+    puff: null,
+    countdown: false,
+    hall: null,
     vents: lab.vents.map((v) => ({
       id: v.id,
       x: px(v.x),
@@ -501,7 +556,44 @@ export function spillRect(level: Level, tune: { spillDepth: number }, spill: Spi
   return { x: spill.x + inset, y: level.floorY - tune.spillDepth, w: spill.w - inset * 2, h: tune.spillDepth };
 }
 
-/** Pickup boxes for the goggles and the coffee mug, centred on their points. */
+/** The locker's body: furniture, always there. */
+export function lockerRect(level: Level, door: LockerDoorDef): Rect {
+  return { x: door.x, y: level.floorY - LOCKER.h, w: LOCKER.w, h: LOCKER.h };
+}
+
+/** The open locker door, standing out to the right of the body. Its top edge can be stood on; the rest hurts. */
+export function doorRect(level: Level, tune: { doorWidth: number; doorHeight: number }, door: LockerDoorDef): Rect {
+  return { x: door.x + LOCKER.w, y: level.floorY - tune.doorHeight, w: tune.doorWidth, h: tune.doorHeight };
+}
+
+/** Body of a book cart at left edge x. Its top edge is the surface he can stand on. */
+export function bookCartRect(level: Level, tune: { bookCartWidth: number; bookCartHeight: number }, x: number): Rect {
+  return { x, y: level.floorY - tune.bookCartHeight, w: tune.bookCartWidth, h: tune.bookCartHeight };
+}
+
+/** Body of the Staticling riding a cart at left edge x: standing in the middle of its top. */
+export function riderRect(
+  level: Level,
+  tune: { bookCartWidth: number; bookCartHeight: number; staticWidth: number; staticHeight: number },
+  x: number,
+): Rect {
+  return {
+    x: x + (tune.bookCartWidth - tune.staticWidth) / 2,
+    y: level.floorY - tune.bookCartHeight - tune.staticHeight,
+    w: tune.staticWidth,
+    h: tune.staticHeight,
+  };
+}
+
+/** Pickup boxes for the goggles, the coffee mug, the hall pass and the dry-ice jar, centred on their points. */
+export function passRect(p: Point): Rect {
+  return { x: p.x - 8, y: p.y - 6, w: 16, h: 12 };
+}
+
+export function puffRect(p: Point): Rect {
+  return { x: p.x - 6, y: p.y - 10, w: 12, h: 20 };
+}
+
 export function gogglesRect(p: Point): Rect {
   return { x: p.x - 8, y: p.y - 5, w: 16, h: 10 };
 }

@@ -6,7 +6,7 @@ import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
 
-export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded';
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide';
 
 export const JOKE_COUNT = 6;
 
@@ -21,6 +21,7 @@ export const GAG = {
   shineTime: 1.0,
   popTime: 0.25, // atom ring collapsing
   flyTime: 0.5, // goggles flying off
+  puffFrame: 0.07, // each of the three frames of the dry-ice burst
 } as const;
 
 export interface Pop {
@@ -39,8 +40,10 @@ export interface GagState {
   inputSaid: boolean;
   hurtSaid: boolean; // the life bar has been explained
   groundedSaid: boolean;
+  rideSaid: boolean; // the first ride on a book cart has been confirmed
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
+  burst: { x: number; y: number; dir: -1 | 1; t: number } | null; // the Dry-Ice Puff going off: x, y is where his feet were
   seenAtoms: boolean[];
 }
 
@@ -54,8 +57,10 @@ export function createGags(level: Level, attempt: number): GagState {
     inputSaid: false,
     hurtSaid: false,
     groundedSaid: false,
+    rideSaid: false,
     pops: [],
     fly: null,
+    burst: null,
     seenAtoms: level.atoms.map(() => false),
   };
 }
@@ -78,8 +83,9 @@ export function eyeRollProgress(g: GagState): number {
  * the spot he is in (the jump hint, if the first stool stopped him) follows.
  */
 export function jokeHeld(g: GagState, state: SimState, level: Level, tune: Tunables): boolean {
+  const zone = level.decor?.jokeZone;
+  if (!zone) return false;
   const centre = state.player.x + tune.playerWidth / 2;
-  const zone = level.decor.jokeZone;
   return g.jokeT >= 0 && g.jokeT < frames(GAG.jokeDwell) && centre >= zone.to && centre < zone.hold;
 }
 
@@ -87,14 +93,16 @@ export function jokeHeld(g: GagState, state: SimState, level: Level, tune: Tunab
 export function thumbsUp(g: GagState, state: SimState, level: Level, tune: Tunables): boolean {
   const p = state.player;
   const centre = p.x + tune.playerWidth / 2;
+  const zone = level.decor?.jokeZone;
   return (
+    zone !== undefined &&
     state.mode === 'play' &&
     g.jokeT >= 12 &&
     g.jokeT < frames(GAG.thumbTime) &&
     p.grounded &&
     Math.abs(p.vx) < 1 &&
-    centre >= level.decor.jokeZone.from &&
-    centre < level.decor.jokeZone.to
+    centre >= zone.from &&
+    centre < zone.to
   );
 }
 
@@ -104,10 +112,11 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
   const p = state.player;
   const centre = p.x + tune.playerWidth / 2;
   const playing = state.mode === 'play';
+  const inZone = (zone: { from: number; to: number } | undefined): boolean => zone !== undefined && playing && centre >= zone.from && centre < zone.to;
 
-  // Joke board: the clock starts the first time he reaches it.
+  // Joke board: the clock starts the first time he reaches it. (Only the lab has one.)
   if (g.jokeT < 0) {
-    if (playing && centre >= level.decor.jokeZone.from && centre < level.decor.jokeZone.to) g.jokeT = 0;
+    if (inZone(level.decor?.jokeZone)) g.jokeT = 0;
   } else {
     g.jokeT += 1;
     if (g.jokeT === frames(GAG.eyeRollDelay)) out.push('gagEyeRoll');
@@ -115,7 +124,7 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
 
   // The wall screen: NO SIGNAL until he walks under it, then the autofocus finds his head.
   if (g.scalp === 'waiting') {
-    if (playing && centre >= level.decor.scalpZone.from && centre < level.decor.scalpZone.to) {
+    if (inZone(level.decor?.scalpZone)) {
       g.scalp = 'focus';
       g.scalpT = 0;
     }
@@ -155,6 +164,12 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     out.push('gagGrounded');
   }
 
+  // The first time he stands on a book cart, the caption lane confirms that it is allowed.
+  if (!g.rideSaid && playing && state.riding >= 0) {
+    g.rideSaid = true;
+    out.push('gagRide');
+  }
+
   // Atom rings collapse where they were picked up.
   for (const pop of g.pops) pop.t += 1;
   g.pops = g.pops.filter((pop) => pop.t < frames(GAG.popTime));
@@ -172,6 +187,13 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     if (g.fly.t >= frames(GAG.flyTime)) g.fly = null;
   }
   if (simEvents.includes('shield')) g.fly = { x: p.x + tune.playerWidth / 2, y: p.y + 8, dir: p.facing === 1 ? -1 : 1, t: 0 };
+
+  // The Dry-Ice Puff leaves its cloud where he was when he spent it.
+  if (g.burst) {
+    g.burst.t += 1;
+    if (g.burst.t >= frames(GAG.puffFrame) * 3) g.burst = null;
+  }
+  if (simEvents.includes('puff')) g.burst = { x: p.prevX + tune.playerWidth / 2, y: p.prevY + tune.playerHeight, dir: p.facing, t: 0 };
 
   return out;
 }

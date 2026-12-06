@@ -24,9 +24,11 @@
         <span class="stat"><span id="lbl-score">Score</span> <b id="hud-score">0</b></span>
         <span class="stat"><span id="lbl-atoms">Atoms</span> <b id="hud-atoms">0/40</b></span>
         <span class="stat" id="stat-lives"><span id="lbl-lives">Extra lives</span> <b id="hud-lives">3</b></span>
-        <span class="stat"><span id="lbl-time" class="sr-only">Time</span> <b id="hud-time">0:00.0</b></span>
+        <span class="stat" id="stat-time"><span id="lbl-time" class="sr-only">Time</span> <b id="hud-time">0:00.0</b></span>
         <span class="chip" id="chip-goggles" hidden></span>
         <span class="chip" id="chip-coffee" hidden></span>
+        <span class="chip" id="chip-pass" hidden></span>
+        <span class="chip" id="chip-puff" hidden></span>
       </p>
 
       <p id="caption" aria-live="polite">
@@ -40,8 +42,10 @@
         <div id="stage">
           <div id="frame">
             <canvas id="game" width="960" height="540" tabindex="-1" role="img" aria-label=""></canvas>
-            <button id="btn-skip" type="button" hidden>Skip</button>
-            <p id="scene-hint" hidden></p>
+            <div id="scene-controls" hidden>
+              <p id="scene-hint"></p>
+              <button id="btn-skip" type="button">Skip</button>
+            </div>
           </div>
         </div>
 
@@ -63,7 +67,11 @@
         <div id="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
           <h1 id="card-title"></h1>
           <div id="card-body"></div>
-          <button id="card-button" type="button"></button>
+          <div id="card-actions">
+            <button id="card-next" type="button" hidden></button>
+            <button id="card-button" type="button"></button>
+            <button id="card-back" type="button" hidden></button>
+          </div>
         </div>
       </div>
 

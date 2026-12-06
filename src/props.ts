@@ -51,8 +51,57 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
       }
       return g;
     }
+    case 'bench': {
+      // The pack's hall bench. Its frame is one pixel bigger all round than the seat he stands on (see drawSolid).
+      const src = pack('hall-bench');
+      const g = blank(src.width, src.height);
+      g.drawImage(src, 0, 0);
+      return g;
+    }
+    case 'bin': {
+      // A lidded steel recycling bin.
+      const g = blank(w, h);
+      px(g, C.steelLo, 3, 5, w - 6, h - 6);
+      px(g, C.steel, 5, 5, w - 12, h - 6);
+      px(g, C.steelHi, 5, 5, 2, h - 6);
+      px(g, C.steelDark, 3, 12, w - 6, 1);
+      px(g, C.steelDark, 3, h - 6, w - 6, 1);
+      // The recycling mark: three small arrows as a triangle of dots.
+      px(g, C.exitSign, w / 2 - 1, 16, 2, 2);
+      px(g, C.exitSign, w / 2 - 4, 21, 2, 2);
+      px(g, C.exitSign, w / 2 + 2, 21, 2, 2);
+      px(g, C.steelDark, 1, 1, w - 2, 4);
+      px(g, C.lip, 1, 1, w - 2, 1);
+      outline(g, C.outline);
+      return g;
+    }
+    case 'case': {
+      // A trophy case: a wooden cabinet with a glass front.
+      const g = blank(w, h);
+      px(g, C.woodLo, 1, 1, w - 2, h - 2);
+      px(g, C.wood, 1, 1, w - 2, 5);
+      px(g, C.lip, 1, 1, w - 2, 1);
+      px(g, C.woodDark, 1, h - 6, w - 2, 5);
+      px(g, C.exitDark, 4, 8, w - 8, h - 16);
+      px(g, C.blindC, 5, 9, w - 10, h - 18);
+      px(g, C.blindA, 5, 9, w - 10, 2);
+      px(g, C.woodDark, 5, 9 + Math.floor((h - 18) / 2), w - 10, 1); // the shelf inside
+      // Trophies on both shelves.
+      const shelf = 9 + Math.floor((h - 18) / 2);
+      for (let x = 10, i = 0; x < w - 12; x += 13, i++) {
+        const base = i % 2 === 0 ? shelf : h - 10;
+        px(g, C.goldLo, x + 1, base - 2, 4, 2);
+        px(g, C.gold, x + 2, base - 5, 2, 3);
+        px(g, C.gold, x, base - 9, 6, 4);
+        px(g, C.goldHi, x + 1, base - 9, 1, 3);
+      }
+      px(g, C.skyHi, 7, 11, 1, h - 24); // a glint on the glass
+      outline(g, C.outline);
+      return g;
+    }
     case 'floor':
     case 'wall':
+    case 'locker': // drawn with its door, by drawLocker in render.ts
       return blank(1, 1);
   }
 }
@@ -95,33 +144,20 @@ export function wisps(): Sprite {
 
 export const PLUME_FRAMES = 2;
 
-/**
- * The active plume, w x h logical px. The pack's cloud is drawn over a solid
- * column of gas with a firm edge, so the whole rectangle that hurts is filled:
- * the drawn plume is exactly the damaging area, for the tall vent as well.
- */
+/** The active plume, w x h logical px, with the sprite pack's transparent cloud silhouette. */
 export function plume(w: number, h: number, frame: number): Sprite {
   return sprite(`plume:${w}:${h}:${frame}`, () => {
     const cloud = pack('vent-active-plume');
     const g = blank(w, h);
-    px(g, '#b7e85a', 0, 0, w, h);
-    const dx = Math.round((w - cloud.width) / 2);
-    const flip = frame === 1;
-    const stamp = (y: number): void => {
-      if (flip) {
-        g.save();
-        g.translate(w, 0);
-        g.scale(-1, 1);
-      }
-      g.drawImage(cloud, dx, y);
-      if (flip) g.restore();
-    };
-    // Clouds stacked from the top down; the lowest is drawn last, so each one's crown covers the stem above it.
-    for (let y = (h - cloud.height) % 40; y <= h - cloud.height; y += 40) stamp(y);
-    // A firm dark edge, so the limit of the danger is a line that survives without colour.
-    px(g, '#1d5a16', 0, 0, 2, h);
-    px(g, '#1d5a16', w - 2, 0, 2, h);
-    px(g, '#1d5a16', 0, 0, w, 2);
+    const cloudHeight = Math.min(h, cloud.height);
+    if (frame === 1) {
+      g.translate(w, 0);
+      g.scale(-1, 1);
+    }
+    // Overlap the upper clouds with the next crown so tall vents have a continuous plume.
+    const base = h - cloudHeight;
+    for (let y = 0; y < base; y += 40) g.drawImage(cloud, 0, y, w, cloudHeight);
+    g.drawImage(cloud, 0, base, w, cloudHeight);
     return g;
   });
 }
@@ -179,23 +215,29 @@ export function flameMark(): Sprite {
 
 export const FLAME_FRAMES = 2;
 
-/** The lit flame, w x h: the whole rectangle that hurts, with a firm dark edge. */
+/** The lit flame, w x h, with a flickering tip and a blue base. */
 export function flame(w: number, h: number, frame: number): Sprite {
   return sprite(`flame:${w}:${h}:${frame}`, () => {
     const g = blank(w, h);
-    px(g, C.redLo, 0, 0, w, h);
-    px(g, C.warm, 1, 1, w - 2, h - 1);
-    // A lighter core that leans one way, then the other.
-    for (let y = 3; y < h - 2; y++) {
+    const mid = w / 2;
+    const tip = mid + (frame === 0 ? -1 : 1);
+    poly(g, C.warm, [
+      [tip, 1], [tip + 1, 1], [mid + 2, h * 0.28],
+      [w - 2, h * 0.53], [w - 1, h * 0.8], [w - 2, h - 1],
+      [2, h - 1], [1, h * 0.8], [2, h * 0.53], [mid - 2, h * 0.28],
+    ]);
+    // Keep all the interior colors inside the pixel silhouette.
+    g.globalCompositeOperation = 'source-atop';
+    for (let y = 4; y < h - 4; y++) {
       const lean = Math.round(Math.sin((y + frame * 5) / 4) * 1.2);
       const half = y < 10 ? 1 : 2;
-      px(g, C.gold, w / 2 - half + lean, y, half * 2, 1);
-      if (y > 12) px(g, C.goldHi, w / 2 - 1 + lean, y, 2, 1);
+      px(g, C.gold, mid - half + lean, y, half * 2, 1);
+      if (y > 12) px(g, C.goldHi, mid - 1 + lean, y, 2, 1);
     }
     px(g, C.strap, 2, h - 5, w - 4, 4);
     px(g, C.cyanHi, 3, h - 3, w - 6, 2);
-    // Licks at the top.
-    px(g, C.redLo, frame ? 1 : w - 3, 0, 2, 2);
+    g.globalCompositeOperation = 'source-over';
+    outline(g, C.redLo);
     return g;
   });
 }
@@ -342,6 +384,53 @@ export function door(w: number, h: number): Sprite {
     }
     px(g, C.winFrame, 6, h, w, 6);
     px(g, C.winFrameHi, 6, h, w, 1);
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+// ---- Locker hall ---------------------------------------------------------------
+// The lockers, book carts, bench, check-in and galleria doors come from the
+// Level 2 sprite pack (see render.ts and hallart.ts). What is left here is the
+// art the pack does not have, drawn at the pack's pixel size.
+
+/** One bar of the door's warning: as wide as the open door. */
+export function doorMark(w: number): Sprite {
+  return sprite(`doorMark:${w}`, () => {
+    const g = blank(w, 5);
+    px(g, C.warn, 1, 1, w - 2, 3);
+    outline(g, C.warnEdge);
+    return g;
+  });
+}
+
+/** The Express Hall Pass: a yellow card on a lanyard, with a double arrow. 18 x 14. */
+export function hallPass(): Sprite {
+  return sprite('hallPass', () => {
+    const g = blank(18, 14);
+    px(g, C.strap, 7, 1, 4, 3);
+    px(g, C.signYellow, 1, 3, 16, 10);
+    px(g, C.goldHi, 1, 3, 16, 1);
+    px(g, C.goldLo, 1, 12, 16, 1);
+    // Two arrowheads pointing the way.
+    for (const x of [4, 9]) {
+      limb(g, C.outline, [x, 5], [x + 3, 8], 0.6);
+      limb(g, C.outline, [x + 3, 8], [x, 11], 0.6);
+    }
+    outline(g, C.outline);
+    return g;
+  });
+}
+
+/** A fold-out wet-floor sign with a warning mark. 14 x 20, standing on the floor. */
+export function wetSign(): Sprite {
+  return sprite('wetSign', () => {
+    const g = blank(14, 20);
+    poly(g, C.signYellow, [[5, 1], [9, 1], [13, 19], [1, 19]]);
+    px(g, C.goldHi, 5, 1, 4, 1);
+    px(g, C.outline, 6, 6, 2, 6);
+    px(g, C.outline, 6, 14, 2, 2);
+    px(g, C.goldLo, 2, 18, 10, 1);
     outline(g, C.outline);
     return g;
   });

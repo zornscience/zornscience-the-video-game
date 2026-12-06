@@ -1,5 +1,6 @@
-// The Level 1 sprite pack: bitmap art for Mr. Zorn, the pickups, the cart, the
-// vents and the classroom. Every frame is drawn at logical density (one
+// The sprite packs: bitmap art for Mr. Zorn, the pickups, the cart, the vents
+// and the classroom (Level 1), and for the lockers, book cart, Dry-Ice Puff,
+// wall fittings, check-in stand and galleria doors of the hall (Level 2). Every frame is drawn at logical density (one
 // sprite pixel per logical pixel of the 480 x 270 view) and is used as shipped;
 // the rectangles below come from the pack's manifest.
 //
@@ -9,13 +10,17 @@
 // size: a 4 x 3 grid of 96 x 80 tiles in the same order, feet at (48, 70). A
 // sheet of real 60 px frames in that layout drops in with no code change.
 //
-// The sheets load before the first frame, and the game waits for all of them.
+// A level's sheets load before its first frame, and the level waits for all of
+// them. Level 1 does not wait for Level 2's (see ArtSet below).
 // Each frame is then cut into its own small canvas and cached, so the rest of
 // the code treats it like any other sprite.
 
 import cutIdleUrl from './assets/cutscene-idle.png';
 import cutSelfieLowerUrl from './assets/cutscene-selfie-lower.png';
 import cutSelfieUrl from './assets/cutscene-selfie.png';
+import hallFxUrl from './assets/hall-fx-sheet.png';
+import hallHazardsUrl from './assets/hall-hazards-sheet.png';
+import hallSceneryUrl from './assets/hall-scenery-sheet.png';
 import labUrl from './assets/lab-sheet.png';
 import propsUrl from './assets/prop-sheet.png';
 import zornUrl from './assets/zorn-sheet-60.png';
@@ -28,6 +33,10 @@ const SHEETS = {
   'cutscene-idle': cutIdleUrl,
   'cutscene-selfie': cutSelfieUrl,
   'cutscene-selfie-lower': cutSelfieLowerUrl,
+  // Three of the Level 2 pack's atlases, as shipped. (Its wall and floor tiles are not used: hallart.ts draws the building.)
+  hallHazards: hallHazardsUrl,
+  hallScenery: hallSceneryUrl,
+  hallFx: hallFxUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -69,46 +78,149 @@ const FRAMES = {
   'fluorescent-light': ['lab', 0, 180, 62, 14],
   'beige-floor': ['lab', 100, 180, 96, 32],
   'potted-plant': ['lab', 200, 180, 25, 31],
+  // Level 2. Anchors (the point of each frame that sits on the world position) are in hallart.ts.
+  'cart-roll-0': ['hallHazards', 2, 2, 64, 48],
+  'cart-roll-1': ['hallHazards', 70, 2, 64, 48],
+  'cart-panic': ['hallHazards', 138, 2, 64, 48],
+  'locker-closed': ['hallHazards', 206, 2, 55, 49],
+  'locker-rattle': ['hallHazards', 2, 55, 55, 49],
+  'locker-opening': ['hallHazards', 70, 55, 55, 49],
+  'locker-open': ['hallHazards', 138, 55, 55, 49],
+  'dry-ice-pickup': ['hallHazards', 206, 55, 14, 25],
+  'dry-ice-burst-0': ['hallFx', 2, 2, 45, 43],
+  'dry-ice-burst-1': ['hallFx', 51, 2, 45, 43],
+  'dry-ice-burst-2': ['hallFx', 100, 2, 45, 43],
+  'note-single': ['hallFx', 149, 2, 8, 8],
+  'note-pair': ['hallFx', 2, 49, 10, 8],
+  'locker-cue': ['hallFx', 51, 49, 10, 5],
+  'hall-bench': ['hallScenery', 2, 2, 46, 20],
+  'champion-poster': ['hallScenery', 218, 2, 32, 36],
+  speaker: ['hallScenery', 2, 71, 23, 17],
+  'pennant-0': ['hallScenery', 74, 71, 40, 35],
+  'pennant-1': ['hallScenery', 146, 71, 40, 35],
+  'wall-clock': ['hallScenery', 218, 71, 19, 19],
+  'safety-sign': ['hallScenery', 2, 140, 32, 23],
+  'checkpoint-idle': ['hallScenery', 74, 140, 28, 32],
+  'checkpoint-active': ['hallScenery', 146, 140, 28, 32],
+  'exit-closed': ['hallScenery', 218, 140, 54, 65],
+  'exit-open': ['hallScenery', 2, 209, 54, 65],
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;
 
-const images = new Map<SheetId, HTMLImageElement>();
+/**
+ * What a level draws from. 'lab' is Level 1 and everything shared: Mr. Zorn,
+ * the pickups, the classroom and the scenes. 'hall' is all of that plus the
+ * Level 2 pack. A hall sheet that fails to load must not stop the lab.
+ */
+export type ArtSet = 'lab' | 'hall';
+const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 
-let attempts = 0;
+function sheetsFor(set: ArtSet): SheetId[] {
+  return (Object.keys(SHEETS) as SheetId[]).filter((id) => set === 'hall' || !HALL_ONLY.has(id));
+}
+
+const images = new Map<SheetId, HTMLImageElement>();
+const failures = new Map<SheetId, number>(); // how many times each sheet has failed to load
+const loading = new Map<SheetId, Promise<boolean>>(); // requests in flight, so a sheet is never asked for twice at once
+
+function loadSheet(id: SheetId): Promise<boolean> {
+  if (images.has(id)) return Promise.resolve(true);
+  const busy = loading.get(id);
+  if (busy) return busy;
+  const failed = failures.get(id) ?? 0;
+  const job = new Promise<boolean>((resolve) => {
+    const url = SHEETS[id];
+    const img = new Image();
+    img.onload = () => {
+      images.set(id, img);
+      loading.delete(id);
+      resolve(true);
+    };
+    img.onerror = () => {
+      failures.set(id, failed + 1);
+      loading.delete(id);
+      resolve(false);
+    };
+    // A sheet that failed before is asked for at a fresh address, so a browser that remembers the failure asks the network again.
+    img.src = failed > 0 && !url.startsWith('data:') ? `${url}?retry=${failed}` : url;
+  });
+  loading.set(id, job);
+  return job;
+}
 
 /**
- * Load every sheet that is not in yet. Resolves to false if any failed. The
- * game does not start on false (see main.ts), so no frame is ever cut from a
- * missing sheet. Calling again asks only for the sheets still missing, at a
- * fresh address so a browser that remembers the failure asks the network again.
+ * Load every sheet of `set` that is not in yet. Resolves to false if any
+ * failed. A level does not start on false (see main.ts), so no frame is ever
+ * cut from a missing sheet. Calling again asks only for the sheets still missing.
  */
-export function loadPack(): Promise<boolean> {
-  const attempt = attempts++;
-  const missing = (Object.keys(SHEETS) as SheetId[]).filter((id) => !images.has(id));
-  const jobs = missing.map(
-    (id) =>
-      new Promise<boolean>((resolve) => {
-        const url = SHEETS[id];
-        const img = new Image();
-        img.onload = () => {
-          images.set(id, img);
-          resolve(true);
-        };
-        img.onerror = () => resolve(false);
-        img.src = attempt > 0 && !url.startsWith('data:') ? `${url}?retry=${attempt}` : url;
-      }),
-  );
-  return Promise.all(jobs).then((all) => all.every(Boolean));
+export function loadPack(set: ArtSet): Promise<boolean> {
+  return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** True when every sheet of `set` is in. */
+export function packReady(set: ArtSet): boolean {
+  return sheetsFor(set).every((id) => images.has(id));
+}
+
+// The Level 2 pack paints its lockers olive. Fair Verona's lockers are blue,
+// so those frames are re-tinted once, when they are cut: every olive pixel
+// keeps its shading and takes a blue hue. Cream caps, steel handles, the
+// boxes and books inside, and the orange rattle marks are left as painted.
+const BLUE_LOCKERS: ReadonlySet<PackId> = new Set<PackId>(['locker-closed', 'locker-rattle', 'locker-opening', 'locker-open']);
+const LOCKER_HUE = 220; // degrees: royal blue
+
+/** The pack's olive, by hue, saturation and value (each 0 to 1 except hue, in degrees). */
+export function isOlive(h: number, s: number, v: number): boolean {
+  return h >= 36 && h <= 62 && s >= 0.17 && s <= 0.58 && v <= 0.68;
+}
+
+/** An olive pixel as locker blue: same shading, brighter and much stronger, so a locker in play outshines the banks on the wall. */
+export function lockerBlue(r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const v = max / 255;
+  const s = max === 0 ? 0 : (max - min) / max;
+  let h = 0;
+  if (max !== min) {
+    if (max === r) h = ((g - b) / (max - min)) * 60;
+    else if (max === g) h = ((b - r) / (max - min)) * 60 + 120;
+    else h = ((r - g) / (max - min)) * 60 + 240;
+    if (h < 0) h += 360;
+  }
+  if (!isOlive(h, s, v)) return [r, g, b];
+  const s2 = Math.min(1, s * 1.1 + 0.3);
+  const v2 = Math.min(1, v * 1.4 + 0.12);
+  // HSV to RGB at the locker hue.
+  const c = v2 * s2;
+  const k = LOCKER_HUE / 60;
+  const x = c * (1 - Math.abs((k % 2) - 1));
+  const m = v2 - c;
+  const [r1, g1, b1] = k < 4 ? [0, x, c] : [x, 0, c];
+  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
 }
 
 /** One frame of the pack, at logical density. Stamp it with put1. */
 export function pack(id: PackId): Sprite {
+  const [sheet, x, y, w, h] = FRAMES[id];
+  const img = images.get(sheet);
+  // Nothing is drawn from a sheet that is not in (main.ts sees to that). If it happens anyway, the empty frame is not kept.
+  if (!img) return blank(w, h).canvas;
   return sprite(`pack:${id}`, () => {
-    const [sheet, x, y, w, h] = FRAMES[id];
     const g = blank(w, h);
-    const img = images.get(sheet);
-    if (img) g.drawImage(img, x, y, w, h, 0, 0, w, h);
+    g.drawImage(img, x, y, w, h, 0, 0, w, h);
+    if (BLUE_LOCKERS.has(id)) {
+      const data = g.getImageData(0, 0, w, h);
+      const d = data.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        const [nr, ng, nb] = lockerBlue(d[i]!, d[i + 1]!, d[i + 2]!);
+        d[i] = nr;
+        d[i + 1] = ng;
+        d[i + 2] = nb;
+      }
+      g.putImageData(data, 0, 0);
+    }
     return g;
   });
 }

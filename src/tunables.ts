@@ -71,6 +71,33 @@ export interface Tunables {
   projectorWidth: number;
   projectorHeight: number;
 
+  // Locker door: the same safe-warn-active cycle as a vent. Open, it stands out
+  // beside its locker: its top can be stood on, and the rest of it hurts. The
+  // size is the sprite pack's open door.
+  doorSafe: number; // s shut
+  doorWarn: number; // s rattling
+  doorOpen: number; // s swung out
+  doorWidth: number;
+  doorHeight: number;
+
+  // Book cart: rolls back and forth along its lane. Its top can be stood on; its sides bump.
+  // The size is the sprite pack's cart: the shelves and the books on them.
+  bookCartSpeed: number; // px/s
+  bookCartWidth: number;
+  bookCartHeight: number;
+  riderGather: number; // s of warning before a Staticling that boards a cart can hurt
+
+  // Express Hall Pass
+  passTime: number; // s of extra speed
+  passSpeed: number; // px/s top speed while it lasts
+
+  // Dry-Ice Puff: one extra jump in midair
+  puffBoost: number; // the extra jump's launch speed, as a share of a normal jump's
+
+  // Countdown levels
+  noticeTime: number; // s before the bell when the announcement is made
+  rushTime: number; // s before the bell when the late rush starts
+
   // Pickups and rules
   goggleRecovery: number; // s of protection after the goggles absorb a hit
   coffeeTime: number; // s of invincibility
@@ -137,6 +164,25 @@ export const TUNE: Tunables = {
   projectorChargeSpeed: 240,
   projectorWidth: 28,
   projectorHeight: 26,
+
+  doorSafe: 1.6,
+  doorWarn: 0.7,
+  doorOpen: 0.9,
+  doorWidth: 13,
+  doorHeight: 36,
+
+  bookCartSpeed: 60,
+  bookCartWidth: 32,
+  bookCartHeight: 32,
+  riderGather: 1.2,
+
+  passTime: 6,
+  passSpeed: 210,
+
+  puffBoost: 1,
+
+  noticeTime: 120,
+  rushTime: 60,
 
   goggleRecovery: 1.0,
   coffeeTime: 8,

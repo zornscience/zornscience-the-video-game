@@ -18,7 +18,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -60,6 +60,7 @@ npm run preview:lan
 | --- | --- |
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?nointro` | Start in the level without the opening scene |
+| `?level=2` | Start in Level 2, the locker hall, as a stand-alone run. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. Not for play |
 
@@ -68,9 +69,9 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles and Coffee times, lives, and points.
-- `src/level.ts` holds the level layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
-- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite pack; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, and `src/palette.ts` hold the character, the things in play, the room, and the colours.
+- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
 ### Check it
@@ -78,12 +79,30 @@ Combine them with `&`, for example `?nointro&boxes`.
 | Command | What it does |
 | --- | --- |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, jokes and art placement, and three scripted full clears |
+| `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, jokes and art placement, and three scripted full clears of each level |
 | `npm run measure` | Jump and reach table |
 | `npm run build` | Typecheck plus production build into `dist/` |
 | `npm run check:browser` | Optional. Plays the built game in headless Chromium with keyboard and emulated touch. Needs Playwright installed separately; see the top of `scripts/browser-check.cjs` |
 
 [LEVEL-1-NOTES.md](LEVEL-1-NOTES.md) has the choices made in this build, the measured jumps, what was verified and how, and the device checklist.
+
+## Level 2: Three-Minute Passing Period
+
+The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, nine lockers, four book carts, three wet floors, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
+
+### Rules that are new here
+
+- The clock counts down from 3:00 once you first move. At 0:00 the tardy bell rings and nothing else happens: the hall stays open, and arriving late still clears the level. The results card stamps the run ON TIME or LATE, BUT PRESENT.
+- A locker is furniture. Its body is solid and its top is a safe place to stand. Its door is on a cycle: shut for 1.6 s, rattling for 0.7 s, open for 0.9 s. The open door swings out to the right of the body; its side costs a segment of the life bar, and its pale top can be landed on.
+- A book cart rolls back and forth along its lane at walking pace. Its sides cost a segment; its top is a ride. The two wide wet floors are crossed on a cart.
+- A wet floor always costs a segment. A fold-out sign stands behind each one.
+- The Express Hall Pass gives 6 seconds of extra speed and no protection. A wipeout ends it.
+- The Dry-Ice Puff, in the doorway after the check-in, gives one extra jump in midair: press Jump again while airborne. One use; it is kept through a wipeout and the jar does not come back.
+- With one minute left the late rush starts: music notes drift from the wall speakers, a caption says so for anyone playing muted, the carts' wheels quicken, and Staticlings ride two of the carts. The carts keep their speed.
+- 27 blue atoms mark the main route and 8 gold atoms sit on detours. All 35 in one run earns the Gold Hall Stamp.
+- Arriving from Level 1 carries the extra lives and the score over (the campaign score is on the results card). Replay, and a start from `?level=2`, are stand-alone runs.
+
+[LEVEL-2-NOTES.md](LEVEL-2-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, what was verified and how, and the device checklist.
 
 ## Development reference
 
@@ -92,7 +111,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 produced the movement test (gate 1). Prompt 4 produced the level above (gate 2). The art and comedy pass is a first cut of gate 3. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Level 2 was built ahead of the student playtest the plan puts before it. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
 ## License
 

@@ -1,0 +1,67 @@
+// The levels in play order, with what the game needs to know around each one:
+// its scenes, where its records are kept, and the words on its cards.
+
+import { HALL } from './hall';
+import { LEVEL, type Level } from './level';
+import type { ArtSet } from './pack';
+import { BEST_KEY, HALL_BEST_KEY } from './storage';
+import type { StringKey } from './strings';
+
+export type SceneId = 'intro' | 'outro' | 'hallOutro';
+
+export interface LevelEntry {
+  level: Level;
+  intro: SceneId | null; // played once, before the first attempt of a visit that starts here
+  outro: SceneId; // the handoff scene at the exit
+  bestKey: string; // where this course's records are kept on the device
+  art: ArtSet; // the sprite sheets it cannot be played without
+  text: {
+    title: StringKey; // browser tab
+    canvas: StringKey; // what the playfield is, for a screen reader
+    cleared: StringKey; // heading of the results card
+    gold: StringKey; // the stamp for every atom in one run
+    goldHint: StringKey; // how to earn the gold stamp
+    next: StringKey; // the next objective, on the results card
+    gameOver: StringKey;
+  };
+}
+
+export const LEVELS: readonly LevelEntry[] = [
+  {
+    level: LEVEL,
+    intro: 'intro',
+    outro: 'outro',
+    bestKey: BEST_KEY,
+    art: 'lab',
+    text: {
+      title: 'title',
+      canvas: 'canvasLabel',
+      cleared: 'resultsTitle',
+      gold: 'resultsGold',
+      goldHint: 'resultsGoldHint',
+      next: 'resultsNext',
+      gameOver: 'gameOverText',
+    },
+  },
+  {
+    level: HALL,
+    intro: null,
+    outro: 'hallOutro',
+    bestKey: HALL_BEST_KEY,
+    art: 'hall',
+    text: {
+      title: 'titleHall',
+      canvas: 'canvasLabelHall',
+      cleared: 'resultsTitleHall',
+      gold: 'resultsGoldHall',
+      goldHint: 'resultsGoldHintHall',
+      next: 'resultsNextHall',
+      gameOver: 'gameOverTextHall',
+    },
+  },
+];
+
+/** A one-level game around any level, for tests. */
+export function soloEntry(level: Level, bestKey = 'zornscience.test.best'): LevelEntry {
+  return { ...LEVELS[0]!, level, intro: 'intro', outro: 'outro', bestKey };
+}

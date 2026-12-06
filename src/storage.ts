@@ -28,9 +28,11 @@ export interface StorageLike {
 // Records belong to one course. When the course changes so that an old time,
 // score or atom count could not be earned on it, the key gets a new number and
 // the old record stays where it is, unread and unchanged.
-//   v1  the 276-tile course with 25 atoms (first published build)
-//   v2  the 503-tile course with 40 atoms
+//   level1 v1  the 276-tile lab with 25 atoms (first published build)
+//   level1 v2  the 503-tile lab with 40 atoms
+//   level2 v1  the 446-tile hall with 35 atoms
 export const BEST_KEY = 'zornscience.level1.best.v2';
+export const HALL_BEST_KEY = 'zornscience.level2.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 
@@ -72,7 +74,10 @@ function mergeBests(a: Bests | null, b: Bests | null): Bests | null {
 export class BestStore {
   private memory: Bests | null = null;
 
-  constructor(private readonly storage: StorageLike | null) {}
+  constructor(
+    private readonly storage: StorageLike | null,
+    private readonly key: string = BEST_KEY,
+  ) {}
 
   /**
    * The saved bests combined with this visit's. When a save fails, the device
@@ -83,7 +88,7 @@ export class BestStore {
     let saved: Bests | null = null;
     if (this.storage) {
       try {
-        saved = parseBests(this.storage.getItem(BEST_KEY));
+        saved = parseBests(this.storage.getItem(this.key));
       } catch {
         // Unreadable: this visit's copy is all there is.
       }
@@ -110,8 +115,8 @@ export class BestStore {
       try {
         // Read it back: some browsers accept a write and quietly drop it.
         const text = JSON.stringify(bests);
-        this.storage.setItem(BEST_KEY, text);
-        persistent = this.storage.getItem(BEST_KEY) === text;
+        this.storage.setItem(this.key, text);
+        persistent = this.storage.getItem(this.key) === text;
       } catch {
         persistent = false;
       }

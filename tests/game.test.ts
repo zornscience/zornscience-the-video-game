@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { Game, OUTRO_LOCKOUT, SCENES, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
+import { LEVELS, soloEntry } from '../src/levels';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
-import { BEST_KEY, BestStore, OLD_BEST_KEYS } from '../src/storage';
+import { BEST_KEY, OLD_BEST_KEYS, type StorageLike } from '../src/storage';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
 import { blockedStorage, memoryStorage, rig, tuned, vent } from './helpers';
@@ -12,8 +13,8 @@ const sceneFrames = (id: 'intro' | 'outro'): number => SCENES[id].reduce((n, p) 
 const PRESS: SimInput = { dir: 0, jumpHeld: true, jumpPressed: true };
 const HELD: SimInput = { dir: 0, jumpHeld: true, jumpPressed: false };
 
-function newGame(intro = false, store = new BestStore(memoryStorage())): Game {
-  return new Game(LEVEL, TUNE, store, { intro });
+function newGame(intro = false, storage: StorageLike | null = memoryStorage()): Game {
+  return new Game(LEVELS, TUNE, storage, { intro });
 }
 
 /** Let the bot play until the level is cleared. Returns the game on the step the exit was crossed. */
@@ -106,7 +107,7 @@ describe('opening scene', () => {
 describe('clearing the level', () => {
   it('the result and the saved bests are fixed on the step the exit is crossed', () => {
     const storage = memoryStorage();
-    const game = clearWith(ROUTE_ALL, newGame(false, new BestStore(storage)));
+    const game = clearWith(ROUTE_ALL, newGame(false, storage));
     expect(game.events).toContain('clear');
     expect(game.events).toContain('sceneStart');
     expect(game.clearsRecorded).toBe(1);
@@ -119,7 +120,7 @@ describe('clearing the level', () => {
     const storage = memoryStorage();
     const published = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1709 }); // 28.48 s on the shorter course
     storage.data.set(OLD_BEST_KEYS[0], published);
-    const game = clearWith(ROUTE_ZERO, newGame(false, new BestStore(storage)));
+    const game = clearWith(ROUTE_ZERO, newGame(false, storage));
     const ticks = game.result!.timeTicks;
     // Nobody crosses 503 tiles at 160 px/s in under 49 s.
     expect(ticks).toBeGreaterThan(Math.floor(((LEVEL.exit.x - LEVEL.spawn.x) / TUNE.maxSpeed) * 60));
@@ -153,7 +154,7 @@ describe('clearing the level', () => {
   });
 
   it('late clear: a bell that already rang at its time is not announced again at the exit', () => {
-    const game = new Game(LEVEL, tuned({ bellTime: 2 }), new BestStore(memoryStorage()), { intro: false });
+    const game = new Game(LEVELS, tuned({ bellTime: 2 }), memoryStorage(), { intro: false });
     const mem = newBotMemory();
     let bells = 0;
     let bellTick = -1;
@@ -188,11 +189,11 @@ describe('clearing the level', () => {
 
   it('watched and skipped exits land in the same state, counted once', () => {
     const watchedStore = memoryStorage();
-    const watched = clearWith(ROUTE_ALL, newGame(false, new BestStore(watchedStore)));
+    const watched = clearWith(ROUTE_ALL, newGame(false, watchedStore));
     for (let i = 0; i < sceneFrames('outro'); i++) watched.step(NO_INPUT);
 
     const skippedStore = memoryStorage();
-    const skipped = clearWith(ROUTE_ALL, newGame(false, new BestStore(skippedStore)));
+    const skipped = clearWith(ROUTE_ALL, newGame(false, skippedStore));
     for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) skipped.step(NO_INPUT);
     skipped.step(PRESS);
 
@@ -284,8 +285,7 @@ describe('clearing the level', () => {
 
 describe('Replay and Retry Level', () => {
   it('Replay after a clear is a separate run from the entrance', () => {
-    const store = new BestStore(memoryStorage());
-    const game = clearWith(ROUTE_ALL, newGame(false, store));
+    const game = clearWith(ROUTE_ALL, newGame(false, memoryStorage()));
     game.skipScene();
     game.newAttempt();
     expect(game.phase).toBe('play');
@@ -334,7 +334,7 @@ describe('Replay and Retry Level', () => {
 
   it('with no bonus lives the whole level ends on the fourth wipeout', () => {
     const level = rig({ vents: [vent(48)] });
-    const game = new Game(level, tuned({ health: 1 }), new BestStore(null), { intro: false });
+    const game = new Game([soloEntry(level)], tuned({ health: 1 }), null, { intro: false });
     let respawns = 0;
     for (let i = 0; i < 60 * 20 && game.phase === 'play'; i++) {
       game.step(NO_INPUT);
@@ -352,7 +352,7 @@ describe('completion without storage', () => {
     ['storage that throws', blockedStorage()],
   ] as const) {
     it(`${name}: the level still clears and shows results`, () => {
-      const game = clearWith(ROUTE_ALL, newGame(false, new BestStore(storage)));
+      const game = clearWith(ROUTE_ALL, newGame(false, storage));
       expect(game.result).toMatchObject({ score: 4000, atoms: 40, gold: true });
       expect(game.outcome!.persistent).toBe(false);
       expect(game.outcome!.bests).toMatchObject({ score: 4000, atoms: 40 });

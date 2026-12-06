@@ -1,18 +1,20 @@
 // Game flow around the simulation: opening scene, play, exit scene, results,
-// Game Over. No DOM here, so tests drive it directly.
+// Game Over, and the step from one level to the next. No DOM here, so tests
+// drive it directly.
 //
 // While a scene is showing, the simulation is not stepped at all: the clock,
-// vents, carts and the Coffee countdown stay exactly where they were.
+// vents, carts and the Coffee and Hall Pass countdowns stay exactly where they were.
 
 import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
+import type { LevelEntry, SceneId } from './levels';
 import { createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import type { BestStore, RecordOutcome } from './storage';
+import { BestStore, type RecordOutcome, type StorageLike } from './storage';
 import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
+export type { SceneId } from './levels';
 export type Phase = 'intro' | 'play' | 'outro' | 'results' | 'gameover';
-export type SceneId = 'intro' | 'outro';
 
 export interface Panel {
   caption: StringKey;
@@ -33,6 +35,10 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'outro2', seconds: 2.4 },
     { caption: 'outro3', seconds: 2.6 },
   ],
+  hallOutro: [
+    { caption: 'hallOutro1', seconds: 2.8 },
+    { caption: 'hallOutro2', seconds: 3.0 },
+  ],
 };
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
@@ -46,19 +52,26 @@ export interface SceneState {
 }
 
 export interface RunResult {
-  score: number;
+  score: number; // this level, this run
   atoms: number;
   total: number;
   timeTicks: number;
   wipeouts: number;
   gold: boolean; // every atom in this one run
   livesLeft: number;
+  /** On a countdown level: reached the exit before the bell. Null where there is no countdown. */
+  onTime: boolean | null;
+  /** Ticks to spare before the bell, or how long after it (negative). Null where there is no countdown. */
+  spareTicks: number | null;
+  /** Score across the levels cleared so far, this one included. Null for a stand-alone replay. */
+  campaignScore: number | null;
 }
 
 export type GameEvent = SimEvent | GagEvent | 'sceneStart' | 'panel' | 'sceneEnd';
 
 export interface GameOptions {
   intro: boolean; // play the opening scene before the first attempt
+  start?: number; // index of the level to begin on
 }
 
 export class Game {
@@ -75,18 +88,61 @@ export class Game {
   /** True when the tardy bell rang on the step the exit was crossed, not earlier at its time limit. */
   bellAtExit = false;
   events: GameEvent[] = [];
+  /** Which level is in play: an index into `levels`. */
+  levelIndex: number;
+  /**
+   * The run across levels. `banked` is the score of the levels cleared so far
+   * and `carry` the extra lives the next level starts with. Both change only
+   * when a level is cleared as part of the run, never on a replay.
+   */
+  campaign: { banked: number; carry: number };
+  /** A voluntary replay of a cleared level: a stand-alone run that adds nothing to the campaign. */
+  standalone = false;
+  /** Extra lives this level was entered with. Restart goes back to these; Retry after Game Over gives the starting three. */
+  entryLives: number;
+  /** The campaign score when this level was entered. */
+  bankedAtEntry = 0;
   private prevDir: -1 | 0 | 1 = 0;
+  private readonly stores: BestStore[];
 
   constructor(
-    readonly level: Level,
+    readonly levels: readonly LevelEntry[],
     readonly tune: Tunables,
-    private readonly store: BestStore,
+    storage: StorageLike | null,
     options: GameOptions,
   ) {
-    this.sim = createState(level, tune);
-    this.gags = createGags(level, this.attempt);
+    this.stores = levels.map((entry) => new BestStore(storage, entry.bestKey));
+    this.levelIndex = Math.max(0, Math.min(levels.length - 1, options.start ?? 0));
+    this.campaign = { banked: 0, carry: tune.startLives };
+    this.entryLives = tune.startLives;
+    this.sim = createState(this.level, tune, this.entryLives);
+    this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
-    if (options.intro) this.startScene('intro');
+    const intro = this.entry.intro;
+    if (options.intro && intro) this.startScene(intro);
+  }
+
+  get entry(): LevelEntry {
+    return this.levels[this.levelIndex]!;
+  }
+
+  get level(): Level {
+    return this.entry.level;
+  }
+
+  /** The records for the level in play. */
+  get store(): BestStore {
+    return this.stores[this.levelIndex]!;
+  }
+
+  /** True when there is a level after this one. */
+  get hasNext(): boolean {
+    return this.levelIndex + 1 < this.levels.length;
+  }
+
+  /** The score to show while playing: the campaign's, or this run's alone on a replay. */
+  get shownScore(): number {
+    return this.standalone ? this.sim.score : this.bankedAtEntry + this.sim.score;
   }
 
   /** Advance one 1/60 s step. */
@@ -113,7 +169,7 @@ export class Game {
     if (!sc) return null;
     return {
       key: SCENES[sc.id][sc.panel]!.caption,
-      bell: sc.id === 'outro' && sc.panel === 0 && this.bellAtExit,
+      bell: this.phase === 'outro' && sc.panel === 0 && this.bellAtExit,
     };
   }
 
@@ -126,15 +182,58 @@ export class Game {
   skipScene(): boolean {
     const sc = this.scene;
     if (!sc) return false;
-    if (sc.id === 'outro' && sc.t <= frames(OUTRO_LOCKOUT)) return false;
+    if (this.phase === 'outro' && sc.t <= frames(OUTRO_LOCKOUT)) return false;
     this.events = []; // the last step's events were already handled
     this.endScene();
     return true;
   }
 
-  /** Retry Level, Replay and Restart: a fresh attempt from the entrance. */
+  /**
+   * Restart, Retry Level and Replay: a fresh attempt at this level from its
+   * entrance. What it starts with depends on where it was asked for:
+   *   after a clear    a stand-alone replay with the starting extra lives
+   *   after Game Over  the same place in the campaign, with the starting extra lives
+   *   during play      the same place in the campaign, with the lives the level was entered with
+   * This level's atoms and points start over in every case. Levels already
+   * cleared keep their banked score.
+   */
   newAttempt(): void {
-    this.sim = createState(this.level, this.tune);
+    if (this.result) {
+      this.standalone = true;
+      this.entryLives = this.tune.startLives;
+    } else if (this.phase === 'gameover') {
+      this.entryLives = this.tune.startLives;
+    }
+    this.begin();
+  }
+
+  /**
+   * Go on to the next level after a clear. It starts with the extra lives the
+   * campaign carried out of the last level cleared, and the campaign's score.
+   * Returns false when there is no next level or this one is not cleared.
+   */
+  nextLevel(): boolean {
+    if (this.phase !== 'results' || !this.hasNext) return false;
+    this.levelIndex += 1;
+    this.standalone = false;
+    this.entryLives = this.campaign.carry;
+    this.bankedAtEntry = this.campaign.banked;
+    this.begin();
+    return true;
+  }
+
+  /** Start over from the first level: a new campaign with nothing banked. The opening scene is not replayed. */
+  restartCampaign(): void {
+    this.levelIndex = 0;
+    this.standalone = false;
+    this.campaign = { banked: 0, carry: this.tune.startLives };
+    this.entryLives = this.tune.startLives;
+    this.bankedAtEntry = 0;
+    this.begin();
+  }
+
+  private begin(): void {
+    this.sim = createState(this.level, this.tune, this.entryLives);
     this.phase = 'play';
     this.scene = null;
     this.result = null;
@@ -150,6 +249,12 @@ export class Game {
     // scene starts. Watching, skipping, or leaving during the scene cannot
     // change it or count it twice.
     const s = this.sim;
+    const countdown = this.level.countdown;
+    if (!this.standalone) {
+      // The level's points are banked once, here, and its unused extra lives go on to the next level.
+      this.campaign.banked = this.bankedAtEntry + s.score;
+      this.campaign.carry = s.lives;
+    }
     this.result = {
       score: s.score,
       atoms: s.atomCount,
@@ -158,23 +263,26 @@ export class Game {
       wipeouts: s.wipeouts,
       gold: s.atomCount === this.level.atoms.length,
       livesLeft: s.lives,
+      onTime: countdown ? !s.bellRung : null,
+      spareTicks: countdown ? frames(this.tune.bellTime) - s.run.ticks : null,
+      campaignScore: this.standalone ? null : this.campaign.banked,
     };
     this.outcome = this.store.record(this.result);
     this.clearsRecorded += 1;
     this.bellAtExit = this.events.includes('bell');
-    this.startScene('outro');
+    this.startScene(this.entry.outro);
   }
 
   private startScene(id: SceneId): void {
     this.scene = { id, t: 0, panel: 0, panelT: 0 };
-    this.phase = id;
+    this.phase = id === 'intro' ? 'intro' : 'outro';
     this.events.push('sceneStart');
   }
 
   private endScene(): void {
-    const id = this.scene?.id;
+    const wasOutro = this.phase === 'outro';
     this.scene = null;
-    this.phase = id === 'outro' ? 'results' : 'play';
+    this.phase = wasOutro ? 'results' : 'play';
     this.events.push('sceneEnd');
   }
 
@@ -183,7 +291,7 @@ export class Game {
     if (!sc) return;
     sc.t += 1;
     sc.panelT += 1;
-    const open = sc.id === 'intro' || sc.t > frames(OUTRO_LOCKOUT);
+    const open = this.phase === 'intro' || sc.t > frames(OUTRO_LOCKOUT);
     // Only a press that starts during the scene counts. A Jump or direction
     // still held from play does nothing, and the press that skips is used up
     // here, so it cannot also start a jump.
@@ -210,4 +318,10 @@ export function formatTime(ticks: number): string {
   const minutes = Math.floor(tenths / 600);
   const seconds = Math.floor((tenths % 600) / 10);
   return `${minutes}:${String(seconds).padStart(2, '0')}.${tenths % 10}`;
+}
+
+/** A countdown to the second: 3:00 down to 0:00. A part second still shows as the whole one it is in. */
+export function formatCountdown(ticks: number): string {
+  const seconds = Math.max(0, Math.ceil(ticks / 60));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }

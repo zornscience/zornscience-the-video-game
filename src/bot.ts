@@ -2,19 +2,21 @@
 // the same step() as a person does and only ever produces Left/Right/Jump.
 //
 // It walks right, jumps onto whatever blocks it, jumps a spill or a
-// Staticling in its way, and hops for the atoms its route wants. At each "gate" (a spot that is always safe to stand on) it
+// Staticling in its way, lands on book carts and rides one across a wet floor,
+// and hops for the atoms its route wants. At each "gate" (a spot that is always safe to stand on) it
 // copies the game state, plays ahead to the next gate, and only sets off when
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
-import type { Level } from './level';
+import { bookCartRect, type Level, type LevelId } from './level';
 import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
-import { VIEW, type Tunables } from './tunables';
+import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface BotRoute {
   name: string;
   atoms: 'none' | 'main' | 'all';
   coffee: boolean; // hop for the mug
+  pass?: boolean; // hop for the Express Hall Pass
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
   gates: number[]; // px, player centre, in route order
 }
@@ -22,6 +24,7 @@ export interface BotRoute {
 export interface BotMemory {
   gate: number; // index of the next gate to stop at
   hold: number; // frames left to keep Jump down
+  holdDir: 0 | 1; // which way to steer while it is down
   prevJump: boolean;
 }
 
@@ -69,8 +72,70 @@ export const ROUTE_ALL: BotRoute = {
   ]),
 };
 
+// ---- Level 2: the locker hall ----
+// Gates stand clear of every door, cart lane, wet floor and Staticling beat.
+// Two of them are on furniture beside a cart lane: the trophy case and the last bin.
+const HALL_GATES = tiles([
+  54.5, 71, 93.5, 116, 139, 250, 255, 278, 295.5, 302.5, 310.5, 330, 348, 360, 365.75, 369, 389.5, 396.5, 405, 418, 425.5,
+]);
+
+/** Hall, ground route. No atoms; rides the first wide wet floor and takes the Coffee through the last crossing. */
+export const HALL_ZERO: BotRoute = {
+  name: 'hall: zero atoms, with the Hall Pass and Coffee',
+  atoms: 'none',
+  coffee: true,
+  pass: true,
+  lipJumps: {},
+  gates: HALL_GATES,
+};
+
+/** Hall, ground route collecting the main atoms, without the Coffee: both wide wet floors are ridden. */
+export const HALL_MAIN: BotRoute = {
+  name: 'hall: main route, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  lipJumps: {},
+  gates: HALL_GATES,
+};
+
+/** Hall, every detour: all the atoms, the shelves, the two over the cart lanes, without the Coffee. */
+export const HALL_ALL: BotRoute = {
+  name: 'hall: all atoms, shelves and cart tops',
+  atoms: 'all',
+  coffee: false,
+  lipJumps: { N2: FULL, C1: FULL, SH2: 1, C2: FULL },
+  gates: HALL_GATES,
+};
+
+/** The three routes for each level: no atoms, the main route, and everything. */
+export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
+  lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
+  hall: { zero: HALL_ZERO, main: HALL_MAIN, all: HALL_ALL },
+};
+
 export function newBotMemory(): BotMemory {
-  return { gate: 0, hold: 0, prevJump: false };
+  return { gate: 0, hold: 0, holdDir: 1, prevJump: false };
+}
+
+/** An atom this route wants that only a jump from the top of cart `i` reaches. */
+function cartAtom(state: SimState, level: Level, tune: Tunables, route: BotRoute, i: number): { x: number; y: number } | null {
+  if (route.atoms !== 'all') return null;
+  const def = level.bookCarts[i]!;
+  const top = level.floorY - tune.bookCartHeight;
+  for (let k = 0; k < level.atoms.length; k++) {
+    const a = level.atoms[k]!;
+    if (state.atoms[k] || a.x < def.xMin || a.x > def.xMax) continue;
+    const up = top - a.y;
+    if (up > tune.playerHeight + 30 && up <= tune.playerHeight + tune.jumpHeight) return a;
+  }
+  return null;
+}
+
+/** The wet floor cart `i` is the way across, while its right end has not yet cleared it. */
+function wetUnder(state: SimState, level: Level, tune: Tunables, i: number): boolean {
+  const def = level.bookCarts[i]!;
+  const right = state.carts[i]!.x + tune.bookCartWidth;
+  return level.spills.some((sp) => sp.x < def.xMax && sp.x + sp.w > def.xMin && right < sp.x + sp.w + 4);
 }
 
 function holdForRise(rise: number): number {
@@ -98,7 +163,29 @@ function decide(
 
   if (mem.hold > 0) {
     mem.hold -= 1;
-    return { dir: 1, jump: true };
+    return { dir: mem.holdDir, jump: true };
+  }
+  mem.holdDir = 1;
+
+  // On a book cart he has a reason to stay on: a wet floor underneath, or an atom only its top reaches.
+  for (let i = 0; i < state.carts.length; i++) {
+    const r = bookCartRect(level, tune, state.carts[i]!.x);
+    const mid = r.x + r.w / 2;
+    const atom = cartAtom(state, level, tune, route, i);
+    if (!atom && !wetUnder(state, level, tune, i)) continue;
+    if (state.riding === i) {
+      // Under the atom: jump straight up. Otherwise stand still and be carried.
+      if (atom && Math.abs(atom.x - centre) <= 4 && !mem.prevJump) {
+        mem.hold = FULL - 1;
+        mem.holdDir = 0;
+        return { dir: 0, jump: true };
+      }
+      return { dir: 0, jump: false };
+    }
+    // Coming down over it (after a jump, or a bounce off its rider): steer for the middle of its top.
+    if (!p.grounded && feet <= r.y + 2 && Math.abs(mid - centre) < 40) {
+      return { dir: mid - centre > 3 ? 1 : mid - centre < -3 ? -1 : 0, jump: false };
+    }
   }
 
   const gateX = route.gates[mem.gate];
@@ -136,6 +223,28 @@ function decide(
     }
   }
 
+  // A book cart ahead, with its top (or its rider) at or above his feet: jump
+  // so as to come down on the middle of it. From higher furniture he walks off
+  // onto it instead, and the rehearsal picks the moment.
+  if (hold === 0) {
+    const g = gravity(tune);
+    const v0 = jumpSpeed(tune);
+    for (let i = 0; i < state.carts.length; i++) {
+      const c = state.carts[i]!;
+      if (state.riding === i) continue;
+      const r = bookCartRect(level, tune, c.x);
+      const gap = r.x + r.w / 2 - centre;
+      if (gap <= 0 || gap > 200) continue;
+      const top = c.rider === 'live' || c.rider === 'gather' ? r.y - tune.staticHeight : r.y;
+      const rise = feet - top;
+      if (rise <= -4 || rise > tune.jumpHeight - 8) continue;
+      // Furniture between him and the cart comes first.
+      if (level.solids.some((s) => s.kind !== 'floor' && s.kind !== 'wall' && s.kind !== 'ledge' && s.x >= right - 1 && s.x < r.x && s.y < feet)) continue;
+      const air = (v0 + Math.sqrt(v0 * v0 - 2 * g * rise)) / g; // seconds until a full jump comes back down to that height
+      if (gap <= (tune.maxSpeed - c.dir * tune.bookCartSpeed) * air) hold = FULL;
+    }
+  }
+
   // Leaving the right edge of a surface this route jumps from.
   if (hold === 0) {
     for (const s of level.solids) {
@@ -160,6 +269,7 @@ function decide(
       }
     }
     if (route.coffee && level.coffee && state.coffee.available && overhead(level.coffee.x, level.coffee.y)) hold = 1;
+    if (route.pass && level.pass && state.pass.available && overhead(level.pass.x, level.pass.y)) hold = 1;
   }
 
   if (hold > 0) {
@@ -172,7 +282,7 @@ function decide(
 /** Play a copy of the game ahead to the next gate. True if nothing touched the bot unprotected. */
 function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute): boolean {
   const s = structuredClone(state);
-  const m: BotMemory = { gate: mem.gate + 1, hold: 0, prevJump: mem.prevJump };
+  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump };
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);
@@ -215,8 +325,8 @@ export interface DryRun {
 }
 
 /** Play a route start to finish with no page involved. The browser check compares a real run against this. */
-export function botDryRun(level: Level, tune: Tunables, route: BotRoute): DryRun {
-  const s = createState(level, tune);
+export function botDryRun(level: Level, tune: Tunables, route: BotRoute, lives: number = tune.startLives): DryRun {
+  const s = createState(level, tune, lives);
   const mem = newBotMemory();
   for (let i = 0; i < 60 * 180 && s.mode !== 'cleared' && s.mode !== 'gameover'; i++) {
     step(s, botStep(s, mem, level, tune, route), level, tune);
