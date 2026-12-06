@@ -64,7 +64,8 @@ export interface ProjectorDef {
   xMax: number;
   startX: number; // left edge of the parked cart
   dir: -1 | 1; // direction of its first charge
-  wakeX: number; // the cart starts its cycle once the player's centre passes this
+  wakeX: number; // the cart begins patrolling once the player enters the encounter
+  pairedVents?: readonly string[]; // grilles that alternate with the cart
 }
 
 /** A Bunsen burner standing on a table or counter. Its flame comes and goes on a fixed cycle. */
@@ -402,7 +403,7 @@ const LAB = {
   // tile `to`. It parks at `start` until the player passes `wake`.
   projectors: [
     { id: 'P1', from: 133, to: 154, start: 138, wake: 122 },
-    { id: 'P2', from: 171, to: 197, start: 176, wake: 160 },
+    { id: 'P2', from: 171, to: 197, start: 176, wake: 160, pairedVents: ['V3', 'VR'] },
     { id: 'P4', from: 331, to: 355, start: 336, wake: 320 },
     { id: 'P3', from: 467, to: 486, start: 472, wake: 456 },
   ],
@@ -637,6 +638,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       startX: px(p.start),
       dir: -1,
       wakeX: px(p.wake),
+      pairedVents: p.pairedVents,
     })),
     atoms: lab.atoms.map((a) => ({
       id: a.id,

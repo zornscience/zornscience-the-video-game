@@ -4,8 +4,8 @@
 
 import { DT } from './tunables';
 
-export const MAX_FRAME_SECONDS = 0.1;
-export const MAX_STEPS_PER_FRAME = 6;
+export const MAX_FRAME_SECONDS = 0.05;
+export const MAX_STEPS_PER_FRAME = 3;
 
 export class FixedStepClock {
   private last: number | null = null;
