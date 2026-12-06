@@ -30,10 +30,11 @@ export interface StorageLike {
 // the old record stays where it is, unread and unchanged.
 //   level1 v1  the 276-tile lab with 25 atoms (first published build)
 //   level1 v2  the 503-tile lab with 40 atoms
-//   level2 v1  the 446-tile hall with 35 atoms
+//   level2 v1  the 446-tile hall with 35 atoms, as first published: 9 lockers, 2 Staticlings, 3 wet floors
+//   level2 v2  the same hall after the first playtest: 13 lockers, 8 Staticlings, 8 wet floors
 export const BEST_KEY = 'zornscience.level1.best.v2';
-export const HALL_BEST_KEY = 'zornscience.level2.best.v1';
-export const OLD_BEST_KEYS = ['zornscience.level1.best.v1'] as const;
+export const HALL_BEST_KEY = 'zornscience.level2.best.v2';
+export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 
 function parseBests(raw: string | null): Bests | null {

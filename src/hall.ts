@@ -62,8 +62,8 @@ const HALL_PLAN = {
     { id: 'N2', kind: 'bin', x: 95, wide: 2, high: 2 },
     { id: 'SH1', kind: 'ledge', x: 100, wide: 8, high: 5 },
     // Beat 3: the first book cart and the first wet floor.
-    { id: 'B3', kind: 'bench', x: 150, wide: 3, high: 1 },
-    // Beat 4: the Express Hall Pass and a long clear hall. No furniture.
+    { id: 'B3', kind: 'bench', x: 148, wide: 3, high: 1 },
+    // Beat 4: the Express Hall Pass and a long hall of hurdles. No furniture.
     // Beat 5: a wet floor too wide to jump. Ride the cart, or take the shelves.
     { id: 'C1', kind: 'case', x: 252, wide: 6, high: 3 },
     // These two hang 2 px higher than the others, so a rider on the cart below just clears them.
@@ -92,26 +92,46 @@ const HALL_PLAN = {
     { id: 'D7', x: 362, offset: 1.2 },
     { id: 'D8', x: 393, offset: 0 },
     { id: 'D9', x: 422, offset: 0.8 },
+    // Added after the first playtest: one before the Hall Pass, one late in the long hall,
+    // one on the far side of the first wide wet floor, and one that makes the last locker a pair.
+    { id: 'D10', x: 158, offset: 1.2 },
+    { id: 'D11', x: 229, offset: 0.6 },
+    { id: 'D12', x: 278, offset: 1.4 },
+    { id: 'D13', x: 416, offset: 0 },
   ] as { id: string; x: number; offset: number }[],
 
   // A cart's lane runs from tile `from` to tile `to`. No furniture stands in a
-  // lane. K3 and K4 carry a Staticling once the late rush starts.
+  // lane. Every cart carries a Staticling once the late rush starts.
   bookCarts: [
-    { id: 'K1', from: 120, to: 136, start: 126, dir: -1, rider: false },
-    { id: 'K2', from: 258, to: 274, start: 258, dir: 1, rider: false },
+    { id: 'K1', from: 121, to: 136, start: 126, dir: -1, rider: true },
+    { id: 'K2', from: 258, to: 274, start: 258, dir: 1, rider: true },
     { id: 'K3', from: 314, to: 328, start: 320, dir: -1, rider: true },
     { id: 'K4', from: 370, to: 386, start: 370, dir: 1, rider: true },
   ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
 
-  // Wet floors. Four tiles needs the jump held; eight cannot be jumped.
+  // Wet floors, left to right. Two tiles is a tap jump; three or four needs the
+  // jump held; eight cannot be jumped. W6 lies in a cart lane: ride over it, or
+  // jump it while the cart is at the far end.
   spills: [
     { id: 'W1', x: 142, wide: 4 },
+    { id: 'W4', x: 184, wide: 2 },
+    { id: 'W5', x: 202, wide: 2 },
+    { id: 'W7', x: 220, wide: 3 },
     { id: 'W2', x: 261, wide: 8 },
+    { id: 'W6', x: 323, wide: 3 },
     { id: 'W3', x: 373, wide: 8 },
+    { id: 'W8', x: 404.5, wide: 2 },
   ],
 
+  // Left to right. Two walk the gold-atom shelves; the rest are on open floor.
   staticlings: [
+    { id: 'Z3', on: 'floor', from: 30, to: 37, start: 33, dir: -1 },
+    { id: 'Z4', on: 'SH1', from: 100, to: 108, start: 104, dir: 1 },
+    { id: 'Z5', on: 'floor', from: 114, to: 119, start: 116, dir: -1 },
+    { id: 'Z6', on: 'floor', from: 209, to: 215, start: 212, dir: -1 },
     { id: 'Z1', on: 'floor', from: 285, to: 292, start: 288, dir: -1 },
+    { id: 'Z7', on: 'SH4', from: 340, to: 346, start: 343, dir: -1 },
+    { id: 'Z8', on: 'floor', from: 397, to: 404, start: 400, dir: 1 },
     { id: 'Z2', on: 'floor', from: 408, to: 414, start: 411, dir: 1 },
   ] as { id: string; on: string; from: number; to: number; start: number; dir: -1 | 1 }[],
 
@@ -119,53 +139,55 @@ const HALL_PLAN = {
   checkpointTile: 242,
 
   // Atoms on the floor keep clear of the lockers: nobody coming off a locker's
-  // top, or jumping onto one, should collect one without meaning to.
+  // top, or jumping onto one, should collect one without meaning to. They also
+  // keep out of the jumps over the Staticlings and the small wet floors, so a
+  // run that wants no atoms can still be made.
   // x is the atom's centre in tiles; above is the surface under it. `height`
   // instead puts the centre that many px above the floor: over a cart lane,
   // where only a jump from the cart's top reaches.
   atoms: [
     { id: 'a1', kind: 'main', beat: 1, x: 9.5, above: 0 },
     { id: 'a2', kind: 'main', beat: 1, x: 22.5, above: 0 },
-    { id: 'a3', kind: 'main', beat: 1, x: 34.5, above: 0 },
-    { id: 'a4', kind: 'main', beat: 1, x: 45.5, above: 0 },
+    { id: 'a3', kind: 'main', beat: 1, x: 44.5, above: 0 },
+    { id: 'a4', kind: 'main', beat: 1, x: 47, above: 0 },
 
     { id: 'a5', kind: 'main', beat: 2, x: 66.5, above: 0 },
     { id: 'a6', kind: 'main', beat: 2, x: 70.5, above: 0 },
     { id: 'b1', kind: 'bonus', beat: 2, x: 103.5, above: 5 },
     { id: 'b2', kind: 'bonus', beat: 2, x: 106, above: 5 },
 
-    { id: 'a7', kind: 'main', beat: 3, x: 110, above: 0 },
-    { id: 'a8', kind: 'main', beat: 3, x: 115, above: 0 },
+    { id: 'a7', kind: 'main', beat: 3, x: 108.75, above: 0 },
+    { id: 'a8', kind: 'main', beat: 3, x: 110.25, above: 0 },
     { id: 'b3', kind: 'bonus', beat: 3, x: 128, height: CART_ATOM_HEIGHT },
     { id: 'a9', kind: 'main', beat: 3, x: 138.5, above: 0 },
-    { id: 'a10', kind: 'main', beat: 3, x: 156.5, above: 0 },
+    { id: 'a10', kind: 'main', beat: 3, x: 155, above: 0 },
 
     { id: 'a11', kind: 'main', beat: 4, x: 171, above: 0 },
-    { id: 'a12', kind: 'main', beat: 4, x: 180, above: 0 },
-    { id: 'a13', kind: 'main', beat: 4, x: 189, above: 0 },
-    { id: 'a14', kind: 'main', beat: 4, x: 198, above: 0 },
-    { id: 'a15', kind: 'main', beat: 4, x: 207, above: 0 },
-    { id: 'a16', kind: 'main', beat: 4, x: 216, above: 0 },
-    { id: 'a17', kind: 'main', beat: 4, x: 225, above: 0 },
-    { id: 'a18', kind: 'main', beat: 4, x: 234, above: 0 },
+    { id: 'a12', kind: 'main', beat: 4, x: 174, above: 0 },
+    { id: 'a13', kind: 'main', beat: 4, x: 177, above: 0 },
+    { id: 'a14', kind: 'main', beat: 4, x: 180, above: 0 },
+    { id: 'a15', kind: 'main', beat: 4, x: 193, above: 0 },
+    { id: 'a16', kind: 'main', beat: 4, x: 196, above: 0 },
+    { id: 'a17', kind: 'main', beat: 4, x: 237.5, above: 0 },
+    { id: 'a18', kind: 'main', beat: 4, x: 239.5, above: 0 },
 
     { id: 'a19', kind: 'main', beat: 5, x: 245, above: 0 },
     { id: 'b4', kind: 'bonus', beat: 5, x: 263.5, above: OVER_CART },
     { id: 'b5', kind: 'bonus', beat: 5, x: 270.5, above: OVER_CART },
-    { id: 'a20', kind: 'main', beat: 5, x: 279.5, above: 0 },
+    { id: 'a20', kind: 'main', beat: 5, x: 275.5, above: 0 },
 
     { id: 'a21', kind: 'main', beat: 6, x: 296, above: 0 },
     { id: 'b6', kind: 'bonus', beat: 6, x: 321, height: CART_ATOM_HEIGHT },
     { id: 'b7', kind: 'bonus', beat: 6, x: 342, above: 6 },
     { id: 'b8', kind: 'bonus', beat: 6, x: 344, above: 6 },
-    { id: 'a22', kind: 'main', beat: 6, x: 348.5, above: 0 },
+    { id: 'a22', kind: 'main', beat: 6, x: 349.5, above: 0 },
 
-    { id: 'a23', kind: 'main', beat: 7, x: 352.5, above: 0 },
-    { id: 'a24', kind: 'main', beat: 7, x: 389.5, above: 0 },
-    { id: 'a25', kind: 'main', beat: 7, x: 400, above: 0 },
-    { id: 'a26', kind: 'main', beat: 7, x: 403.5, above: 0 },
-
-    { id: 'a27', kind: 'main', beat: 8, x: 436.5, above: 0 },
+    { id: 'a23', kind: 'main', beat: 7, x: 351.5, above: 0 },
+    { id: 'a24', kind: 'main', beat: 7, x: 353.5, above: 0 },
+    { id: 'a25', kind: 'main', beat: 7, x: 390.9, above: 0 },
+    
+    { id: 'a26', kind: 'main', beat: 8, x: 436.5, above: 0 },
+    { id: 'a27', kind: 'main', beat: 8, x: 438.5, above: 0 },
   ] as { id: string; kind: AtomKind; beat: number; x: number; above?: number; height?: number }[],
 
   // The Express Hall Pass floats in a doorway at the head of the long clear hall.
@@ -185,7 +207,7 @@ const HALL_PLAN = {
     poster: { x: 109.5, wide: 8, top: 46, tall: 80 },
     champion: 148,
     signs: [50, 160, 246, 352, 432],
-    wetSigns: [140.75, 259.5, 371.5],
+    wetSigns: [140.75, 182.75, 200.75, 218.75, 259.5, 321.75, 371.5, 403.25],
   },
 };
 
@@ -210,19 +232,20 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
   });
   const captions: Caption[] = [
     { ...plain(0, 8, 'hintHallStart'), from: -Infinity },
-    plain(8, 48, 'hintHallJump'),
+    plain(8, 22, 'hintHallJump'),
+    plain(22, 48, 'hintHallStatic'),
     plain(48, 67, 'hintDoor'),
     plain(67, 93, 'hintDoorWave'),
     plain(93, 107, 'hintHallDetour'),
     plain(107, 113, 'hintPoster'),
-    plain(113, 134, 'hintCart'),
+    plain(113, 134, 'hintCart', 'hintCartRider'),
     plain(134, 152, 'hintWet'),
     plain(152, 168, 'hintPass'),
     plain(168, 234, 'hintStraight'),
     plain(234, 242, 'hintHallCheckpoint'),
     plain(242, 251, 'hintPuff'),
-    plain(251, 278, 'hintRide'),
-    plain(278, 292, 'hintStatic'),
+    plain(251, 270, 'hintRide', 'hintRideRider'),
+    plain(270, 292, 'hintLockerStatic'),
     plain(292, 307, 'hintDoorPair'),
     plain(307, 330, 'hintCartAgain', 'hintCartRider'),
     plain(330, 350, 'hintCaseShelf'),

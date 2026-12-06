@@ -88,19 +88,21 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ## Level 2: Three-Minute Passing Period
 
-The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, nine lockers, four book carts, three wet floors, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
+The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
 
 ### Rules that are new here
 
 - The clock counts down from 3:00 once you first move. At 0:00 the tardy bell rings and nothing else happens: the hall stays open, and arriving late still clears the level. The results card stamps the run ON TIME or LATE, BUT PRESENT.
 - A locker is furniture. Its body is solid and its top is a safe place to stand. Its door is on a cycle: shut for 1.6 s, rattling for 0.7 s, open for 0.9 s. The open door swings out to the right of the body; its side costs a segment of the life bar, and its pale top can be landed on.
 - A book cart rolls back and forth along its lane at walking pace. Its sides cost a segment; its top is a ride. The two wide wet floors are crossed on a cart.
-- A wet floor always costs a segment. A fold-out sign stands behind each one.
+- A wet floor always costs a segment. A fold-out sign stands behind each one. Six are narrow enough to jump; the two wide ones are not.
+- Eight Staticlings walk the hall: six on the floor and two on the gold-atom shelves. The long hall after the Hall Pass is a run of hurdles: two small wet floors, a Staticling, a wider wet floor, a locker.
 - The Express Hall Pass gives 6 seconds of extra speed and no protection. A wipeout ends it.
 - The Dry-Ice Puff, in the doorway after the check-in, gives one extra jump in midair: press Jump again while airborne. One use; it is kept through a wipeout and the jar does not come back.
-- With one minute left the late rush starts: music notes drift from the wall speakers, a caption says so for anyone playing muted, the carts' wheels quicken, and Staticlings ride two of the carts. The carts keep their speed.
+- With one minute left the late rush starts: music notes drift from the wall speakers, a caption says so for anyone playing muted, the carts' wheels quicken, and a Staticling rides every cart. The carts keep their speed.
 - 27 blue atoms mark the main route and 8 gold atoms sit on detours. All 35 in one run earns the Gold Hall Stamp.
 - Arriving from Level 1 carries the extra lives and the score over (the campaign score is on the results card). Replay, and a start from `?level=2`, are stand-alone runs.
+- Records for this level are kept apart from those set on its easier first build, which are not shown.
 
 [LEVEL-2-NOTES.md](LEVEL-2-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, what was verified and how, and the device checklist.
 

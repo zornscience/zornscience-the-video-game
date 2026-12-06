@@ -588,15 +588,20 @@ describe('Level 2 layout', () => {
     }
   });
 
-  it('threats are introduced one at a time: a door, a cart, a wet floor, then a Staticling', () => {
-    const firstDoor = HALL.doors[0]!.x;
-    const firstCart = HALL.bookCarts[0]!.xMin;
-    const firstSpill = HALL.spills[0]!.x;
-    const firstStatic = HALL.staticlings[0]!.xMin;
-    expect(firstDoor).toBeGreaterThanOrEqual(HALL.beats[1]!); // beat 1 has nothing that hurts
+  it('opens on safe floor, brings back the Staticling he knows, then adds the new threats one at a time: a door, a cart, a wet floor', () => {
+    const firstDoor = Math.min(...HALL.doors.map((d) => d.x));
+    const firstCart = Math.min(...HALL.bookCarts.map((c) => c.xMin));
+    const firstSpill = Math.min(...HALL.spills.map((sp) => sp.x));
+    const firstStatic = Math.min(...HALL.staticlings.map((z) => z.xMin));
+    expect(firstStatic).toBeGreaterThanOrEqual(28 * T); // nothing hurts for the first 28 tiles
+    expect(firstStatic).toBeLessThan(HALL.beats[1]!);
+    expect(HALL.staticlings.filter((z) => z.xMin < HALL.beats[1]!)).toHaveLength(1);
+    expect(firstDoor).toBeGreaterThanOrEqual(HALL.beats[1]!);
     expect(firstDoor).toBeLessThan(firstCart);
     expect(firstCart).toBeLessThan(firstSpill);
-    expect(firstSpill).toBeLessThan(firstStatic);
+    expect(HALL.doors[0]!.x).toBe(firstDoor);
+    expect(HALL.bookCarts[0]!.xMin).toBe(firstCart);
+    expect(HALL.spills[0]!.x).toBe(firstSpill);
     expect(HALL.vents).toHaveLength(0);
     expect(HALL.projectors).toHaveLength(0);
     expect(HALL.burners).toHaveLength(0);
@@ -611,7 +616,7 @@ describe('Level 2 layout', () => {
   });
 
   it('every locker is a solid body with its door beside it, on open floor with room to stand on both sides', () => {
-    expect(HALL.doors).toHaveLength(9);
+    expect(HALL.doors).toHaveLength(13);
     for (const d of HALL.doors) {
       const body = HALL.solids.find((s) => s.id === d.id)!;
       expect(body.kind, d.id).toBe('locker');
@@ -673,26 +678,36 @@ describe('Level 2 layout', () => {
       expect(c.startX + TUNE.bookCartWidth).toBeLessThanOrEqual(c.xMax);
       expect(c.xMax - c.xMin).toBeGreaterThanOrEqual(TUNE.bookCartWidth * 4);
     }
-    expect(HALL.bookCarts.map((c) => c.rider)).toEqual([false, false, true, true]);
+    expect(HALL.bookCarts.map((c) => c.rider)).toEqual([true, true, true, true]); // every cart has a rider in the late rush
   });
 
-  it('the first wet floor can be jumped; the other two cannot, even with the Hall Pass', () => {
-    const [w1, w2, w3] = HALL.spills;
+  const wide = HALL.spills.filter((sp) => sp.w >= 8 * T);
+  const narrow = HALL.spills.filter((sp) => sp.w < 8 * T);
+
+  it('there are eight wet floors, left to right: six that one jump clears and two that none does, even with the Hall Pass', () => {
+    expect(HALL.spills).toHaveLength(8);
+    for (let i = 1; i < HALL.spills.length; i++) expect(HALL.spills[i]!.x, HALL.spills[i]!.id).toBeGreaterThan(HALL.spills[i - 1]!.x);
+    expect(wide.map((sp) => sp.id)).toEqual(['W2', 'W3']);
     const air = measureJump(TUNE, Infinity).airFrames / 60;
     // The widest strip a jump clears: the distance covered in the air, less his own width.
     const reach = (speed: number): number => speed * air - W;
-    expect(spillRect(HALL, TUNE, w1!).w).toBeLessThan(reach(TUNE.maxSpeed) - T);
-    for (const wide of [w2!, w3!]) {
-      const strip = spillRect(HALL, TUNE, wide).w;
-      expect(strip, wide.id).toBeGreaterThan(reach(TUNE.maxSpeed) + 2 * T);
-      expect(strip, wide.id).toBeGreaterThan(reach(TUNE.passSpeed));
+    for (const sp of narrow) {
+      expect(spillRect(HALL, TUNE, sp).w, sp.id).toBeLessThan(reach(TUNE.maxSpeed) - T);
+      expect(sp.w, sp.id).toBeLessThanOrEqual(4 * T);
+    }
+    for (const sp of wide) {
+      const strip = spillRect(HALL, TUNE, sp).w;
+      expect(strip, sp.id).toBeGreaterThan(reach(TUNE.maxSpeed) + 2 * T);
+      expect(strip, sp.id).toBeGreaterThan(reach(TUNE.passSpeed));
       // And the pass has always run out before either: six seconds from its doorway do not reach them.
-      expect(HALL.pass!.x + TUNE.passSpeed * TUNE.passTime, wide.id).toBeLessThan(wide.x - 8 * T);
+      expect(HALL.pass!.x + TUNE.passSpeed * TUNE.passTime, sp.id).toBeLessThan(sp.x - 8 * T);
     }
   });
 
-  it('each wide wet floor lies inside a cart lane, with dry floor under the cart at both ends', () => {
-    for (const sp of HALL.spills.slice(1)) {
+  it('each wide wet floor lies inside a cart lane, with dry floor under the cart at both ends; so does the one narrow one that shares a lane', () => {
+    const inLane = HALL.spills.filter((sp) => HALL.bookCarts.some((c) => c.xMin < sp.x + sp.w && c.xMax > sp.x));
+    expect(inLane.map((sp) => sp.id)).toEqual(['W2', 'W6', 'W3']);
+    for (const sp of inLane) {
       const lane = HALL.bookCarts.find((c) => c.xMin < sp.x && c.xMax > sp.x + sp.w);
       expect(lane, sp.id).toBeDefined();
       expect(lane!.xMin + TUNE.bookCartWidth, sp.id).toBeLessThanOrEqual(sp.x);
@@ -701,7 +716,7 @@ describe('Level 2 layout', () => {
   });
 
   it('each wide wet floor also has a second way over: shelves, or a wait on furniture for the cart', () => {
-    const [, w2, w3] = HALL.spills;
+    const [w2, w3] = wide;
     // Over the first: two shelves above it, reached from the trophy case before it.
     const shelves = furniture.filter((s) => s.kind === 'ledge' && s.x < w2!.x + w2!.w + 4 * T && s.x + s.w > w2!.x);
     expect(shelves.length).toBe(2);
@@ -710,28 +725,81 @@ describe('Level 2 layout', () => {
     expect(furniture.some((s) => s.kind === 'bin' && s.x + s.w <= w3!.x && s.x + s.w >= w3!.x - 4 * T)).toBe(true);
   });
 
-  it('Staticlings are on open floor, never under a shelf, so they can always be jumped', () => {
-    for (const z of HALL.staticlings) {
-      expect(z.y, z.id).toBe(HALL.floorY);
+  it('a narrow wet floor has dry floor before it for a run-up and after it for the landing, and a sign behind it', () => {
+    for (const sp of narrow) {
+      const strip = spillRect(HALL, TUNE, sp);
+      for (const side of [{ x: strip.x - 2 * T, w: 2 * T }, { x: strip.x + strip.w, w: 2 * T }]) {
+        const r: Rect = { x: side.x, y: 0, w: side.w, h: HALL.floorY };
+        for (const s of floorFurniture) expect(overlaps(r, s), `${sp.id} ${s.id}`).toBe(false);
+        for (const d of HALL.doors) expect(overlaps(r, doorRect(HALL, TUNE, d)), `${sp.id} ${d.id}`).toBe(false);
+        for (const other of HALL.spills.filter((o) => o.id !== sp.id)) expect(overlaps(r, spillRect(HALL, TUNE, other)), `${sp.id} ${other.id}`).toBe(false);
+      }
+    }
+    expect(HALL.hall!.wetSigns).toHaveLength(HALL.spills.length);
+    HALL.spills.forEach((sp, i) => {
+      const sign = HALL.hall!.wetSigns[i]!;
+      expect(sign, sp.id).toBeLessThan(sp.x);
+      expect(sp.x - sign, sp.id).toBeLessThanOrEqual(2 * T);
+    });
+  });
+
+  it('eight Staticlings: six on open floor, never under a shelf, so they can always be jumped; two on the gold-atom shelves', () => {
+    expect(HALL.staticlings).toHaveLength(8);
+    for (let i = 1; i < HALL.staticlings.length; i++) expect(HALL.staticlings[i]!.xMin).toBeGreaterThan(HALL.staticlings[i - 1]!.xMin);
+    const onFloor = HALL.staticlings.filter((z) => z.y === HALL.floorY);
+    expect(onFloor).toHaveLength(6);
+    for (const z of onFloor) {
       const beat: Rect = { x: z.xMin, y: 0, w: z.xMax - z.xMin, h: HALL.floorY };
       for (const s of furniture) expect(overlaps(beat, s), `${z.id} ${s.id}`).toBe(false);
+      for (const d of HALL.doors) expect(overlaps(beat, doorRect(HALL, TUNE, d)), `${z.id} ${d.id}`).toBe(false);
+      for (const sp of HALL.spills) expect(overlaps(beat, spillRect(HALL, TUNE, sp)), `${z.id} ${sp.id}`).toBe(false);
       expect(z.xMax - z.xMin).toBeGreaterThanOrEqual(5 * T);
+    }
+    // The other two walk a whole shelf each: a detour's shelf, never one of the pair that is a way over a wet floor.
+    for (const z of HALL.staticlings.filter((x) => x.y !== HALL.floorY)) {
+      const shelf = furniture.find((s) => s.kind === 'ledge' && s.y === z.y && s.x === z.xMin && s.x + s.w === z.xMax);
+      expect(shelf, z.id).toBeDefined();
+      expect(shelf!.w, z.id).toBeGreaterThanOrEqual(6 * T);
+      expect(HALL.atoms.some((a) => a.kind === 'bonus' && a.x > shelf!.x && a.x < shelf!.x + shelf!.w), z.id).toBe(true);
+      for (const sp of wide) expect(shelf!.x + shelf!.w <= sp.x || shelf!.x >= sp.x + sp.w, z.id).toBe(true);
     }
   });
 
-  it('the Hall Pass heads a long clear hall: nothing that hurts until past the check-in', () => {
+  it('no floor atom hangs over a Staticling’s stretch or a narrow wet floor, where the jump over it would collect it', () => {
+    // The scripted zero-atom clear, further down, is the proof that a run with no atoms can still be made.
+    const low = HALL.atoms.filter((a) => HALL.floorY - a.y === ATOM_HOVER);
+    for (const z of HALL.staticlings.filter((x) => x.y === HALL.floorY)) {
+      for (const a of low) expect(a.x < z.xMin - T || a.x > z.xMax + T, `${z.id} ${a.id}`).toBe(true);
+    }
+    for (const sp of narrow) {
+      for (const a of low) expect(a.x < sp.x - T || a.x > sp.x + sp.w + 2 * T, `${sp.id} ${a.id}`).toBe(true);
+    }
+  });
+
+  it('the Hall Pass heads a long hall: clear floor to get up to speed, then hurdles one jump each, with room between them', () => {
     const p = HALL.pass!;
     expect(HALL.floorY - p.y).toBe(ATOM_HOVER);
-    const clear: Rect = { x: p.x, y: 0, w: HALL.checkpoint.spawnX + 4 * T - p.x, h: HALL.floorY };
+    const end = HALL.checkpoint.spawnX + 4 * T;
+    const hall: Rect = { x: p.x, y: 0, w: end - p.x, h: HALL.floorY };
     // Six seconds at pass speed end just before the check-in.
     const covered = TUNE.passSpeed * TUNE.passTime;
     expect(p.x + covered).toBeGreaterThan(HALL.checkpoint.x - 6 * T);
     expect(p.x + covered).toBeLessThan(HALL.checkpoint.x + 6 * T);
-    for (const d of HALL.doors) expect(overlaps(clear, doorRect(HALL, TUNE, d)), d.id).toBe(false);
-    for (const sp of HALL.spills) expect(overlaps(clear, spillRect(HALL, TUNE, sp)), sp.id).toBe(false);
-    for (const c of HALL.bookCarts) expect(c.xMax <= clear.x || c.xMin >= clear.x + clear.w, c.id).toBe(true);
-    for (const z of HALL.staticlings) expect(z.xMax <= clear.x || z.xMin >= clear.x + clear.w, z.id).toBe(true);
-    for (const s of furniture) expect(overlaps(clear, s), s.id).toBe(false);
+    // No furniture and no cart anywhere in it: nothing to climb, nothing to wait for but one locker door.
+    for (const c of HALL.bookCarts) expect(c.xMax <= hall.x || c.xMin >= hall.x + hall.w, c.id).toBe(true);
+    for (const s of furniture.filter((f) => f.kind !== 'locker')) expect(overlaps(hall, s), s.id).toBe(false);
+    // What is in it, left to right: each a single jump, the first a second and a half's run from the pass.
+    const hurdles: { id: string; x: number; end: number }[] = [
+      ...HALL.spills.filter((sp) => overlaps(hall, spillRect(HALL, TUNE, sp))).map((sp) => ({ id: sp.id, x: sp.x, end: sp.x + sp.w })),
+      ...HALL.staticlings.filter((z) => z.xMax > hall.x && z.xMin < end).map((z) => ({ id: z.id, x: z.xMin, end: z.xMax })),
+      ...HALL.doors.filter((d) => d.x > hall.x && d.x < end).map((d) => ({ id: d.id, x: d.x, end: doorRect(HALL, TUNE, d).x + TUNE.doorWidth })),
+    ].sort((a, b) => a.x - b.x);
+    expect(hurdles.map((h) => h.id)).toEqual(['W4', 'W5', 'Z6', 'W7', 'D11']);
+    expect(hurdles[0]!.x - p.x).toBeGreaterThanOrEqual(TUNE.passSpeed * 1.4);
+    for (let i = 1; i < hurdles.length; i++) expect(hurdles[i]!.x - hurdles[i - 1]!.end, hurdles[i]!.id).toBeGreaterThanOrEqual(5 * T);
+    for (const sp of HALL.spills.filter((s) => overlaps(hall, spillRect(HALL, TUNE, s)))) expect(sp.w, sp.id).toBeLessThanOrEqual(3 * T);
+    // The last of them is behind him before the check-in's own clear floor starts.
+    expect(hurdles[hurdles.length - 1]!.end).toBeLessThan(HALL.checkpoint.x - 8 * T);
   });
 
   it('one check-in near the middle puts him back on clear floor', () => {
@@ -895,6 +963,7 @@ describe('Level 2 captions and words', () => {
   });
 
   it('each new thing is named at least six tiles before he reaches it', () => {
+    const wideSpills = HALL.spills.filter((sp) => sp.w >= 8 * T);
     const startOf = (key: StringKey): number => HALL.captions.find((c) => c.keys === key)!.from;
     const lead: [StringKey, number][] = [
       ['hintDoor', HALL.doors[0]!.x],
@@ -902,8 +971,10 @@ describe('Level 2 captions and words', () => {
       ['hintCart', HALL.bookCarts[0]!.xMin],
       ['hintWet', HALL.spills[0]!.x],
       ['hintPass', HALL.pass!.x],
-      ['hintRide', HALL.spills[1]!.x],
-      ['hintStatic', HALL.staticlings[0]!.xMin],
+      ['hintRide', wideSpills[0]!.x],
+      ['hintHallStatic', HALL.staticlings[0]!.xMin],
+      ['hintStraight', HALL.spills[1]!.x],
+      ['hintLockerStatic', HALL.doors.find((d) => d.id === 'D12')!.x],
       ['hintDoorPair', HALL.doors[4]!.x],
       ['hintCartAgain', HALL.bookCarts[2]!.xMin],
       ['hintHallCoffee', HALL.coffee!.x],
@@ -914,7 +985,8 @@ describe('Level 2 captions and words', () => {
 
   it('the cart hints change their wording once the riders are aboard, and only those do', () => {
     const rush = HALL.captions.filter((c) => c.rush);
-    expect(rush.map((c) => c.rush)).toEqual(['hintCartRider', 'hintFinalRider']);
+    expect(rush.map((c) => c.rush)).toEqual(['hintCartRider', 'hintRideRider', 'hintCartRider', 'hintFinalRider']);
+    expect(rush).toHaveLength(HALL.bookCarts.length); // one for each cart, all of which carry a rider
     for (const c of rush) {
       const lane = HALL.bookCarts.find((k) => k.rider && k.xMin < c.to && k.xMax > c.from);
       expect(lane, c.keys).toBeDefined();
@@ -1001,23 +1073,23 @@ describe('scripted clears of the hall', () => {
     }
   });
 
-  it('each passes the check-in once and is on time: no announcement, no rush, no bell', () => {
+  it('each passes the check-in once and is on time: no rush, no bell, and the two-minute announcement at most', () => {
     for (const c of [zero, main, all]) {
       expect(only(c, 'checkpoint')).toHaveLength(1);
       expect(only(c, 'bell')).toHaveLength(0);
-      expect(only(c, 'notice')).toHaveLength(0);
+      expect(only(c, 'notice').length).toBeLessThanOrEqual(1);
       expect(only(c, 'rush')).toHaveLength(0);
       expect(c.state.bellRung).toBe(false);
       expect(c.events[c.events.length - 1]!.event).toBe('clear');
     }
   });
 
-  it('a practised run takes under a minute of the three, and no wait is longer than two door cycles', () => {
+  it('a practised run takes about a minute of the three, and no wait is longer than two door cycles', () => {
     const len = doorFrames(TUNE);
     const cycle = len.safe + len.warn + len.active;
     for (const c of [zero, main, all]) {
-      expect(c.state.run.ticks / 60).toBeGreaterThan(40);
-      expect(c.state.run.ticks / 60).toBeLessThan(60);
+      expect(c.state.run.ticks / 60).toBeGreaterThan(45);
+      expect(c.state.run.ticks / 60).toBeLessThan(75);
       expect(c.longestWait).toBeLessThan(cycle * 2);
     }
   });
@@ -1046,7 +1118,7 @@ describe('scripted clears of the hall', () => {
 
     it('a rider is in the way of the cart he needs, and gets landed on', () => {
       for (const c of Object.values(late)) expect(only(c, 'stomp').length).toBeGreaterThanOrEqual(1);
-      expect(only(late.zero, 'stomp').length).toBe(2); // both rider carts are ridden on the ground route
+      expect(only(late.zero, 'stomp').length).toBe(4); // every cart is ridden on the ground route, and every one has a rider
     });
 
     it('they finish inside the last minute: the rush was really in play, and the bell had not rung', () => {
@@ -1123,7 +1195,7 @@ describe('the campaign across levels', () => {
     // 27 atoms: two more extra lives on top of the seven carried in.
     expect(game.result).toMatchObject({ score: 2700, atoms: 27, total: 35, gold: false, livesLeft: 9, onTime: true, campaignScore: 6700 });
     expect(game.result!.spareTicks).toBe(BELL - game.result!.timeTicks);
-    expect(game.result!.spareTicks!).toBeGreaterThan(frames(120));
+    expect(game.result!.spareTicks!).toBeGreaterThan(frames(105)); // about a minute of the three used
     expect(game.campaign).toEqual({ banked: 6700, carry: 9 });
     // Each level's records are its own.
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toMatchObject({ score: 4000, atoms: 40 });

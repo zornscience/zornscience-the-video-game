@@ -17,6 +17,7 @@ export interface BotRoute {
   atoms: 'none' | 'main' | 'all';
   coffee: boolean; // hop for the mug
   pass?: boolean; // hop for the Express Hall Pass
+  shortHops?: boolean; // jump a wet floor only as far as its width asks, so atoms beyond it are left alone
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
   gates: number[]; // px, player centre, in route order
 }
@@ -76,7 +77,8 @@ export const ROUTE_ALL: BotRoute = {
 // Gates stand clear of every door, cart lane, wet floor and Staticling beat.
 // Two of them are on furniture beside a cart lane: the trophy case and the last bin.
 const HALL_GATES = tiles([
-  54.5, 71, 93.5, 116, 139, 250, 255, 278, 295.5, 302.5, 310.5, 330, 348, 360, 365.75, 369, 389.5, 396.5, 405, 418, 425.5,
+  25.5, 54.5, 71, 93.5, 111.75, 120, 139, 156, 162, 182, 200, 206.5, 218, 226.5, 233, 250, 255, 276, 282.5, 295.5, 302.5, 310.5, 330, 348, 360, 365.75,
+  369, 389.5, 396.25, 407.25, 415, 420, 426,
 ]);
 
 /** Hall, ground route. No atoms; rides the first wide wet floor and takes the Coffee through the last crossing. */
@@ -85,6 +87,7 @@ export const HALL_ZERO: BotRoute = {
   atoms: 'none',
   coffee: true,
   pass: true,
+  shortHops: true,
   lipJumps: {},
   gates: HALL_GATES,
 };
@@ -136,6 +139,13 @@ function wetUnder(state: SimState, level: Level, tune: Tunables, i: number): boo
   const def = level.bookCarts[i]!;
   const right = state.carts[i]!.x + tune.bookCartWidth;
   return level.spills.some((sp) => sp.x < def.xMax && sp.x + sp.w > def.xMin && right < sp.x + sp.w + 4);
+}
+
+/** How long to hold Jump for a wet floor `w` px wide: a tap for two tiles, a held hop for three, a full jump beyond. */
+function holdForSpill(w: number): number {
+  if (w <= 2 * T) return 1;
+  if (w <= 3 * T) return 9;
+  return FULL;
 }
 
 function holdForRise(rise: number): number {
@@ -211,7 +221,7 @@ function decide(
   if (hold === 0) {
     if (feet === level.floorY) {
       for (const sp of level.spills) {
-        if (sp.x >= right - 2 && sp.x <= right + 4) hold = FULL;
+        if (sp.x >= right - 2 && sp.x <= right + 4) hold = route.shortHops ? holdForSpill(sp.w) : FULL;
       }
     }
     for (let i = 0; i < level.staticlings.length; i++) {
@@ -238,6 +248,8 @@ function decide(
       const top = c.rider === 'live' || c.rider === 'gather' ? r.y - tune.staticHeight : r.y;
       const rise = feet - top;
       if (rise <= -4 || rise > tune.jumpHeight - 8) continue;
+      // On furniture this route leaves by a jump of its own (the trophy case, for the shelves), the cart is not the way.
+      if (level.solids.some((s) => route.lipJumps[s.id] !== undefined && s.y === feet && centre > s.x && p.x < s.x + s.w)) continue;
       // Furniture between him and the cart comes first.
       if (level.solids.some((s) => s.kind !== 'floor' && s.kind !== 'wall' && s.kind !== 'ledge' && s.x >= right - 1 && s.x < r.x && s.y < feet)) continue;
       const air = (v0 + Math.sqrt(v0 * v0 - 2 * g * rise)) / g; // seconds until a full jump comes back down to that height

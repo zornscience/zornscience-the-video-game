@@ -36,7 +36,7 @@ const PAGE = `${ORIGIN}${BASE}`;
 const OUT = path.resolve(__dirname, '..', 'test-results', 'browser-check');
 mkdirSync(OUT, { recursive: true });
 const BEST_KEY = 'zornscience.level1.best.v2';
-const HALL_BEST_KEY = 'zornscience.level2.best.v1';
+const HALL_BEST_KEY = 'zornscience.level2.best.v2';
 const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 
 const results = [];
