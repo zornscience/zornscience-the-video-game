@@ -3,6 +3,7 @@
 
 import { HALL } from './hall';
 import { LEVEL, type Level } from './level';
+import type { ArtSet } from './pack';
 import { BEST_KEY, HALL_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
@@ -13,6 +14,7 @@ export interface LevelEntry {
   intro: SceneId | null; // played once, before the first attempt of a visit that starts here
   outro: SceneId; // the handoff scene at the exit
   bestKey: string; // where this course's records are kept on the device
+  art: ArtSet; // the sprite sheets it cannot be played without
   text: {
     title: StringKey; // browser tab
     canvas: StringKey; // what the playfield is, for a screen reader
@@ -30,6 +32,7 @@ export const LEVELS: readonly LevelEntry[] = [
     intro: 'intro',
     outro: 'outro',
     bestKey: BEST_KEY,
+    art: 'lab',
     text: {
       title: 'title',
       canvas: 'canvasLabel',
@@ -45,6 +48,7 @@ export const LEVELS: readonly LevelEntry[] = [
     intro: null,
     outro: 'hallOutro',
     bestKey: HALL_BEST_KEY,
+    art: 'hall',
     text: {
       title: 'titleHall',
       canvas: 'canvasLabelHall',

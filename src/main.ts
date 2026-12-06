@@ -9,7 +9,7 @@ import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
-import { loadPack } from './pack';
+import { loadPack, packReady } from './pack';
 import { ART } from './pix';
 import { render } from './render';
 import { drawScene } from './sceneart';
@@ -95,6 +95,8 @@ let card: CardKind | null = null;
 let cardShownAtMs = 0;
 let started = false; // true once the artwork is in and the first frame is on its way
 let artLoading = false;
+// What the artwork card is holding up: the game itself, or the step from a results card into the next level.
+let artFor: 'start' | 'next' = 'start';
 let gameOverAtMs = 0;
 
 const PORTRAIT_DECK_MIN = 132; // CSS px kept for the touch deck under the playfield
@@ -176,11 +178,13 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, class
 function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
   if (kind === 'loaderror') {
-    cardNext.hidden = true;
-    cardBack.hidden = true;
     // This card can open before the player has had a chance to pick a language,
     // and the Language button is behind it, so it says everything in both.
     const other: Lang = lang === 'en' ? 'es' : 'en';
+    cardNext.hidden = true;
+    // When it is the next level that will not load, the level just cleared can still be played.
+    cardBack.hidden = artFor !== 'next';
+    cardBack.textContent = `${t('replay')} · ${STRINGS[other].replay}`;
     cardTitle.textContent = t('loadErrorTitle');
     cardBody.append(node('p', t('loadErrorText')));
     const second = node('p', `${STRINGS[other].loadErrorTitle}. ${STRINGS[other].loadErrorText}`, 'fine');
@@ -300,6 +304,15 @@ function newAttempt(): void {
 
 /** From a results card: on to the next level, with the campaign's score and extra lives. */
 function nextLevel(): void {
+  const next = LEVELS[game.levelIndex + 1];
+  if (!game.hasNext || !next) return;
+  if (!packReady(next.art)) {
+    // Its pictures are not in. Ask for them; the level starts when they arrive, and a card says so if they do not.
+    artFor = 'next';
+    cardNext.textContent = t('loadBusy');
+    loadArt();
+    return;
+  }
   if (!game.nextLevel()) return;
   applyLang(); // the page's title and the playfield's label are the level's
   freshStart();
@@ -314,6 +327,7 @@ function backToStart(): void {
 
 /** Bring the page in line with a level that has just been (re)started. */
 function freshStart(): void {
+  artFor = 'start';
   paused = false;
   gameOverAtMs = 0;
   input.dropQueuedJump();
@@ -486,7 +500,9 @@ onButton(cardNext, () => {
   if (card === 'results' && cardOpenLongEnough()) nextLevel();
 });
 onButton(cardBack, () => {
-  if (card === 'results' && cardOpenLongEnough()) backToStart();
+  if (card === 'loaderror') {
+    if (artFor === 'next' && !artLoading) newAttempt(); // Replay, offered when the next level's artwork will not load
+  } else if (card === 'results' && cardOpenLongEnough()) backToStart();
 });
 
 function cardOpenLongEnough(): boolean {
@@ -794,10 +810,14 @@ applyLang();
 syncScene();
 
 // ---- Start ------------------------------------------------------------------
-// The game starts once all of its artwork has loaded. If a sheet is missing it
-// does not start: a level drawn without Mr. Zorn, or with a cart that hits but
-// cannot be seen, is not playable. The player gets a card that says so in both
-// languages, and its button asks again for whatever is missing.
+// The game starts once the artwork of its first level has loaded. If a sheet
+// is missing it does not start: a level drawn without Mr. Zorn, or with a cart
+// that hits but cannot be seen, is not playable. The player gets a card that
+// says so in both languages, and its button asks again for whatever is missing.
+//
+// Level 1 does not wait for Level 2's sheets. Those are fetched behind play,
+// and checked again at the step into Level 2: if they are not in by then, the
+// same card opens there, with Replay beside Try again.
 
 const RETRY_SHOWS_MS = 400; // a retry that fails at once still shows "Loading" this long, so the press visibly did something
 let artLoaded = (): void => {};
@@ -806,13 +826,22 @@ const artReady = new Promise<void>((resolve) => {
 });
 
 function loadArt(): void {
-  if (started || artLoading) return;
+  const purpose = artFor;
+  if (artLoading || (purpose === 'start' && started)) return;
+  const entry = purpose === 'start' ? game.entry : LEVELS[game.levelIndex + 1];
+  if (!entry) return;
   artLoading = true;
   const retrying = card === 'loaderror';
   if (retrying) fillCard('loaderror');
   const shown = new Promise<void>((resolve) => setTimeout(resolve, retrying ? RETRY_SHOWS_MS : 0));
-  void Promise.all([loadPack(), shown]).then(([ok]) => {
+  void Promise.all([loadPack(entry.art), shown]).then(([ok]) => {
     artLoading = false;
+    if (purpose === 'next') {
+      if (artFor !== 'next') return; // the player replayed or restarted while it was loading
+      if (ok) nextLevel();
+      else showCard('loaderror');
+      return;
+    }
     if (!ok) {
       showCard('loaderror');
       return;
@@ -823,6 +852,8 @@ function loadArt(): void {
     clock.reset();
     requestAnimationFrame(frame);
     artLoaded();
+    // Fetch the later levels' sheets behind play. A failure here is not reported: it is checked at the step into that level.
+    for (const later of LEVELS) void loadPack(later.art);
   });
 }
 

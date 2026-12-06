@@ -10,7 +10,8 @@
 // size: a 4 x 3 grid of 96 x 80 tiles in the same order, feet at (48, 70). A
 // sheet of real 60 px frames in that layout drops in with no code change.
 //
-// The sheets load before the first frame, and the game waits for all of them.
+// A level's sheets load before its first frame, and the level waits for all of
+// them. Level 1 does not wait for Level 2's (see ArtSet below).
 // Each frame is then cut into its own small canvas and cached, so the rest of
 // the code treats it like any other sprite.
 
@@ -107,33 +108,59 @@ const FRAMES = {
 
 export type PackId = keyof typeof FRAMES;
 
-const images = new Map<SheetId, HTMLImageElement>();
+/**
+ * What a level draws from. 'lab' is Level 1 and everything shared: Mr. Zorn,
+ * the pickups, the classroom and the scenes. 'hall' is all of that plus the
+ * Level 2 pack. A hall sheet that fails to load must not stop the lab.
+ */
+export type ArtSet = 'lab' | 'hall';
+const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 
-let attempts = 0;
+function sheetsFor(set: ArtSet): SheetId[] {
+  return (Object.keys(SHEETS) as SheetId[]).filter((id) => set === 'hall' || !HALL_ONLY.has(id));
+}
+
+const images = new Map<SheetId, HTMLImageElement>();
+const failures = new Map<SheetId, number>(); // how many times each sheet has failed to load
+const loading = new Map<SheetId, Promise<boolean>>(); // requests in flight, so a sheet is never asked for twice at once
+
+function loadSheet(id: SheetId): Promise<boolean> {
+  if (images.has(id)) return Promise.resolve(true);
+  const busy = loading.get(id);
+  if (busy) return busy;
+  const failed = failures.get(id) ?? 0;
+  const job = new Promise<boolean>((resolve) => {
+    const url = SHEETS[id];
+    const img = new Image();
+    img.onload = () => {
+      images.set(id, img);
+      loading.delete(id);
+      resolve(true);
+    };
+    img.onerror = () => {
+      failures.set(id, failed + 1);
+      loading.delete(id);
+      resolve(false);
+    };
+    // A sheet that failed before is asked for at a fresh address, so a browser that remembers the failure asks the network again.
+    img.src = failed > 0 && !url.startsWith('data:') ? `${url}?retry=${failed}` : url;
+  });
+  loading.set(id, job);
+  return job;
+}
 
 /**
- * Load every sheet that is not in yet. Resolves to false if any failed. The
- * game does not start on false (see main.ts), so no frame is ever cut from a
- * missing sheet. Calling again asks only for the sheets still missing, at a
- * fresh address so a browser that remembers the failure asks the network again.
+ * Load every sheet of `set` that is not in yet. Resolves to false if any
+ * failed. A level does not start on false (see main.ts), so no frame is ever
+ * cut from a missing sheet. Calling again asks only for the sheets still missing.
  */
-export function loadPack(): Promise<boolean> {
-  const attempt = attempts++;
-  const missing = (Object.keys(SHEETS) as SheetId[]).filter((id) => !images.has(id));
-  const jobs = missing.map(
-    (id) =>
-      new Promise<boolean>((resolve) => {
-        const url = SHEETS[id];
-        const img = new Image();
-        img.onload = () => {
-          images.set(id, img);
-          resolve(true);
-        };
-        img.onerror = () => resolve(false);
-        img.src = attempt > 0 && !url.startsWith('data:') ? `${url}?retry=${attempt}` : url;
-      }),
-  );
-  return Promise.all(jobs).then((all) => all.every(Boolean));
+export function loadPack(set: ArtSet): Promise<boolean> {
+  return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** True when every sheet of `set` is in. */
+export function packReady(set: ArtSet): boolean {
+  return sheetsFor(set).every((id) => images.has(id));
 }
 
 // The Level 2 pack paints its lockers olive. Fair Verona's lockers are blue,
@@ -175,12 +202,14 @@ export function lockerBlue(r: number, g: number, b: number): [number, number, nu
 
 /** One frame of the pack, at logical density. Stamp it with put1. */
 export function pack(id: PackId): Sprite {
+  const [sheet, x, y, w, h] = FRAMES[id];
+  const img = images.get(sheet);
+  // Nothing is drawn from a sheet that is not in (main.ts sees to that). If it happens anyway, the empty frame is not kept.
+  if (!img) return blank(w, h).canvas;
   return sprite(`pack:${id}`, () => {
-    const [sheet, x, y, w, h] = FRAMES[id];
     const g = blank(w, h);
-    const img = images.get(sheet);
-    if (img) g.drawImage(img, x, y, w, h, 0, 0, w, h);
-    if (img && BLUE_LOCKERS.has(id)) {
+    g.drawImage(img, x, y, w, h, 0, 0, w, h);
+    if (BLUE_LOCKERS.has(id)) {
       const data = g.getImageData(0, 0, w, h);
       const d = data.data;
       for (let i = 0; i < d.length; i += 4) {

@@ -18,7 +18,7 @@ These fit the sprite pack and the plan as I read them. Each is easy to change.
 
 1. **Lockers are furniture, not timing gates.** The pack draws a locker as a free-standing half-height cabinet with a door that swings out to one side. So the body (27 x 41 px) is solid and can be jumped onto, and only the open door hurts, from the side. Its top can be landed on. The first version of this level had full-height wall lockers whose doors blocked the corridor until they shut, with a marked place to wait. That version is gone.
 2. **Book carts keep one speed.** The pack has an easy roll and a panic roll. I use the panic frames in the late rush and leave the speed at 60 px/s, so the rush changes how the hall looks and who rides the carts, not the timing a player has already learned.
-3. **The cart's top is a ride even though the art has no pale rim.** Everywhere else a pale top edge marks a surface you can stand on. The pack's cart is a dark shelf trolley. The two wide wet floors can only be crossed on a cart, so this matters; a caption says to ride it. If testers do not try, the cart needs a pale top edge added to the art.
+3. **The cart's top is a ride, and the game draws its landing edge.** Everywhere else a pale top edge marks a surface you can stand on. The pack's cart is a dark shelf trolley whose books and handle break up its outline, so a pale rim with a dark line round it is drawn over every cart frame, exactly at the height he lands on and exactly as wide as the cart's box. The two wide wet floors can only be crossed on a cart, so this matters. The PNG is as supplied; the rim is drawn in code.
 4. **The Dry-Ice Puff is one extra midair jump.** One jar, in the doorway after the check-in. A fresh Jump press in midair spends it for a second full jump. It survives a wipeout and the jar does not return. Nothing on the main route needs it; it reaches one gold atom from the floor and forgives one mistimed jump.
 5. **The exit doors open as he approaches** (within 112 px), rather than only when he touches them.
 6. **The run clock starts on his first move,** the same as Level 1's timer.
@@ -47,14 +47,18 @@ Two rules keep it readable:
 
 - **The pack's lockers are olive; Fair Verona's are blue.** The four locker frames are re-tinted when they are loaded: olive pixels take a royal blue hue and keep their shading. Cream caps, steel handles, the boxes inside and the orange rattle marks are untouched. The PNG files are as supplied.
 - **Not used:** the pack's limestone wall tile, wainscot tile, stone floor tiles, Gothic window, and wall locker bank. They belong to the earlier limestone look, which the photograph replaced. `hall-tiles-sheet.png` is therefore not in the build.
-- **Used as supplied:** book cart (three frames), locker (four frames, tinted), Dry-Ice Puff jar and burst, music notes, locker rattle cue, bench, clock, speaker, pennant, safety sign, Cardboard Champion poster, check-in stand, galleria doors.
+- **Used as supplied:** book cart (three frames, with the landing rim drawn over them), locker (four frames, tinted), Dry-Ice Puff jar and burst, music notes, locker rattle cue, bench, clock, speaker, pennant, safety sign, Cardboard Champion poster, check-in stand, galleria doors.
 - **Still drawn in code:** bins, trophy cases, wall shelves, wet floors and their signs, the Hall Pass, the BRASSMEN poster.
 - The pack's README and preview image are not in the repository.
+
+## Artwork that does not load
+
+Level 1 draws nothing from the Level 2 pack, so it does not wait for it. The game starts when the first level's own sheets are in, and fetches the later ones behind play. The step into Level 2 checks again: if a hall sheet is still missing, the artwork card opens there in both languages, with Try again and Replay. Opening `?level=2` directly waits for every sheet, as before.
 
 ## What I would look at first when you play
 
 1. Does a locker read as something to jump onto, and does the rattle give enough warning before the door?
-2. Do you try to ride the first book cart without being told twice?
+2. Do you try to ride the first book cart without being told twice? Does its pale rim read as a place to land?
 3. Can you tell the lockers in play from the lockers along the wall at a glance, on a phone?
 4. Is three minutes about right? The scripted player clears the hall in 54 seconds without stopping.
 5. With the sound off, do you notice the late rush start?
@@ -67,15 +71,16 @@ All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
 - **Unit tests:** `npm test`. 317 tests pass. For this level they cover the locker cycle and its hit boxes, standing on a locker and on an open door, book carts and riders, wet floors, the Hall Pass, the Dry-Ice Puff, the countdown, the announcement, the rush and the bell, the layout rules (every required climb is within a full jump less 16 px; nothing in play is hidden behind a bank), captions in both languages within 90 characters, canvas words inside the pixel font, and three scripted full clears (0, 27 and 35 atoms), each with and without the late rush.
-- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 319 checks pass. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 333 checks pass. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
   - the hall opens from `?level=2` with the countdown showing and the sound muted;
   - a locker seen shut, rattling and open; standing in the door's swing costs one segment; standing on top is safe for a whole cycle;
-  - a book cart measured at 60 px/s before and during the rush, with riders aboard in the rush;
+  - a book cart measured at 60 px/s before and during the rush, with riders aboard in the rush, and its pale landing rim read from the canvas along the whole top of its box;
   - the Dry-Ice Puff picked up, its chip and caption shown, and a second press in midair lifting him about twice as high, by key and by touch;
   - the late rush, muted: the caption lane shows the [MUSIC] line and the countdown reads one minute;
   - the tardy bell at zero, play continuing, and a late arrival clearing the level;
   - the galleria exit, the exit scene, and the results card with its stamps, in English and Spanish, fitting the screen at 360 x 740 and at 740 x 360 without scrolling;
   - Level 1 to Level 2 through Next level with the extra lives carried, and back;
+  - one hall sheet blocked: Level 1 starts and plays, Next level opens the artwork card instead of the hall, Replay works from it, and the hall starts once the sheet loads;
   - the scripted player clearing the hall with real key events (0 atoms) and on the touch pads (35 of 35, gold stamp), step for step the same as the page-free simulation.
 - **Screenshots** of each of those moments are written to `test-results/browser-check/` (not tracked).
 

@@ -253,6 +253,20 @@ export function cartFrame(tick: number, rush: boolean): 'cart-roll-0' | 'cart-ro
   return Math.floor(tick / 7) % 2 === 0 ? 'cart-roll-0' : 'cart-roll-1'; // about 110 ms a frame
 }
 
+/**
+ * The landing edge of a book cart. The pack's cart is a dark trolley whose books
+ * and handle break up its outline, so the height he lands at is marked the way
+ * every other surface he can stand on is: a pale lip, here with a dark line
+ * round it so it holds against the blue lockers and the white wall alike. It
+ * is exactly as wide as the cart's box and its top row is the box's top.
+ */
+export const CART_RIM = { h: 3 } as const;
+function drawCartRim(ctx: Ctx, x: number, top: number, w: number): void {
+  rect(ctx, C.outline, x - 1, top - 1, w + 2, CART_RIM.h + 2);
+  rect(ctx, C.lip, x, top, w, CART_RIM.h);
+  rect(ctx, C.white, x, top, w, 1);
+}
+
 function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables, alpha: number, camX: number, tick: number, rush: boolean): void {
   const wx = Math.round(lerp(cs.prevX, cs.x, alpha));
   const x = wx - camX;
@@ -261,6 +275,7 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
   rect(ctx, SHADE, x - 1, level.floorY - 1, r.w + 2, 3);
   // The frame's anchor is the middle of the cart on the floor. As painted it rolls right, pushed from its handle.
   put1(ctx, pack(cartFrame(tick, rush)), x + r.w / 2 - 1 - ANCHOR.cart.x, level.floorY - ANCHOR.cart.y, cs.dir === -1);
+  drawCartRim(ctx, x, r.y, r.w);
   if (cs.rider === 'none') return;
   const rr = riderRect(level, tune, wx);
   const rx = rr.x - camX;

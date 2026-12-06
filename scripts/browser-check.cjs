@@ -6,7 +6,7 @@
 // Run:  npm run build && npm run check:browser
 //       (add SERIAL=1 to run the device sections one after another,
 //        or ONLY=lifeAndThreats to run named sections; the Level 2 sections are
-//        hallDesktop, campaign and hallPhone)
+//        hallDesktop, campaign, hallPhone and hallArtFails)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -1451,6 +1451,37 @@ async function cartSpeed(page, i) {
   return NaN;
 }
 
+/**
+ * Read the playfield along the top of a book cart's box: how many of its
+ * columns are pale on the box's top row, and dark on the row above. Read
+ * through a copy, so the game's own canvas is never switched to slow readback.
+ */
+const cartRim = (page, i) =>
+  page.evaluate((index) => {
+    const Z = window.__zorn;
+    const s = Z.snapshot();
+    const c = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = c.width;
+    copy.height = c.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.drawImage(c, 0, 0);
+    const k = c.width / 480;
+    const left = Math.round(s.carts[index].x) - Math.round(s.cameraX);
+    const top = Z.level.floorY - Z.tune.bookCartHeight;
+    const at = (lx, ly) => g.getImageData(Math.floor((lx + 0.5) * k), Math.floor((ly + 0.5) * k), 1, 1).data;
+    let pale = 0;
+    let darkAbove = 0;
+    const across = Z.tune.bookCartWidth - 4; // two columns in from each end, clear of rounding at the edges
+    for (let x = 2; x < Z.tune.bookCartWidth - 2; x++) {
+      const p = at(left + x, top);
+      const d = at(left + x, top - 1);
+      if (p[0] > 225 && p[1] > 225 && p[2] > 225) pale++;
+      if (d[0] < 70 && d[1] < 70 && d[2] < 70) darkAbove++;
+    }
+    return { onScreen: left > 4 && left + Z.tune.bookCartWidth < 476, pale, darkAbove, across };
+  }, i);
+
 /** Track how high he gets, frame by frame, until read. */
 const trackTop = (page) => page.evaluate(() => {
   window.__top = Infinity;
@@ -1534,6 +1565,8 @@ async function hallDesktop(browser) {
   s = await snap(page);
   check('before the rush nobody rides the carts', !s.rush && s.carts.every((k) => k.rider === 'none'));
   await shot(page, 'hall-desktop-cart');
+  const rim = await cartRim(page, 0);
+  check('a book cart has a pale rim along its whole top, exactly at the height he lands on, with a dark line over it', rim.onScreen && rim.pale === rim.across && rim.darkAbove === rim.across, JSON.stringify(rim));
 
   // The Dry-Ice Puff: picked up with a jump, spent with a second press in midair.
   await stand(page, F.puff.x, F.floorY);
@@ -1800,6 +1833,114 @@ async function hallPhone(browser) {
   await shot(wide.page, 'hall-landscape-results');
   check('landscape: no console errors or warnings', wide.log.console.length === 0, wide.log.console.join(' | '));
   await wide.ctx.close();
+}
+
+
+// ---- A Level 2 sprite sheet that does not load -----------------------------------
+// Level 1 draws nothing from the Level 2 pack, so it must start and play without
+// it. The step into Level 2 is where the missing sheet matters: the artwork card
+// opens there, with Replay beside Try again.
+
+async function hallArtFails(browser) {
+  const check = checker('hall art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/assets/hall-') && asked.push(r.url().replace(PAGE, '')));
+  const blocked = /\/assets\/hall-scenery-sheet-[^/]*\.png/;
+  const abort = (route) => route.abort();
+  await page.route(blocked, abort);
+  await page.goto(`${PAGE}?debug=1&nointro`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const L1 = await levelFacts(page);
+  let s = await snap(page);
+  let c = await cardText(page);
+  check('with a Level 2 sheet blocked, Level 1 starts: no card, the lab is drawn', s.phase === 'play' && s.card === null && s.levelIndex === 0 && !c.open && !c.blank, `phase ${s.phase}, card ${s.card}`);
+  await page.keyboard.down('ArrowRight');
+  await sleep(300);
+  await page.keyboard.up('ArrowRight');
+  s = await snap(page);
+  check('keys: Level 1 plays', s.x > L1.spawnX + 10 && s.runTicks > 5, `x ${Math.round(s.x)}`);
+
+  const clearLab = async () => {
+    await place(page, L1.exitTile - 2, L1.floorY);
+    await page.keyboard.down('ArrowRight');
+    await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
+    await page.keyboard.up('ArrowRight');
+    await pastLockout(page);
+    await page.click('#btn-skip');
+    await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+    await sleep(600);
+  };
+  await clearLab();
+  s = await snap(page);
+  check('Level 1 can be cleared and still offers Next level', s.focus === 'card-next' && s.result !== null);
+  asked.length = 0;
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.card === 'loaderror', 3000, 'the artwork card at the step into Level 2');
+  c = await cardText(page);
+  check('Next level does not start the hall without its sheet: the artwork card opens, in both languages', s.levelIndex === 0 && c.open && c.title === L1.en.loadErrorTitle && c.body.length === 2 && c.body[1].lang === 'es' && c.button === `${L1.en.loadRetry} · ${L1.es.loadRetry}`, `${c.title} / ${c.button}`);
+  check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === `${L1.en.replay} · ${L1.es.replay}` && asked.length === 1 && /hall-scenery-sheet-[^/]*\.png\?retry=\d+$/.test(asked[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
+  const tabs = await tabBothWays(page);
+  check('Tab stays on the card’s two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
+  await shot(page, 'hall-art-fails');
+  await page.click('#card-button');
+  await sleep(700);
+  s = await snap(page);
+  check('mouse: Try again that fails again leaves the card up and Level 1 in place', s.card === 'loaderror' && s.levelIndex === 0);
+  await page.click('#card-back');
+  s = await snap(page);
+  check('mouse: Replay from that card is a fresh run of Level 1', s.card === null && s.phase === 'play' && s.levelIndex === 0 && s.runTicks < 5 && !s.behindInert, `phase ${s.phase}`);
+
+  // The sheet comes back.
+  await clearLab();
+  await page.unroute(blocked, abort);
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.levelIndex === 1 && x.card === null, 4000, 'the locker hall once its sheet loads');
+  await sleep(200);
+  c = await cardText(page);
+  const F = await hallFacts(page);
+  check('once the sheet loads, Next level starts the hall, drawn', s.levelId === F.id && s.phase === 'play' && !c.blank && !c.open);
+  const benchInk = await page.evaluate(() => {
+    // The hall bench is on the blocked sheet. It must have been cut from the sheet that finally loaded, not kept empty.
+    const Z = window.__zorn;
+    const bench = Z.level.solids.find((b) => b.kind === 'bench');
+    Z.place((bench.x - 60) / 16, Z.level.floorY);
+    return bench;
+  });
+  await settle(page);
+  const ink = await page.evaluate((bench) => {
+    const Z = window.__zorn;
+    const cv = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = cv.width;
+    copy.height = cv.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.drawImage(cv, 0, 0);
+    const k = cv.width / 480;
+    const x = bench.x + bench.w / 2 - Math.round(Z.snapshot().cameraX);
+    const p = g.getImageData(Math.floor((x + 0.5) * k), Math.floor((bench.y + 2.5) * k), 1, 1).data;
+    return [p[0], p[1], p[2]];
+  }, benchInk);
+  // The bench's seat is wood; the wall behind it is white plaster or blue locker.
+  check('a frame from the sheet that failed at first is drawn after the retry (the bench’s wooden seat)', ink[0] > ink[2] + 40 && ink[0] > 120, `rgb ${ink.join(',')}`);
+  await shot(page, 'hall-art-recovered');
+  check('the only console errors are the blocked requests', log.console.length >= 2 && log.console.every((m) => /Failed to load resource|net::ERR_FAILED/.test(m)), log.console.join(' | '));
+  await ctx.close();
+
+  // Straight into Level 2 with its sheet blocked: the card opens before anything is drawn.
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=2', sheet: 'hall-scenery-sheet' });
+  c = await cardText(direct.page);
+  check('?level=2 with a hall sheet blocked: the artwork card opens instead of the hall, with Try again only', c.open && c.hook === 'undefined' && c.blank && c.focus === 'card-button' && !(await direct.page.isVisible('#card-back')), `hook ${c.hook}`);
+  await direct.unblock();
+  await direct.page.click('#card-button');
+  await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  s = await snap(direct.page);
+  check('Try again starts the hall once the sheet loads', s.card === null && s.levelIndex === 1 && s.phase === 'play');
+  await direct.ctx.close();
 }
 
 
@@ -2227,7 +2368,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone];
+  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
