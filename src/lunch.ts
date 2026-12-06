@@ -107,7 +107,7 @@ const PLAN = {
     {
       x: 264,
       parts: [
-        { belt: 'B3', dir: -1, mids: 2, trays: [{ offset: 0 }, { offset: 3.45 }] }, // longer, with two trays
+        { belt: 'B3', dir: -1, mids: 2, trays: [{ offset: 0 }, { offset: 2.65 }] }, // longer, with two trays
         { steel: 'ST3' },
         { belt: 'B4', dir: 1, mids: 1 }, // with him, to a jump
         { gap: 48 },
@@ -132,6 +132,13 @@ const PLAN = {
     { id: 'W2', x: 243.5, wide: 2 }, // in front of the last round one
   ],
 
+  // Teach one cart in an open aisle. The second patrols under the
+  // dining tables after check-in, where the upper route clears its rim.
+  carts: [
+    { id: 'LC1', from: 36.75, to: 44, start: 42, dir: -1, rider: false },
+    { id: 'LC2', from: 224.5, to: 232.75, start: 226.5, dir: 1, rider: false },
+  ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
+
   // A Staticling walks between tiles `from` and `to` on the surface `on` px up.
   // The ones under the tables are why the tops are islands.
   staticlings: [
@@ -139,7 +146,6 @@ const PLAN = {
     { id: 'Z2', on: ON.floor, from: 72, to: 79.5, start: 76, dir: 1 }, // under RT2
     { id: 'Z3', on: ON.cabinet, from: 126, to: 131.5, start: 129, dir: -1 }, // on the second cabinet of the serving counter
     { id: 'Z4', on: ON.floor, from: 197.5, to: 204, start: 200, dir: -1 },
-    { id: 'Z5', on: ON.floor, from: 225, to: 231, start: 228, dir: -1 }, // under RT4
     { id: 'Z6', on: ON.floor, from: 233.5, to: 239.5, start: 236, dir: 1 }, // under LT3
     { id: 'Z7', on: ON.floor, from: 335, to: 340, start: 337, dir: -1 },
     { id: 'Z8', on: ON.floor, from: 343, to: 349, start: 346, dir: 1 }, // under the last two tables
@@ -155,7 +161,7 @@ const PLAN = {
     { kind: 'main', beat: 1, x: 11, on: ON.floor },
     { kind: 'bonus', beat: 1, x: 26.25, on: ON.table }, // over the practice table
     { kind: 'main', beat: 1, x: 33, on: ON.floor },
-    { kind: 'main', beat: 1, x: 35, on: ON.floor },
+    { kind: 'main', beat: 1, x: 14, on: ON.floor },
 
     { kind: 'main', beat: 2, x: 56.25, on: ON.floor },
     { kind: 'bonus', beat: 2, x: 65, on: ON.table },
@@ -239,7 +245,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
   const captions: Caption[] = [
     { ...plain(0, 15, 'hintLunchStart'), from: -Infinity },
     plain(15, 31, 'hintLunchTable'),
-    plain(31, 46, 'hintLunchAisle'),
+    plain(31, 46, 'hintLunchCart'),
     plain(46, 57, 'hintLunchStatic'),
     plain(57, 86, 'hintIslands'),
     plain(86, 100, 'hintStack'),
@@ -318,7 +324,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
     staticlings: plan.staticlings.map((z) => ({ id: z.id, y: at(z.on), xMin: px(z.from), xMax: px(z.to), startX: px(z.start), dir: z.dir })),
     spills: plan.spills.map((s) => ({ id: s.id, x: px(s.x), w: px(s.wide) })),
     doors: [],
-    bookCarts: [],
+    bookCarts: plan.carts.map((c) => ({ id: c.id, xMin: px(c.from), xMax: px(c.to), startX: px(c.start), dir: c.dir, rider: c.rider })),
     lifts: [],
     ledges: [],
     atoms: plan.atoms.map((a, i) => ({

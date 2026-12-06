@@ -221,7 +221,7 @@ export type PackId = keyof typeof FRAMES;
  * What a level draws from. 'lab' is Level 1 and everything shared: Mr. Zorn,
  * the pickups, the classroom and the scenes. 'hall' is all of that plus the
  * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack; 'lunch' is
- * all of 'lab' plus the Level 4 pack. A later
+ * all of 'lab' plus the Level 4 pack and the rolling cart sheet. A later
  * level's sheet that fails to load must not stop an earlier level.
  */
 export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch';
@@ -231,7 +231,7 @@ const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRo
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
-    (set === 'hall' || !HALL_ONLY.has(id)) &&
+    (set === 'hall' || !HALL_ONLY.has(id) || (set === 'lunch' && id === 'hallHazards')) &&
     (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
     (set === 'lunch' || !LUNCH_ONLY.has(id)),
   );
