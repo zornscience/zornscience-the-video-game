@@ -95,33 +95,20 @@ export function wisps(): Sprite {
 
 export const PLUME_FRAMES = 2;
 
-/**
- * The active plume, w x h logical px. The pack's cloud is drawn over a solid
- * column of gas with a firm edge, so the whole rectangle that hurts is filled:
- * the drawn plume is exactly the damaging area, for the tall vent as well.
- */
+/** The active plume, w x h logical px, with the sprite pack's transparent cloud silhouette. */
 export function plume(w: number, h: number, frame: number): Sprite {
   return sprite(`plume:${w}:${h}:${frame}`, () => {
     const cloud = pack('vent-active-plume');
     const g = blank(w, h);
-    px(g, '#b7e85a', 0, 0, w, h);
-    const dx = Math.round((w - cloud.width) / 2);
-    const flip = frame === 1;
-    const stamp = (y: number): void => {
-      if (flip) {
-        g.save();
-        g.translate(w, 0);
-        g.scale(-1, 1);
-      }
-      g.drawImage(cloud, dx, y);
-      if (flip) g.restore();
-    };
-    // Clouds stacked from the top down; the lowest is drawn last, so each one's crown covers the stem above it.
-    for (let y = (h - cloud.height) % 40; y <= h - cloud.height; y += 40) stamp(y);
-    // A firm dark edge, so the limit of the danger is a line that survives without colour.
-    px(g, '#1d5a16', 0, 0, 2, h);
-    px(g, '#1d5a16', w - 2, 0, 2, h);
-    px(g, '#1d5a16', 0, 0, w, 2);
+    const cloudHeight = Math.min(h, cloud.height);
+    if (frame === 1) {
+      g.translate(w, 0);
+      g.scale(-1, 1);
+    }
+    // Overlap the upper clouds with the next crown so tall vents have a continuous plume.
+    const base = h - cloudHeight;
+    for (let y = 0; y < base; y += 40) g.drawImage(cloud, 0, y, w, cloudHeight);
+    g.drawImage(cloud, 0, base, w, cloudHeight);
     return g;
   });
 }
@@ -179,23 +166,29 @@ export function flameMark(): Sprite {
 
 export const FLAME_FRAMES = 2;
 
-/** The lit flame, w x h: the whole rectangle that hurts, with a firm dark edge. */
+/** The lit flame, w x h, with a flickering tip and a blue base. */
 export function flame(w: number, h: number, frame: number): Sprite {
   return sprite(`flame:${w}:${h}:${frame}`, () => {
     const g = blank(w, h);
-    px(g, C.redLo, 0, 0, w, h);
-    px(g, C.warm, 1, 1, w - 2, h - 1);
-    // A lighter core that leans one way, then the other.
-    for (let y = 3; y < h - 2; y++) {
+    const mid = w / 2;
+    const tip = mid + (frame === 0 ? -1 : 1);
+    poly(g, C.warm, [
+      [tip, 1], [tip + 1, 1], [mid + 2, h * 0.28],
+      [w - 2, h * 0.53], [w - 1, h * 0.8], [w - 2, h - 1],
+      [2, h - 1], [1, h * 0.8], [2, h * 0.53], [mid - 2, h * 0.28],
+    ]);
+    // Keep all the interior colors inside the pixel silhouette.
+    g.globalCompositeOperation = 'source-atop';
+    for (let y = 4; y < h - 4; y++) {
       const lean = Math.round(Math.sin((y + frame * 5) / 4) * 1.2);
       const half = y < 10 ? 1 : 2;
-      px(g, C.gold, w / 2 - half + lean, y, half * 2, 1);
-      if (y > 12) px(g, C.goldHi, w / 2 - 1 + lean, y, 2, 1);
+      px(g, C.gold, mid - half + lean, y, half * 2, 1);
+      if (y > 12) px(g, C.goldHi, mid - 1 + lean, y, 2, 1);
     }
     px(g, C.strap, 2, h - 5, w - 4, 4);
     px(g, C.cyanHi, 3, h - 3, w - 6, 2);
-    // Licks at the top.
-    px(g, C.redLo, frame ? 1 : w - 3, 0, 2, 2);
+    g.globalCompositeOperation = 'source-over';
+    outline(g, C.redLo);
     return g;
   });
 }

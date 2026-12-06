@@ -115,7 +115,6 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
     put1(ctx, gas, cx - gas.width / 2, floorY - 4 - gas.height - (Math.floor(t / 10) % 2), Math.floor(t / 20) % 2 === 1);
     for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, floorY - 14 - i * spacing - rise);
   } else if (phase === 'active') {
-    // Solid plume. Its drawn footprint is exactly the damaging rectangle.
     put1(ctx, plumeSprite(plume.w, plume.h, Math.floor(t / 12) % PLUME_FRAMES), px, plume.y);
   }
 }
@@ -130,7 +129,7 @@ function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX:
   const body = burnerSprite();
   const { phase, t } = bs;
   if (phase === 'active') {
-    // The lit flame fills exactly the rectangle that hurts; the burner stands in front of its foot.
+    // Draw behind the burner so the flame meets the nozzle.
     put1(ctx, flameSprite(f.w, f.h, Math.floor(t / 6) % FLAME_FRAMES), fx, f.y);
   }
   put1(ctx, body, cx - body.width / 2, b.baseY - body.height);
