@@ -1715,8 +1715,9 @@ async function campaign(browser) {
   const L1 = await levelFacts(page);
   await place(page, L1.exitTile - 2, L1.floorY);
   await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
+  const labScene = await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
   await page.keyboard.up('ArrowRight');
+  check('the lab exit has its story over the picture', labScene.caption.includes(L1.en.outro1) && await page.locator('#picture > #caption').count() === 1, labScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   let s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
@@ -1734,8 +1735,9 @@ async function campaign(browser) {
   await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the hall');
   await stand(page, F.exit.x - 40, F.floorY);
   await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
+  const hallScene = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
   await page.keyboard.up('ArrowRight');
+  check('the hall exit has its story over the picture', hallScene.caption.includes(F.en.hallOutro1) && await page.locator('#picture > #caption').count() === 1, hallScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
@@ -1753,10 +1755,12 @@ async function campaign(browser) {
   check('Enter on Next level starts the galleria with the extra lives carried over and a plain clock', s.levelId === G.id && s.lives === carried2 && s.title === G.en.titleGalleria && s.hud.timeLabel === G.en.hudTime && !s.standalone, `${s.lives} of ${carried2} extra lives, ${s.title}, ${s.hud.timeLabel}`);
   if (s.phase !== 'play') await page.click('#btn-skip');
   await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the galleria');
-  await reachCafeteria(page, G, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  const galleryScene = await reachCafeteria(page, G, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the cafeteria exit has its story over the picture', galleryScene.caption.includes(G.en.galleriaOutro1) && await page.locator('#picture > #caption').count() === 1, galleryScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('on results, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   const body3 = await page.textContent('#card-body');
   check('Level 3 results add to the campaign score and offer the way back to Level 1', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === G.en.backToLab, `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
   await shot(page, 'campaign-results-3');

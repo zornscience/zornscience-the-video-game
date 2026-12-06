@@ -32,17 +32,17 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'intro5', seconds: 5.1 },
   ],
   outro: [
-    { caption: 'outro1', seconds: 2.4 },
-    { caption: 'outro2', seconds: 2.4 },
-    { caption: 'outro3', seconds: 2.6 },
+    { caption: 'outro1', seconds: 2.5 },
+    { caption: 'outro2', seconds: 2.5 },
+    { caption: 'outro3', seconds: 2.9 },
   ],
   hallOutro: [
-    { caption: 'hallOutro1', seconds: 2.8 },
-    { caption: 'hallOutro2', seconds: 3.0 },
+    { caption: 'hallOutro1', seconds: 3.9 },
+    { caption: 'hallOutro2', seconds: 4.1 },
   ],
   galleriaOutro: [
-    { caption: 'galleriaOutro1', seconds: 2.8 },
-    { caption: 'galleriaOutro2', seconds: 3.2 },
+    { caption: 'galleriaOutro1', seconds: 4.0 },
+    { caption: 'galleriaOutro2', seconds: 3.9 },
   ],
 };
 

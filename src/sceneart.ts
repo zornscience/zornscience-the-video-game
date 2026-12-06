@@ -1,17 +1,17 @@
 // Cutscene panels mix scene-specific sprites with the game's rooms and characters.
-// The opening keeps its key art above the on-screen story captions.
+// Key art stays above the on-screen story captions.
 
 import type { SceneId, SceneState } from './game';
 import { SCENES } from './game';
-import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop, drawTear } from './galleriaart';
+import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop } from './galleriaart';
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { pack } from './pack';
 import { put1 } from './pix';
-import { furniture, groundMark, staticling, staticlingGrounded } from './props';
+import { furniture, groundMark, staticlingGrounded } from './props';
 import { brassman } from './brass';
-import { C, drawProjector, rect, type Ctx } from './render';
-import { VIEW, frames, type Tunables } from './tunables';
+import { C, rect, type Ctx } from './render';
+import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
 
 const W = VIEW.width;
@@ -23,7 +23,6 @@ const X = {
   shelf: '#3b3226',
   brassLight: '#ecd08a',
   hall: '#16263f', // the hall glimpsed through the lab's doorway
-  red: '#d8574b',
 } as const;
 
 function label(ctx: Ctx, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center'): void {
@@ -101,6 +100,11 @@ function wallPower(ctx: Ctx, x: number, y: number, plugged: boolean): void {
   rect(ctx, C.steelDark, plug + 2, plugY + 1, 10, 3);
 }
 
+function demonstrator(ctx: Ctx, x: number, y: number, scale: number, carrying: boolean): void {
+  put1(ctx, pack(carrying ? 'intro-demonstrator' : 'intro-demonstrator-empty'), x, y, false, scale);
+  if (carrying) label(ctx, 'Pu', Math.round(x + 113 * scale), Math.round(y + 97 * scale), 6, C.outline);
+}
+
 /** The portal grows in place with a slow change in size and steady light. */
 function introPortal(ctx: Ctx, x: number, y: number, progress: number, creature = false): void {
   const art = pack(creature ? 'intro-portal-creature' : 'intro-portal');
@@ -110,7 +114,7 @@ function introPortal(ctx: Ctx, x: number, y: number, progress: number, creature 
 
 // ---- Panels -------------------------------------------------------------------
 
-type PanelArt = (ctx: Ctx, k: number, tick: number, tune: Tunables, words: ScreenWords) => void; // k = 0..1 through the panel
+type PanelArt = (ctx: Ctx, k: number, tick: number, words: ScreenWords) => void; // k = 0..1 through the panel
 
 const INTRO: PanelArt[] = [
   // A familiar lab and an unmistakable packed lunch.
@@ -131,7 +135,7 @@ const INTRO: PanelArt[] = [
     rect(ctx, C.woodDark, 383, 47, 42, 38);
     rect(ctx, C.steelDark, 268, 0, 2, 14);
     rect(ctx, C.beam, 263, 13, 12, 8);
-    put1(ctx, pack('intro-demonstrator'), 194, 26);
+    demonstrator(ctx, 194, 26, 1, true);
     zorn(ctx, 72, FLOOR, 3, 1);
   },
   // Power goes in. The portal opens and the first Staticling comes out.
@@ -139,7 +143,7 @@ const INTRO: PanelArt[] = [
     room(ctx);
     wallPower(ctx, 90, 62, true);
     bench(ctx, 148, 2);
-    put1(ctx, pack('intro-demonstrator'), 146, 14, false, 0.73);
+    demonstrator(ctx, 146, 14, 0.73, true);
     introPortal(ctx, k >= 0.34 ? 377 : 362, 79, Math.min(1, k * 4), k >= 0.34);
     zorn(ctx, 33, FLOOR, 3, 1);
   },
@@ -153,7 +157,7 @@ const INTRO: PanelArt[] = [
       rect(ctx, C.steelDark, 182, 124, 116, 26);
       rect(ctx, C.steel, 177, 120, 126, 6);
       rect(ctx, X.brassLight, 213, 130, 54, 13);
-      put1(ctx, pack('intro-brass-dormant'), 189, 3, false, 0.76);
+      brassman(ctx, 199, 120, 113, false);
       introPortal(ctx, 345, 75, Math.min(0.65, k * 3));
       return;
     }
@@ -161,16 +165,19 @@ const INTRO: PanelArt[] = [
     bench(ctx, 69, 2);
     const stolen = k >= 0.42;
     const mounted = k >= 0.66;
-    put1(ctx, pack(stolen ? 'intro-demonstrator-empty' : 'intro-demonstrator'), 74, 14, false, 0.73);
+    demonstrator(ctx, 74, 14, 0.73, !stolen);
     introPortal(ctx, 263, 76, 0.9);
     if (mounted) {
-      put1(ctx, pack('intro-brass-running'), 324 + (k - 0.66) * 46, 16, false, 0.92);
+      brassman(ctx, 324 + (k - 0.66) * 46, FLOOR, 134, true);
       chevrons(ctx, 269, 40, X.brassLight, 2, tick);
     } else {
-      put1(ctx, pack('intro-brass-dormant'), 333, 16, false, 0.92);
+      brassman(ctx, 333, FLOOR, 134, false);
       if (stolen) {
         const travel = (k - 0.42) / 0.24;
-        put1(ctx, pack('intro-dial'), 158 + travel * 220, 62 - travel * 13 - Math.sin(travel * Math.PI) * 32, false, 0.68);
+        const x = 157 + travel * 224;
+        const y = 59 - travel * 9 - Math.sin(travel * Math.PI) * 32;
+        put1(ctx, pack('intro-capsule'), x, y, false, 0.68);
+        label(ctx, 'Pu', x + 12, y + 23, 6, C.outline);
       }
     }
   },
@@ -179,154 +186,130 @@ const INTRO: PanelArt[] = [
     room(ctx);
     wallPower(ctx, 107, 62, false);
     bench(ctx, 166, 1);
-    put1(ctx, pack('intro-demonstrator-empty'), 166, 22, false, 0.65);
+    demonstrator(ctx, 166, 22, 0.65, false);
     introPortal(ctx, 319, 77, 0.88);
     rect(ctx, C.exitFrame, 415, 31, 65, 119);
     rect(ctx, X.hall, 423, 40, 57, 110);
     zorn(ctx, 32, FLOOR, 3, 1);
-    put1(ctx, pack('intro-brass-running'), 347 + Math.min(1, k * 1.75) * 139, 37, false, 0.78);
+    brassman(ctx, 347 + Math.min(1, k * 1.75) * 139, FLOOR, 113, true);
     chevrons(ctx, 363, 19, C.exitSign, 3, tick);
   },
 ];
 
 const OUTRO: PanelArt[] = [
-  // The bell, and the wall panel flipped to HDMI 2.
+  // The bell and a close shot of the two clearly labeled inputs.
   (ctx, k) => {
     room(ctx);
-    // Bell on the wall with still sound marks.
-    rect(ctx, C.outline, 59, 37, 30, 30);
-    rect(ctx, X.red, 60, 38, 28, 28);
-    rect(ctx, X.brassLight, 68, 46, 12, 12);
-    ctx.fillStyle = C.chalk;
-    for (const [dx, dy] of [[-14, 0], [-10, -14], [38, 0], [34, -14]] as const) ctx.fillRect(64 + dx, 50 + dy, 6, 2);
-    // Input panel.
-    rect(ctx, C.outline, 219, 39, 142, 62);
-    rect(ctx, C.steelDark, 220, 40, 140, 60);
-    const two = k > 0.45;
-    rect(ctx, two ? C.steel : C.exitSign, 228, 50, 58, 22);
-    rect(ctx, two ? C.exitSign : C.steel, 294, 50, 58, 22);
-    label(ctx, 'HDMI 1', 257, 62, 11, C.outline);
-    label(ctx, 'HDMI 2', 323, 62, 11, C.outline);
-    rect(ctx, two ? C.exitSign : C.steelDark, 284, 82, 12, 8);
-    zorn(ctx, 250, FLOOR, 3, 1);
+    put1(ctx, pack('scene-bell'), 43, 36);
+    put1(ctx, pack('scene-hdmi'), 146, 18);
+    const two = k > 0.4;
+    const button = two ? 273 : 202;
+    rect(ctx, C.exitSign, button - 19, 85, 38, 4);
+    label(ctx, 'HDMI 1', 202, 67, 11, C.white);
+    label(ctx, 'HDMI 2', 273, 67, 11, C.white);
+    zorn(ctx, 328, FLOOR, 3, -1);
   },
-  // The cart stops just short of his shoes. SIGNAL OK.
-  (ctx, k, tick, tune, words) => {
+  // The cart stops, the picture comes back, and Mr. Zorn takes his selfie.
+  (ctx, k, _tick, words) => {
     room(ctx);
-    const stopX = 250;
-    const x = stopX - (1 - Math.min(1, k * 2.5)) * 170;
-    const stopped = k >= 0.4;
-    ctx.save();
-    ctx.translate(x, FLOOR);
-    ctx.scale(3, 3);
-    drawProjector(ctx, -tune.projectorWidth, 0, tune, { dir: 1, phase: stopped ? 'idle' : 'charge', t: 0, stop: null }, tick);
-    ctx.restore();
+    const stopped = k >= 0.44;
+    const travel = Math.min(1, k / 0.44);
+    const cart = pack('scene-projector');
+    put1(ctx, cart, 154 - (1 - travel) * 230, FLOOR - cart.height, true);
     if (stopped) {
-      // Its screen, in the same frame the error messages use, with the candy jar slide.
-      drawOkSlide(ctx, 40, 18, 190, 50, words.ok);
-      // Skid mark.
-      rect(ctx, C.chalk, 60, FLOOR + 6, 100, 2);
+      drawOkSlide(ctx, 303, 20, 145, 47, words.ok);
+      rect(ctx, C.steelDark, 126, FLOOR - 1, 45, 2);
     }
-    // "Let's go!" and the selfie.
-    zorn(ctx, stopX + 14, FLOOR, 3, -1, !stopped || k <= 0.55 ? 'idle' : k > 0.85 ? 'lower' : 'selfie');
+    zorn(ctx, 253, FLOOR, 3, -1, !stopped || k <= 0.55 ? 'idle' : k > 0.87 ? 'lower' : 'selfie');
   },
-  // Into the blue-locker hall: a brass boot and the dial.
+  // The stolen capsule is still visible in the Brassman's chest as he flees.
   (ctx, k, tick) => {
-    // The same hall Level 2 is played in, with its lockers seen close.
     drawHallBackdrop(ctx, FLOOR);
     drawBank(ctx, 118, FLOOR, 6, 2);
     drawBank(ctx, 268, FLOOR, 9, 2);
-    // Lab door frame on the left, Mr. Zorn looking down the hall.
     rect(ctx, C.exitFrame, 0, FLOOR - 104, 92, 104);
     rect(ctx, C.wall, 0, FLOOR - 98, 86, 98);
     zorn(ctx, 28, FLOOR, 3, 1);
-    // The Brassman leaves at the right edge, most of it already out of view.
-    brassman(ctx, 380 + k * 90, FLOOR, 3, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
-    chevrons(ctx, 150, 16, C.exitSign, 5, tick);
+    brassman(ctx, 289 + k * 211, FLOOR - (Math.floor(tick / 9) % 2), 117, true);
   },
 ];
 
-/** The end of the locker hall: the plaster wall, banks of lockers, and the galleria doors on the right, open. */
 function hallEnd(ctx: Ctx): void {
   drawHallBackdrop(ctx, FLOOR);
   drawBank(ctx, 10, FLOOR, 9);
-  drawBank(ctx, 316, FLOOR, 5);
-  // The pack's doors at twice their size, like the figures in front of them.
+  drawBank(ctx, 307, FLOOR, 5);
   put1(ctx, pack('exit-open'), 404 - ANCHOR.exit.x * 2, FLOOR - ANCHOR.exit.y * 2, false, 2);
 }
 
-const HALL_OUTRO: PanelArt[] = [
-  // On time or not, the poster by the doors is empty: the figure has stepped out of it.
-  (ctx, k) => {
-    hallEnd(ctx);
-    drawBrassPoster(ctx, 170, 40, 128, 80, k > 0.35 ? false : true);
-    zorn(ctx, 96, FLOOR, 3, 1);
-  },
-  // The Staticlings hop off the cart, discharged, and a brass boot leaves through the galleria doors.
-  (ctx, k, tick) => {
-    hallEnd(ctx);
-    drawBrassPoster(ctx, 170, 40, 128, 80, false);
-    ctx.save();
-    ctx.translate(40, FLOOR);
-    ctx.scale(2, 2);
-    put1(ctx, pack('cart-roll-0'), -16, -ANCHOR.cart.y);
-    const flat = staticlingGrounded();
-    put1(ctx, flat, 6, -32 - flat.height);
-    const mark = groundMark();
-    put1(ctx, mark, 16 - mark.width / 2, -32 - flat.height - 12);
-    // A second one hops down and away, a step at a time.
-    const hop = Math.min(1, k * 1.6);
-    const s = staticling(Math.floor(tick / 10) % 2);
-    put1(ctx, s, 48 + hop * 18, -s.height - Math.round(Math.sin(hop * Math.PI) * 14));
-    ctx.restore();
-    zorn(ctx, 268, FLOOR, 3, 1);
-    brassman(ctx, 396 + k * 80, FLOOR, 3, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
-    chevrons(ctx, 300, 16, C.exitSign, 4, tick);
-  },
-];
-
-/** The far end of the gallery: limestone, the rail, the name board on the wall, and the cafeteria doors on the right, open. */
-function galleryEnd(ctx: Ctx): void {
-  drawGalleriaBackdrop(ctx, FLOOR);
-  drawCafeteriaBoard(ctx, 214, 22, 2);
-  // The pack's doors at twice their size, like the figures in front of them.
-  drawCafeteriaDoors(ctx, 404, FLOOR, true, 2);
-}
-
-/** The Brassman going in through the doors: he passes in front of the near jamb and is gone at the far one. */
-function intoCafeteria(ctx: Ctx, x: number, tick: number): void {
+/** Keep walking past the right jamb until the entire sprite is hidden. */
+function brassThroughDoor(ctx: Ctx, progress: number, startX: number, jamb: number, tick: number): void {
+  const end = jamb + 5;
+  const x = startX + Math.min(1, progress * 1.33) * (end - startX);
+  if (x >= jamb) return;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, 440, VIEW.height);
+  ctx.rect(0, 0, jamb, FLOOR);
   ctx.clip();
-  brassman(ctx, x, FLOOR, 3, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
+  brassman(ctx, x, FLOOR - (Math.floor(tick / 9) % 2), 122, true);
   ctx.restore();
 }
 
+const HALL_OUTRO: PanelArt[] = [
+  // The poster goes from familiar mascot portrait to empty pedestal.
+  (ctx, k) => {
+    hallEnd(ctx);
+    drawBrassPoster(ctx, 175, 17, 142, 106, k < 0.36);
+    zorn(ctx, 94, FLOOR, 3, 1);
+  },
+  (ctx, k, tick) => {
+    hallEnd(ctx);
+    drawBrassPoster(ctx, 153, 18, 133, 97, false);
+    put1(ctx, pack('cart-roll-0'), 29, FLOOR - ANCHOR.cart.y * 2, false, 2);
+    const flat = staticlingGrounded();
+    put1(ctx, flat, 49, FLOOR - 64 - flat.height * 2, false, 2);
+    put1(ctx, groundMark(), 52, FLOOR - 64 - flat.height * 2 - 15);
+    const hop = Math.min(1, k * 2.4);
+    put1(ctx, pack('scene-staticling'), 60 + hop * 99, 63 + hop * 53 - Math.sin(hop * Math.PI) * 24, false, 0.74);
+    zorn(ctx, 189, FLOOR, 3, 1);
+    brassThroughDoor(ctx, k, 293, 444, tick);
+  },
+];
+
+function galleryEnd(ctx: Ctx): void {
+  drawGalleriaBackdrop(ctx, FLOOR);
+  drawCafeteriaBoard(ctx, 251, 12, 1.5);
+  drawCafeteriaDoors(ctx, 404, FLOOR, true, 2);
+}
+
 const GALLERIA_OUTRO: PanelArt[] = [
-  // The statue ducks through the CAFETERIA doors with the dial.
   (ctx, k, tick) => {
     galleryEnd(ctx);
     zorn(ctx, 84, FLOOR, 3, 1);
-    intoCafeteria(ctx, 300 + k * 130, tick);
-    chevrons(ctx, 250, 82, C.exitSign, 4, tick);
+    brassThroughDoor(ctx, k, 293, 444, tick);
   },
-  // Beside the doors, a small Staticling keeps trying a tear that is too small for it.
-  (ctx, _k, tick) => {
+  // The little Staticling touches the fading opening, then bounces away.
+  (ctx, k) => {
     galleryEnd(ctx);
-    drawTear(ctx, 306, FLOOR - 52, FLOOR, tick, 2);
+    const x = 291;
+    const width = Math.round(27 - k * 14);
+    const tearLeft = x - Math.round(width / 2);
+    ctx.drawImage(pack('intro-portal'), tearLeft, 46, width, 94);
+    const creature = pack('scene-staticling');
+    const scale = 0.86;
+    const reach = k < 0.46 ? k / 0.46 : k < 0.62 ? 1 : Math.max(0.22, 1 - (k - 0.62) * 3.4);
+    const bounce = Math.sin(Math.PI * Math.min(1, Math.max(0, (k - 0.62) / 0.25))) * 13;
+    put1(ctx, creature, tearLeft - creature.width * scale - 73 + reach * 84, FLOOR - creature.height * scale - bounce, k >= 0.62, scale);
     zorn(ctx, 84, FLOOR, 3, 1);
-    intoCafeteria(ctx, 424, tick);
   },
 ];
 
 const PANELS: Record<SceneId, PanelArt[]> = { intro: INTRO, outro: OUTRO, hallOutro: HALL_OUTRO, galleriaOutro: GALLERIA_OUTRO };
 
-export function drawScene(ctx: Ctx, scene: SceneState, tune: Tunables, words: ScreenWords): void {
+export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;
   const k = Math.min(1, scene.panelT / frames(panel.seconds));
   rect(ctx, X.dark, 0, 0, W, VIEW.height);
-  PANELS[scene.id][scene.panel]!(ctx, k, scene.t, tune, words);
+  PANELS[scene.id][scene.panel]!(ctx, k, scene.t, words);
   // Panel dots, top left: which panel this is.
   const count = SCENES[scene.id].length;
   for (let i = 0; i < count; i++) {

@@ -1,6 +1,6 @@
 # ZornScience: The Video Game
 
-A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the Return Dial, and Mr. Zorn has to get it back and send the Staticlings home.
+A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the sealed plutonium capsule, and Mr. Zorn has to get it back and send the Staticlings home.
 
 ## Level 1: The Demo Went Fine
 

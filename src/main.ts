@@ -373,9 +373,8 @@ function syncMuteButton(): void {
 /** Show or hide the Skip control to match the game, and keep focus somewhere useful. */
 function syncScene(): void {
   const inScene = game.scene !== null;
-  const opening = game.scene?.id === 'intro';
-  if (opening && captionEl.parentElement !== picture) picture.append(captionEl);
-  if (!opening && captionEl.parentElement === picture) play.before(captionEl);
+  if (inScene && captionEl.parentElement !== picture) picture.append(captionEl);
+  if (!inScene && captionEl.parentElement === picture) play.before(captionEl);
   if (inScene === !sceneControls.hidden) return;
   sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);
@@ -802,7 +801,7 @@ function frame(nowMs: number): void {
   }
 
   if (game.scene) {
-    drawScene(ctx, game.scene, TUNE, screenWords);
+    drawScene(ctx, game.scene, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
     render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
