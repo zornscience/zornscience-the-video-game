@@ -8,7 +8,6 @@ import { Game, SCENES } from '../src/game';
 import { ATOM_HOVER, LEDGE_CYCLE, LEDGE_SIZE, LEVEL, LIFT_THICKNESS, captionAt, ledgeRect, liftRect, plumeRect, type Level, type LiftDef, type Rect, type Solid, type TimedLedgeDef } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { measureJump } from '../src/measure';
-import { BRASS_GONE, DOOR_JAMB } from '../src/sceneart';
 import { NO_INPUT, createState, ledgeFrames, step, type SimEvent, type SimState } from '../src/sim';
 import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
@@ -695,11 +694,9 @@ describe('Level 3 captions and words', () => {
     expect(captionAt(LEVEL, LEVEL.spawn.x, LEVEL.floorY)).toBe(LEVEL.captions[0]);
   });
 
-  it('in the exit scene the statue is wholly behind the far jamb before the first panel ends, and the second panel does not draw him', () => {
-    const scale = 3; // the size he is drawn at in the panels
-    const outline = 1 * scale; // his outline starts this far left of his x
-    expect(300 + BRASS_GONE - outline).toBeGreaterThanOrEqual(DOOR_JAMB);
-    expect(SCENES.galleriaOutro).toHaveLength(2);
+  it('the exit scene is two panels: the statue through the doors, then the Staticling at the tear', () => {
+    // Where the statue is on each frame is checked on the real canvas by the browser check.
+    expect(SCENES.galleriaOutro.map((p) => p.caption)).toEqual(['galleriaOutro1', 'galleriaOutro2']);
   });
 
   it('the small Staticling reaches the tear: at the top of each try its side is inside the opening, at every size of the tear', () => {

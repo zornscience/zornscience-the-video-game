@@ -94,7 +94,7 @@ async function openPage(browser, { width, height, touch = false, query = '', ini
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   const go = async (q = query) => {
-    await page.goto(`${PAGE}?debug=1${q}`, { waitUntil: 'load' });
+    await page.goto(`${PAGE}?debug=1&autostart${q}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn);
     await installRecorder(page);
   };
@@ -319,6 +319,9 @@ async function delivery(browser) {
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   await page.goto(PAGE, { waitUntil: 'load' }); // the plain address, without the inspection hook
+  check('the plain URL opens the title screen before starting the game', await page.isVisible('#title-start') && !(await page.isVisible('#game')));
+  await page.click('#title-start');
+  await page.waitForSelector('#btn-skip:not([hidden])', { state: 'visible' });
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
   const total = log.responses.reduce((n, r) => n + r.bytes, 0);
@@ -332,6 +335,65 @@ async function delivery(browser) {
   await ctx.close();
 }
 
+// ---- Title menu -----------------------------------------------------------------
+
+async function titleMenu(browser) {
+  const check = checker('title screen');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.goto(`${PAGE}?debug=1`);
+  check('Start Game has focus and the opening has not advanced', await page.evaluate(() =>
+    document.activeElement?.id === 'title-start' && document.getElementById('app').hidden && typeof window.__zorn === 'undefined',
+  ));
+  await shot(page, 'title-desktop');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  check('About opens from the keyboard with the placeholder visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));
+  await page.keyboard.press('Escape');
+  check('Escape returns from About and restores focus', await page.isVisible('#title-start') && await page.evaluate(() => document.activeElement?.id === 'title-about'));
+  await page.click('#title-options');
+  await page.click('#title-sound');
+  check('Sound can be enabled from Options', await page.getAttribute('#title-sound', 'aria-pressed') === 'true');
+  await page.click('#title-language');
+  check('language switches the whole menu', await page.getAttribute('html', 'lang') === 'es' && await page.textContent('#title-options-heading') === 'Opciones');
+  if (await page.isEnabled('#title-fullscreen')) {
+    await page.click('#title-fullscreen');
+    await page.waitForFunction(() => document.fullscreenElement || !document.getElementById('title-fullscreen-status').hidden);
+    const entered = await page.evaluate(() => Boolean(document.fullscreenElement));
+    check('fullscreen works when allowed or explains why it failed', entered || await page.isVisible('#title-fullscreen-status'));
+    if (entered) {
+      check('fullscreen reflects the active state', await page.getAttribute('#title-fullscreen', 'aria-pressed') === 'true');
+      await page.click('#title-fullscreen');
+      await page.waitForFunction(() => !document.fullscreenElement);
+    }
+  } else {
+    check('unsupported fullscreen is explained', await page.isVisible('#title-fullscreen-status'));
+  }
+  await page.click('#title-options-back');
+  await page.click('#title-start');
+  await page.waitForFunction(() => window.__zorn);
+  const ready = await snap(page);
+  check('Start Game opens the intro with the chosen settings', ready.phase === 'intro' && ready.lang === 'es' && !ready.muted && !(await page.isVisible('#title-screen')));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  const mobile = await phone.newPage();
+  await mobile.goto(`${PAGE}?lang=es`);
+  await shot(mobile, 'title-phone');
+  const fits = await mobile.evaluate(() => {
+    const start = document.getElementById('title-start').getBoundingClientRect();
+    return start.width >= 48 && start.height >= 48 && start.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
+  });
+  check('on a small Spanish phone, Start is visible and touch-sized', fits);
+  await mobile.tap('#title-about');
+  await mobile.tap('#title-about-back');
+  check('About and Back work by touch', await mobile.isVisible('#title-start'));
+  await phone.close();
+}
+
 // ---- Desktop: opening scene -----------------------------------------------------
 
 async function desktopIntro(browser) {
@@ -343,7 +405,7 @@ async function desktopIntro(browser) {
   let s = await snap(page);
   check('starts on the opening scene, muted, with nothing simulated', s.phase === 'intro' && s.muted && s.tick === 0 && s.runTicks === 0);
   check('Skip is visible and focused', (await page.isVisible('#btn-skip')) && s.focus === 'btn-skip', s.focus);
-  check('caption lane shows the first story caption', s.caption === F.en.intro1, s.caption);
+  check('the first story caption overlays the artwork', s.caption === F.en.intro1 && await page.locator('#picture > #caption').count() === 1, s.caption);
   check('touch deck is hidden on a keyboard-and-mouse desktop', !(await page.isVisible('#pad-left')));
   await shot(page, 'desktop-intro');
 
@@ -359,8 +421,9 @@ async function desktopIntro(browser) {
   check('resuming gives focus back to Skip', !s.paused && s.focus === 'btn-skip', s.focus);
 
   const seen = new Set([0, 1]);
-  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 16000, 'the opening scene to finish by itself');
-  check('watched to the end: four panels, then play starts by itself', seen.size === 4 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 24000, 'the opening scene to finish by itself');
+  check('watched to the end: five panels, then play starts by itself', seen.size === 5 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  check('in play, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   check('the level clock did not run during the scene', natural.runTicks === 0 && natural.tick < 20, `tick ${natural.tick}, run clock ${natural.runTicks}`);
   check('after the scene, Skip is gone and focus is on the playfield', !(await page.isVisible('#btn-skip')) && natural.focus === 'game', natural.focus);
   const start = (x) => ({ lives: x.lives, score: x.score, atomCount: x.atomCount, checkpoint: x.checkpoint, goggles: x.goggles.worn, coffee: x.coffee.timer, at: Math.round(x.x) });
@@ -425,7 +488,15 @@ async function desktopRules(browser) {
 
   // Toolbar from the keyboard.
   const order = [];
-  for (let i = 0; i < 4; i++) {
+  // Starting the game puts focus on the playfield, which comes after the toolbar: Shift+Tab is the way back to it.
+  // (Tab forward from the playfield leaves the page, and leaving the page pauses.)
+  const startFocus = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  await page.keyboard.press('Shift+Tab');
+  const toolbarEnd = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  check('starting the game puts focus on the playfield, and Shift+Tab from it reaches the toolbar', startFocus === 'game' && toolbarEnd === 'btn-lang' && !(await snap(page)).paused, `${startFocus}, then ${toolbarEnd}`);
+  await page.focus('#btn-restart');
+  order.push('btn-restart');
+  for (let i = 0; i < 3; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => document.activeElement && document.activeElement.id));
   }
@@ -780,7 +851,7 @@ async function desktopClears(browser) {
   check('bot, keys: zero-atom clear', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.score === 0 && s.result.wipeouts === 0, `${secs(s.result.timeTicks)}, with the Coffee`);
   check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms && s.result.livesLeft === want.lives, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   const lastSceneStep = Math.max(...sceneRows.map((r) => r.sceneT));
-  check('exit scene watched to the end (three panels, about 7.4 s by its own step count)', lastSceneStep >= 400 && lastSceneStep <= 444 && sceneRows.length > 50, `scene step ${lastSceneStep} of 444, ${sceneRows.length} frames`);
+  check('exit scene watched to the end (three panels, about 7.9 s by its own step count)', lastSceneStep >= 430 && lastSceneStep <= 474 && sceneRows.length > 50, `scene step ${lastSceneStep} of 474, ${sceneRows.length} frames`);
   check('nothing is simulated during the exit scene', sceneRows.every((r) => r.tick === sceneRows[0].tick));
   check('watching changed nothing: same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   times.push(s.result.timeTicks);
@@ -1596,16 +1667,19 @@ async function hallDesktop(browser) {
   s = await snap(page);
   check('the top of a locker is a safe place to stand through a whole cycle of its door', s.hp === F.hp && s.grounded && Math.abs(s.y + F.h - (F.floorY - LOCKER.h)) < 1, `life ${s.hp}, feet ${s.y + F.h}`);
 
-  // A book cart at its easy tempo.
-  const c = F.carts[0];
+  // A book cart at its easy tempo. The second one: a Staticling patrols the floor in front of the first,
+  // and on a busy machine it could reach him three times while these checks waited.
+  const c = F.carts[1];
   await stand(page, c.xMin - 90, F.floorY);
   await settle(page);
-  const easy = await cartSpeed(page, 0);
+  const easy = await cartSpeed(page, 1);
   check('a book cart rolls at its set speed', Math.abs(easy - F.cartSpeed) < 3, `${easy.toFixed(1)} px/s`);
   s = await snap(page);
   check('before the rush nobody rides the carts', !s.rush && s.carts.every((k) => k.rider === 'none'));
   await shot(page, 'hall-desktop-cart');
-  const rim = await cartRim(page, 0);
+  // The cart keeps rolling: sample its rim while it is well inside the view, however busy the machine is.
+  await waitFor(page, (x) => { const left = Math.round(x.carts[1].x) - Math.round(x.cameraX); return left > 40 && left < 380; }, 12000, 'the cart to be well inside the view');
+  const rim = await cartRim(page, 1);
   check('a book cart has a pale rim along its whole top, exactly at the height he lands on, with a dark line over it', rim.onScreen && rim.pale === rim.across && rim.darkAbove === rim.across, JSON.stringify(rim));
 
   // The Dry-Ice Puff: picked up with a jump, spent with a second press in midair.
@@ -1714,8 +1788,9 @@ async function campaign(browser) {
   const L1 = await levelFacts(page);
   await place(page, L1.exitTile - 2, L1.floorY);
   await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
+  const labScene = await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
   await page.keyboard.up('ArrowRight');
+  check('the lab exit has its story over the picture', labScene.caption.includes(L1.en.outro1) && await page.locator('#picture > #caption').count() === 1, labScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   let s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
@@ -1733,8 +1808,9 @@ async function campaign(browser) {
   await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the hall');
   await stand(page, F.exit.x - 40, F.floorY);
   await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
+  const hallScene = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
   await page.keyboard.up('ArrowRight');
+  check('the hall exit has its story over the picture', hallScene.caption.includes(F.en.hallOutro1) && await page.locator('#picture > #caption').count() === 1, hallScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
@@ -1752,10 +1828,12 @@ async function campaign(browser) {
   check('Enter on Next level starts the galleria with the extra lives carried over and a plain clock', s.levelId === G.id && s.lives === carried2 && s.title === G.en.titleGalleria && s.hud.timeLabel === G.en.hudTime && !s.standalone, `${s.lives} of ${carried2} extra lives, ${s.title}, ${s.hud.timeLabel}`);
   if (s.phase !== 'play') await page.click('#btn-skip');
   await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the galleria');
-  await reachCafeteria(page, G, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  const galleryScene = await reachCafeteria(page, G, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the cafeteria exit has its story over the picture', galleryScene.caption.includes(G.en.galleriaOutro1) && await page.locator('#picture > #caption').count() === 1, galleryScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('on results, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   const body3 = await page.textContent('#card-body');
   check('Level 3 results add to the campaign score and offer the way back to Level 1', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === G.en.backToLab, `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
   await shot(page, 'campaign-results-3');
@@ -2093,8 +2171,8 @@ const blockAt = (page, wx, wy, w, h) =>
     return out;
   }, [wx, wy, w, h]);
 
-/** How many logical pixels of the playfield are one of the statue's three brass colours (src/brass.ts). */
-const brassOnScreen = (page) =>
+/** The playfield as it is drawn now: one colour per logical pixel, row by row. */
+const frameColours = (page) =>
   page.evaluate(() => {
     const cv = document.getElementById('game');
     const copy = document.createElement('canvas');
@@ -2104,11 +2182,27 @@ const brassOnScreen = (page) =>
     g.imageSmoothingEnabled = false;
     g.drawImage(cv, 0, 0, 480, 270);
     const d = g.getImageData(0, 0, 480, 270).data;
-    const brass = new Set(['201,160,74', '236,208,138', '138,106,44']);
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (brass.has(`${d[i]},${d[i + 1]},${d[i + 2]}`)) n += 1;
-    return n;
+    const out = [];
+    for (let i = 0; i < d.length; i += 4) out.push((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    return out;
   });
+
+/**
+ * The statue in the exit scene, found without knowing its artwork: his colours are the ones that
+ * are in the frame while he walks, in the pixels that have changed by the end of the panel, and
+ * that the second panel has nowhere right of the tear. If he were still standing in the doorway
+ * in either later frame, those colours would be there too and the counts below would show it.
+ */
+function statueCounts(walking, panelEnd, second) {
+  const right = (i) => i % 480 >= 312; // right of the tear and the Staticling
+  const inSecond = new Set(second.filter((_, i) => right(i)));
+  const his = new Set();
+  walking.forEach((c, i) => { if (right(i) && c !== panelEnd[i] && !inSecond.has(c)) his.add(c); });
+  const count = (frame) => frame.reduce((n, c, i) => n + (right(i) && his.has(c) ? 1 : 0), 0);
+  // With him gone, the doorway is the same bare backdrop at the end of the first panel and in the second.
+  const lingering = second.reduce((n, c, i) => n + (right(i) && c !== panelEnd[i] ? 1 : 0), 0);
+  return { walking: count(walking), gone: count(panelEnd), lingering, colours: his.size };
+}
 
 const setLife = (page, hp) => page.evaluate((n) => { window.__zorn.game.sim.hp = n; }, hp);
 
@@ -2299,18 +2393,19 @@ async function galleriaDesktop(browser) {
   s = await reachCafeteria(page, F, keys.hold, keys.release);
   check('the cafeteria doors on the gallery end the level and start its exit scene', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro1), s.caption);
   await sleep(900);
-  const walking = await brassOnScreen(page);
+  const walking = await frameColours(page);
   await shot(page, 'galleria-desktop-outro-1');
-  await waitFor(page, (x) => x.phase !== 'outro' || x.scene.panel > 0 || x.scene.panelT >= 150, 8000, 'the end of the first panel');
+  await waitFor(page, (x) => x.phase !== 'outro' || x.scene.panel > 0 || x.scene.panelT >= 200, 8000, 'the end of the first panel');
   s = await snap(page);
-  const gone = await brassOnScreen(page);
+  const panelEnd = await frameColours(page);
   await shot(page, 'galleria-desktop-outro-1-end');
-  check('first panel: the statue walks in through the doors and is out of sight behind the far jamb before the panel ends', s.phase === 'outro' && s.scene.panel === 0 && walking > 300 && gone === 0, `${walking} brass pixels while he walks, ${gone} at step ${s.scene.panelT} of the panel`);
+  const endedOn = s;
   s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.galleriaOutro2), 8000, 'the second panel');
   check('the second panel is the Staticling at the fading tear', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro2), s.caption);
   await sleep(900);
-  const lingering = await brassOnScreen(page);
-  check('second panel: no part of the statue is left in the doorway', lingering === 0, `${lingering} brass pixels`);
+  const statue = statueCounts(walking, panelEnd, await frameColours(page));
+  check('first panel: the statue walks in through the doors and is out of sight behind the far jamb before the panel ends', endedOn.phase === 'outro' && endedOn.scene.panel === 0 && statue.walking > 300 && statue.gone === 0, `${statue.walking} statue pixels (${statue.colours} colours) while he walks, ${statue.gone} at step ${endedOn.scene.panelT} of the panel`);
+  check('second panel: no part of the statue is left in the doorway', statue.lingering === 0, `${statue.lingering} pixels right of the tear differ from the empty doorway`);
   await shot(page, 'galleria-desktop-outro-2');
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
@@ -2631,7 +2726,7 @@ async function openBlocked(browser, { width, height, touch = false, query, sheet
     await route.abort();
   };
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1${query}`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&autostart${query}`, { waitUntil: 'load' });
   await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
   const unblock = () => page.unroute(blocked, abort);
   return { ctx, page, log, asked, unblock, gate };
@@ -3005,7 +3100,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails];
+  const all = [delivery, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

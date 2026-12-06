@@ -263,14 +263,15 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     }
     if (brass >= 0) {
       const bx = d.brass.from + brass * BRASS_STEP;
-      const wide = 22 * BRASS_SCALE;
-      if (bx < d.brass.to + 8 && on(bx - camX, wide)) {
+      const height = 34 * BRASS_SCALE;
+      const wide = height;
+      if (bx < d.brass.to + 38 && on(bx - camX, wide)) {
         // Past the jamb he is inside: only what is still in the opening shows.
         ctx.save();
         ctx.beginPath();
         ctx.rect(-8, G - 80, x + 38 + 8, 80);
         ctx.clip();
-        brassman(ctx, bx - camX, G, BRASS_SCALE, true, Math.floor(tick / 14) % 2 === 0 ? 1.5 : -1.5);
+        brassman(ctx, bx - camX, G - (Math.floor(tick / 14) % 2), height, true);
         ctx.restore();
       }
     }

@@ -49,7 +49,7 @@ The caveat from Level 2 stands: the only human who has played is the person who 
 
 - **Used as supplied:** limestone and curtain walls, skylight truss, balcony edge and guardrail, the strip of skylights over the atrium, lift (three frames), pulley (three frames), rope, bleacher (four frames), Cardboard Champion (five frames), leaking pipe, drip, splash, pendulum bubble, bench, PA speaker, keep-dry plaque, check-in (two frames), upper exit doors (two frames).
 - **Not used:** the counterweight. The rope runs from each lift up over its pulley and across to its partner; there is nothing hanging on the other end to draw.
-- **Drawn in code:** the planters, the pedestal and its plaque, the piers and the landing block, the GYMNASIUM doorway, the hanging signs, the CAFETERIA board over the exit, the tear, and the statue.
+- **Drawn in code:** the planters, the pedestal and its plaque, the piers and the landing block, the GYMNASIUM doorway, the hanging signs, the CAFETERIA board over the exit, and the tear. The statue is the cutscenes' sprite.
 - **The pack's README, preview images and manifest are not in the repository.** Only the six PNG sheets are.
 
 ## A fault this pass found and fixed
@@ -63,8 +63,20 @@ The same pass found two checks in the browser script that depended on how busy t
 A review of the first Level 3 commit found three things, all fixed here.
 
 - **The second check-in's hint said "The life bar is full again" before he reached it,** and said it down on the well floor too. The hint now reads "Second check-in, just ahead on the gallery. Passing it refills the life bar." and the stamp's own line announces the refill, as it already did. On the floor of either well the lane now shows a hint of its own: "The lower floor. Both lifts come down here: step on a plate and ride it back up."
-- **The statue stopped half-way through the cafeteria doorway** in the first exit panel and a slice of it stayed in the second. It now walks behind the far jamb before the first panel ends and is not drawn in the second.
-- **The small Staticling stopped short of the tear.** Each try is now a run-up, a leap, a moment pressed into the opening, and a drop back, in the level and in the exit scene.
+- **The statue stopped half-way through the cafeteria doorway** in the first exit panel and a slice of it stayed in the second. The scenes were reworked on this branch at the same time (new statue art, the plutonium capsule), and that rework is what ships: he walks wholly behind the far jamb before the first panel ends and is not drawn in the second. The browser check measures both on the canvas.
+- **The small Staticling stopped short of the tear.** In the level each try is now a run-up, a leap, a moment pressed into the opening, and a drop back. In the reworked exit scene it touches the fading tear and bounces away.
+
+## Merged with the title screen and the new scenes
+
+While the review fixes were being made, three commits were pushed to this branch from the owner's account: a clearer opening scene with new sprites, level transitions that follow the stolen plutonium capsule, and a title screen with About and Options. They are merged here. Where they overlapped with the review fixes (the exit scene), their version is the one kept.
+
+Three browser checks were out of date against those commits and are brought in line; none was a fault in the game:
+
+- The toolbar's Tab order was read from the top of the page. Starting the game now puts focus on the playfield, which comes after the toolbar, so the check goes back with Shift+Tab and then reads the order. Tab forward from the playfield leaves the page, and leaving the page pauses, as it already did after a resume.
+- Level 1's exit scene is 7.9 s now, not 7.4 s.
+- The exit-scene statue was found by its three drawn brass colours. He is a sprite now, so the check finds him by the pixels that change while he walks.
+
+One hall check depended on machine speed and is steadied: it stood in a Staticling's patrol while measuring the first cart. It measures the second cart now.
 
 ## Artwork that does not load
 
@@ -87,7 +99,7 @@ All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
 - **Unit tests:** `npm test`. 386 tests pass, 66 of them for this level. They cover lift travel, waiting, boarding, stepping off, being picked up from below, and pairs staying in step; the view in a tall room; the raised check-ins and where a wipeout puts him back; the bleacher and Champion cycles, their ledges matching their art, and neither ever hurting; the layout rules (every lift stops level with a floor and has a clear shaft, a fall into a well lands on clear floor, four clear tiles after furniture before a grille, each bleacher one jump above its bench); captions in both languages within 90 characters; canvas words inside the pixel font; three scripted full clears (0, 31 and 41 atoms); and a three-level campaign carrying lives and score.
-- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 400 checks pass across the three levels. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 418 checks pass across the three levels and the title screen. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
   - the galleria opens from `?level=3` in play, with a plain clock and the sound muted;
   - a lift measured at 80 px/s between its two stops, every pair summing to the same height at every step, a ride from the concourse to the landing with his feet on the plate throughout, and a step off at the top by key;
   - the view higher on the landing, higher again on the gallery and on a maintenance landing, never past the ceiling, with all of him on screen each time, and back at floor level on the concourse;
@@ -97,7 +109,7 @@ All of this is automated. None of it is a person playing.
   - the cafeteria exit, both panels of the exit scene, and the results card, in English and Spanish, fitting the screen at 360 x 740 and at 740 x 360 without scrolling;
   - every one of the route's 20 captions shown in Spanish over its own stretch and fitting the caption lane at 360 px, and the well-floor hint the same;
   - the second check-in approached with two segments (the hint promises the refill, the stamp's line announces it), and the well floor under it showing the way back up;
-  - the Staticling drawn inside the tear's opening at the top of a try and clear of it at rest; the statue's brass counted on screen while it walks in, and none left by the end of the first exit panel or anywhere in the second;
+  - the Staticling drawn inside the tear's opening at the top of a try and clear of it at rest; the statue's pixels counted on screen while it walks in, none of them left by the end of the first exit panel, and the doorway bare in the second;
   - Level 1 to Level 2 to Level 3 through Next level with the extra lives carried and the campaign score adding up, and back to Level 1;
   - the skylight strip blocked: the hall starts and plays, Next level opens the artwork card instead of the galleria, and after the retry the strip's own pixels are read back from the playfield;
   - the scripted player clearing the level with real key events (0 atoms) and on the touch pads (41 of 41, gold stamp, bleachers and Champion included), step for step the same as the page-free simulation.

@@ -1,0 +1,116 @@
+import type { Lang, StringKey } from './strings';
+
+interface TitleMenuOptions {
+  text: (key: StringKey) => string;
+  language: () => Lang;
+  soundOn: () => boolean;
+  start: () => void;
+  toggleSound: () => void;
+  toggleLanguage: () => void;
+}
+
+type Panel = 'main' | 'about' | 'options';
+
+export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
+  const find = <T extends HTMLElement = HTMLElement>(id: string): T => root.querySelector<T>(`#title-${id}`)!;
+  const panels = { main: find('main'), about: find('about-panel'), options: find('options-panel') };
+  const start = find<HTMLButtonElement>('start');
+  const about = find<HTMLButtonElement>('about');
+  const settings = find<HTMLButtonElement>('options');
+  const sound = find<HTMLButtonElement>('sound');
+  const fullscreen = find<HTMLButtonElement>('fullscreen');
+  const status = find('fullscreen-status');
+  let panel: Panel = 'main';
+  let fullscreenFailed = false;
+
+  const labels = {
+    subtitle: 'menuSubtitle',
+    joke: 'menuJoke',
+    start: 'menuStart',
+    options: 'menuOptions',
+    about: 'menuAbout',
+    'about-heading': 'menuAbout',
+    'about-copy': 'menuAboutCopy',
+    'about-back': 'menuBack',
+    'options-heading': 'menuOptions',
+    'options-back': 'menuBack',
+    'sound-label': 'menuSound',
+    'language-label': 'menuLanguage',
+    'fullscreen-label': 'menuFullscreen',
+  } as const satisfies Record<string, StringKey>;
+
+  const toggle = (button: HTMLButtonElement, value: HTMLElement, enabled: boolean): void => {
+    button.setAttribute('aria-pressed', String(enabled));
+    value.textContent = options.text(enabled ? 'menuOn' : 'menuOff');
+  };
+
+  function refresh(): void {
+    for (const [id, key] of Object.entries(labels)) find(id).textContent = options.text(key);
+    toggle(sound, find('sound-value'), options.soundOn());
+    const language = find('language-value');
+    language.textContent = options.language() === 'en' ? 'English' : 'Español';
+    language.lang = options.language();
+    const active = Boolean(document.fullscreenElement);
+    const supported = document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === 'function';
+    fullscreen.disabled = !supported && !active;
+    toggle(fullscreen, find('fullscreen-value'), active);
+    status.hidden = supported && !fullscreenFailed;
+    status.textContent = status.hidden ? '' : options.text(fullscreenFailed ? 'menuFullscreenBlocked' : 'menuFullscreenUnavailable');
+  }
+
+  function showPanel(next: Panel, focus: HTMLElement): void {
+    panel = next;
+    fullscreenFailed = false;
+    for (const name of Object.keys(panels) as Panel[]) panels[name].hidden = name !== next;
+    refresh();
+    focus.focus({ preventScroll: true });
+  }
+
+  start.addEventListener('click', options.start);
+  about.addEventListener('click', () => showPanel('about', find('about-heading')));
+  settings.addEventListener('click', () => showPanel('options', find('options-heading')));
+  find('about-back').addEventListener('click', () => showPanel('main', about));
+  find('options-back').addEventListener('click', () => showPanel('main', settings));
+  sound.addEventListener('click', options.toggleSound);
+  find('language').addEventListener('click', options.toggleLanguage);
+  fullscreen.addEventListener('click', async () => {
+    fullscreenFailed = false;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      fullscreenFailed = true;
+    }
+    refresh();
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fullscreenFailed = false;
+    refresh();
+  });
+
+  root.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Escape' && panel !== 'main' && !document.fullscreenElement) {
+      event.preventDefault();
+      showPanel('main', panel === 'about' ? about : settings);
+    }
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const buttons = Array.from(panels[panel].querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const offset = event.key === 'ArrowDown' ? 1 : -1;
+    const next = index < 0 ? (offset > 0 ? 0 : buttons.length - 1) : (index + offset + buttons.length) % buttons.length;
+    buttons[next]?.focus({ preventScroll: true });
+  });
+
+  return {
+    refresh,
+    show(): void {
+      root.hidden = false;
+      showPanel('main', start);
+    },
+    hide(): void {
+      root.hidden = true;
+    },
+  };
+}

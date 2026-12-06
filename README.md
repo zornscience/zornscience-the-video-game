@@ -1,6 +1,6 @@
 # ZornScience: The Video Game
 
-A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the Return Dial, and Mr. Zorn has to get it back and send the Staticlings home.
+A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the sealed plutonium capsule, and Mr. Zorn has to get it back and send the Staticlings home.
 
 ## Level 1: The Demo Went Fine
 
@@ -18,7 +18,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control sound, language, and browser fullscreen. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -59,7 +59,8 @@ npm run preview:lan
 | Add to the address | Effect |
 | --- | --- |
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
-| `?nointro` | Start in the level without the opening scene |
+| `?autostart` | Bypass the title screen and show the opening scene |
+| `?nointro` | Bypass the title screen and opening scene |
 | `?level=2`, `?level=3` | Start in Level 2, the locker hall, or Level 3, the galleria, as a stand-alone run. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. Not for play |
@@ -108,7 +109,7 @@ The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 
 
 ## Level 3: The Galleria Has a Second Floor?
 
-The galleria, from the locker hall's doors to the cafeteria doors upstairs: eight beats, 41 atoms, six lifts in three rope-linked pairs, twelve steam grilles, twelve Staticlings, two bleachers, the Cardboard Champion, two check-ins, one Coffee. It is the first level taller than the screen: the concourse, a landing, the gallery and two maintenance landings above it, with a view that follows him up and down. The walls, balcony, lifts, pulleys, bleachers, Champion, bench, check-in, exit doors and the strip of skylights come from the Level 3 sprite pack; the planters, the pedestal, the piers and the statue are drawn in code.
+The galleria, from the locker hall's doors to the cafeteria doors upstairs: eight beats, 41 atoms, six lifts in three rope-linked pairs, twelve steam grilles, twelve Staticlings, two bleachers, the Cardboard Champion, two check-ins, one Coffee. It is the first level taller than the screen: the concourse, a landing, the gallery and two maintenance landings above it, with a view that follows him up and down. The walls, balcony, lifts, pulleys, bleachers, Champion, bench, check-in, exit doors and the strip of skylights come from the Level 3 sprite pack; the planters, the pedestal and the piers are drawn in code, and the statue is the cutscenes' sprite.
 
 ### Rules that are new here
 

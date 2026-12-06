@@ -3,6 +3,20 @@
 
 const en = {
   title: 'ZornScience: The Demo Went Fine',
+  menuSubtitle: 'The Video Game',
+  menuJoke: 'Make smart choices. The projector didn’t.',
+  menuStart: 'Start Game',
+  menuOptions: 'Options',
+  menuAbout: 'About',
+  menuAboutCopy: 'Credits are still in the copier. It’s jammed.',
+  menuBack: 'Back to Main Menu',
+  menuSound: 'Sound',
+  menuLanguage: 'Language',
+  menuFullscreen: 'Fullscreen',
+  menuOn: 'On',
+  menuOff: 'Off',
+  menuFullscreenUnavailable: 'Fullscreen is unavailable in this browser or window.',
+  menuFullscreenBlocked: 'Couldn’t switch fullscreen in this window.',
   canvasLabel: 'The Demo Went Fine. Run and jump through the lab to the exit door.',
   toolbarLabel: 'Game controls',
 
@@ -96,14 +110,15 @@ const en = {
   skip: 'Skip',
   skipHint: 'Jump skips. Right shows the next panel.',
 
-  intro1: 'Friday at Fair Verona High School. Mr. Zorn packs his lunch and finishes setting up the lab.',
-  intro2: 'In the science closet he finds a brass box: ATOMIC SCIENCE DEMONSTRATOR, 1958. Training unit. No radioactive source.',
-  intro3: 'He plugs it in. The pointer jumps to OUT, foam hits the ceiling, and a portal opens.',
-  intro4: 'The Brassman statue wakes, snatches the Return Dial, and runs. Follow the Brassman.',
+  intro1: 'Friday at Fair Verona High. Mr. Zorn packs his lunch and gets the lab ready.',
+  intro2: 'He finds a 1958 science demonstrator with a sealed plutonium capsule.',
+  intro3: 'He plugs it in. A portal opens, and a Staticling jumps into the lab.',
+  intro4: 'The portal wakes the Brassman. He steals the plutonium capsule.',
+  intro5: 'Unplugging the box fails. Chase the Brassman and recover the plutonium.',
 
-  outro1: 'Mr. Zorn calmly flips the wall panel to HDMI 2.',
-  outro2: 'The cart skids to a stop just short of his shoes. SIGNAL OK. “Let’s go!”',
-  outro3: 'Down the blue-locker hall, a brass boot and the stolen dial disappear. Follow the Brassman.',
+  outro1: 'Mr. Zorn switches the projector to HDMI 2.',
+  outro2: 'Signal restored. The projector cart stops inches from his shoes.',
+  outro3: 'The Brassman flees down the locker hall with the plutonium.',
 
   pausedTitle: 'Paused',
   pausedText: 'Nothing moves and the clock is stopped while paused.',
@@ -175,8 +190,8 @@ const en = {
   toastBellLate: '[TARDY BELL] Late. The hall stays open: keep going.',
   toastRide: 'Riding the book cart. Its top is safe; its sides are not.',
 
-  hallOutro1: 'By the galleria doors, the BRASSMEN poster still says BUILT TO STAND STILL. The figure on it is gone.',
-  hallOutro2: 'The Staticlings hop off the book carts. A brass boot and the stolen dial vanish into the galleria. Follow the Brassman.',
+  hallOutro1: 'The Brassmen poster says “BUILT TO STAND STILL.” Someone forgot to tell the mascot.',
+  hallOutro2: 'The Staticlings scatter. The Brassman takes the plutonium into the galleria.',
 
   resultsTitleHall: 'Passing period cleared',
   resultsOnTime: 'ON TIME',
@@ -220,8 +235,8 @@ const en = {
   toastLift: 'Riding the lift. Stay on the plate: it stops level with the next floor.',
   toastBrass: 'On the far gallery: the Brassman, walking. Statues are not supposed to do that.',
 
-  galleriaOutro1: 'At the far end of the gallery, the Brassman ducks through the CAFETERIA doors with the stolen dial.',
-  galleriaOutro2: 'Beside the doors, a small Staticling tries to squeeze home through a fading tear. It does not fit. Follow the Brassman.',
+  galleriaOutro1: 'The Brassman ducks into the cafeteria with the plutonium.',
+  galleriaOutro2: 'A Staticling tries to squeeze home through the tear. It won’t fit.',
 
   resultsTitleGalleria: 'Galleria cleared',
   resultsGoldGalleria: 'GOLD GALLERIA STAMP',
@@ -235,6 +250,20 @@ export type Strings = Record<StringKey, string>;
 
 const es: Strings = {
   title: 'ZornScience: La demostración salió bien',
+  menuSubtitle: 'El videojuego',
+  menuJoke: 'Toma buenas decisiones. El proyector no lo hizo.',
+  menuStart: 'Iniciar juego',
+  menuOptions: 'Opciones',
+  menuAbout: 'Acerca del juego',
+  menuAboutCopy: 'Los créditos siguen en la copiadora. Se atascó.',
+  menuBack: 'Volver al menú principal',
+  menuSound: 'Sonido',
+  menuLanguage: 'Idioma',
+  menuFullscreen: 'Pantalla completa',
+  menuOn: 'Sí',
+  menuOff: 'No',
+  menuFullscreenUnavailable: 'La pantalla completa no está disponible en este navegador o ventana.',
+  menuFullscreenBlocked: 'No se pudo cambiar a pantalla completa en esta ventana.',
   canvasLabel: 'La demostración salió bien. Corre y salta por el laboratorio hasta la puerta de salida.',
   toolbarLabel: 'Controles del juego',
 
@@ -328,14 +357,15 @@ const es: Strings = {
   skip: 'Saltar escena',
   skipHint: 'Saltar omite la escena. Derecha pasa al siguiente panel.',
 
-  intro1: 'Viernes en la preparatoria Fair Verona. El Sr. Zorn guarda su almuerzo y termina de preparar el laboratorio.',
-  intro2: 'En el armario de ciencias encuentra una caja de latón: DEMOSTRADOR DE CIENCIA ATÓMICA, 1958. Unidad de práctica. Sin fuente radiactiva.',
-  intro3: 'La enchufa. La aguja salta a OUT (FUERA), la espuma llega al techo y se abre un portal.',
-  intro4: 'La estatua del Brassman despierta, arranca el Dial de Retorno y huye. Sigue al Brassman.',
+  intro1: 'Es viernes en la preparatoria Fair Verona. El Sr. Zorn guarda su almuerzo y prepara el laboratorio.',
+  intro2: 'Encuentra un equipo de demostración de 1958 con una cápsula sellada de plutonio.',
+  intro3: 'Lo enchufa. Se abre un portal y un Staticling salta al laboratorio.',
+  intro4: 'El portal despierta al Brassman. La estatua roba la cápsula de plutonio.',
+  intro5: 'Desenchufar la caja no sirve. Persigue al Brassman y recupera el plutonio.',
 
-  outro1: 'El Sr. Zorn, tranquilo, cambia el panel de la pared a HDMI 2.',
-  outro2: 'El carrito frena justo antes de sus zapatos. SIGNAL OK (SEÑAL OK). “¡Vamos!”',
-  outro3: 'Por el pasillo de casilleros azules desaparecen una bota de latón y el dial robado. Sigue al Brassman.',
+  outro1: 'El Sr. Zorn cambia la entrada del proyector a HDMI 2.',
+  outro2: 'Vuelve la señal. El carrito del proyector frena a centímetros de sus zapatos.',
+  outro3: 'El Brassman huye por el pasillo de casilleros con el plutonio.',
 
   pausedTitle: 'En pausa',
   pausedText: 'Nada se mueve y el reloj está detenido durante la pausa.',
@@ -407,8 +437,8 @@ const es: Strings = {
   toastBellLate: '[TIMBRE DE ENTRADA] Tarde. El pasillo sigue abierto: continúa.',
   toastRide: 'Vas sobre el carrito de libros. Arriba es seguro; sus lados no.',
 
-  hallOutro1: 'Junto a las puertas de la galería, el cartel de los BRASSMEN aún dice BUILT TO STAND STILL. La figura ya no está.',
-  hallOutro2: 'Los Staticlings saltan de los carritos. Una bota de latón y el dial robado se pierden en la galería. Sigue al Brassman.',
+  hallOutro1: 'El cartel dice «HECHO PARA QUEDARSE QUIETO». A la mascota se le olvidó.',
+  hallOutro2: 'Los Staticlings se dispersan. El Brassman se mete en la galería con el plutonio.',
 
   resultsTitleHall: 'Cambio de clase completado',
   resultsOnTime: 'A TIEMPO',
@@ -452,8 +482,8 @@ const es: Strings = {
   toastLift: 'Vas en el elevador. Quédate en la placa: se detiene al nivel del siguiente piso.',
   toastBrass: 'En la galería de enfrente: el Brassman, caminando. Las estatuas no deberían hacer eso.',
 
-  galleriaOutro1: 'Al fondo de la galería, el Brassman se mete por las puertas de la CAFETERÍA con el dial robado.',
-  galleriaOutro2: 'Junto a las puertas, un Staticling pequeño intenta volver a casa por una grieta que se apaga. No cabe. Sigue al Brassman.',
+  galleriaOutro1: 'El Brassman se mete en la cafetería con el plutonio.',
+  galleriaOutro2: 'Un Staticling intenta volver a casa por la grieta, pero no cabe.',
 
   resultsTitleGalleria: 'Galería completada',
   resultsGoldGalleria: 'SELLO DE ORO DE LA GALERÍA',
