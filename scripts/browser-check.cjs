@@ -97,7 +97,7 @@ async function openPage(browser, { width, height, touch = false, query = '', ini
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   const go = async (q = query) => {
-    await page.goto(`${PAGE}?debug=1&autostart${q}`, { waitUntil: 'load' });
+    await page.goto(`${PAGE}?debug=1&nostagecard&autostart${q}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn);
     await installRecorder(page);
   };
@@ -338,6 +338,62 @@ async function delivery(browser) {
   await ctx.close();
 }
 
+// ---- Stage cards ----------------------------------------------------------------
+
+async function stageCards(browser) {
+  const check = checker('stage cards');
+  const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const page = await desktop.newPage();
+    await page.goto(`${PAGE}?debug=1&autostart`);
+    await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'intro' && document.activeElement?.id === 'btn-skip');
+    await page.click('#btn-skip');
+    const initial = await waitFor(page, (x) => x.phase === 'stage', 2000, 'the lab stage card');
+    check('the lab card follows the opening scene and hides the HUD', (await page.textContent('#stage-number')) === 'Stage 1' &&
+      (await page.textContent('#stage-name')) === 'The Demo Went Fine' && !(await page.isVisible('#status')));
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('Space');
+    await page.keyboard.press('KeyR');
+    await sleep(300);
+    const held = await snap(page);
+    check('movement, jump and the game clock are frozen on the card', held.phase === 'stage' &&
+      held.x === initial.x && held.y === initial.y && held.runTicks === 0 && held.tick === 0);
+    await shot(page, 'stage-card-desktop');
+    await waitFor(page, (x) => x.phase === 'play', 6000, 'the stage card to expire');
+    await sleep(150);
+    const ready = await snap(page);
+    check('the HUD returns and gameplay starts with neutral input', (await page.isVisible('#status')) &&
+      !(await page.isVisible('#stage-card')) && ready.x === initial.x && ready.y === initial.y);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.up('Space');
+    await page.keyboard.down('ArrowRight');
+    await waitFor(page, (x) => x.x > ready.x, 1500, 'a fresh key press to move');
+    await page.keyboard.up('ArrowRight');
+  } finally {
+    await desktop.close();
+  }
+
+  const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await phone.newPage();
+    await page.goto(`${PAGE}?level=3&nointro&lang=es`);
+    await page.waitForSelector('#stage-card', { state: 'visible' });
+    const fit = await page.evaluate(() => {
+      const card = document.querySelector('#stage-card').getBoundingClientRect();
+      const title = document.querySelector('#stage-name').getBoundingClientRect();
+      return title.left >= card.left && title.right <= card.right && title.top >= card.top && title.bottom <= card.bottom;
+    });
+    check('the full Spanish title fits on a small phone with HUD and pads hidden', fit &&
+      (await page.textContent('#stage-number')) === 'Nivel 3' && (await page.textContent('#stage-name')) === '¿La galería tiene segundo piso?' &&
+      !(await page.isVisible('#status')) && !(await page.isVisible('#pad-jump')));
+    await shot(page, 'stage-card-phone-es');
+    await page.waitForSelector('#stage-card', { state: 'hidden' });
+    check('the touchscreen controls appear after the card', await page.isVisible('#pad-jump'));
+  } finally {
+    await phone.close();
+  }
+}
+
 // ---- Title menu -----------------------------------------------------------------
 
 async function titleMenu(browser) {
@@ -346,7 +402,7 @@ async function titleMenu(browser) {
   const page = await ctx.newPage();
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
-  await page.goto(`${PAGE}?debug=1`);
+  await page.goto(`${PAGE}?debug=1&nostagecard`);
   check('Start Game has focus and the opening has not advanced', await page.evaluate(() =>
     document.activeElement?.id === 'title-start' && document.getElementById('app').hidden && typeof window.__zorn === 'undefined',
   ));
@@ -828,7 +884,7 @@ async function desktopRules(browser) {
   check('the language choice is remembered after a reload', (await snap(page)).lang === 'es');
   await page.click('#btn-lang');
   check('and switches back to English', (await snap(page)).lang === 'en' && (await page.textContent('#btn-pause')) === F.en.pause);
-  await page.goto(`${PAGE}?debug=1&nointro&lang=es`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&lang=es`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('?lang=es opens in Spanish', (await snap(page)).lang === 'es');
 
@@ -2020,7 +2076,7 @@ async function hallArtFails(browser) {
   const blocked = /\/assets\/hall-scenery-sheet-[^/]*\.png/;
   const abort = (route) => route.abort();
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nointro`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const L1 = await levelFacts(page);
@@ -2615,7 +2671,7 @@ async function galleriaArtFails(browser) {
   const blocked = /\/assets\/galleria-upper-[^/]*\.png/;
   const abort = (route) => route.abort();
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nointro&level=2`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=2`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const H = await hallFacts(page);
@@ -3306,7 +3362,7 @@ async function lunchArtFails(browser) {
   const blocked = /\/assets\/lunch-cafeteria-[^/]*\.png/;
   const abort = (route) => route.abort();
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nointro&level=3`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=3`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const G = await galleriaFacts(page);
@@ -3409,7 +3465,7 @@ async function openBlocked(browser, { width, height, touch = false, query, sheet
     await route.abort();
   };
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&autostart${query}`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&autostart${query}`, { waitUntil: 'load' });
   await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
   const unblock = () => page.unroute(blocked, abort);
   return { ctx, page, log, asked, unblock, gate };
@@ -3783,7 +3839,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

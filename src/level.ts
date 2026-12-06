@@ -354,7 +354,7 @@ const LAB = {
     // Beat 4: reagent racks. Lower lane with a vent and a cart, or three upper ledges.
     { id: 'C1', kind: 'counter', x: 165, wide: 6, high: 3 },
     { id: 'SH3', kind: 'ledge', x: 174, wide: 5, high: 6 },
-    { id: 'SH4', kind: 'ledge', x: 181, wide: 5, high: 6 },
+    { id: 'SH4', kind: 'ledge', x: 182, wide: 4, high: 6 },
     { id: 'SH5', kind: 'ledge', x: 188, wide: 5, high: 6 },
     { id: 'T7', kind: 'table', x: 197, wide: 5, high: 2 },
     // Beat 5: Staticlings. One alone on open floor, one after an optional shelf, one on a table top.
@@ -387,7 +387,10 @@ const LAB = {
   vents: [
     { id: 'V1', x: 66, wide: 2, plume: 72, offset: 0, wait: { x: 61, wide: 3 } },
     { id: 'V2', x: 84, wide: 2, plume: 112, offset: 0.5, wait: null },
+    // The projector crosses both grilles. The shelves clear the plumes,
+    // but the longer first shelf gap makes that route a deliberate jump.
     { id: 'V3', x: 182, wide: 2, plume: 72, offset: 1.0, wait: null },
+    { id: 'VR', x: 191, wide: 1.5, plume: 72, offset: 2.35, wait: null },
     { id: 'V4', x: 205, wide: 2, plume: 72, offset: 0, wait: null },
     { id: 'V6', x: 365, wide: 2, plume: 72, offset: 0.4, wait: null },
     { id: 'V7', x: 376, wide: 2, plume: 112, offset: 1.2, wait: null },

@@ -404,18 +404,21 @@ describe('Level 4 layout', () => {
     expect(solid('SC1').x - (step.x + step.w)).toBeLessThan(2 * T);
   });
 
-  it('opens with a bench and one table to practise on, a gold atom over it, and nothing to hurt him before the second beat', () => {
-    const firstHazard = Math.min(...L.staticlings.map((z) => z.xMin), ...L.vents.map((v) => v.x), ...L.spills.map((s) => s.x), ...belts.map((b) => b.x));
-    expect(firstHazard).toBeGreaterThanOrEqual(L.beats[1]!);
+  it('opens with safe practice furniture before teaching the first cart alone', () => {
+    const firstHazard = Math.min(...L.staticlings.map((z) => z.xMin), ...L.vents.map((v) => v.x), ...L.spills.map((s) => s.x), ...L.bookCarts.map((c) => c.xMin), ...belts.map((b) => b.x));
+    expect(firstHazard).toBe(L.bookCarts[0]!.xMin);
+    expect(firstHazard - (top('RT1').x + top('RT1').w)).toBeGreaterThan(6 * T);
+    expect(L.bookCarts[0]!.xMax + W).toBeLessThan(L.staticlings[0]!.xMin);
     expect(top('RT1').x).toBeLessThan(L.beats[1]!);
     expect(solid('LB1').x + solid('LB1').w).toBeLessThan(top('RT1').x);
     const gold = L.atoms.find((a) => a.kind === 'bonus')!;
     expect(within(gold.x, top('RT1'))).toBe(true);
   });
 
-  it('ten tables in three groups; the ones with a Staticling under them are islands to cross on top', () => {
+  it('ten tables in three groups; patrols turn some of them into islands to cross on top', () => {
     expect(tops.map((t) => t.id)).toEqual(['RT1', 'LT1', 'RT2', 'LT2', 'RT3', 'RT4', 'LT3', 'RT5', 'LT4', 'RT6']);
-    const islands = tops.filter((t) => floorStatics.some((z) => crosses(patrol(z), t)));
+    const cartLanes = L.bookCarts.map((c) => ({ x: c.xMin, w: c.xMax - c.xMin }));
+    const islands = tops.filter((t) => [...floorStatics.map(patrol), ...cartLanes].some((lane) => crosses(lane, t)));
     expect(islands.map((t) => t.id)).toEqual(['RT2', 'RT4', 'LT3', 'LT4', 'RT6']);
     // From one top to the next in a group is a jump he can make: under five tiles of air, level.
     for (const [a, b] of [['LT1', 'RT2'], ['RT2', 'LT2'], ['RT3', 'RT4'], ['RT4', 'LT3'], ['LT3', 'RT5'], ['LT4', 'RT6']] as const) {
@@ -423,6 +426,25 @@ describe('Level 4 layout', () => {
       expect(gap, `${a} ${b}`).toBeGreaterThan(W);
       expect(gap, `${a} ${b}`).toBeLessThan(5 * T);
     }
+  });
+
+  it('the second cart pressures the aisle while the table above it stays safe', () => {
+    const cart = L.bookCarts[1]!;
+    const table = top('RT4');
+    expect(cart.xMin).toBeLessThan(table.x);
+    expect(cart.xMax).toBeGreaterThan(table.x + table.w);
+    const nextPatrol = floorStatics.find((z) => z.xMin >= cart.xMax)!;
+    expect(nextPatrol.xMin - cart.xMax).toBeGreaterThanOrEqual(2 * W);
+
+    const x = table.x + (table.w - W) / 2;
+    const waitOn = (feetY: number) => {
+      const state = createState(L, TUNE);
+      put(state, x, feetY);
+      return record(state, L, TUNE, 240).map((e) => e.event);
+    };
+
+    expect(waitOn(L.floorY)).toContain('hurt');
+    expect(waitOn(table.y)).not.toContain('hurt');
   });
 
   it('five belts in two lines, end to end with the steel counters between them, and one stretch of floor', () => {
@@ -509,9 +531,9 @@ describe('Level 4 layout', () => {
     expect(new Set(L.atoms.map((a) => a.beat)).size).toBe(8);
   });
 
-  it('nine Staticlings: eight on the aisle floor clear of all furniture, one on the far half of the serving counter', () => {
-    expect(L.staticlings).toHaveLength(9);
-    expect(floorStatics).toHaveLength(8);
+  it('eight Staticlings: seven on the aisle floor clear of all furniture, one on the far half of the serving counter', () => {
+    expect(L.staticlings).toHaveLength(8);
+    expect(floorStatics).toHaveLength(7);
     for (const z of floorStatics) {
       for (const s of furniture) expect(crosses(patrol(z), s), `${z.id} ${s.id}`).toBe(false);
       expect(z.startX).toBeGreaterThanOrEqual(z.xMin);

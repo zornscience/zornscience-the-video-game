@@ -86,7 +86,10 @@ const PLAN = {
     { id: 'SH1', x: 33, wide: 7, high: M }, // the shelf over the entry concourse
     { id: 'GW', x: 114, wide: 46, high: G }, // west gallery
     { id: 'K1', x: 144.5, wide: 9, high: U }, // first maintenance landing, above the west gallery
-    { id: 'GE', x: 171, wide: 63, high: G }, // east gallery
+    // Catch a missed transfer below the main crossing. The right-hand lift
+    // comes past this deck on both legs of its cycle.
+    { id: 'RW', x: 164, wide: 4, high: M },
+    { id: 'GE', x: 172, wide: 62, high: G }, // east gallery
     { id: 'ML', x: 238, wide: 8, high: G }, // the landing in the middle of the second well: it stays put
     { id: 'GF', x: 250, wide: 96, high: G }, // the last gallery, to the cafeteria
     { id: 'K2', x: 271.5, wide: 9, high: U },
@@ -107,7 +110,7 @@ const PLAN = {
     { id: 'A', x: 97, low: 0, high: M, up: false, pair: 'B' },
     { id: 'B', x: 110, low: M, high: G, up: true, pair: 'A' },
     { id: 'C', x: 160, low: 0, high: G, up: true, pair: 'D' },
-    { id: 'D', x: 167, low: 0, high: G, up: false, pair: 'C' },
+    { id: 'D', x: 168, low: 0, high: G, up: false, pair: 'C' },
     { id: 'E', x: 234, low: 0, high: G, up: true, pair: 'F' },
     { id: 'F', x: 246, low: 0, high: G, up: false, pair: 'E' },
   ],
@@ -122,7 +125,7 @@ const PLAN = {
   ] as { id: string; kind: LedgeKind; x: number; on: number; offset: number }[],
 
   // Steam grilles. plume is in px: over the top of a jump, so each is waited out.
-  // The three before the second well are each a second behind the one before.
+  // The three before the second well have uneven phase offsets and dry gaps.
   vents: [
     { id: 'V1', x: 64, on: 0, plume: 72, offset: 0, wait: { x: 59, wide: 3 } },
     { id: 'V2', x: 92, on: 0, plume: 72, offset: 1.0, wait: null },
@@ -130,9 +133,9 @@ const PLAN = {
     { id: 'VK1', x: 147, on: G, plume: 72, offset: 0.9, wait: null }, // under the first maintenance landing: the plain route has to time it
     { id: 'V4', x: 193, on: G, plume: 72, offset: 0.4, wait: null },
     { id: 'V5', x: 216, on: G, plume: 72, offset: 0, wait: { x: 211.5, wide: 3 } },
-    { id: 'V6', x: 221, on: G, plume: 72, offset: 1.0, wait: null },
-    { id: 'V7', x: 226, on: G, plume: 72, offset: 2.0, wait: null },
-    { id: 'V8', x: 241.5, on: G, plume: 72, offset: 0.5, wait: null },
+    { id: 'V6', x: 221.25, on: G, plume: 72, offset: 1.25, wait: null },
+    { id: 'V7', x: 226.5, on: G, plume: 72, offset: 2.05, wait: null },
+    { id: 'V8', x: 242, on: G, plume: 72, offset: 1.35, wait: null },
     { id: 'VK2', x: 275, on: G, plume: 72, offset: 1.7, wait: null }, // under the second
     { id: 'V9', x: 288, on: G, plume: 72, offset: 0.3, wait: null },
     { id: 'V10', x: 302, on: G, plume: 72, offset: 1.5, wait: null },
@@ -183,8 +186,8 @@ const PLAN = {
 
     { kind: 'main', beat: 4, x: 155.75, on: G },
     { kind: 'main', beat: 4, x: 157.25, on: G },
-    { kind: 'main', beat: 4, x: 172, on: G },
-    { kind: 'main', beat: 4, x: 173.5, on: G },
+    { kind: 'main', beat: 4, x: 172.75, on: G },
+    { kind: 'main', beat: 4, x: 174.25, on: G },
 
     { kind: 'main', beat: 5, x: 196, on: G },
     { kind: 'bonus', beat: 5, x: 207.5, on: G, height: HIGH_ATOM }, // over the Cardboard Champion
@@ -224,7 +227,7 @@ const PLAN = {
     speakers: [120.5, 183, 253, 309],
     plaque: 203.5,
     tear: { x: 335.5, above: 46 }, // px above the gallery floor
-    brass: { from: 171.5, to: 190, seenAt: 159.5 },
+    brass: { from: 172.5, to: 190, seenAt: 159.5 },
   },
 };
 

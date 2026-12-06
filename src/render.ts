@@ -615,6 +615,12 @@ export function render(
     for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
     drawLunchTops(ctx, level, camX);
     drawLunchBelts(ctx, level, tune, state.tick, camX);
+    // Mark the edges of each cart patrol before the player commits to the aisle.
+    for (const cart of level.bookCarts) {
+      if (cart.xMax < camX || cart.xMin > camX + VIEW.width) continue;
+      hazardStripe(ctx, cart.xMin - camX, level.floorY, 16, 3);
+      hazardStripe(ctx, cart.xMax - camX - 16, level.floorY, 16, 3);
+    }
   } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {

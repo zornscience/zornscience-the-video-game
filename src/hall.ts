@@ -63,7 +63,7 @@ const HALL_PLAN = {
     { id: 'SH1', kind: 'ledge', x: 100, wide: 8, high: 5 },
     // Beat 3: the first book cart and the first wet floor.
     { id: 'B3', kind: 'bench', x: 148, wide: 3, high: 1 },
-    // Beat 4: the Express Hall Pass and a long hall of hurdles. No furniture.
+    // Beat 4: the Express Hall Pass and unevenly spaced wet-floor hurdles.
     // Beat 5: a wet floor too wide to jump. Ride the cart, or take the shelves.
     { id: 'C1', kind: 'case', x: 252, wide: 6, high: 3 },
     // These two hang 2 px higher than the others, so a rider on the cart below just clears them.
@@ -87,8 +87,8 @@ const HALL_PLAN = {
     { id: 'D2', x: 74, offset: 0 },
     { id: 'D3', x: 82, offset: 2.4 },
     { id: 'D4', x: 90, offset: 1.6 },
-    { id: 'D5', x: 299, offset: 0.4 },
-    { id: 'D6', x: 307, offset: 2.0 },
+    { id: 'D5', x: 301, offset: 0.4 },
+    { id: 'D6', x: 309, offset: 2.15 },
     { id: 'D7', x: 362, offset: 1.2 },
     { id: 'D8', x: 393, offset: 0 },
     { id: 'D9', x: 422, offset: 0.8 },
@@ -114,11 +114,11 @@ const HALL_PLAN = {
   // jump it while the cart is at the far end.
   spills: [
     { id: 'W1', x: 142, wide: 4 },
-    { id: 'W4', x: 184, wide: 2 },
-    { id: 'W5', x: 202, wide: 2 },
+    { id: 'W4', x: 184, wide: 2.5 },
+    { id: 'W5', x: 200.5, wide: 3 },
     { id: 'W7', x: 220, wide: 3 },
     { id: 'W2', x: 261, wide: 8 },
-    { id: 'W6', x: 323, wide: 3 },
+    { id: 'W6', x: 321.5, wide: 4 },
     { id: 'W3', x: 373, wide: 8 },
     { id: 'W8', x: 404.5, wide: 2 },
   ],
@@ -207,7 +207,7 @@ const HALL_PLAN = {
     poster: { x: 109.5, wide: 8, top: 46, tall: 80 },
     champion: 148,
     signs: [50, 160, 246, 352, 432],
-    wetSigns: [140.75, 182.75, 200.75, 218.75, 259.5, 321.75, 371.5, 403.25],
+    wetSigns: [140.75, 182.75, 199.25, 218.75, 259.5, 320.25, 371.5, 403.25],
   },
 };
 

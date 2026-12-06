@@ -75,7 +75,7 @@ export const ROUTE_ALL: BotRoute = {
   name: 'all 40 atoms, upper shelves',
   atoms: 'all',
   coffee: false,
-  lipJumps: { T3: 10, T4: FULL, T5: FULL, C1: FULL, SH3: 1, SH4: 1, T9: FULL, ...BENCH_ROW, C3: FULL, C4: FULL, T8: FULL },
+  lipJumps: { T3: 10, T4: FULL, T5: FULL, C1: FULL, SH3: 9, SH4: 1, T9: FULL, ...BENCH_ROW, C3: FULL, C4: FULL, T8: FULL },
   gates: tiles([
     62.5, 80.5, 130.5, 138, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 472.5, 487.5,
   ]),
@@ -85,7 +85,7 @@ export const ROUTE_ALL: BotRoute = {
 // Gates stand clear of every door, cart lane, wet floor and Staticling beat.
 // Two of them are on furniture beside a cart lane: the trophy case and the last bin.
 const HALL_GATES = tiles([
-  25.5, 54.5, 71, 93.5, 111.75, 120, 139, 156, 162, 182, 200, 206.5, 218, 226.5, 233, 250, 255, 276, 282.5, 295.5, 302.5, 310.5, 330, 348, 360, 365.75,
+  25.5, 54.5, 71, 93.5, 111.75, 120, 139, 156, 162, 182, 200, 206.5, 218, 226.5, 233, 250, 255, 276, 282.5, 295.5, 304.5, 312.5, 330, 348, 360, 365.75,
   369, 389.5, 396.25, 407.25, 415, 420, 426,
 ]);
 
@@ -163,10 +163,10 @@ export const GALLERIA_ALL: BotRoute = {
 // Gates stand clear of every Staticling beat, spill and grille. None is on a
 // belt: the ones in the tray returns are the steel counters, which do not move.
 const LUNCH_GATES = tiles([
-  45, 56, 69.5, 90, 115.6, 137, 142.25, 150, 171.8, 190.1, 206.25, 218.75, 232.25, 246.75, 255, 262, 284.56, 319.2, 332.9, 341.75, 355, 360.25, 371,
+  35, 45, 56, 69.5, 90, 115.6, 137, 142.25, 150, 171.8, 190.1, 206.25, 218.75, 233.25, 246.75, 255, 262, 284.56, 319.2, 332.9, 341.75, 355, 360.25, 371,
 ]);
 /** Up on the table tops nothing reaches him, so the route over them has no need of the gates in the aisle underneath. */
-const LUNCH_AISLE_GATES = new Set(tiles([69.5, 232.25, 246.75, 341.75]));
+const LUNCH_AISLE_GATES = new Set(tiles([69.5, 233.25, 246.75, 341.75]));
 
 /** Cafeteria, the aisle. No atoms; takes the Coffee from the steel counter. */
 export const LUNCH_ZERO: BotRoute = {
