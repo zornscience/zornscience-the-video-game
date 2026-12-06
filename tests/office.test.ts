@@ -219,14 +219,54 @@ describe('the shared copier’s latches', () => {
     expect(locked.mode).toBe('cleared');
   });
 
-  it('clearing the jam stops its bursts after the one under way, and parks the cart on the approach', () => {
+  it('closing latch 3 on the first active step of the left burst: no damage that step or after, and the paper drifts down', () => {
+    const state = createState(OFFICE, TUNE);
+    const j = jets.findIndex((d) => d.id === 'BIGL');
+    const top = latches[2]!.top;
+    // Dropped onto latch 3 a few steps early, so that he lands on it as the burst starts.
+    for (let lead = 1; lead < 8; lead++) {
+      const probe = createState(OFFICE, TUNE);
+      const warnEnd = jetFrames(TUNE).warn;
+      for (let i = 0; i < 2 * PERIOD && !(probe.jets[j]!.phase === 'warn' && probe.jets[j]!.t === warnEnd - lead); i++) step(probe, NO_INPUT, OFFICE, TUNE);
+      probe.latch = 2;
+      put(probe, top.x + top.w / 2 - W / 2, top.y - 1);
+      for (let i = 0; i < lead && probe.latch < 3; i++) step(probe, NO_INPUT, OFFICE, TUNE);
+      if (probe.latch === 3 && probe.events.includes('jamCleared')) {
+        Object.assign(state, structuredClone(probe));
+        break;
+      }
+    }
+    expect(state.latch).toBe(3);
+    expect(state.events).toContain('jamCleared');
+    expect(state.events).toContain('jamCleared');
+    const hp = state.hp;
+    // Hold Left off the latch, down through the band, for the rest of the burst and beyond.
+    const band = jets[j]!;
+    let inBand = 0;
+    for (let i = 0; i < 120; i++) {
+      // Left off the latch and down into the band, then stand there.
+      step(state, { dir: i < 12 ? -1 : 0, jumpHeld: false, jumpPressed: false }, OFFICE, TUNE);
+      if (overlaps({ x: state.player.x, y: state.player.y, w: W, h: H }, band)) inBand += 1;
+      expect(state.events, `${i}`).not.toContain('hurt');
+      expect(state.jets[j]!.phase).toBe('safe');
+    }
+    expect(inBand).toBeGreaterThan(frames(TUNE.jetActive)); // he stood in the band for longer than a whole burst
+    expect(state.hp).toBe(hp);
+    expect(state.jets[j]!.fired).toBe(true); // drawn as spent paper drifting down
+    // A body anywhere in either band touches nothing.
+    for (const d of jets.filter((d) => OFFICE.jam!.jets.includes(d.id))) {
+      expect(hazardTouched(state, OFFICE, TUNE, { x: d.x, y: d.y, w: d.w, h: d.h })).toBeNull();
+    }
+  });
+
+  it('clearing the jam stops its bursts at once, and parks the cart on the approach', () => {
     for (let wait = 0; wait < PERIOD; wait += 16) {
       const state = createState(OFFICE, TUNE);
       for (let i = 0; i < wait; i++) step(state, NO_INPUT, OFFICE, TUNE);
       state.latch = 3;
       const held = jets.map((d, i) => (OFFICE.jam!.jets.includes(d.id) ? i : -1)).filter((i) => i >= 0);
       expect(held).toHaveLength(2);
-      for (let i = 0; i < frames(TUNE.jetActive) + 1; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      step(state, NO_INPUT, OFFICE, TUNE);
       const k7 = OFFICE.bookCarts.findIndex((c) => c.id === 'K7');
       for (let i = 0; i < 3 * PERIOD; i++) {
         step(state, NO_INPUT, OFFICE, TUNE);

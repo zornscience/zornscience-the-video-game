@@ -521,16 +521,15 @@ function stepJets(state: SimState, level: Level, tune: Tunables): void {
     const def = level.jets![i]!;
     const j = state.jets[i]!;
     if (jetHeld(state, level, def)) {
-      // The jam is cleared. A burst already under way finishes; then it stays safe.
+      // The jam is cleared: it is safe from that step on. A burst under way turns to spent paper drifting down.
       if (j.phase === 'safe') {
         j.t += 1;
         continue;
       }
-      if (j.phase === 'warn') {
-        j.phase = 'safe';
-        j.t = 0;
-        continue;
-      }
+      if (j.phase === 'active') j.fired = true;
+      j.phase = 'safe';
+      j.t = 0;
+      continue;
     }
     const was = j.phase;
     const entered = stepCycle(j, len);
@@ -1253,7 +1252,8 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   }
   for (let i = 0; i < state.jets.length; i++) {
     const r = level.jets![i]!;
-    if (state.jets[i]!.phase === 'active' && overlaps(body, r)) return { x: r.x, y: r.y, w: r.w, h: r.h };
+    // A cleared jam's bursts hurt nobody, even on the step the last latch closes.
+    if (state.jets[i]!.phase === 'active' && !jetHeld(state, level, r) && overlaps(body, r)) return { x: r.x, y: r.y, w: r.w, h: r.h };
   }
   for (const def of level.trays ?? []) {
     const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);

@@ -8,7 +8,7 @@ Built and checked on December 6, 2026, on top of Levels 1 to 4 (PR 11's sprite p
 - 49 atoms: 36 blue on the main route and 13 gold (over desks in a burst's reach, over copier lids, over the filing cabinets, and one over the first cart's lane taken from the cart's top).
 - 16 desks (one-way tops, like Level 4's tables), 3 filing cabinets, 4 copiers and the big shared copier.
 - 9 paper bursts, 7 stop-start file carts, 6 Staticlings, 2 check-ins, 1 Coffee.
-- The finale: three numbered latches up the shared copier's left side. Land on them in the order they light. The third closes the jam: the shared copier's bursts stop after the one under way, the last cart parks, and the door unlocks. Until then the door is locked and the caption lane says why.
+- The finale: three numbered latches up the shared copier's left side. Land on them in the order they light. The third closes the jam: the shared copier's bursts stop that step (a burst under way turns to harmless drifting paper), the last cart parks, and the door unlocks. Until then the door is locked and the caption lane says why.
 - Story: an arrival scene of two panels (the STAFF ONLY door; the jammed copier with its latches lighting 1, 2, 3) and an exit scene of two panels (the equipment card with the capsule and RETURN STATION, floor torn off; the Brassman crossing the gymnasium through the door's window).
 - HUD chip "Latch n of 3" until the jam is cleared. One caption line each for the first burst warning, the first cart cue, each latch, and the cleared jam. Simple sounds for all of them (sound is off by default).
 - Level 4's results card now offers Next level into the office. This level's card offers Replay and Back to Level 1, and says the gymnasium is not built yet.
