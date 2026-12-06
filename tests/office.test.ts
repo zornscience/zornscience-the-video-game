@@ -71,11 +71,42 @@ describe('paper bursts', () => {
   });
 
   it('never reaches anyone standing on a copier lid or a filing cabinet, wherever on it he stands', () => {
+    // F4 is the way back up past the shared copier: its burst reaches it until the jam is cleared, then stops for good.
+    const jam = OFFICE.jam!.jets;
     for (const s of [...copiers, ...filers]) {
       for (let x = s.x - W + 1; x <= s.x + s.w - 1; x++) {
-        for (const d of jets) expect(overlaps(body(x, s.y), d), `${s.id} ${x} ${d.id}`).toBe(false);
+        for (const d of jets) {
+          if (s.id === 'F4' && jam.includes(d.id)) continue;
+          expect(overlaps(body(x, s.y), d), `${s.id} ${x} ${d.id}`).toBe(false);
+        }
       }
     }
+  });
+
+  it('nobody is stranded past the shared copier: a desk and a cabinet climb back to its lid', () => {
+    const big = OFFICE.solids.find((s) => s.id === 'BIG')!;
+    const f4 = OFFICE.solids.find((s) => s.id === 'F4')!;
+    const d17 = desks.find((t) => t.id === 'D17')!;
+    expect(f4.x).toBe(big.x + big.w); // flush: from its top, a jump left lands on the lid
+    expect(d17.x).toBeGreaterThanOrEqual(f4.x + f4.w);
+    const rise = (from: number, to: number) => from - to;
+    const full = 68;
+    expect(rise(FLOOR, d17.y)).toBeLessThan(full);
+    expect(rise(d17.y, f4.y)).toBeLessThan(full);
+    expect(rise(f4.y, big.y)).toBeLessThan(full);
+    // And in play: from the floor past the desk, Left held with a full jump at each step lands him on the lid.
+    const state = createState(OFFICE, TUNE);
+    state.latch = 3; // the climb back is the same before; this keeps the bursts out of it
+    put(state, d17.x + d17.w + 8, FLOOR);
+    let held = 0;
+    for (let i = 0; i < 60 * 6 && !(state.player.grounded && state.player.y + H === big.y); i++) {
+      const p = state.player;
+      const press = p.grounded && held === 0;
+      if (press) held = 40;
+      if (held > 0) held -= 1;
+      step(state, { dir: -1, jumpHeld: held > 0, jumpPressed: press }, OFFICE, TUNE);
+    }
+    expect(state.player.y + H).toBe(big.y);
   });
 
   it('does reach the floor and the desks beside a copier: the burst is what makes the desk next to it a timed spot', () => {

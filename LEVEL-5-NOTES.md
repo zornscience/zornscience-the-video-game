@@ -6,7 +6,7 @@ Built and checked on December 6, 2026, on top of Levels 1 to 4 (PR 11's sprite p
 
 - Eight beats, 6,144 px long (384 tiles), from the cafeteria's service door to the office's service door. One screen high.
 - 49 atoms: 36 blue on the main route and 13 gold (over desks in a burst's reach, over copier lids, over the filing cabinets, and one over the first cart's lane taken from the cart's top).
-- 16 desks (one-way tops, like Level 4's tables), 3 filing cabinets, 4 copiers and the big shared copier.
+- 17 desks (one-way tops, like Level 4's tables), 4 filing cabinets, 4 copiers and the big shared copier. A cabinet and a desk past the shared copier are the way back up to its lid, so a player who goes over it before closing the latches is never stranded (the shared copier's right burst reaches that cabinet until the jam clears).
 - 9 paper bursts, 7 stop-start file carts, 6 Staticlings, 2 check-ins, 1 Coffee.
 - The finale: three numbered latches up the shared copier's left side. Land on them in the order they light. The third closes the jam: the shared copier's bursts stop that step (a burst under way turns to harmless drifting paper), the last cart parks, and the door unlocks. Until then the door is locked and the caption lane says why.
 - Story: an arrival scene of two panels (the STAFF ONLY door; the jammed copier with its latches lighting 1, 2, 3) and an exit scene of two panels (the equipment card with the capsule and RETURN STATION, floor torn off; the Brassman crossing the gymnasium through the door's window).

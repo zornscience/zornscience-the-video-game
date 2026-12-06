@@ -146,7 +146,7 @@ The cafeteria after lunch, from its doors to the SERVICE door: eight beats, 46 a
 
 ## Level 5: The Staff Office
 
-The office behind the cafeteria's service door, to the door that looks onto the gymnasium: eight beats, 49 atoms, 16 desks, 4 copiers and the shared copier, 9 paper bursts, 7 file carts, 3 filing cabinets, 6 Staticlings, two check-ins, one Coffee. One screen high. Desks, copiers, carts, cabinets, the time clock, the door, the carpet and the board come from the Level 5 sprite pack (cut by `python3 -I scripts/cut-level5.py`); the latches, lamps, chevrons and signs are drawn in code.
+The office behind the cafeteria's service door, to the door that looks onto the gymnasium: eight beats, 49 atoms, 17 desks, 4 copiers and the shared copier, 9 paper bursts, 7 file carts, 4 filing cabinets, 6 Staticlings, two check-ins, one Coffee. One screen high. Desks, copiers, carts, cabinets, the time clock, the door, the carpet and the board come from the Level 5 sprite pack (cut by `python3 -I scripts/cut-level5.py`); the latches, lamps, chevrons and signs are drawn in code.
 
 ### Rules that are new here
 

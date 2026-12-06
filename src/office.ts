@@ -76,12 +76,14 @@ const PLAN = {
     { id: 'D14', x: 214 },
     { id: 'D15', x: 266.5 }, // beat 6: copy alley, copier top to copier top
     { id: 'D16', x: 274.75 },
+    { id: 'D17', x: 359.75 }, // past the shared copier: with F4, the way back up to its lid
   ],
 
   filers: [
     { id: 'F1', x: 203.25 },
     { id: 'F2', x: 210.75 },
     { id: 'F3', x: 218.25 },
+    { id: 'F4', x: 357.5 }, // flush with the shared copier's right side, so nobody is stranded past it
   ],
 
   // Copiers stand on the floor. Each burst comes out of one side.
@@ -174,8 +176,8 @@ const PLAN = {
     { kind: 'main', beat: 7, x: 330.5, on: ON.floor },
     { kind: 'main', beat: 7, x: 342, on: ON.floor },
     { kind: 'bonus', beat: 7, x: 354.75, on: ON.big },
-    { kind: 'main', beat: 7, x: 365, on: ON.floor },
-    { kind: 'main', beat: 7, x: 368, on: ON.floor },
+    { kind: 'main', beat: 7, x: 367, on: ON.floor },
+    { kind: 'main', beat: 7, x: 370, on: ON.floor },
 
     { kind: 'main', beat: 8, x: 374, on: ON.floor },
     { kind: 'main', beat: 8, x: 376, on: ON.floor },
