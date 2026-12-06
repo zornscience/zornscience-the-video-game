@@ -94,7 +94,7 @@ async function openPage(browser, { width, height, touch = false, query = '', ini
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   const go = async (q = query) => {
-    await page.goto(`${PAGE}?debug=1${q}`, { waitUntil: 'load' });
+    await page.goto(`${PAGE}?debug=1&autostart${q}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn);
     await installRecorder(page);
   };
@@ -319,6 +319,9 @@ async function delivery(browser) {
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   await page.goto(PAGE, { waitUntil: 'load' }); // the plain address, without the inspection hook
+  check('the plain URL opens the title screen before starting the game', await page.isVisible('#title-start') && !(await page.isVisible('#game')));
+  await page.click('#title-start');
+  await page.waitForSelector('#btn-skip:not([hidden])', { state: 'visible' });
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
   const total = log.responses.reduce((n, r) => n + r.bytes, 0);
@@ -330,6 +333,65 @@ async function delivery(browser) {
   check('opens on the opening scene with Skip showing', await page.isVisible('#btn-skip'));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
+}
+
+// ---- Title menu -----------------------------------------------------------------
+
+async function titleMenu(browser) {
+  const check = checker('title screen');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.goto(`${PAGE}?debug=1`);
+  check('Start Game has focus and the opening has not advanced', await page.evaluate(() =>
+    document.activeElement?.id === 'title-start' && document.getElementById('app').hidden && typeof window.__zorn === 'undefined',
+  ));
+  await shot(page, 'title-desktop');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  check('About opens from the keyboard with the placeholder visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));
+  await page.keyboard.press('Escape');
+  check('Escape returns from About and restores focus', await page.isVisible('#title-start') && await page.evaluate(() => document.activeElement?.id === 'title-about'));
+  await page.click('#title-options');
+  await page.click('#title-sound');
+  check('Sound can be enabled from Options', await page.getAttribute('#title-sound', 'aria-pressed') === 'true');
+  await page.click('#title-language');
+  check('language switches the whole menu', await page.getAttribute('html', 'lang') === 'es' && await page.textContent('#title-options-heading') === 'Opciones');
+  if (await page.isEnabled('#title-fullscreen')) {
+    await page.click('#title-fullscreen');
+    await page.waitForFunction(() => document.fullscreenElement || !document.getElementById('title-fullscreen-status').hidden);
+    const entered = await page.evaluate(() => Boolean(document.fullscreenElement));
+    check('fullscreen works when allowed or explains why it failed', entered || await page.isVisible('#title-fullscreen-status'));
+    if (entered) {
+      check('fullscreen reflects the active state', await page.getAttribute('#title-fullscreen', 'aria-pressed') === 'true');
+      await page.click('#title-fullscreen');
+      await page.waitForFunction(() => !document.fullscreenElement);
+    }
+  } else {
+    check('unsupported fullscreen is explained', await page.isVisible('#title-fullscreen-status'));
+  }
+  await page.click('#title-options-back');
+  await page.click('#title-start');
+  await page.waitForFunction(() => window.__zorn);
+  const ready = await snap(page);
+  check('Start Game opens the intro with the chosen settings', ready.phase === 'intro' && ready.lang === 'es' && !ready.muted && !(await page.isVisible('#title-screen')));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  const mobile = await phone.newPage();
+  await mobile.goto(`${PAGE}?lang=es`);
+  await shot(mobile, 'title-phone');
+  const fits = await mobile.evaluate(() => {
+    const start = document.getElementById('title-start').getBoundingClientRect();
+    return start.width >= 48 && start.height >= 48 && start.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
+  });
+  check('on a small Spanish phone, Start is visible and touch-sized', fits);
+  await mobile.tap('#title-about');
+  await mobile.tap('#title-about-back');
+  check('About and Back work by touch', await mobile.isVisible('#title-start'));
+  await phone.close();
 }
 
 // ---- Desktop: opening scene -----------------------------------------------------
@@ -2549,7 +2611,7 @@ async function openBlocked(browser, { width, height, touch = false, query, sheet
     await route.abort();
   };
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1${query}`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&autostart${query}`, { waitUntil: 'load' });
   await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
   const unblock = () => page.unroute(blocked, abort);
   return { ctx, page, log, asked, unblock, gate };
@@ -2923,7 +2985,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails];
+  const all = [delivery, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

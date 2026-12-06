@@ -3,6 +3,20 @@
 
 const en = {
   title: 'ZornScience: The Demo Went Fine',
+  menuSubtitle: 'The Video Game',
+  menuJoke: 'Make smart choices. The projector didn’t.',
+  menuStart: 'Start Game',
+  menuOptions: 'Options',
+  menuAbout: 'About',
+  menuAboutCopy: 'Credits are still in the copier. It’s jammed.',
+  menuBack: 'Back to Main Menu',
+  menuSound: 'Sound',
+  menuLanguage: 'Language',
+  menuFullscreen: 'Fullscreen',
+  menuOn: 'On',
+  menuOff: 'Off',
+  menuFullscreenUnavailable: 'Fullscreen is unavailable in this browser or window.',
+  menuFullscreenBlocked: 'Couldn’t switch fullscreen in this window.',
   canvasLabel: 'The Demo Went Fine. Run and jump through the lab to the exit door.',
   toolbarLabel: 'Game controls',
 
@@ -235,6 +249,20 @@ export type Strings = Record<StringKey, string>;
 
 const es: Strings = {
   title: 'ZornScience: La demostración salió bien',
+  menuSubtitle: 'El videojuego',
+  menuJoke: 'Toma buenas decisiones. El proyector no lo hizo.',
+  menuStart: 'Iniciar juego',
+  menuOptions: 'Opciones',
+  menuAbout: 'Acerca del juego',
+  menuAboutCopy: 'Los créditos siguen en la copiadora. Se atascó.',
+  menuBack: 'Volver al menú principal',
+  menuSound: 'Sonido',
+  menuLanguage: 'Idioma',
+  menuFullscreen: 'Pantalla completa',
+  menuOn: 'Sí',
+  menuOff: 'No',
+  menuFullscreenUnavailable: 'La pantalla completa no está disponible en este navegador o ventana.',
+  menuFullscreenBlocked: 'No se pudo cambiar a pantalla completa en esta ventana.',
   canvasLabel: 'La demostración salió bien. Corre y salta por el laboratorio hasta la puerta de salida.',
   toolbarLabel: 'Controles del juego',
 

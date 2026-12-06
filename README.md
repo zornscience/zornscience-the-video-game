@@ -18,7 +18,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control sound, language, and browser fullscreen. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -59,7 +59,8 @@ npm run preview:lan
 | Add to the address | Effect |
 | --- | --- |
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
-| `?nointro` | Start in the level without the opening scene |
+| `?autostart` | Bypass the title screen and show the opening scene |
+| `?nointro` | Bypass the title screen and opening scene |
 | `?level=2`, `?level=3` | Start in Level 2, the locker hall, or Level 3, the galleria, as a stand-alone run. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. Not for play |
