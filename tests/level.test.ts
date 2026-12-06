@@ -366,18 +366,18 @@ describe('scripted clears of the real level', () => {
     expect(only(zero, 'shield')).toHaveLength(0);
   });
 
-  it('main route without Coffee: 25 atoms, 2,500 points, no earned lives', () => {
-    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 25, score: 2500, lives: 3, wipeouts: 0 });
+  it('main route without Coffee: 25 atoms, 2,500 points, two extra lives', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 25, score: 2500, lives: 5, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true); // the mug was left on its counter
-    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([]);
+    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20]);
     const collected = LEVEL.atoms.filter((_, i) => main.state.atoms[i]);
     expect(collected.every((a) => a.kind === 'main')).toBe(true);
   });
 
-  it('all 40: 4,000 points, one extra life, nothing missed', () => {
-    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 40, score: 4000, lives: 4, wipeouts: 0 });
+  it('all 40: 4,000 points, an extra life at every tenth atom, nothing missed', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 40, score: 4000, lives: 7, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
-    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([35]);
+    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30, 40]);
     expect(only(all, 'atom')).toHaveLength(40);
   });
 

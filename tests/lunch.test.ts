@@ -846,18 +846,18 @@ describe('scripted clears of the cafeteria', () => {
     expect(only(zero, 'coffee')).toHaveLength(1);
   });
 
-  it('main route, no Coffee: 32 atoms, none of them gold, no earned lives', () => {
-    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 32, lives: 3, wipeouts: 0 });
+  it('main route, no Coffee: 32 atoms, none of them gold, three extra lives', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 32, lives: 6, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true);
-    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([]);
+    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30]);
     expect(LUNCH.atoms.filter((_, i) => main.state.atoms[i]).every((a) => a.kind === 'main')).toBe(true);
     expect(LUNCH.atoms.filter((a) => a.kind === 'main').every((a) => main.state.atoms[LUNCH.atoms.indexOf(a)])).toBe(true);
   });
 
-  it('all 46: every table top and the jump between the belts, one extra life', () => {
-    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 46, lives: 4, wipeouts: 0 });
+  it('all 46: every table top and the jump between the belts, four extra lives', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 46, lives: 7, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
-    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([35]);
+    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30, 40]);
     expect([...all.stoodOn].sort()).toEqual(tops.map((t) => t.id).sort());
   });
 
@@ -929,18 +929,18 @@ describe('the campaign up to the cafeteria', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 2 });
     botClear(game, 'all');
-    expect(game.campaign).toEqual({ banked: 4100, carry: 4 });
+    expect(game.campaign).toEqual({ banked: 4100, carry: 7 });
     expect(game.hasNext).toBe(true);
 
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('lunch');
     expect(game.phase).toBe('play'); // scenes are off in this run
-    expect(game.sim).toEqual(createState(LUNCH, TUNE, 4));
+    expect(game.sim).toEqual(createState(LUNCH, TUNE, 7));
     expect(game.shownScore).toBe(4100);
     expect(game.hasNext).toBe(true);
 
     botClear(game, 'all');
-    expect(game.result).toMatchObject({ score: 4600, atoms: 46, total: 46, gold: true, livesLeft: 5, onTime: null, spareTicks: null, campaignScore: 8700 });
+    expect(game.result).toMatchObject({ score: 4600, atoms: 46, total: 46, gold: true, livesLeft: 11, onTime: null, spareTicks: null, campaignScore: 8700 });
     expect(JSON.parse(storage.data.get(LUNCH_BEST_KEY)!)).toMatchObject({ score: 4600, atoms: 46 });
     expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
   });

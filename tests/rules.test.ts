@@ -12,52 +12,52 @@ const W = TUNE.playerWidth;
 const count = (log: { event: string }[], event: string): number => log.filter((e) => e.event === event).length;
 
 describe('atoms, score and extra lives', () => {
-  const xs = Array.from({ length: 40 }, (_, i) => 120 + i * 40);
+  const xs = Array.from({ length: 25 }, (_, i) => 120 + i * 40);
   const level = rig({ atoms: floorAtoms(xs) });
 
   it('each atom is worth 100 points and counts once', () => {
     const state = createState(level, TUNE);
     expect(state).toMatchObject({ score: 0, atomCount: 0, lives: 3 });
-    const log = record(state, level, TUNE, 60 * 12, () => ({ dir: 1 }));
-    expect(count(log, 'atom')).toBe(40);
-    expect(state).toMatchObject({ score: 4000, atomCount: 40 });
+    const log = record(state, level, TUNE, 60 * 8, () => ({ dir: 1 }));
+    expect(count(log, 'atom')).toBe(25);
+    expect(state).toMatchObject({ score: 2500, atomCount: 25 });
     expect(state.atoms.every(Boolean)).toBe(true);
     // Walking back over every spot gives nothing more.
-    const back = record(state, level, TUNE, 60 * 12, () => ({ dir: -1 }));
+    const back = record(state, level, TUNE, 60 * 8, () => ({ dir: -1 }));
     expect(count(back, 'atom') + count(back, 'extraLife')).toBe(0);
-    expect(state).toMatchObject({ score: 4000, atomCount: 40, lives: 4 });
+    expect(state).toMatchObject({ score: 2500, atomCount: 25, lives: 5 });
   });
 
-  it('the 35th unique atom earns the extra life', () => {
+  it('one extra life lands exactly at the 10th and the 20th atom', () => {
     const state = createState(level, TUNE);
     const lives: number[] = [];
     const atCount: number[] = [];
-    run(state, level, TUNE, 60 * 12, () => ({ dir: 1 }), (s) => {
+    run(state, level, TUNE, 60 * 8, () => ({ dir: 1 }), (s) => {
       if (s.events.includes('atom')) lives[s.atomCount] = s.lives;
       if (s.events.includes('extraLife')) atCount.push(s.atomCount);
       return false;
     });
-    expect(atCount).toEqual([35]);
-    expect(lives.slice(1)).toEqual([...Array(34).fill(3), ...Array(6).fill(4)]);
+    expect(atCount).toEqual([10, 20]);
+    expect(lives.slice(1)).toEqual([...Array(9).fill(3), ...Array(10).fill(4), ...Array(6).fill(5)]);
   });
 
   it('a respawn keeps atoms, points and earned lives, and never pays an atom twice', () => {
-    // Thirty-five atoms, then a vent that is active on arrival.
-    const trap = rig({ atoms: floorAtoms(xs.slice(0, 35)), vents: [vent(1560)] });
+    // Ten atoms, then a vent that is active on arrival.
+    const trap = rig({ atoms: floorAtoms(xs.slice(0, 10)), vents: [vent(560)] });
     const state = createState(trap, TUNE);
     // Walk into the vent and stand on it until it goes off.
-    const first = record(state, trap, TUNE, 60 * 16, (_, s) => ({ dir: s.player.x < 1566 ? 1 : 0 }), (s) => s.events.includes('respawn'));
-    expect(count(first, 'atom')).toBe(35);
+    const first = record(state, trap, TUNE, 60 * 9, (_, s) => ({ dir: s.player.x < 566 ? 1 : 0 }), (s) => s.events.includes('respawn'));
+    expect(count(first, 'atom')).toBe(10);
     expect(count(first, 'extraLife')).toBe(1);
     expect(count(first, 'wipeout')).toBe(1);
-    expect(state).toMatchObject({ atomCount: 35, score: 3500, lives: 3, wipeouts: 1 }); // 3 + 1 - 1
+    expect(state).toMatchObject({ atomCount: 10, score: 1000, lives: 3, wipeouts: 1 }); // 3 + 1 - 1
     expect(state.player.x).toBe(trap.spawn.x);
 
-    // Second pass over the same spots.
-    const second = record(state, trap, TUNE, 545, () => ({ dir: 1 }));
-    expect(state.player.x).toBeGreaterThan(xs[34]!);
+    // Second pass over the same ten spots.
+    const second = record(state, trap, TUNE, 170, () => ({ dir: 1 }));
+    expect(state.player.x).toBeGreaterThan(xs[9]!);
     expect(count(second, 'atom') + count(second, 'extraLife')).toBe(0);
-    expect(state).toMatchObject({ atomCount: 35, score: 3500, lives: 3 });
+    expect(state).toMatchObject({ atomCount: 10, score: 1000, lives: 3 });
   });
 });
 

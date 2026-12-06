@@ -127,7 +127,7 @@ const HALL_PLAN = {
   // Left to right. Two walk the gold-atom shelves; the rest are on open floor.
   staticlings: [
     { id: 'Z3', on: 'floor', from: 30, to: 37, start: 33, dir: -1 },
-    { id: 'Z9', on: 'floor', from: 49, to: 54, start: 52, dir: -1, throws: 'paper-plane' },
+    { id: 'Z9', on: 'floor', from: 48.5, to: 53.5, start: 51, dir: -1, throws: 'paper-plane' },
     { id: 'Z10', on: 'floor', from: 62, to: 67, start: 64, dir: -1, throws: 'paper-plane' },
     { id: 'Z4', on: 'SH1', from: 100, to: 108, start: 104, dir: 1 },
     { id: 'Z5', on: 'floor', from: 114, to: 119, start: 116, dir: -1 },
