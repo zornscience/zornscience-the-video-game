@@ -1,0 +1,838 @@
+{
+  "version": 1,
+  "level": 3,
+  "title": "The Atrium Has a Second Floor?",
+  "coordinates": "Zero-based pixels. Subtract frame anchor from world placement point.",
+  "logicalCanvas": {
+    "width": 480,
+    "height": 270
+  },
+  "assets": {
+    "lift-idle": {
+      "file": "sprites/mechanisms/lift-idle.png",
+      "width": 72,
+      "height": 31,
+      "anchor": {
+        "x": 36,
+        "y": 21
+      },
+      "role": "moving-platform",
+      "visibleTopEdge": {
+        "x": 4,
+        "y": 21,
+        "width": 64
+      },
+      "ropeHook": {
+        "x": 36,
+        "y": 1
+      },
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 2,
+        "y": 2,
+        "width": 72,
+        "height": 31
+      }
+    },
+    "lift-up": {
+      "file": "sprites/mechanisms/lift-up.png",
+      "width": 72,
+      "height": 31,
+      "anchor": {
+        "x": 36,
+        "y": 21
+      },
+      "role": "moving-platform",
+      "visibleTopEdge": {
+        "x": 4,
+        "y": 21,
+        "width": 64
+      },
+      "ropeHook": {
+        "x": 36,
+        "y": 1
+      },
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 78,
+        "y": 2,
+        "width": 72,
+        "height": 31
+      }
+    },
+    "lift-down": {
+      "file": "sprites/mechanisms/lift-down.png",
+      "width": 72,
+      "height": 31,
+      "anchor": {
+        "x": 36,
+        "y": 21
+      },
+      "role": "moving-platform",
+      "visibleTopEdge": {
+        "x": 4,
+        "y": 21,
+        "width": 64
+      },
+      "ropeHook": {
+        "x": 36,
+        "y": 1
+      },
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 154,
+        "y": 2,
+        "width": 72,
+        "height": 31
+      }
+    },
+    "pulley-0": {
+      "file": "sprites/mechanisms/pulley-0.png",
+      "width": 44,
+      "height": 23,
+      "anchor": {
+        "x": 22,
+        "y": 3
+      },
+      "role": "scenery",
+      "ropeExits": [
+        {
+          "x": 10,
+          "y": 19
+        },
+        {
+          "x": 33,
+          "y": 19
+        }
+      ],
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 230,
+        "y": 2,
+        "width": 44,
+        "height": 23
+      }
+    },
+    "pulley-1": {
+      "file": "sprites/mechanisms/pulley-1.png",
+      "width": 44,
+      "height": 23,
+      "anchor": {
+        "x": 22,
+        "y": 3
+      },
+      "role": "scenery",
+      "ropeExits": [
+        {
+          "x": 10,
+          "y": 19
+        },
+        {
+          "x": 33,
+          "y": 19
+        }
+      ],
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 278,
+        "y": 2,
+        "width": 44,
+        "height": 23
+      }
+    },
+    "pulley-2": {
+      "file": "sprites/mechanisms/pulley-2.png",
+      "width": 44,
+      "height": 23,
+      "anchor": {
+        "x": 22,
+        "y": 3
+      },
+      "role": "scenery",
+      "ropeExits": [
+        {
+          "x": 10,
+          "y": 19
+        },
+        {
+          "x": 33,
+          "y": 19
+        }
+      ],
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 2,
+        "y": 37,
+        "width": 44,
+        "height": 23
+      }
+    },
+    "rope-repeat": {
+      "file": "sprites/mechanisms/rope-repeat.png",
+      "width": 5,
+      "height": 16,
+      "anchor": {
+        "x": 2,
+        "y": 0
+      },
+      "role": "scenery",
+      "repeatY": true,
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 50,
+        "y": 37,
+        "width": 5,
+        "height": 16
+      }
+    },
+    "counterweight": {
+      "file": "sprites/mechanisms/counterweight.png",
+      "width": 25,
+      "height": 38,
+      "anchor": {
+        "x": 12,
+        "y": 0
+      },
+      "role": "scenery",
+      "ropeHook": {
+        "x": 12,
+        "y": 0
+      },
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 59,
+        "y": 37,
+        "width": 25,
+        "height": 38
+      }
+    },
+    "bleacher-retracted": {
+      "file": "sprites/mechanisms/bleacher-retracted.png",
+      "width": 76,
+      "height": 32,
+      "anchor": {
+        "x": 11,
+        "y": 9
+      },
+      "role": "stateful-platform",
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 88,
+        "y": 37,
+        "width": 76,
+        "height": 32
+      }
+    },
+    "bleacher-cue": {
+      "file": "sprites/mechanisms/bleacher-cue.png",
+      "width": 76,
+      "height": 32,
+      "anchor": {
+        "x": 11,
+        "y": 9
+      },
+      "role": "stateful-platform",
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 168,
+        "y": 37,
+        "width": 76,
+        "height": 32
+      }
+    },
+    "bleacher-mid": {
+      "file": "sprites/mechanisms/bleacher-mid.png",
+      "width": 76,
+      "height": 32,
+      "anchor": {
+        "x": 11,
+        "y": 9
+      },
+      "role": "stateful-platform",
+      "visibleTopEdge": {
+        "x": 12,
+        "y": 9,
+        "width": 41
+      },
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 248,
+        "y": 37,
+        "width": 76,
+        "height": 32
+      }
+    },
+    "bleacher-extended": {
+      "file": "sprites/mechanisms/bleacher-extended.png",
+      "width": 76,
+      "height": 32,
+      "anchor": {
+        "x": 11,
+        "y": 9
+      },
+      "role": "stateful-platform",
+      "visibleTopEdge": {
+        "x": 12,
+        "y": 9,
+        "width": 62
+      },
+      "atlas": {
+        "sheet": "mechanisms",
+        "x": 2,
+        "y": 79,
+        "width": 76,
+        "height": 32
+      }
+    },
+    "champion-dry": {
+      "file": "sprites/mascot/champion-dry.png",
+      "width": 73,
+      "height": 69,
+      "anchor": {
+        "x": 36,
+        "y": 66
+      },
+      "role": "stateful-platform",
+      "atlas": {
+        "sheet": "mascot",
+        "x": 2,
+        "y": 2,
+        "width": 73,
+        "height": 69
+      }
+    },
+    "champion-damp": {
+      "file": "sprites/mascot/champion-damp.png",
+      "width": 73,
+      "height": 69,
+      "anchor": {
+        "x": 36,
+        "y": 66
+      },
+      "role": "stateful-platform",
+      "atlas": {
+        "sheet": "mascot",
+        "x": 79,
+        "y": 2,
+        "width": 73,
+        "height": 69
+      }
+    },
+    "champion-flop": {
+      "file": "sprites/mascot/champion-flop.png",
+      "width": 73,
+      "height": 69,
+      "anchor": {
+        "x": 36,
+        "y": 66
+      },
+      "role": "stateful-platform",
+      "atlas": {
+        "sheet": "mascot",
+        "x": 156,
+        "y": 2,
+        "width": 73,
+        "height": 69
+      }
+    },
+    "champion-folded": {
+      "file": "sprites/mascot/champion-folded.png",
+      "width": 73,
+      "height": 69,
+      "anchor": {
+        "x": 36,
+        "y": 66
+      },
+      "role": "stateful-platform",
+      "visibleTopEdge": {
+        "x": 6,
+        "y": 30,
+        "width": 61
+      },
+      "atlas": {
+        "sheet": "mascot",
+        "x": 233,
+        "y": 2,
+        "width": 73,
+        "height": 69
+      }
+    },
+    "champion-drying": {
+      "file": "sprites/mascot/champion-drying.png",
+      "width": 73,
+      "height": 69,
+      "anchor": {
+        "x": 36,
+        "y": 66
+      },
+      "role": "stateful-platform",
+      "visibleTopEdge": {
+        "x": 6,
+        "y": 30,
+        "width": 61
+      },
+      "atlas": {
+        "sheet": "mascot",
+        "x": 2,
+        "y": 75,
+        "width": 73,
+        "height": 69
+      }
+    },
+    "leaking-pipe": {
+      "file": "sprites/mascot/leaking-pipe.png",
+      "width": 53,
+      "height": 25,
+      "anchor": {
+        "x": 46,
+        "y": 21
+      },
+      "role": "scenery",
+      "dripOrigin": {
+        "x": 46,
+        "y": 22
+      },
+      "atlas": {
+        "sheet": "mascot",
+        "x": 79,
+        "y": 75,
+        "width": 53,
+        "height": 25
+      }
+    },
+    "drip": {
+      "file": "sprites/fx/drip.png",
+      "width": 9,
+      "height": 13,
+      "anchor": {
+        "x": 4,
+        "y": 10
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 2,
+        "y": 2,
+        "width": 9,
+        "height": 13
+      }
+    },
+    "splash-0": {
+      "file": "sprites/fx/splash-0.png",
+      "width": 27,
+      "height": 16,
+      "anchor": {
+        "x": 13,
+        "y": 13
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 15,
+        "y": 2,
+        "width": 27,
+        "height": 16
+      }
+    },
+    "splash-1": {
+      "file": "sprites/fx/splash-1.png",
+      "width": 27,
+      "height": 16,
+      "anchor": {
+        "x": 13,
+        "y": 13
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 46,
+        "y": 2,
+        "width": 27,
+        "height": 16
+      }
+    },
+    "splash-2": {
+      "file": "sprites/fx/splash-2.png",
+      "width": 27,
+      "height": 16,
+      "anchor": {
+        "x": 13,
+        "y": 13
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 77,
+        "y": 2,
+        "width": 27,
+        "height": 16
+      }
+    },
+    "pendulum-0": {
+      "file": "sprites/fx/pendulum-0.png",
+      "width": 25,
+      "height": 24,
+      "anchor": {
+        "x": 12,
+        "y": 20
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 108,
+        "y": 2,
+        "width": 25,
+        "height": 24
+      }
+    },
+    "pendulum-1": {
+      "file": "sprites/fx/pendulum-1.png",
+      "width": 25,
+      "height": 24,
+      "anchor": {
+        "x": 12,
+        "y": 20
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 137,
+        "y": 2,
+        "width": 25,
+        "height": 24
+      }
+    },
+    "pendulum-2": {
+      "file": "sprites/fx/pendulum-2.png",
+      "width": 25,
+      "height": 24,
+      "anchor": {
+        "x": 12,
+        "y": 20
+      },
+      "role": "fx",
+      "atlas": {
+        "sheet": "fx",
+        "x": 166,
+        "y": 2,
+        "width": 25,
+        "height": 24
+      }
+    },
+    "limestone-wall": {
+      "file": "sprites/architecture/limestone-wall.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "scenery",
+      "repeatX": true,
+      "repeatY": true,
+      "atlas": {
+        "sheet": "architecture",
+        "x": 2,
+        "y": 2,
+        "width": 64,
+        "height": 64
+      }
+    },
+    "curtain-wall": {
+      "file": "sprites/architecture/curtain-wall.png",
+      "width": 96,
+      "height": 96,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "scenery",
+      "repeatX": true,
+      "repeatY": true,
+      "atlas": {
+        "sheet": "architecture",
+        "x": 70,
+        "y": 2,
+        "width": 96,
+        "height": 96
+      }
+    },
+    "skylight-truss": {
+      "file": "sprites/architecture/skylight-truss.png",
+      "width": 96,
+      "height": 30,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "scenery",
+      "repeatX": true,
+      "atlas": {
+        "sheet": "architecture",
+        "x": 170,
+        "y": 2,
+        "width": 96,
+        "height": 30
+      }
+    },
+    "balcony-guardrail": {
+      "file": "sprites/architecture/balcony-guardrail.png",
+      "width": 32,
+      "height": 24,
+      "anchor": {
+        "x": 0,
+        "y": 23
+      },
+      "role": "scenery",
+      "repeatX": true,
+      "atlas": {
+        "sheet": "architecture",
+        "x": 270,
+        "y": 2,
+        "width": 32,
+        "height": 24
+      }
+    },
+    "balcony-edge": {
+      "file": "sprites/architecture/balcony-edge.png",
+      "width": 32,
+      "height": 16,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "solid",
+      "repeatX": true,
+      "visibleTopEdge": {
+        "x": 0,
+        "y": 0,
+        "width": 32
+      },
+      "atlas": {
+        "sheet": "architecture",
+        "x": 306,
+        "y": 2,
+        "width": 32,
+        "height": 16
+      }
+    },
+    "galleria-bench": {
+      "file": "sprites/architecture/galleria-bench.png",
+      "width": 64,
+      "height": 30,
+      "anchor": {
+        "x": 32,
+        "y": 27
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "architecture",
+        "x": 2,
+        "y": 102,
+        "width": 64,
+        "height": 30
+      }
+    },
+    "pa-speaker": {
+      "file": "sprites/fixtures/pa-speaker.png",
+      "width": 28,
+      "height": 23,
+      "anchor": {
+        "x": 14,
+        "y": 11
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "fixtures",
+        "x": 2,
+        "y": 2,
+        "width": 28,
+        "height": 23
+      }
+    },
+    "keep-dry-plaque": {
+      "file": "sprites/fixtures/keep-dry-plaque.png",
+      "width": 34,
+      "height": 30,
+      "anchor": {
+        "x": 17,
+        "y": 14
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "fixtures",
+        "x": 34,
+        "y": 2,
+        "width": 34,
+        "height": 30
+      }
+    },
+    "checkpoint-idle": {
+      "file": "sprites/fixtures/checkpoint-idle.png",
+      "width": 32,
+      "height": 48,
+      "anchor": {
+        "x": 16,
+        "y": 46
+      },
+      "role": "checkpoint",
+      "atlas": {
+        "sheet": "fixtures",
+        "x": 72,
+        "y": 2,
+        "width": 32,
+        "height": 48
+      }
+    },
+    "checkpoint-active": {
+      "file": "sprites/fixtures/checkpoint-active.png",
+      "width": 32,
+      "height": 48,
+      "anchor": {
+        "x": 16,
+        "y": 46
+      },
+      "role": "checkpoint",
+      "atlas": {
+        "sheet": "fixtures",
+        "x": 108,
+        "y": 2,
+        "width": 32,
+        "height": 48
+      }
+    },
+    "upper-exit-closed": {
+      "file": "sprites/fixtures/upper-exit-closed.png",
+      "width": 63,
+      "height": 75,
+      "anchor": {
+        "x": 31,
+        "y": 72
+      },
+      "role": "exit",
+      "atlas": {
+        "sheet": "fixtures",
+        "x": 144,
+        "y": 2,
+        "width": 63,
+        "height": 75
+      }
+    },
+    "upper-exit-open": {
+      "file": "sprites/fixtures/upper-exit-open.png",
+      "width": 63,
+      "height": 75,
+      "anchor": {
+        "x": 31,
+        "y": 72
+      },
+      "role": "exit",
+      "atlas": {
+        "sheet": "fixtures",
+        "x": 211,
+        "y": 2,
+        "width": 63,
+        "height": 75
+      }
+    }
+  },
+  "sheets": {
+    "mechanisms": {
+      "file": "sprites/mechanisms-sheet.png",
+      "width": 336,
+      "height": 113
+    },
+    "mascot": {
+      "file": "sprites/mascot-sheet.png",
+      "width": 336,
+      "height": 146
+    },
+    "fx": {
+      "file": "sprites/fx-sheet.png",
+      "width": 336,
+      "height": 28
+    },
+    "architecture": {
+      "file": "sprites/architecture-sheet.png",
+      "width": 400,
+      "height": 134
+    },
+    "fixtures": {
+      "file": "sprites/fixtures-sheet.png",
+      "width": 336,
+      "height": 79
+    }
+  },
+  "animations": {
+    "lift": {
+      "frames": [
+        "lift-idle",
+        "lift-up",
+        "lift-down"
+      ]
+    },
+    "pulley": {
+      "frames": [
+        "pulley-0",
+        "pulley-1",
+        "pulley-2"
+      ],
+      "frameMs": 100
+    },
+    "bleacher": {
+      "frames": [
+        "bleacher-retracted",
+        "bleacher-cue",
+        "bleacher-mid",
+        "bleacher-extended"
+      ]
+    },
+    "champion": {
+      "frames": [
+        "champion-dry",
+        "champion-damp",
+        "champion-flop",
+        "champion-folded",
+        "champion-drying"
+      ]
+    },
+    "splash": {
+      "frames": [
+        "splash-0",
+        "splash-1",
+        "splash-2"
+      ],
+      "frameMs": 65
+    },
+    "pendulum": {
+      "frames": [
+        "pendulum-0",
+        "pendulum-1",
+        "pendulum-2",
+        "pendulum-1"
+      ],
+      "frameMs": 100
+    },
+    "checkpoint": {
+      "frames": [
+        "checkpoint-idle",
+        "checkpoint-active"
+      ]
+    },
+    "exit": {
+      "frames": [
+        "upper-exit-closed",
+        "upper-exit-open"
+      ]
+    }
+  },
+  "backdrops": {
+    "galleria-upper": {
+      "file": "backdrops/galleria-upper.png",
+      "width": 720,
+      "height": 240,
+      "opaque": true,
+      "repeatX": false
+    }
+  }
+}

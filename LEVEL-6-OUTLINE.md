@@ -1,4 +1,4 @@
-# Level 6 · Cue the Chaos (auditorium): build outline
+# Level 6 · Gymnasium: build outline
 
 Written December 6, 2026, against `main` at `3178218` (Levels 1 to 4 merged, Level 5 not built). This is a handoff: a plan for another session to build from. Nothing in it is built.
 
@@ -6,140 +6,139 @@ Written December 6, 2026, against `main` at `3178218` (Levels 1 to 4 merged, Lev
 
 ## 0. Before you start
 
-This outline was written two levels ahead, so check it against what exists:
+This outline was written ahead of the code it depends on, so check it against what exists:
 
 1. Level 5 must be merged. If it is not, stop and say so.
-2. Read `LEVEL-5-NOTES.md` and the Level 5 code as built. Where it differs from `LEVEL-5-OUTLINE.md` (names, the shape of `Level`, how the exit locks, how art is drawn), follow the code.
+2. Read `LEVEL-5-NOTES.md` and the Level 5 code as built. Where it differs from `LEVEL-5-OUTLINE.md` (names, the shape of `Level`, how art sets are registered), follow the code.
 3. Re-read `src/tunables.ts`. Every size below was worked out from: player 20 × 58, run 160 px/s, full jump 68 px high and about 108 px long, tile 16, floor line y = 224, view 480 × 270. If any of those changed, redo the arithmetic before placing anything.
-4. Check whether a Level 6 sprite pack has been supplied. If not, draw the room in code as section 8 says.
+4. Read `sprite-packs/README.md` and this level's pack README.
+
+`LEVEL-7-OUTLINE.md`, `LEVEL-8-OUTLINE.md` and `LEVEL-9-OUTLINE.md` send their readers here for these four checks, each with its own previous level in place of Level 5.
 
 ## 1. Rulings
 
 | Conflict | Ruling |
 | --- | --- |
-| The game plan makes Level 6 the auditorium. The campaign PDF makes Stage 6 the gymnasium and Stage 7 the auditorium. | Follow the game plan: auditorium is Level 6. Its story chain needs that order (the copier's pass leads here; the survey shown here points to the gym). |
-| The game plan's hazard is a cued scenery cart (STAND BY, then GO). The PDF's is a set flat that drops from the fly loft. | Build both. Carts own the house and the first crossings, as the game plan says. Flats own the stage, taken from the PDF. Designer decision 1 if two is one too many. |
-| The game plan says "a single repeatable scenery cycle". | Each hazard has exactly one fixed cycle and never varies it. Two hazard kinds, one cycle each. |
-| The PDF adds a moving lighting boom on the catwalk. | Leave it out. The catwalk is an unthreatened bonus route. |
-| The game plan calls the balcony atoms "amber". The enemy PDF reserves amber for danger. | Use the bonus-atom look the earlier levels use. Do not tint pickups amber. |
+| The game plan makes the gymnasium Level 7, "Final Exam": an answer-sheet scanner sweeping four A to D bubbles. The campaign PDF and the Level 6 sprite pack make it Level 6: ball launchers and bleachers, with an exit to the auditorium. | Follow the pack and the PDF. The pack has no scanner and no bubbles. The scanner arena is kept as an appendix that is not built unless the designer asks. |
+| The PDF teaches dropping through bleacher tiers. | This game has no Down input. He walks off the end of a tier. |
+| The PDF's launcher needs a physics ball. | The ball's position is a formula of time. No physics, no per-ball state, nothing to reset. |
+| The pack README gives reticle positions (22, 16 and 10 tiles) and the PDF gives distances. | Those are in the PDF's 32 px tiles. Use the sizes in section 3. Three reticles per span is kept. |
+| The game plan's working title for the gym is "Final Exam". | With no exam in the level the title is undecided. Use "Full Court" as a placeholder; designer decision 2. |
 
 ## 2. What the level is
 
-- `id: 'auditorium'`, title "Cue the Chaos", stage number 6, best-score key `zornscience.level6.best.v1`.
-- About 400 tiles in eight beats. 48 atoms (34 on the main route, 14 bonus). Two check-ins. One Coffee. Exit: the stage-side control desk.
-- New: 5 cue carts, 4 drop flats. Reused: about 8 Staticlings, one-way tops (seat backs, balcony, catwalk).
-- No pits. The house floor is the floor line; the stage is 32 px higher (two solid one-tile steps he hops up).
-- Lighting never changes during play. No blackouts, strobes or flashes.
+- `id: 'gym'`, stage number 6, best-score key `zornscience.level6.best.v1`.
+- About 345 tiles in seven beats. 44 atoms (32 main, 12 bonus). Two check-ins. One Coffee. Exit: the backstage door to the auditorium.
+- New: 5 ball launchers. Reused: pull-out bleachers (`TimedLedgeDef` kind `'bleacher'`, `bleacherCycle` in `src/tunables.ts`, from the galleria), about 7 Staticlings, one-way tops.
+- No pits. Everything he can stand on is in front of the collision plane. Hoops, padding and the big bleacher banks are backdrop.
 
 ## 3. Sizes, in this game's pixels
 
 | Thing | Size | Why |
 | --- | --- | --- |
-| Seat-back top | one-way, 28 px above the floor, 32 or 48 px wide | An easy hop; Staticlings (16 tall) fit under |
-| Cue cart | 32 × 24, 120 px/s | A full jump clears it head-on with about 0.36 s to spare |
-| Lane | 208 px (13 tiles); the two tightest lanes are 160 px | See the waiting rule in 4.1 |
-| Standing area at each lane end | at least 48 px that no cart ever enters | The game plan requires one per lane |
-| Stage steps | two solid steps, 16 px each | He hops them; no slopes |
-| Flat | 48 wide, drawn 112 tall; its lower edge rests 96 px above the stage when up | 96 px clears a standing or jumping player |
-| Drop-zone box | 48 px of stage floor, outlined | The flat only ever lands inside it |
-| Safe bay between flats | at least 64 px, 96 px in the signature room | Room to stand and watch |
-| Balcony and catwalk | lower ledge 52 px up, upper 104 px up, each one-way | Each rise is 52 px, 16 px under his apex |
+| Ball | 16 × 16 hurt box | |
+| Bounce | 112 px high (lower edge at the top), one bounce per 1.0 s, 128 px/s sideways | Reticles land 128 px apart |
+| Launcher span | 384 px from barrel to catch net, three landings | A ball lives 3.0 s; the launcher fires every 3.0 s; one ball per launcher |
+| Reticle | 40 px wide, centred 64, 192 and 320 px from the barrel | Where the ball touches the floor |
+| Safe box | painted on the floor, 48 px wide, centred 128 and 256 px from the barrel | The ball is above his head for the whole time it is over the box |
+| Static bleacher tier | one-way, 52 px and 104 px above the floor | Each rise 16 px under his apex |
+| Scoreboard balcony | one-way deck, 52 px up, 96 px wide | Holds check-in 1 |
 
-## 4. New mechanics
-
-### 4.1 Cue cart
-
-Model it on Level 4's trays (`trayRect`, the hatch lamp, `trayRiderRect` in `src/level.ts`): a thing that appears at one end of a span, crosses it, and is gone until its next cycle. Hold no per-cart state; compute everything from the sim clock.
+## 4. The ball launcher
 
 ```ts
-interface CueCartDef { id: string; x: number; w: number; dir: -1 | 1; offset: number }
-// on Level: cueCarts: CueCartDef[]
-// in tunables: cueCartSpeed: 120, cueCartCycle: { standby: 1.0, clear: 1.2 }
+interface BallLauncherDef { id: string; x: number; dir: -1 | 1; offset: number }
+// on Level: launchers: BallLauncherDef[]
+// in tunables: ball: { size: 16, height: 112, bounce: 1.0, speed: 128, period: 3.0, warn: 0.6 }
 ```
 
-- Cycle: `standby` 1.0 s, `go` for `(w + 32) / 120` s (2.0 s on a 208 px lane), `clear` 1.2 s. `offset` is seconds into the cycle at the start of an attempt.
-- `standby`: the STAND BY sign above the lane is lit and the floor chevrons light one after another in the cart's direction, then stay lit. No blinking. The cart is not in the lane.
-- `go`: the sign reads GO, the cart enters at the upstream end and crosses. Touching it costs one segment. It is not solid.
-- `clear`: sign dark, lane empty.
-- Draw only the part of the cart inside the lane, and hurt only with that part. This was a review finding on Level 4's tray rider; do not repeat it.
-- Carts hurt only while on screen (the camera rule in `LEVEL-5-OUTLINE.md` section 3).
-- All five carts run against him (`dir: -1`), so a jump is always a head-on jump.
-- The waiting rule: a player who steps into the lane on the step the cart leaves, and holds Right, is out the far side at least 0.5 s before the next cart enters. On a 208 px lane he needs 1.3 s and has 2.2 s.
+With `tl` the seconds since this launcher's last shot (`(t + offset) mod period`):
 
-### 4.2 Drop flat
-
-Model it on the locker door (`LockerDoorDef`, a fixed shut-rattle-open cycle with an `offset`). It is a timed hurt box, never solid.
-
-```ts
-interface DropFlatDef { id: string; x: number; offset: number }
-// on Level: flats: DropFlatDef[]
-// in tunables: flatCycle: [1.5, 0.7, 0.25, 0.7, 0.45]  // up, cue, drop, down, winch = 3.6 s
+```
+x = barrel + dir * speed * tl
+u = ((tl / bounce + 0.5) mod 1) - 0.5        // -0.5 to 0.5, zero at the top of an arc
+lowerEdgeAboveFloor = height * (1 - 4 * u * u)
 ```
 
-- `up`: harmless. `cue`: the cables shake, the box outline turns amber, the flat dips 4 px; still harmless. `drop`: the lower edge travels 96 px to the stage. `down`: resting in the box. `winch`: rising.
-- It hurts during `drop`, `down` and `winch`, with the rectangle it is drawn at on that step.
-- The fairness rule: a player who enters the box on the first step of `cue` and keeps running is out before `drop` begins (he needs 0.43 s; the cue is 0.7 s).
-- Paired flats are staggered by at least 0.6 s (section 3 of the Level 5 outline). The signature pair is 1.8 s apart, exactly opposed.
+The ball leaves the barrel at the top of an arc and lands at `tl` = 0.5, 1.5 and 2.5 s. At 3.0 s it enters the net and the next one leaves.
 
-## 5. The eight beats
+- Two cues, both from the same formula with no timers: the launcher shows its warning frame (amber triangle) for the last 0.6 s before each shot, and each reticle lights 0.6 s before its landing.
+- The ball hurts only while on screen. One segment per hit.
+- All five launchers fire toward him (`dir: -1`); the pack's launcher faces left. A ball travelling with him is slower than he is and cannot be passed safely.
+- Why the safe box is safe: the lower edge is above 60 px for 0.34 s either side of the top of an arc, which is 43 px of travel. Take off half the ball and half the player (18 px) and his centre may be up to 25 px from the box's centre. A 48 px box is that zone with 1 px spare each side. Test it; do not trust this paragraph.
+- Twin launchers share a span and its boxes, with offsets 1.5 s apart. The boxes stay safe because both balls follow the same arcs.
 
-Tile positions are targets; move them to make the rules in section 6 pass.
+## 5. The beats
 
 | # | Tiles | Name | What happens | Atoms |
 | --- | --- | --- | --- | --- |
-| 1 | 0 to 40 | House lights | Safe start under the balcony. Aisle lights lead right. Seat-back tops taught with nothing under them, then one Staticling under the second row. | 6 |
-| 2 | 40 to 90 | Stand by | A safe landing 5 tiles wide from which the first lane, its sign and one whole cycle can be seen. Cart C1 alone. Two bonus atoms sit over the lane at jump height. | 5 + 2 bonus |
-| 3 | 90 to 140 | The aisle | Seat rows with three Staticlings patrolling under and between them. Check-in 1 at tile 135. | 6 |
-| 4 | 140 to 195 | Second cue | Two lanes (C2, C3) with a 64 px island between, cycles half a cycle apart. One Staticling on the approach, none in a lane or on an island. | 5 |
-| 5 | 195 to 245 | Balcony detour | Lower route: plain aisle, two Staticlings, then the stage steps. Optional upper route: side stair to the 52 px ledge, the 104 px balcony landing with 8 bonus atoms, and a marked return ledge back to the aisle before the steps. Climbing edges are drawn in front of the balcony rail. | 4 + 8 bonus |
-| 6 | 245 to 290 | Fly loft | On the stage. Flat F1 alone, with a safe bay before it wide enough to watch a whole cycle. Check-in 2 (the prompt corner) at tile 288. | 4 |
-| 7 | 290 to 345 | Scene change | Flats F2 and F3, 1.8 s apart, with a 96 px safe centre bay. Optional catwalk above (52 px wing step, 104 px catwalk) with 4 bonus atoms; walking off it lands in the centre bay. The Coffee is on a prop table at tile 343. | 2 + 4 bonus |
-| 8 | 345 to 400 | Places, please | The tightest stretch: 160 px lane C4, a 48 px island, flat F4, a 48 px bay, 160 px lane C5. C4 and C5 are 1.4 s apart. Then the control desk. | 2 |
+| 1 | 0 to 35 | Double doors | Safe start. Static tiers taught: up 52, up 104, walk off. One Staticling. | 5 |
+| 2 | 35 to 85 | First serve | A safe spot before the span. Launcher B1 alone. Reticles and both safe boxes painted. | 5 |
+| 3 | 85 to 135 | Pull-out seats | One pull-out bleacher over plain floor, then two more with a Staticling beneath each. Check-in 1 on the scoreboard balcony at tile 132. | 4 + 2 bonus |
+| 4 | 135 to 200 | Full court | A safe observation tier at the entrance. Launcher B2 across the floor. Above, an optional row of static tiers with 3 bonus atoms; walking off it lands in a safe box, never on a reticle. | 5 + 3 bonus |
+| 5 | 200 to 245 | Equipment room | Three Staticlings and static tiers to hop between. The Coffee is on the last tier. Check-in 2 at tile 243. | 5 + 3 bonus |
+| 6 | 245 to 295 | Rally | Launcher B3 across the floor. Above each safe box, a pull-out bleacher: a high road for a player who times the bleachers instead of the ball. | 4 + 4 bonus |
+| 7 | 295 to 345 | Double fault | Twin launchers B4 and B5 on one span, 1.5 s apart, with static tiers rising over the far end to the backstage door. | 4 |
 
 ## 6. Layout rules to enforce in tests
 
-1. Every lane end has 48 px that no cart rectangle ever overlaps, on every step of a cycle.
-2. The waiting rule (4.1) holds for all five lanes.
-3. A head-on full jump started anywhere in a 12 px window clears each cart.
-4. The flat fairness rule (4.2) holds for all four flats.
-5. Every safe bay and island is outside every hurt rectangle on every step of the least common cycle of its neighbours.
-6. No Staticling patrol overlaps a lane, a drop box, an island or a bay.
-7. From each safe landing, the whole warning (sign, chevrons or cables and box) is inside the 480 × 270 view, and inside the portrait-phone crop the browser check uses.
-8. Every main-route atom can be collected on the floor or with a jump of 55 px or less. Bonus atoms may need a full jump.
-9. Two paired threats never begin their danger phase less than 0.6 s apart.
-10. The level is clearable by three scripted players: no jumps over carts (waits only), full speed with jumps, and the bonus route.
+1. A player standing still at the centre of any safe box for 12 s is never hit, with one launcher or two.
+2. A scripted player crossing each span box to box, leaving each box as a ball passes overhead, is never hit.
+3. Each reticle lights, and each launcher shows its warning frame, at least 0.6 s ahead.
+4. No Staticling patrol overlaps a reticle, a safe box or a check-in.
+5. Falling or walking off any tier or bleacher lands on plain floor outside every reticle.
+6. Every pull-out bleacher over a span sits wholly above a safe box.
+7. From each safe spot, the launcher, its span's reticles and the next safe box are inside the 480 × 270 view, and inside the portrait-phone crop the browser check uses.
+8. Every main-route atom can be collected on the floor or with a jump of 55 px or less.
+9. The level is clearable by scripted players on the floor route, the high route, and with zero atoms.
 
 ## 7. Captions and scenes
 
-Words live in `src/strings.ts` in English and Spanish, 90 characters or fewer. Canvas words (STAND BY, GO) must pass the pixel-font test.
+English and Spanish in `src/strings.ts`, 90 characters or fewer.
 
 | Key | When | English draft |
 | --- | --- | --- |
-| `hintStandBy` | On the first landing | "STAND BY means a cart is coming. Wait for it, or jump it." |
-| `hintFlat` | Before F1 | "Shaking cables mean the scenery is about to drop. Stay out of the box." |
-| `toastTechCheck` | Check-in 2 | "Prompt corner. Checked in." |
-| `paAuditorium` | Beat 3, PA caption | "The staff copier is limited to one paper jam per period." |
+| `hintBall` | Beat 2 | "The rings show where the ball lands. The painted boxes are safe." |
+| `hintBleacher` | Beat 3 | "These seats slide out and back. Wait for them." |
+| `paGym` | Beat 5, PA caption | "The mascot is asked to remain on its pedestal." |
 
-- `auditoriumIntro` (skippable, not replayed on Restart): he arrives holding the AUDITORIUM TECH CHECK pass the copier printed. The rehearsal is running itself.
-- `auditoriumOutro` (skippable), in this order from the game plan: he selects the right input; the carts stop; the screen asks "Can everyone see my screen?"; one empty seat flips up; the screen shows the archived building survey with two basement levels and an entrance behind the gymnasium bleachers; a short cut to the gym, where the capsule glints and the answer-sheet scanner wakes; the wing exit lights.
+- `gymIntro` (skippable, not replayed on Restart): he comes through the office's service door. The ball launchers have been left running.
+- `gymOutro` (skippable): the backstage door. The Brassman's boot prints lead through it; beyond, stage lights. These words are a proposal: the game plan's story put the auditorium before the gym, so the link between them is the designer's to write.
 - The results card offers Next level only if Level 7 exists.
 
 ## 8. Art
 
-Code-drawn in `src/auditoriumart.ts` until a sprite pack arrives, the way `LEVEL-5-OUTLINE.md` section 8 describes. Palette from the game plan: forest-green seats, wood armrests, dark wood panels, cream plaster. Draw empty seats, generic slides and original patterns only. No audience, performers, event signs or identifying marks.
+From `sprite-packs/level-6/`, cut as `sprite-packs/README.md` describes, with placement code in `src/gymart.ts`.
 
-Frames an artist would need: seat row; aisle light; STAND BY sign (dark, STAND BY, GO); floor chevron (dark, lit); scenery cart; stage apron and step; flat (two painted designs); cable (still, two shake frames); drop box (plain, amber); prop table; control desk (idle, selected); projection screen (three slides); seat flipping up (three frames); balcony rail; catwalk.
+| Pack frames | Use here |
+| --- | --- |
+| `ball-launcher-idle`, `ball-launcher-warning` | The launcher. Swap frames in place; anchor the ball at the barrel. |
+| `basketball`, `bounce-reticle` | The ball, scaled to its 16 px box, and the reticle at 40 px wide. A lit reticle is the same frame brightened in code. |
+| `hardwood-floor`, `bleacher-step`, `bleacher-platform` | Court floor, static tiers, and the pull-out bleachers. |
+| `scoreboard-balcony`, `scoreboard-checkpoint` | The deck and check-in 1. Check-in 2 reuses the scoreboard frame on the wall. |
+| `basketball-hoop`, `wall-padding`, `auditorium-exit` | Backdrop and the exit door. |
+
+Not in the pack, so drawn in code: the painted safe boxes, the catch net, and the scene panels. A fictional colour scheme; no real mascot, banner or team name.
 
 ## 9. Files, tests, done
 
-As `LEVEL-5-OUTLINE.md` sections 9 to 12, with `auditorium` in place of `office`: `src/auditorium.ts`, `src/auditoriumart.ts`, `tests/auditorium.test.ts`, new sections in `scripts/browser-check.cjs`, `LEVEL-6-NOTES.md`, and the usual edits to `src/levels.ts`, `src/level.ts`, `src/tunables.ts`, `src/strings.ts`, `src/main.ts`, `src/render.ts`, `src/pack.ts` and `README.md`.
+As `LEVEL-5-OUTLINE.md` sections 9 to 12, with `gym`: `src/gym.ts`, `src/gymart.ts`, `tests/gym.test.ts`, new sections in `scripts/browser-check.cjs`, `LEVEL-6-NOTES.md`, and the usual edits to `src/levels.ts`, `src/level.ts`, `src/tunables.ts`, `src/strings.ts`, `src/main.ts`, `src/render.ts`, `src/pack.ts` and `README.md`.
 
-Tests beyond the standard list: the ten rules in section 6; both cycles reproduce exactly after a respawn at each check-in; the cart is drawn and hurts only inside its lane; muted play shows every cue.
+Tests beyond the standard list: the nine rules in section 6; the ball's position at a given time is identical before and after a respawn; muted play shows both cues.
 
 ## 10. Decisions the designer should confirm
 
-1. Carts and flats together, or carts only as the game plan words it.
-2. All carts run against him. A cart running with him is easy to add but can only be followed, not jumped.
-3. Leaving out the PDF's lighting boom.
-4. The outro cut to the gymnasium assumes the gym is Level 7. If the level order changes, only the outro changes.
-5. Placeholder art until a Level 6 sprite pack exists.
+1. No scanner. The game plan's Final Exam arena has no art and is not in the campaign PDF. The appendix keeps it available.
+2. The level's title.
+3. The intro and outro wording, and the PA line.
+4. Five launchers, all firing toward him.
+
+## Appendix: the exam arena (not built unless asked for)
+
+From the game plan. It would be the last 30 tiles of this level, drawn in code, and would add about 30 seconds of play.
+
+- Four one-way bubbles A to D, each 64 px wide and 48 px up, with 32 px gaps and a 48 px sideline at each end. A landing 100 px up over the right sideline slides out only in the last round.
+- A full-height scan beam, 24 px wide, crosses the bubble row at 176 px/s, alternating direction. Each round: 2.5 s showing three hatched bubbles and one with a solid rim, 1.0 s of amber warning, 2.0 s of sweep, 1.0 s of rest.
+- The beam hurts anyone it overlaps unless he is standing on the rimmed bubble. The sidelines are never swept.
+- A round is answered when the beam passes the rimmed bubble with him on it. An unanswered round repeats. Fixed order B, D, A, C, then ALL OF THE ABOVE: every bubble hatched, the landing out, and standing on it ends the level.
+- A wipeout restarts the exam at round 1. Quiz prompts are captions and flavour only; the markings say where to stand.

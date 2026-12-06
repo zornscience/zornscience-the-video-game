@@ -33,7 +33,7 @@ Three disagreements between the sources, and the ruling for this build:
 
 | Disagreement | Ruling |
 | --- | --- |
-| The campaign PDF has nine stages (Gymnasium is 6, Auditorium 7, a Field House 8, the basement 9). The game plan has eight levels (Auditorium is 6, Gymnasium 7, the basement and the Brassman 8). | Both make Level 5 the Staff Office, so build it. Its exit hands off to the **auditorium** as the game plan says. Only the outro's words depend on this. |
+| The campaign PDF has nine stages (Gymnasium is 6, Auditorium 7, a Field House 8, the basement 9). The game plan has eight levels (Auditorium is 6, Gymnasium 7, the basement and the Brassman 8). | Both make Level 5 the Staff Office, so build it. The sprite packs supplied on December 6, 2026 follow the campaign PDF (the Level 5 pack's exit door is "to the Gymnasium", and the Level 6 pack is the gymnasium), so the exit hands off to the **gymnasium**. Only the outro's words depend on this. |
 | The game plan's Level 5 is "paper critters" and three latches on a jammed copier. The campaign PDF's Stage 5 is paper bursts and stop-start file carts, with no latches. The enemy PDF calls copier ideas "potentially obsolete". | Combine them. The **goal** is the game plan's (three latches, Coffee, the archive card). The **encounters** are the campaign PDF's (teach each hazard alone, then together, then a finale). Paper critters are what a paper burst **looks like**, not a third enemy. |
 | The game plan adds a Magnetic Stir Bar power-up here. | **Deferred.** It is a new player ability, and nothing else in this level needs it. Leave a line in the notes. |
 
@@ -42,7 +42,7 @@ Three disagreements between the sources, and the ruling for this build:
 - **Id** `office`, fifth in `LEVELS`, played after Lunch Rush. One screen high (`top: 0`), about 400 tiles long, eight beats.
 - **Story in:** Level 4 ends with a scrap stamped 1958 · STAFF ARCHIVE and a service door. This level starts in the service spur behind it.
 - **Goal:** reach the shared copier, land on its three numbered latches in the order they light, then walk to its out-tray.
-- **Story out:** the copier prints the archived equipment card (the capsule and the RETURN STATION, lowest floor label cut off) with an AUDITORIUM TECH CHECK pass attached.
+- **Story out:** the copier prints the archived equipment card (the capsule and the RETURN STATION, lowest floor label cut off). Through the service door's window, the Brassman is crossing the gymnasium. The game plan's AUDITORIUM TECH CHECK pass is dropped; see `LEVEL-7-OUTLINE.md` for where the auditorium now sits.
 - **Signs** (canvas words, both languages): STAFF OFFICE / OFICINA DEL PERSONAL, PAPER JAM / ATASCO, FAIR VERONA HIGH SCHOOL. No real school or person.
 - **Known from earlier levels:** Staticlings, check-ins, Coffee, atoms, one-way table tops, book carts.
 - **New here:** paper bursts, carts that stop and start, the latch finale.
@@ -134,19 +134,26 @@ Layout rules to hold as unit tests (Level 4's tests are the pattern):
 - A hint that must be read before a hazard uses `takesOver` so a toast cannot cover it (Level 4's first-tray fix in `src/lunch.ts`).
 - Toasts: one first-time line each for the burst and the cart, added beside `gagBelt` in `src/main.ts` and `src/gags.ts`.
 - Arrival scene `officeIntro`, two panels: the service door and the sign; the shared copier showing PAPER JAM with paper critters hopping out and latches 1, 2, 3 lit in turn.
-- Exit scene `officeOutro`, two panels: the equipment card printing (capsule, RETURN STATION, label cut off); the AUDITORIUM TECH CHECK pass.
+- Exit scene `officeOutro`, two panels: the equipment card printing (capsule, RETURN STATION, label cut off); the service door, and the Brassman crossing the gym beyond it. The second panel's words are a proposal for the designer.
 - Stage card: the title key feeds it automatically (`src/main.ts` lines 139 to 140). Check it reads well in both languages.
 
 ## 8. Art
 
-There is no Level 5 sprite pack. Levels 2 to 4 each had one. Two steps:
+The Level 5 sprite pack is in `sprite-packs/level-5/`. Read its `README.md` and `sprite-packs/README.md` first. It was drawn for the campaign PDF's Staff Office, so it covers copiers, paper bursts and file carts, and not the game plan's latches.
 
-1. **Now:** draw everything in code in `src/officeart.ts` (`sprite(key, build)` and `put1`, as the hatch, milk and signs are in `src/lunchart.ts`). Reuse the stone courses and dado from `lunchart.ts`, the book cart and Staticling frames, and the strip lights.
-2. **When a pack arrives:** cut it into processed sheets in `src/assets`, register an `office` art set in `src/pack.ts`, and swap frames. Source sheets, READMEs and previews are never committed.
+| Pack frames | Use here |
+| --- | --- |
+| `copier-idle`, `copier-warning`, `copier-firing` | The small copier in the three phases of the paper-burst cycle. Scale it so its lid is the 40 x 48 solid top. The pack's copier fires from both sides; a `PaperJetDef` has one `dir`, so give a copier two jets where the layout wants both. |
+| `paper-warning`, `paper-burst-left`, `paper-burst-right`, `paper-recovery` | The cue, the burst (fit it to the 96 px band in section 4), and a decorative after-effect that hurts nothing. |
+| `file-cart-stopped`, `file-cart-left`, `file-cart-right` | The stop-start cart. Show the padlock frame while it dwells. The streaks are effects and lie outside its 32 x 32 box. This replaces the reused book-cart art. |
+| `staff-desk`, `desk-platform` | The desk body and its 34 px one-way top. |
+| `copier-plinth` | Under the shared copier in the finale. |
+| `checkpoint-time-clock`, `service-exit` | The two check-ins and the exit door. |
+| `office-carpet`, `filing-cabinet`, `bulletin-board`, `keys-and-pa-speaker` | Floor and scenery, kept subdued. |
 
-Frames to ask the artist for, drawn at twice logical size like the Level 4 pack: desk (68 x 34 logical), small copier (40 x 48) with side tray, shared copier (about 96 x 96) with three latch plates, paper critter in three poses, sheet of paper, mail-slot wall bay, supply cabinet (48 x 64), open drawer (32 x 16), wall printer, out-tray, office window or notice board, STAFF OFFICE sign plate, and four scene panels.
+Not in the pack, so drawn in code in `src/officeart.ts` (`sprite(key, build)` and `put1`, as the hatch, milk and signs are in `src/lunchart.ts`): the three latch plates, the latch chip in the HUD, the lock lamp on the exit, paper critters, and the scene panels.
 
-Until step 2, register `office` in `ArtSet` with the lab set plus `hallHazards` (the cart), as `lunch` does.
+Cut the pack into one or two processed sheets in `src/assets` and register an `office` art set in `src/pack.ts`, as Level 4 did.
 
 ## 9. Files to touch
 
@@ -205,7 +212,7 @@ Things that cost time on Level 4, so avoid them:
 The build can proceed on the rulings above. These are the ones worth a second look before or after:
 
 1. Paper critters as the look of a burst, not a separate walking enemy.
-2. The exit hands off to the auditorium (game plan), not the gymnasium (campaign PDF).
+2. The exit hands off to the gymnasium, as the sprite packs and the campaign PDF have it, not the auditorium (game plan).
 3. The Magnetic Stir Bar is deferred.
-4. Placeholder art until a Level 5 sprite pack exists.
-5. `ZornScience-Revised-Game-Plan.md` describes eight levels; the campaign PDF describes nine stages in a different order. `CLAUDE.md` tells every session to read the game plan, so if the nine-stage campaign is now the plan, that file needs updating before Level 6. `LEVEL-6-OUTLINE.md`, `LEVEL-7-OUTLINE.md` and `LEVEL-8-OUTLINE.md` follow the game plan; `LEVEL-OPTION-FIELD-HOUSE.md` covers the extra stage.
+4. The latches have no art in the sprite pack, because the pack follows the campaign PDF, which has none. They are drawn in code. If the latches are dropped, the exit is simply the far door.
+5. `ZornScience-Revised-Game-Plan.md` describes eight levels in a different order from the sprite packs and the campaign PDF (nine, with a Field House). `CLAUDE.md` tells every session to read the game plan for gameplay, so that file needs updating, or `CLAUDE.md` needs to say which wins. Until then, `LEVEL-6-OUTLINE.md` to `LEVEL-9-OUTLINE.md` follow the packs' order: gymnasium, auditorium, Field House, basement.

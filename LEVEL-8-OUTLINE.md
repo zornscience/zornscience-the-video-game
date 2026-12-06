@@ -1,133 +1,121 @@
-# Level 8 · The Basement Below, and the Brassman: build outline
+# Level 8 · Field House Atrium: build outline
 
 Written December 6, 2026, against `main` at `3178218` (Levels 1 to 4 merged, Levels 5 to 7 not built). This is a handoff: a plan for another session to build from. Nothing in it is built.
 
-**Read `LEVEL-5-OUTLINE.md` first.** Its sections 1, 3 and 9 to 12 apply here unchanged. Then read section 0 of `LEVEL-6-OUTLINE.md` and do the same checks here, with Level 7 in place of Level 5.
+**Read `LEVEL-5-OUTLINE.md` first.** Its sections 1, 3 and 9 to 12 apply here unchanged. Then do the four checks in section 0 of `LEVEL-6-OUTLINE.md`, with Level 7 in place of Level 5.
 
-This is the last level. It is the furthest from the code as it stands today, so it is the outline most likely to need adjusting. The boss in section 4 is a concrete proposal that meets the game plan's three beats; the designer has not seen it.
+This level is not in `ZornScience-Revised-Game-Plan.md`. It comes from the campaign PDF, Stage 8, and the Level 8 sprite pack. The game plan therefore gives it no story; section 7 proposes one.
 
 ## 1. Rulings
 
-| Conflict | Ruling |
+| Question | Ruling |
 | --- | --- |
-| The game plan's boss is two floor relays, a capsule and a box, solved "without precise baiting". The campaign PDF's boss is a three-phase arena of shockwaves, falling chandeliers and vents on 4.2, 4.8 and 5.4 s cycles. | Follow the game plan. From the PDF take only the retry contract: the awakening scene plays once, a respawn does not replay it, and the boss resets to the same starting state every time. |
-| The PDF's descent is a dark vault with a taller, multi-level drop. | Darkness is art only. Everything he can stand on, and every warning, is fully visible at all times (the game plan says so too). Keep play within the heights the galleria already uses; the descent is told by the backdrop and a stair scene. |
-| The PDF adds a rattling bulkhead door. | Reuse the locker door's logic and size (`LockerDoorDef`, 27 × 41) with basement art: a service hatch. No new code. |
-| The game plan says this is "the quietest stretch of the game". | Fewer hazards than any level since the first, and no new mechanic before the chamber. |
+| The PDF asks for a forward camera lead on wide rooms. | The camera stays as it is. |
+| The PDF's `timed_zone` class with a decorative ball. | It is a steam vent with a different picture: a timed hurt box on the vent's own cycle. No new code beyond drawing. |
+| The PDF's vents run on 3.2 s and its cart on 6.4 s. | Use the existing vent cycle, 3.0 s (`ventSafe` + `ventWarn` + `ventActive`), and make the cart's lap 6.0 s. The two-to-one relation is what matters. |
+| The pack README gives the gap as 4.2 tiles. | That is in the PDF's 32 px tiles. Use 80 px and let rule 1 in section 6 decide. |
+| The pack's vent plume is purple. | Level 4 already recoloured steam for its room. Use the pack's plume here; the cycle and the warning are unchanged. |
 
 ## 2. What the level is
 
-- `id: 'basement'`, title "The Basement Below", stage number 8, best-score key `zornscience.level8.best.v1`.
-- About 255 tiles: six descent beats (tiles 0 to 225), then the chamber (30 tiles). 30 atoms (22 main, 8 bonus). Two check-ins, the second at the chamber door. One Coffee, in the chamber.
-- New: the Brassman, two relays, the capsule, the station. Reused: 2 lift pairs (`LiftDef`), 3 steam vents, 2 service hatches (locker doors), 4 Staticlings, one-way tops.
-- No pits. Any fall lands on a floor with a way back up.
-- After this level the results card has no Next level. The ending scene plays instead.
+- `id: 'fieldhouse'`, title "Field House" (placeholder), stage number 8, best-score key `zornscience.level8.best.v1`.
+- About 360 tiles in seven beats. 44 atoms (32 main, 12 bonus). Two check-ins. One Coffee. Exit: the maintenance hatch.
+- Nothing wholly new. Extended: the cart gains a speed (and uses Level 5's dwell). Reused with new art: 6 vents, 2 volley zones (vents in a gap), 3 carts, about 6 Staticlings, one-way tops.
+- No pits. A fall from the mezzanine lands on the concourse, unhurt, with a stair back up.
 
 ## 3. Sizes, in this game's pixels
 
 | Thing | Size | Why |
 | --- | --- | --- |
-| Shelf and pipe ledges | one-way, 52 px and 104 px above the floor | Each rise 16 px under his apex |
-| Brassman | hurt box 40 wide × 76 tall | Taller than his 68 px jump: it cannot be jumped |
-| Brassman's track | its left edge moves between 88 and 352 px from the chamber's left wall | It never reaches under either side tier |
-| Side tiers | one-way, 52 px up; left 16 to 84, right 396 to 464 | Refuges at both ends, 4 px beyond its reach |
-| Centre catwalk | one-way, 104 px up, 148 to 332 | 28 px above the Brassman; a 64 px gap and 52 px rise from either tier |
-| Relays | floor strips 80 px wide: relay 1 at 96 to 176, relay 2 at 304 to 384 | "Broad floor strips" |
-| Dash | 260 px/s | The longest dash takes about 1.0 s |
+| Equipment cart | 32 × 24 hurt box, 120 px/s | Twice a book cart's speed |
+| Cart run | 300 px of travel, with a 0.5 s stop at each end | Lap = 2 × (2.5 + 0.5) = 6.0 s, two vent cycles |
+| Hurdle island | solid, 48 wide, 28 px high | An easy hop. The cart cannot climb it: its run ends 4 px short of the island's face |
+| Mezzanine | one-way deck 104 px up, reached by a 52 px step | Each rise 16 px under his apex |
+| Mezzanine gap | 80 px | A running full jump (about 108 px) clears it with 28 px spare |
+| Volley zone | hurt box over the gap, 80 wide, from the deck line to 96 px above it | Exactly the air a jump across the gap passes through |
 
-## 4. The Brassman
+## 4. Mechanics
 
-Model it on the Level 1 projector (`ProjectorPhase` and the `projector…` tunables): a body that warns, commits to a direction, charges and recovers. Read that code before writing this.
+### 4.1 Fast cart
 
-### 4.1 The chamber
+`BookCartDef` with a new optional `speed` (60 when absent) and the optional `dwell` that `LEVEL-5-OUTLINE.md` section 5.2 adds for the file cart. If Level 5 was built without `dwell`, add it here as that section describes.
 
-Thirty tiles between two walls at the end of the level, so the camera stops with all of it on screen (as in the Level 7 arena; no camera lock unless the browser check shows a need). He enters through a door in the left wall, standing on the left tier. The station that holds the box is on the wall beside that door, at tier level, with the 1958 plate next to it. The copper-rimmed arch is on the back wall in the centre, behind the play lane. The Brassman starts at the right end of its track, facing left. The Coffee is on the catwalk at 200 px; the capsule's marked patch is on the catwalk at 280 px.
+- While it dwells, it shows no streaks. Streaks are drawn only while moving, trail behind it, and lie outside its hurt box.
+- It hurts on touch and is not solid. A head-on full jump clears it easily.
+- It must be seen coming. A cart entering the view at full speed against a running player meets him in about 0.86 s, which is inside the fairness rule but only just, so every cart's run is fully visible from the safe spot before it (rule 4).
 
-### 4.2 Its cycle
+### 4.2 Volley zone
 
-State `brass: { phase, t, x, dir, targetX, relays: [boolean, boolean], capsule: 'chest' | 'loose' | 'carried' | 'home' }`, created when he passes the chamber door, restored to its starting value in `resetThreats`.
+A vent placed in the mezzanine gap, drawn as a volleyball instead of steam. Same three phases and times as every vent.
 
-| Phase | Time | What it does |
-| --- | --- | --- |
-| `idle` | at least 1.0 s | Stands and turns to face him. It leaves `idle` only on a step when he is standing on the chamber floor. While he is on a tier or the catwalk it waits, scraping a boot. |
-| `cue` | 1.5 s | Plants one boot, pulls the other back, leans. Direction and target are locked on the first step: the target is his centre at that moment, limited to the track. A floor arrow runs from the Brassman to an amber mark at the target. |
-| `dash` | distance ÷ 260 | Moves to the target. |
-| `strike` | 0.3 s | The boot comes down. If the Brassman's centre is over a relay strip, that relay lights and stays lit. |
-| `recover` | 1.5 s, or 2.5 s after the second relay lights | Stands still. |
-
-- Touching the Brassman costs one segment in every phase. It is not solid.
-- While the Coffee lasts he cannot be hurt, as everywhere else. The relays still have to be lit the normal way.
-- Relays may be lit in either order. Relay 1 is by the door, so the game plan's order is the natural one.
-- When the second relay lights, both show the homeward arrow and the capsule drops out of its chest onto the marked patch on the catwalk.
-- Walking over the loose capsule picks it up (`carried`). Touching the station while carrying it sets `home`: the pointer swings to HOME, the Brassman freezes on that step whatever its phase, and the level is complete.
-- Why this meets "without precise baiting": to light a relay he stands anywhere on an 80 px strip until the Brassman leans, then climbs the tier beside it. From the far end of a strip that takes about 1.0 s; he has 1.5 s plus the dash.
-- Why he can never be trapped: the dash stops at its target, and on the side of the target away from the Brassman there is always a tier.
-
-### 4.3 The three beats, as the game plan lists them
-
-1. **Read the charge.** From the left tier he drops to relay 1. The Brassman leans; he climbs back; the boot lights relay 1.
-2. **Wake the other side.** He crosses by the catwalk or the floor while it recovers, stands on relay 2, and climbs the right tier. Relay 2 lights; the capsule lands on the catwalk patch.
-3. **Recover the capsule.** Up to the catwalk, over the capsule, along to the left tier, touch the station. This beat is off the floor and safe by design: the game plan calls the patch "safe".
+- Safe: no ball. Warn: the ball rises into view from below the deck. Active: the ball arcs through the air over the gap; the zone hurts.
+- The ball's drawn position is a function of the phase clock. The hurt box is the zone, not the ball.
+- A jump across takes 0.5 s; safe plus warn is 2.05 s.
 
 ## 5. The beats
 
 | # | Tiles | Name | What happens | Atoms |
 | --- | --- | --- | --- | --- |
-| 1 | 0 to 30 | Stair foot | Safe start. Utility shelves, wide steps in the backdrop. PA caption. | 4 |
-| 2 | 30 to 70 | Shelving | Shelf tops at 52 and 104 px. Two Staticlings on the floor between shelf units. | 5 + 2 bonus |
-| 3 | 70 to 112 | Service lift | One lift pair with nothing near it, then a steam vent on the landing beyond. Check-in 1 at tile 110. | 4 |
-| 4 | 112 to 170 | Pipe run | The second lift pair up to a pipe ledge with a vent, then a service hatch whose cycle is opposed to the vent's by at least 0.6 s, then a second hatch and vent. An optional alcove off the upper ledge holds 3 bonus atoms. Below it all is a plain floor with a climb back to the start of the beat. | 5 + 3 bonus |
-| 5 | 170 to 215 | Old stone | Fifteen tiles with nothing in them but dust and stone. Then two Staticlings, the last enemies before the chamber. The arch shows in the distance. | 4 + 3 bonus |
-| 6 | 215 to 225 | Chamber door | Check-in 2. The awakening scene plays the first time he reaches it. | none |
-| 7 | 225 to 255 | The chamber | The Brassman. | none |
+| 1 | 0 to 35 | Breezeway | Safe start. Track floor, long windows. | 5 |
+| 2 | 35 to 90 | Lap one | A safe spot, then cart C1 alone on a long straight. | 5 |
+| 3 | 90 to 145 | Mezzanine | A step and a stair up. The gap, with nothing in it, over plain concourse. Check-in 1, the track overpass, at tile 143. | 4 + 2 bonus |
+| 4 | 145 to 190 | Crosswind | Two vents, one after the other, then two Staticlings. | 5 |
+| 5 | 190 to 265 | Infield | Below: vent V3, the hurdle island, vent V4, the two vents half a cycle apart, and cart C2, whose run ends at the island's near face. Above, optional: the gap with volley zone Z1 and 4 bonus atoms. | 5 + 4 bonus |
+| 6 | 265 to 300 | Rack row | Three Staticlings between equipment racks (backdrop). The Coffee. Check-in 2 at tile 298. | 4 + 2 bonus |
+| 7 | 300 to 360 | Last lap | Three short remixes: cart C3 with an island; vents V5 and V6 opposed with a bay between; a low mezzanine with volley zone Z2 and 4 bonus atoms above a plain floor route. Then the hatch. | 4 + 4 bonus |
 
 ## 6. Layout rules to enforce in tests
 
-1. The Brassman's hurt box never overlaps the space above either side tier or the catwalk, at any position on its track.
-2. A full jump cannot clear the Brassman.
-3. From any point on either relay strip, with the Brassman anywhere on its track, a scripted player who starts moving 0.5 s after `cue` begins reaches the nearer tier before the Brassman's hurt box reaches him.
-4. From any point on the chamber floor, the same player can get clear of the dash.
-5. The Brassman never leaves `idle` while he is on a tier or the catwalk.
-6. A strike with its centre on a strip lights that relay; a strike anywhere else lights nothing; a lit relay stays lit until a wipeout.
-7. The capsule cannot be picked up before both relays are lit, and the station does nothing unless he carries it.
-8. After a wipeout he respawns at the chamber door; `brass` equals its starting value; both relays are dark; the awakening scene does not replay. After Game Over, Retry Level starts at tile 0.
-9. Tiers, catwalk, relays, the target mark, the floor arrow, the capsule and the station are all inside the view on desktop and in the portrait-phone crop, and all are drawn at full brightness.
-10. The level is clearable by scripted players for: relay 1 then 2, relay 2 then 1, and a run that wastes two dashes on the bare floor first.
+1. A running full jump clears each gap from a 16 px take-off window. A jump from a standstill at the edge does not, and lands on plain floor. If the second half fails, widen the gap.
+2. A player standing on a hurdle island for 20 s is never hit, and no cart's hurt box ever overlaps an island.
+3. The island is outside every vent's hurt box on every step.
+4. From the safe spot before each cart, the cart's whole run is inside the 480 × 270 view, and inside the portrait-phone crop.
+5. Two vents in a pair never begin their active phase less than 0.6 s apart.
+6. No Staticling patrol overlaps a cart run, a vent, an island or a check-in.
+7. A fall from any mezzanine lands outside every vent and cart run.
+8. Every main-route atom can be collected on the floor or with a jump of 55 px or less.
+9. The level is clearable by scripted players on the lower route, the upper route, and a route that falls at every gap.
 
 ## 7. Captions and scenes
 
-English and Spanish, 90 characters or fewer. Canvas words (1958, HOME) must pass the pixel-font test.
+English and Spanish in `src/strings.ts`, 90 characters or fewer.
 
 | Key | When | English draft |
 | --- | --- | --- |
-| `paBasement` | Beat 1, PA caption | "The mascot is asked to remain on its pedestal." |
-| `hintBrass1` | First time on the left tier | "When it leans, it has picked its spot. Stand on a floor relay, then climb." |
-| `hintBrass2` | Relay 1 lit | "One relay lit. Wake the other side." |
-| `hintCapsule` | Capsule loose | "The capsule is on the catwalk. Take it to the box by the door." |
+| `hintFastCart` | Beat 2 | "That cart is quicker than the others. Jump it early." |
+| `hintGap` | Beat 3 | "A running jump clears the gap. Fall, and the stairs bring you back." |
+| `hintIsland` | Beat 5 | "The island is safe. The cart turns back at it." |
 
-- `basementIntro` (skippable): the stair down from behind the gym bleachers.
-- `brassAwake` (skippable, once per level start, never on respawn), from the game plan: he slides the box into the station; the Brassman plants its feet in front of the arch with the capsule in its chest; a Staticling peers from behind a pipe and points at the homeward arrow.
-- `ending` (skippable), from the game plan, in order: the Brassman begins one last stride and freezes; the little visitors see their world through the arch and hurry home; the smallest hands him a slip stamped MAKE SMART CHOICES; the projector stays in focus, the copier prints one normal page, the lunch tray stays put; a maintenance dolly returns the Brassman to its galleria pedestal with a label, PLEASE REMAIN STILL; he shelves the unplugged box, closes the closet and opens his lunch; "The cafeteria will close in one minute."; he takes a bite anyway.
-- After `ending`, the results card shows the campaign total and offers what it offers today minus Next level. There is no level-select screen in the game; do not add one here.
+- `fieldIntro` (skippable, not replayed on Restart): he follows the survey from the auditorium's loading dock into the Field House.
+- `fieldOutro` (skippable): the maintenance hatch. The game plan's line moves here from the gym: the box points down, and he says, "There's a basement under the basement?" The Brassman's boot prints go down the hatch.
+- Both are proposals. The game plan has no Field House, so this link is the designer's to write.
+- The results card offers Next level only if Level 9 exists.
 
 ## 8. Art
 
-Code-drawn in `src/basementart.ts` until a sprite pack arrives. From the game plan: fictional stone foundation walls, old equipment shelves, shallow pipe alcoves, warm utility lights, then rougher stone, dust and a copper-rimmed arch. Every standing surface gets a bright rim strip. The Brassman must match the galleria statue (see how `drawGalleriaWall` in `src/galleriaart.ts` draws it and its `brass` argument).
+From `sprite-packs/level-8/`, cut as `sprite-packs/README.md` describes, with placement code in `src/fieldhouseart.ts`.
 
-Frames an artist would need: shelf unit; pipe ledge; service hatch (shut, rattle, open); stone wall and floor; arch (dark, lit, reversed); 1958 plate; station (empty, box in, pointer at HOME); relay strip (dark, lit, arrow); tier and catwalk with rim; target mark; floor arrow; Brassman (stand, turn, boot scrape, lean, dash two frames, strike, recover, frozen mid-stride); capsule (in chest, loose, carried); Staticling pointing; slip of paper.
+| Pack frames | Use here |
+| --- | --- |
+| `equipment-cart-left`, `equipment-cart-right` | The cart. The streaks are part of the frame: cut them off for the dwell, or draw them separately. |
+| `vent-grate-warning`, `vent-plume` | The vents. The grate's amber lamp is the warning; a grate with the lamp dark is the same frame with the lamp painted over in code. |
+| `volleyball` | The volley zones. |
+| `track-floor`, `hurdle-island` | Floor and island. |
+| `mezzanine-deck`, `mezzanine-edge-left`, `mezzanine-edge-right` | The deck, with a striped end cap each side of a gap. |
+| `track-overpass-checkpoint`, `maintenance-hatch` | Both check-ins, and the exit. Align the hatch lip to the floor. |
+| `atrium-window-panel`, `equipment-rack` | Backdrop. |
+
+Not in the pack, so drawn in code: the mezzanine stair, and the scene panels.
 
 ## 9. Files, tests, done
 
-As `LEVEL-5-OUTLINE.md` sections 9 to 12, with `basement`: `src/basement.ts`, `src/basementart.ts`, `tests/basement.test.ts`, browser-check sections, `LEVEL-8-NOTES.md`, and the usual edits. Also: `src/main.ts` needs an end-of-campaign path (no Next level, the `ending` scene, a campaign total), and `README.md` needs the full level list.
+As `LEVEL-5-OUTLINE.md` sections 9 to 12, with `fieldhouse`: `src/fieldhouse.ts`, `src/fieldhouseart.ts`, `tests/fieldhouse.test.ts`, browser-check sections, `LEVEL-8-NOTES.md`, and the usual edits.
 
-Tests beyond the standard list: the ten rules in section 6; the same inputs give the same fight twice running; a campaign run from Level 7 carries lives and score in and ends on the ending scene; Skip works on all three scenes in both languages.
+Tests beyond the standard list: the nine rules in section 6; a cart with no `speed` behaves exactly as before in Levels 2, 4 and 5; a cart's position at a given time is identical after a respawn; muted play shows every cue.
 
 ## 10. Decisions the designer should confirm
 
-1. The boss as specified in section 4. The game plan gives the three beats but not the rules; these rules are a proposal.
-2. The whole Brassman hurts and cannot be jumped, so refuges are at the ends and above. The alternative (only its boots hurt, ledges directly over the relays) is easier to read as "jump onto a ledge" but lets him jump through a statue.
-3. It waits while he is off the floor. This removes all time pressure. The alternative is a dash on a fixed clock aimed under wherever he stands.
-4. The capsule lands on the catwalk and the box is by the door, so beat 3 is a safe walk. If beat 3 should carry risk, put the station on the floor in the centre.
-5. Relays in either order.
-6. Whether a Field House level sits before this one (`LEVEL-OPTION-FIELD-HOUSE.md`).
-7. Placeholder art until a Level 8 sprite pack exists; the Brassman's frames are the largest single art need in the game.
+1. The story link in and out, including moving "There's a basement under the basement?" here.
+2. The level's title.
+3. The 3.0 s vent cycle in place of the PDF's 3.2 s.
+4. The purple plume, which differs from the steam in Levels 1 to 3 and from Level 4's pale steam.
