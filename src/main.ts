@@ -7,7 +7,7 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { ledgeRect } from './level';
+import { captionAt, ledgeRect } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
@@ -731,7 +731,7 @@ function updatePage(nowMs: number): void {
   // its time limit, was captioned then and is not announced again.
   const sceneCaption = game.sceneCaption();
   const centre = s.player.x + TUNE.playerWidth / 2;
-  const here = level.captions.find((c) => centre >= c.from && centre < c.to);
+  const here = captionAt(level, centre, s.player.y + TUNE.playerHeight);
   // A hint that has to be read before the next thing ends the station's line early.
   if (!sceneCaption && here?.takesOver) toasts.giveWay(here.takesOver, laneMs);
   const toastKey = toasts.current(laneMs);

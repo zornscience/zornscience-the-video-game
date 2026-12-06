@@ -2024,7 +2024,7 @@ function galleriaFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, brass: L.galleria.brass, upper: L.galleria.upper,
+      id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, brass: L.galleria.brass, upper: L.galleria.upper, tear: L.galleria.tear,
       lifts: L.lifts, ledges: L.ledges, vents: L.vents, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
@@ -2071,6 +2071,44 @@ const pixelAt = (page, wx, wy) =>
     const p = g.getImageData(Math.floor((x - Math.round(z.cameraX) + 0.5) * k), Math.floor((y - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
     return [p[0], p[1], p[2]];
   }, [wx, wy]);
+
+/** The colours of a block of the level as drawn, one "r,g,b" string per logical pixel, read through a copy of the playfield. */
+const blockAt = (page, wx, wy, w, h) =>
+  page.evaluate(([x, y, bw, bh]) => {
+    const z = window.__zorn.snapshot();
+    const cv = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = cv.width;
+    copy.height = cv.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.drawImage(cv, 0, 0);
+    const k = cv.width / 480;
+    const out = [];
+    for (let j = 0; j < bh; j++) {
+      for (let i = 0; i < bw; i++) {
+        const p = g.getImageData(Math.floor((x + i - Math.round(z.cameraX) + 0.5) * k), Math.floor((y + j - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+        out.push(`${p[0]},${p[1]},${p[2]}`);
+      }
+    }
+    return out;
+  }, [wx, wy, w, h]);
+
+/** How many logical pixels of the playfield are one of the statue's three brass colours (src/brass.ts). */
+const brassOnScreen = (page) =>
+  page.evaluate(() => {
+    const cv = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = 480;
+    copy.height = 270;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingEnabled = false;
+    g.drawImage(cv, 0, 0, 480, 270);
+    const d = g.getImageData(0, 0, 480, 270).data;
+    const brass = new Set(['201,160,74', '236,208,138', '138,106,44']);
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (brass.has(`${d[i]},${d[i + 1]},${d[i + 2]}`)) n += 1;
+    return n;
+  });
 
 const setLife = (page, hp) => page.evaluate((n) => { window.__zorn.game.sim.hp = n; }, hp);
 
@@ -2199,6 +2237,28 @@ async function galleriaDesktop(browser) {
   const seen = await capStop(page);
   check('once he is far enough along the gallery the statue starts across the far one, and the caption lane says so', unseen === -1 && seen.includes(F.en.toastBrass), seen.join(' | '));
 
+  // The second check-in. Its hint is read before the stamp, with the bar as it is; the stamp's own line announces the refill.
+  const cp2 = F.checkpoints[1];
+  await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
+  await stand(page, cp2.x - 24, F.floorY); // on the well floor under it, as after a missed hop between the lifts
+  await sleep(250);
+  s = await snap(page);
+  check('down on the well floor under the second check-in, the lane says how to get back up and promises nothing', s.caption === F.en.hintWellFloor && s.checkpointAt === 0 && Math.abs(feet(s) - F.floorY) < 0.01, s.caption);
+  await shot(page, 'galleria-desktop-well-floor');
+  await stand(page, cp2.x - 24, F.gallery);
+  await setLife(page, 2);
+  await sleep(250);
+  s = await snap(page);
+  check('on the gallery just short of it with two segments, the hint promises the refill and does not announce it', s.hp === 2 && s.checkpointAt === 0 && s.caption === F.en.hintGalCheckpoint2 && !/full again|refilled/i.test(s.caption), s.caption);
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
+  await page.keyboard.up('ArrowRight');
+  await sleep(300);
+  const stamped = await capStop(page);
+  s = await snap(page);
+  check('keys: walking past it stamps it, the bar refills, and the stamp’s own line says so', s.hp === F.hp && stamped.includes(F.en.toastCheckpoint2) && /refilled/i.test(F.en.toastCheckpoint2), `life ${s.hp}; ${stamped.join(' | ')}`);
+
   // The Cardboard Champion: watched through a whole cycle, then stood on.
   const C = F.ledges.findIndex((l) => l.kind === 'champion');
   const ch = F.ledges[C];
@@ -2224,13 +2284,33 @@ async function galleriaDesktop(browser) {
   await stand(page, F.exit.x - 200, F.gallery);
   await settle(page);
   await shot(page, 'galleria-desktop-exit-far');
+  // The small Staticling at the tear beside the doors. Within one try the tear keeps its size, so
+  // whatever differs in the opening between the top of the try and the rest after it is the Staticling.
+  await stand(page, F.exit.x - 120, F.gallery);
+  await settle(page);
+  const opening = [F.tear.x - 8, F.tear.y - 5, 8, 10]; // the left half of the opening, at its middle
+  await waitFor(page, (x) => x.tick % 150 >= 72 && x.tick % 150 < 80, 6000, 'the top of a try at the tear');
+  const pressedOn = await blockAt(page, ...opening);
+  await shot(page, 'galleria-desktop-tear-pressed');
+  await waitFor(page, (x) => x.tick % 150 >= 128 && x.tick % 150 < 140, 6000, 'the rest after the try');
+  const atRest = await blockAt(page, ...opening);
+  const touched = pressedOn.filter((c, i) => c !== atRest[i]).length;
+  check('the small Staticling reaches the tear: at the top of a try it is drawn inside the opening, and at rest it is not', touched >= 8, `${touched} of ${pressedOn.length} pixels of the opening change`);
   s = await reachCafeteria(page, F, keys.hold, keys.release);
   check('the cafeteria doors on the gallery end the level and start its exit scene', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro1), s.caption);
   await sleep(900);
+  const walking = await brassOnScreen(page);
   await shot(page, 'galleria-desktop-outro-1');
+  await waitFor(page, (x) => x.phase !== 'outro' || x.scene.panel > 0 || x.scene.panelT >= 150, 8000, 'the end of the first panel');
+  s = await snap(page);
+  const gone = await brassOnScreen(page);
+  await shot(page, 'galleria-desktop-outro-1-end');
+  check('first panel: the statue walks in through the doors and is out of sight behind the far jamb before the panel ends', s.phase === 'outro' && s.scene.panel === 0 && walking > 300 && gone === 0, `${walking} brass pixels while he walks, ${gone} at step ${s.scene.panelT} of the panel`);
   s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.galleriaOutro2), 8000, 'the second panel');
   check('the second panel is the Staticling at the fading tear', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro2), s.caption);
   await sleep(900);
+  const lingering = await brassOnScreen(page);
+  check('second panel: no part of the statue is left in the doorway', lingering === 0, `${lingering} brass pixels`);
   await shot(page, 'galleria-desktop-outro-2');
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
@@ -2353,6 +2433,13 @@ async function galleriaPhone(browser) {
   const wrong = lanes.filter((l) => l.text !== F.es[l.key]);
   const clipped = lanes.filter((l) => l.clipped);
   check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  // The hint for the floor of a well is not on the route above, so the sweep does not show it.
+  await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
+  await stand(page, F.checkpoints[1].x - 24, F.floorY);
+  await sleep(250);
+  g = await pageGeometry(page);
+  s = await snap(page);
+  check('Spanish: on the floor of a well the lane says how to get back up, and the line fits at 360 px', s.caption === F.es.hintWellFloor && !g.captionClipped, s.caption);
   await stand(page, F.ledges[C].x - 46, F.gallery);
   await settle(page);
   await shot(page, 'galleria-phone-es');

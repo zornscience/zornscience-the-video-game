@@ -31,6 +31,7 @@ export interface Caption {
   touch: StringKey; // shown once a touch has been seen
   joke?: boolean; // show the Joke of the Day here instead
   rush?: StringKey; // shown instead once the late rush has started
+  atOrBelow?: number; // a low caption only: shown while his feet are at or below this y
   takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
 }
 
@@ -250,6 +251,8 @@ export interface Level {
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];
+  /** Hints for when he is down a floor from the route, such as on the concourse under a well. Where one applies it is shown instead of the route's hint. */
+  lowCaptions?: Caption[];
   decor: Decor | null; // the lab's joke props
   hall: HallDecor | null; // the locker hall's scenery
   galleria: GalleriaDecor | null; // the galleria's scenery
@@ -674,6 +677,12 @@ export function riderRect(
 /** A lift's platform with its surface at y. */
 export function liftRect(lift: LiftDef, y: number): Rect {
   return { x: lift.x, y, w: lift.w, h: LIFT_THICKNESS };
+}
+
+/** The hint for where he is: a low caption if he is down where one applies, otherwise the route's hint for this stretch. */
+export function captionAt(level: Level, centre: number, feetY: number): Caption | undefined {
+  const inside = (c: Caption): boolean => centre >= c.from && centre < c.to;
+  return level.lowCaptions?.find((c) => inside(c) && feetY >= (c.atOrBelow ?? -Infinity)) ?? level.captions.find(inside);
 }
 
 /** Pickup boxes for the goggles, the coffee mug, the hall pass and the dry-ice jar, centred on their points. */

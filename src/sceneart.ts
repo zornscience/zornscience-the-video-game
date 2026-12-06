@@ -328,11 +328,15 @@ function galleryEnd(ctx: Ctx): void {
   drawCafeteriaDoors(ctx, 404, FLOOR, true, 2);
 }
 
+/** Where the doorway's far jamb hides him, in panel px, and how far he walks in the first panel to be wholly behind it. */
+export const DOOR_JAMB = 440;
+export const BRASS_GONE = DOOR_JAMB + 6 - 300;
+
 /** The Brassman going in through the doors: he passes in front of the near jamb and is gone at the far one. */
 function intoCafeteria(ctx: Ctx, x: number, tick: number): void {
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, 440, VIEW.height);
+  ctx.rect(0, 0, DOOR_JAMB, VIEW.height);
   ctx.clip();
   brassman(ctx, x, FLOOR, 3, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
   ctx.restore();
@@ -343,7 +347,8 @@ const GALLERIA_OUTRO: PanelArt[] = [
   (ctx, k, tick) => {
     galleryEnd(ctx);
     zorn(ctx, 84, FLOOR, 3, 1);
-    intoCafeteria(ctx, 300 + k * 130, tick);
+    // He is through the far jamb and out of sight before the panel ends.
+    intoCafeteria(ctx, 300 + Math.min(1, k / 0.85) * BRASS_GONE, tick);
     chevrons(ctx, 250, 82, C.exitSign, 4, tick);
   },
   // Beside the doors, a small Staticling keeps trying a tear that is too small for it.
@@ -351,7 +356,6 @@ const GALLERIA_OUTRO: PanelArt[] = [
     galleryEnd(ctx);
     drawTear(ctx, 306, FLOOR - 52, FLOOR, tick, 2);
     zorn(ctx, 84, FLOOR, 3, 1);
-    intoCafeteria(ctx, 424, tick);
   },
 ];
 

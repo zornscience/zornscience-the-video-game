@@ -58,6 +58,14 @@ The browser check watched all six lifts for five seconds and found the first pai
 
 The same pass found two checks in the browser script that depended on how busy the machine was, once three more sections ran alongside them: one refilled the life bar and moved him out of a spill in two separate calls, and one asked for a reply within five simulation steps. Both now test the same thing without the race. Neither was a fault in the game.
 
+## What changed after review
+
+A review of the first Level 3 commit found three things, all fixed here.
+
+- **The second check-in's hint said "The life bar is full again" before he reached it,** and said it down on the well floor too. The hint now reads "Second check-in, just ahead on the gallery. Passing it refills the life bar." and the stamp's own line announces the refill, as it already did. On the floor of either well the lane now shows a hint of its own: "The lower floor. Both lifts come down here: step on a plate and ride it back up."
+- **The statue stopped half-way through the cafeteria doorway** in the first exit panel and a slice of it stayed in the second. It now walks behind the far jamb before the first panel ends and is not drawn in the second.
+- **The small Staticling stopped short of the tear.** Each try is now a run-up, a leap, a moment pressed into the opening, and a drop back, in the level and in the exit scene.
+
 ## Artwork that does not load
 
 Five of the six Level 3 sheets are under 4 kB and are built into the script, so they cannot fail on their own. The strip of skylights (241 kB) is a separate file. If it fails, Levels 1 and 2 play as before and the artwork card opens at the step into the galleria, with Try again and Replay. That file is the largest single download in the game; it is fetched in the background while Level 1 is being played.
@@ -78,8 +86,8 @@ Five of the six Level 3 sheets are under 4 kB and are built into the script, so 
 All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
-- **Unit tests:** `npm test`. 381 tests pass, 61 of them for this level. They cover lift travel, waiting, boarding, stepping off, being picked up from below, and pairs staying in step; the view in a tall room; the raised check-ins and where a wipeout puts him back; the bleacher and Champion cycles, their ledges matching their art, and neither ever hurting; the layout rules (every lift stops level with a floor and has a clear shaft, a fall into a well lands on clear floor, four clear tiles after furniture before a grille, each bleacher one jump above its bench); captions in both languages within 90 characters; canvas words inside the pixel font; three scripted full clears (0, 31 and 41 atoms); and a three-level campaign carrying lives and score.
-- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 393 checks pass across the three levels. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
+- **Unit tests:** `npm test`. 386 tests pass, 66 of them for this level. They cover lift travel, waiting, boarding, stepping off, being picked up from below, and pairs staying in step; the view in a tall room; the raised check-ins and where a wipeout puts him back; the bleacher and Champion cycles, their ledges matching their art, and neither ever hurting; the layout rules (every lift stops level with a floor and has a clear shaft, a fall into a well lands on clear floor, four clear tiles after furniture before a grille, each bleacher one jump above its bench); captions in both languages within 90 characters; canvas words inside the pixel font; three scripted full clears (0, 31 and 41 atoms); and a three-level campaign carrying lives and score.
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 400 checks pass across the three levels. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
   - the galleria opens from `?level=3` in play, with a plain clock and the sound muted;
   - a lift measured at 80 px/s between its two stops, every pair summing to the same height at every step, a ride from the concourse to the landing with his feet on the plate throughout, and a step off at the top by key;
   - the view higher on the landing, higher again on the gallery and on a maintenance landing, never past the ceiling, with all of him on screen each time, and back at floor level on the concourse;
@@ -87,7 +95,9 @@ All of this is automated. None of it is a person playing.
   - a bleacher and the Champion each watched through a whole cycle in order, stood on while out, and dropping him to the gallery unhurt when they go;
   - the statue starting across the far gallery, with its caption, sound muted;
   - the cafeteria exit, both panels of the exit scene, and the results card, in English and Spanish, fitting the screen at 360 x 740 and at 740 x 360 without scrolling;
-  - every one of the level's 20 captions shown in Spanish over its own stretch and fitting the caption lane at 360 px;
+  - every one of the route's 20 captions shown in Spanish over its own stretch and fitting the caption lane at 360 px, and the well-floor hint the same;
+  - the second check-in approached with two segments (the hint promises the refill, the stamp's line announces it), and the well floor under it showing the way back up;
+  - the Staticling drawn inside the tear's opening at the top of a try and clear of it at rest; the statue's brass counted on screen while it walks in, and none left by the end of the first exit panel or anywhere in the second;
   - Level 1 to Level 2 to Level 3 through Next level with the extra lives carried and the campaign score adding up, and back to Level 1;
   - the skylight strip blocked: the hall starts and plays, Next level opens the artwork card instead of the galleria, and after the retry the strip's own pixels are read back from the playfield;
   - the scripted player clearing the level with real key events (0 atoms) and on the touch pads (41 of 41, gold stamp, bleachers and Champion included), step for step the same as the page-free simulation.

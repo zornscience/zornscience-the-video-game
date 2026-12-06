@@ -174,7 +174,7 @@ function tear(size: number): Sprite {
     const g = blank(22, 46);
     const widths = [1, 2, 2, 4, 3, 5, 4, 6, 7, 5, 6, 8, 6, 7, 5, 6, 4, 5, 3, 4, 2, 2, 1];
     for (let i = 0; i < widths.length; i++) {
-      const half = Math.max(1, widths[i]! - size * 2);
+      const half = Math.max(1, widths[i]! - size * 2); // tearHalf() is this for the middle row
       const lean = i % 3 === 0 ? -1 : i % 3 === 1 ? 1 : 0;
       rect(g, C.violetLo, 11 - half - 1 + lean, i * 2, half * 2 + 2, 2);
       rect(g, C.violet, 11 - half + lean, i * 2, half * 2, 2);
@@ -320,16 +320,48 @@ export function drawGalleriaFloor(ctx: Ctx, level: Level, camX: number, camY: nu
  * a run-up, a push, a bounce back. Nothing flashes.
  */
 export function drawTear(ctx: Ctx, x: number, y: number, floorY: number, tick: number, scale: number): void {
-  const size = Math.floor(tick / 150) % 3;
+  const size = tearSize(tick);
   const t = tear(size);
   put1(ctx, t, x - (t.width * scale) / 2, y - (t.height * scale) / 2, false, scale);
-  // One try every two and a half seconds.
-  const k = (tick % 150) / 150;
-  const reach = k < 0.45 ? k / 0.45 : k < 0.6 ? 1 : Math.max(0, 1 - (k - 0.6) / 0.15);
+  const { reach, lift, pressed, running } = tearTry(tick);
   const s = staticling(Math.floor(tick / 8) % 2);
   const small = 0.75 * scale;
-  const hop = k < 0.45 ? Math.abs(Math.sin(k * 28)) * 3 * scale : 0;
-  put1(ctx, s, x - (30 - reach * 14) * scale - s.width * small, floorY - s.height * small - hop, false, small);
+  // From its resting spot to pressed against the tear: its right side a little way into the opening, level with the middle.
+  const restRight = x - TEAR_REST * scale;
+  const pressRight = x - (tearHalf(size) - TEAR_PRESS) * scale;
+  const right = restRight + (pressRight - restRight) * reach + (pressed && Math.floor(tick / 6) % 2 === 0 ? scale : 0);
+  const pressFeet = y + (s.height * small) / 2;
+  const hop = running ? Math.abs(Math.sin(tick * 0.19)) * 3 * scale : 0;
+  put1(ctx, s, right - s.width * small, floorY - (floorY - pressFeet) * lift - hop - s.height * small, false, small);
+}
+
+/** The tear shrinks a step with every try: 0, 1, 2 and round again. */
+export const tearSize = (tick: number): number => Math.floor(tick / TEAR_TRY) % 3;
+/** Half the width of the opening at its middle, in px at scale 1, at each size. */
+export const tearHalf = (size: number): number => Math.max(1, 8 - size * 2);
+const TEAR_TRY = 150; // steps for one try: two and a half seconds
+/** How far left of the tear's centre the Staticling rests, and how far into the opening its side goes at the top of a try, px at scale 1. */
+export const TEAR_REST = 30;
+export const TEAR_PRESS = 3;
+
+/**
+ * One try at the tear: a run-up along the floor, a leap up to it, a moment
+ * pressed against the opening, and a drop back to where it started.
+ * `reach` and `lift` go from 0 at rest to 1 at the tear.
+ */
+export function tearTry(tick: number): { reach: number; lift: number; pressed: boolean; running: boolean } {
+  const k = (tick % TEAR_TRY) / TEAR_TRY;
+  if (k < 0.3) return { reach: (k / 0.3) * 0.45, lift: 0, pressed: false, running: true };
+  if (k < 0.45) {
+    const u = (k - 0.3) / 0.15;
+    return { reach: 0.45 + u * 0.55, lift: Math.sin((u * Math.PI) / 2), pressed: false, running: false };
+  }
+  if (k < 0.62) return { reach: 1, lift: 1, pressed: true, running: false };
+  if (k < 0.8) {
+    const u = (k - 0.62) / 0.18;
+    return { reach: 1 - u, lift: 1 - u * u, pressed: false, running: false };
+  }
+  return { reach: 0, lift: 0, pressed: false, running: false };
 }
 
 // ---- Things in play -----------------------------------------------------------------

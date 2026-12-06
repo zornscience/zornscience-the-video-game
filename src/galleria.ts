@@ -273,6 +273,12 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
   };
 
   const d = plan.decor;
+  // The open wells in the gallery floor, pier to pier.
+  const wells = [
+    { x: px(pier('PR1') + 2), w: px(pier('PR2') - pier('PR1') - 2) },
+    { x: px(pier('PR3') + 2), w: px(pier('PR4') - pier('PR3') - 2) },
+  ];
+
   return {
     id: 'galleria',
     name: plan.name,
@@ -324,6 +330,8 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
     exit: { x: px(plan.exit.x), y: at(G) - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
     beats: [...plan.beatStarts.map(px), width],
     captions,
+    // Down in a well the route's hint is about the gallery overhead. This one says how to get back to it.
+    lowCaptions: wells.map((w): Caption => ({ from: w.x, to: w.x + w.w, keys: 'hintWellFloor', touch: 'hintWellFloor', atOrBelow: floorY - 1 })),
     decor: null,
     hall: null,
     galleria: {
@@ -337,10 +345,7 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
       tear: { x: px(d.tear.x), y: at(G) - d.tear.above },
       brass: { from: px(d.brass.from), to: px(d.brass.to), seenAt: px(d.brass.seenAt) },
       rails: plan.decks.filter((k) => k.high === G).map((k) => ({ x: px(k.x), w: px(k.wide) })),
-      wells: [
-        { x: px(pier('PR1') + 2), w: px(pier('PR2') - pier('PR1') - 2) },
-        { x: px(pier('PR3') + 2), w: px(pier('PR4') - pier('PR3') - 2) },
-      ],
+      wells,
     },
   };
 }

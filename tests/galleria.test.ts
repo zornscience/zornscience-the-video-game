@@ -3,11 +3,12 @@ import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { FLOORS, GALLERIA, GALLERIA_WORDS, GAL_BENCH, HIGH_ATOM, LIFT_WIDE } from '../src/galleria';
-import { GAL_ANCHOR } from '../src/galleriaart';
+import { GAL_ANCHOR, TEAR_PRESS, TEAR_REST, tearHalf, tearSize, tearTry } from '../src/galleriaart';
 import { Game, SCENES } from '../src/game';
-import { ATOM_HOVER, LEDGE_CYCLE, LEDGE_SIZE, LEVEL, LIFT_THICKNESS, ledgeRect, liftRect, plumeRect, type Level, type LiftDef, type Rect, type Solid, type TimedLedgeDef } from '../src/level';
+import { ATOM_HOVER, LEDGE_CYCLE, LEDGE_SIZE, LEVEL, LIFT_THICKNESS, captionAt, ledgeRect, liftRect, plumeRect, type Level, type LiftDef, type Rect, type Solid, type TimedLedgeDef } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { measureJump } from '../src/measure';
+import { BRASS_GONE, DOOR_JAMB } from '../src/sceneart';
 import { NO_INPUT, createState, ledgeFrames, step, type SimEvent, type SimState } from '../src/sim';
 import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
@@ -655,6 +656,70 @@ describe('Level 3 captions and words', () => {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('the second check-in’s hint promises the refill and does not announce it: the stamp does that', () => {
+    const stop = GALLERIA.checkpoints[1]!;
+    const hint = captionAt(GALLERIA, stop.x - 24, G)!;
+    expect(hint.keys).toBe('hintGalCheckpoint2');
+    expect(hint.from).toBeLessThan(stop.x); // it is read before the stamp, with the bar as it was
+    expect(STRINGS.en.hintGalCheckpoint2).not.toMatch(/is full|refilled/i);
+    expect(STRINGS.es.hintGalCheckpoint2).not.toMatch(/está llena|rellenada/i);
+    expect(STRINGS.en.toastCheckpoint2).toMatch(/refilled/i);
+    expect(STRINGS.es.toastCheckpoint2).toMatch(/rellenada/i);
+  });
+
+  it('down in a well the hint is how to get back up, not the gallery’s hint overhead', () => {
+    const wells = GALLERIA.galleria!.wells;
+    expect(GALLERIA.lowCaptions!.map((c) => [c.from, c.to])).toEqual(wells.map((w) => [w.x, w.x + w.w]));
+    for (const w of wells) {
+      for (const x of [w.x + 1, w.x + w.w / 2, w.x + w.w - 1]) {
+        expect(captionAt(GALLERIA, x, FLOOR)!.keys, `floor at ${x}`).toBe('hintWellFloor');
+        expect(captionAt(GALLERIA, x, G)!.keys, `gallery at ${x}`).not.toBe('hintWellFloor');
+        expect(captionAt(GALLERIA, x, (FLOOR + G) / 2)!.keys, `riding at ${x}`).not.toBe('hintWellFloor'); // part-way up a lift he is on the route
+      }
+    }
+    // The spot the review named: under the second check-in after a missed hop.
+    expect(captionAt(GALLERIA, GALLERIA.checkpoints[1]!.x - 24, FLOOR)!.keys).toBe('hintWellFloor');
+    // The entry concourse is the route itself.
+    expect(captionAt(GALLERIA, 20 * T, FLOOR)!.keys).toBe('hintGalDetour');
+    for (const lang of ['en', 'es'] as const) {
+      expect(STRINGS[lang].hintWellFloor.length).toBeGreaterThan(0);
+      expect(STRINGS[lang].hintWellFloor.length).toBeLessThanOrEqual(90);
+    }
+    expect(STRINGS.en.hintWellFloor).toMatch(/lifts come down/);
+  });
+
+  it('the lab and the hall have no low captions: their hint is the route’s', () => {
+    expect(LEVEL.lowCaptions).toBeUndefined();
+    expect(captionAt(LEVEL, LEVEL.spawn.x, LEVEL.floorY)).toBe(LEVEL.captions[0]);
+  });
+
+  it('in the exit scene the statue is wholly behind the far jamb before the first panel ends, and the second panel does not draw him', () => {
+    const scale = 3; // the size he is drawn at in the panels
+    const outline = 1 * scale; // his outline starts this far left of his x
+    expect(300 + BRASS_GONE - outline).toBeGreaterThanOrEqual(DOOR_JAMB);
+    expect(SCENES.galleriaOutro).toHaveLength(2);
+  });
+
+  it('the small Staticling reaches the tear: at the top of each try its side is inside the opening, at every size of the tear', () => {
+    const cycle = Array.from({ length: 150 }, (_, i) => tearTry(i));
+    const pressed = cycle.filter((c) => c.pressed);
+    expect(pressed.length).toBeGreaterThan(18); // long enough to see: a third of a second
+    for (const c of pressed) expect(c).toMatchObject({ reach: 1, lift: 1 });
+    expect(cycle.filter((c) => c.reach === 0 && c.lift === 0).length).toBeGreaterThan(20); // and a rest on the floor between tries
+    // It goes there and comes back without a jump in position.
+    for (let i = 1; i < cycle.length; i++) {
+      expect(Math.abs(cycle[i]!.reach - cycle[i - 1]!.reach), `reach at ${i}`).toBeLessThan(0.08);
+      expect(Math.abs(cycle[i]!.lift - cycle[i - 1]!.lift), `lift at ${i}`).toBeLessThan(0.2);
+    }
+    for (const size of [0, 1, 2]) {
+      const edge = -(tearHalf(size) - TEAR_PRESS); // its right side, px from the tear's centre, when pressed
+      expect(edge, `size ${size}`).toBeGreaterThan(-tearHalf(size)); // past the opening's left edge
+      expect(edge, `size ${size}`).toBeLessThan(tearHalf(size)); // and not out the other side: it does not fit
+      expect(-TEAR_REST).toBeLessThan(-tearHalf(size) - 12); // at rest it is clearly beside it
+    }
+    expect([0, 150, 300, 450].map(tearSize)).toEqual([0, 1, 2, 0]); // one size per try
   });
 
   it('each new thing is named at least six tiles before he reaches it', () => {
