@@ -136,7 +136,7 @@ const PLAN = {
   // dining tables after check-in, where the upper route clears its rim.
   carts: [
     { id: 'LC1', from: 36.75, to: 44, start: 42, dir: -1, rider: false },
-    { id: 'LC2', from: 224.5, to: 232.75, start: 226.5, dir: 1, rider: false },
+    { id: 'LC2', from: 224.5, to: 232, start: 226.5, dir: 1, rider: false },
   ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
 
   // A Staticling walks between tiles `from` and `to` on the surface `on` px up.
@@ -146,7 +146,7 @@ const PLAN = {
     { id: 'Z2', on: ON.floor, from: 72, to: 79.5, start: 76, dir: 1 }, // under RT2
     { id: 'Z3', on: ON.cabinet, from: 126, to: 131.5, start: 129, dir: -1 }, // on the second cabinet of the serving counter
     { id: 'Z4', on: ON.floor, from: 197.5, to: 204, start: 200, dir: -1 },
-    { id: 'Z6', on: ON.floor, from: 233.5, to: 239.5, start: 236, dir: 1 }, // under LT3
+    { id: 'Z6', on: ON.floor, from: 234.5, to: 239.5, start: 236.5, dir: 1 }, // under LT3
     { id: 'Z7', on: ON.floor, from: 335, to: 340, start: 337, dir: -1 },
     { id: 'Z8', on: ON.floor, from: 343, to: 349, start: 346, dir: 1 }, // under the last two tables
     { id: 'Z9', on: ON.floor, from: 364.5, to: 369, start: 366, dir: 1 },

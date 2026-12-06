@@ -375,6 +375,8 @@ describe('Level 4 layout', () => {
     const table = top('RT4');
     expect(cart.xMin).toBeLessThan(table.x);
     expect(cart.xMax).toBeGreaterThan(table.x + table.w);
+    const nextPatrol = floorStatics.find((z) => z.xMin >= cart.xMax)!;
+    expect(nextPatrol.xMin - cart.xMax).toBeGreaterThanOrEqual(2 * W);
 
     const x = table.x + (table.w - W) / 2;
     const waitOn = (feetY: number) => {
