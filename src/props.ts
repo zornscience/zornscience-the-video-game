@@ -102,6 +102,10 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
     case 'floor':
     case 'wall':
     case 'locker': // drawn with its door, by drawLocker in render.ts
+    case 'planter': // the galleria's furniture and stonework are drawn by galleriaart.ts
+    case 'pedestal':
+    case 'deck':
+    case 'barrier':
       return blank(1, 1);
   }
 }

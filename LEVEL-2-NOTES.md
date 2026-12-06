@@ -1,16 +1,39 @@
 # Level 2 notes: Three-Minute Passing Period
 
-Built and checked on December 6, 2026, on top of the Level 1 build. Nobody has played either level yet: every run described here was automated, and the art was judged from screenshots. The game plan puts an uncoached student playtest of Level 1 before this level; that has not happened, so anything Level 1's playtest changes about movement or readability will have to be carried into this level afterwards.
+Built and checked on December 6, 2026, on top of the Level 1 build, and made harder the same day after you played both levels and found this one not challenging enough. One playthrough by the person who designed it is the only human play so far: the game plan's uncoached student playtest has not happened, so how hard this level is for a first-time player on a phone is still unknown. Every other run described here was automated, and the art was judged from screenshots.
 
 ## What is in the build
 
 - Eight hall beats, 7,136 px long (446 tiles), from the lab door to the galleria doors.
 - 35 atoms: 27 blue on the main route and 8 gold on detours.
-- Nine lockers in play, four book carts (two take a Staticling rider in the late rush), three wet floors, four benches, three bins, two trophy cases, four wall shelves, one check-in, one Express Hall Pass, one Dry-Ice Puff, and two Staticlings on foot.
+- 13 lockers in play, four book carts (each takes a Staticling rider in the late rush), eight wet floors (six narrow, two wide), eight Staticlings on foot (six on the floor, two on shelves), four benches, three bins, two trophy cases, four wall shelves, one check-in, one Express Hall Pass, one Dry-Ice Puff.
 - A countdown to the tardy bell (3:00), an announcement at 2:00, the late rush at 1:00, the bell at 0:00.
 - An exit scene of two panels. Results card with an ON TIME or LATE, BUT PRESENT stamp, time to spare, and the campaign score when the run came from Level 1.
-- Level 1's results card now offers Next level first; Level 2's offers Back to Level 1.
+- Level 1's results card offers Next level first. So does Level 2's, now that the galleria is built; Back to Level 1 is on the last level's card.
 - English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
+
+## What changed after you played it
+
+You said the level needed more enemies and hazards. Nothing about the rules, the timings, the life bar or the warnings changed; there is more to get past.
+
+| | Before | Now |
+| --- | --- | --- |
+| Lockers | 9 | 13 |
+| Staticlings on foot | 2 | 8 |
+| Wet floors | 3 | 8 |
+| Carts with a rider in the late rush | 2 of 4 | 4 of 4 |
+
+- **The opening is no longer empty.** A Staticling walks the floor between the first bin and the second bench. The first 28 tiles are still safe.
+- **The two gold-atom shelves each have a Staticling walking them.** The pair of shelves that is a way over the first wide wet floor does not.
+- **The long hall after the Hall Pass is a run of hurdles:** two small wet floors, a Staticling, a three-tile wet floor, a locker. Each is one jump, with at least five tiles between them, and the first comes a second and a half after the pass. The plan asks for a long clear straightaway here; this is the one place the change goes against it, and it is the first thing to undo if the sprint stops being fun.
+- **The Hall Pass message now says to jump.** At pass speed the first small wet floor arrives a second and a half after the pickup, while the pickup message still holds the caption lane, so the hurdle hint was never seen in time. A review of this change found that. The message now reads "Hall Pass: 6 seconds faster, no protection. Jump the wet floors." in both languages, and the browser check takes the pass at a run on a 360 px screen and reads the lane all the way to the wet floor.
+- **A locker stands before the Hall Pass doorway, and another on the far side of the first wide wet floor,** just before the Staticling there.
+- **The third cart's lane has a wet floor in it.** Ride the cart over it, or jump it while the cart is at the far end.
+- **The last stretch is a gauntlet:** Staticling, small wet floor, Staticling, then two lockers out of step.
+- **Atoms moved** out of the jumps over the new hazards, so a run that collects nothing can still be made. The count is still 35.
+- **Records start again.** A best time set on the easier hall could not be earned on this one, so this course keeps its records under a new key and the old ones are left alone, unread.
+
+The scripted player now takes 55 to 62 seconds without a hit, up from 54, so the three minutes are still generous. If it is still too easy, the next levers are the ones this pass did not touch: door and cart timing, the life bar, and a new kind of threat.
 
 ## Choices I made that you have not confirmed
 
@@ -60,7 +83,7 @@ Level 1 draws nothing from the Level 2 pack, so it does not wait for it. The gam
 1. Does a locker read as something to jump onto, and does the rattle give enough warning before the door?
 2. Do you try to ride the first book cart without being told twice? Does its pale rim read as a place to land?
 3. Can you tell the lockers in play from the lockers along the wall at a glance, on a phone?
-4. Is three minutes about right? The scripted player clears the hall in 54 seconds without stopping.
+4. Is three minutes about right? The scripted player clears the hall in about a minute.
 5. With the sound off, do you notice the late rush start?
 6. Is the Dry-Ice Puff worth having, or does it go unused?
 7. Is the hall too busy behind the action? The windows, papers and pennants can be thinned out.
@@ -70,8 +93,8 @@ Level 1 draws nothing from the Level 2 pack, so it does not wait for it. The gam
 All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
-- **Unit tests:** `npm test`. 317 tests pass. For this level they cover the locker cycle and its hit boxes, standing on a locker and on an open door, book carts and riders, wet floors, the Hall Pass, the Dry-Ice Puff, the countdown, the announcement, the rush and the bell, the layout rules (every required climb is within a full jump less 16 px; nothing in play is hidden behind a bank), captions in both languages within 90 characters, canvas words inside the pixel font, and three scripted full clears (0, 27 and 35 atoms), each with and without the late rush.
-- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 333 checks pass. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
+- **Unit tests:** `npm test`. 388 tests pass across the three levels. For this level they cover the locker cycle and its hit boxes, standing on a locker and on an open door, book carts and riders, wet floors, the Hall Pass, the Dry-Ice Puff, the countdown, the announcement, the rush and the bell, the layout rules (every required climb is within a full jump less 16 px; nothing in play is hidden behind a bank), captions in both languages within 90 characters, canvas words inside the pixel font, and three scripted full clears (0, 27 and 35 atoms), each with and without the late rush.
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 418 checks pass across the three levels and the title screen. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
   - the hall opens from `?level=2` with the countdown showing and the sound muted;
   - a locker seen shut, rattling and open; standing in the door's swing costs one segment; standing on top is safe for a whole cycle;
   - a book cart measured at 60 px/s before and during the rush, with riders aboard in the rush, and its pale landing rim read from the canvas along the whole top of its box;

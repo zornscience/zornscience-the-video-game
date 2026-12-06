@@ -11,7 +11,47 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <div id="app">
+    <main id="title-screen" aria-labelledby="title-logo" hidden>
+      <div class="title-layout">
+        <h1 id="title-logo">ZornScience<span id="title-subtitle"></span></h1>
+        <img class="title-art" src="./src/assets/title-screen.webp" alt="" width="720" height="600">
+        <div class="title-panel">
+          <div id="title-main">
+            <p id="title-joke" class="title-joke"></p>
+            <div class="title-actions">
+              <button id="title-start" class="title-primary" type="button"></button>
+              <button id="title-options" type="button"></button>
+              <button id="title-about" type="button"></button>
+            </div>
+          </div>
+
+          <section id="title-about-panel" aria-labelledby="title-about-heading" hidden>
+            <h2 id="title-about-heading" tabindex="-1"></h2>
+            <p id="title-about-copy"></p>
+            <button id="title-about-back" class="title-back" type="button"></button>
+          </section>
+
+          <section id="title-options-panel" aria-labelledby="title-options-heading" hidden>
+            <h2 id="title-options-heading" tabindex="-1"></h2>
+            <div class="title-actions">
+              <button id="title-sound" type="button" aria-pressed="false">
+                <span id="title-sound-label"></span><span id="title-sound-value" aria-hidden="true"></span>
+              </button>
+              <button id="title-language" type="button">
+                <span id="title-language-label"></span><span id="title-language-value"></span>
+              </button>
+              <button id="title-fullscreen" type="button" aria-pressed="false">
+                <span id="title-fullscreen-label"></span><span id="title-fullscreen-value" aria-hidden="true"></span>
+              </button>
+            </div>
+            <p id="title-fullscreen-status" role="status" hidden></p>
+            <button id="title-options-back" class="title-back" type="button"></button>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <div id="app" hidden>
       <div id="buttons" role="toolbar" aria-label="Game controls">
         <button id="btn-restart" type="button">Restart</button>
         <button id="btn-pause" type="button" aria-pressed="false">Pause</button>
@@ -41,7 +81,9 @@
       <main id="play">
         <div id="stage">
           <div id="frame">
-            <canvas id="game" width="960" height="540" tabindex="-1" role="img" aria-label=""></canvas>
+            <div id="picture">
+              <canvas id="game" width="960" height="540" tabindex="-1" role="img" aria-label=""></canvas>
+            </div>
             <div id="scene-controls" hidden>
               <p id="scene-hint"></p>
               <button id="btn-skip" type="button">Skip</button>
@@ -75,8 +117,8 @@
         </div>
       </div>
 
-      <noscript><p style="padding: 1rem">This game needs JavaScript. / Este juego necesita JavaScript.</p></noscript>
     </div>
+    <noscript><p style="padding: 1rem">This game needs JavaScript. / Este juego necesita JavaScript.</p></noscript>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

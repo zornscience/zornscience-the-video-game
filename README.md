@@ -1,6 +1,6 @@
 # ZornScience: The Video Game
 
-A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the Return Dial, and Mr. Zorn has to get it back and send the Staticlings home.
+A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the sealed plutonium capsule, and Mr. Zorn has to get it back and send the Staticlings home.
 
 ## Level 1: The Demo Went Fine
 
@@ -18,7 +18,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control sound, language, and browser fullscreen. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -59,8 +59,9 @@ npm run preview:lan
 | Add to the address | Effect |
 | --- | --- |
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
-| `?nointro` | Start in the level without the opening scene |
-| `?level=2` | Start in Level 2, the locker hall, as a stand-alone run. There is no level select yet |
+| `?autostart` | Bypass the title screen and show the opening scene |
+| `?nointro` | Bypass the title screen and opening scene |
+| `?level=2`, `?level=3` | Start in Level 2, the locker hall, or Level 3, the galleria, as a stand-alone run. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. Not for play |
 
@@ -69,9 +70,9 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles and Coffee times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
-- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, and the colours.
+- `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
 ### Check it
@@ -88,21 +89,42 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ## Level 2: Three-Minute Passing Period
 
-The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, nine lockers, four book carts, three wet floors, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
+The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
 
 ### Rules that are new here
 
 - The clock counts down from 3:00 once you first move. At 0:00 the tardy bell rings and nothing else happens: the hall stays open, and arriving late still clears the level. The results card stamps the run ON TIME or LATE, BUT PRESENT.
 - A locker is furniture. Its body is solid and its top is a safe place to stand. Its door is on a cycle: shut for 1.6 s, rattling for 0.7 s, open for 0.9 s. The open door swings out to the right of the body; its side costs a segment of the life bar, and its pale top can be landed on.
 - A book cart rolls back and forth along its lane at walking pace. Its sides cost a segment; its top is a ride. The two wide wet floors are crossed on a cart.
-- A wet floor always costs a segment. A fold-out sign stands behind each one.
+- A wet floor always costs a segment. A fold-out sign stands behind each one. Six are narrow enough to jump; the two wide ones are not.
+- Eight Staticlings walk the hall: six on the floor and two on the gold-atom shelves. The long hall after the Hall Pass is a run of hurdles: two small wet floors, a Staticling, a wider wet floor, a locker.
 - The Express Hall Pass gives 6 seconds of extra speed and no protection. A wipeout ends it.
 - The Dry-Ice Puff, in the doorway after the check-in, gives one extra jump in midair: press Jump again while airborne. One use; it is kept through a wipeout and the jar does not come back.
-- With one minute left the late rush starts: music notes drift from the wall speakers, a caption says so for anyone playing muted, the carts' wheels quicken, and Staticlings ride two of the carts. The carts keep their speed.
+- With one minute left the late rush starts: music notes drift from the wall speakers, a caption says so for anyone playing muted, the carts' wheels quicken, and a Staticling rides every cart. The carts keep their speed.
 - 27 blue atoms mark the main route and 8 gold atoms sit on detours. All 35 in one run earns the Gold Hall Stamp.
-- Arriving from Level 1 carries the extra lives and the score over (the campaign score is on the results card). Replay, and a start from `?level=2`, are stand-alone runs.
+- Arriving from Level 1 carries the extra lives and the score over (the campaign score is on the results card), and the results card offers Next level into the galleria. Replay, and a start from `?level=2`, are stand-alone runs.
+- Records for this level are kept apart from those set on its easier first build, which are not shown.
 
 [LEVEL-2-NOTES.md](LEVEL-2-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, what was verified and how, and the device checklist.
+
+## Level 3: The Galleria Has a Second Floor?
+
+The galleria, from the locker hall's doors to the cafeteria doors upstairs: eight beats, 41 atoms, six lifts in three rope-linked pairs, twelve steam grilles, twelve Staticlings, two bleachers, the Cardboard Champion, two check-ins, one Coffee. It is the first level taller than the screen: the concourse, a landing, the gallery and two maintenance landings above it, with a view that follows him up and down. The walls, balcony, lifts, pulleys, bleachers, Champion, bench, check-in, exit doors and the strip of skylights come from the Level 3 sprite pack; the planters, the pedestal and the piers are drawn in code, and the statue is the cutscenes' sprite.
+
+### Rules that are new here
+
+- A lift is a plate on a rope. It travels between two floors at 80 px/s and waits 1.3 s at each. Stand on it and it carries you. It can be jumped onto from below and never hurts.
+- Lifts come in pairs on one rope: as one rises, its partner descends by the same amount. The first pair is a staircase (concourse to landing, landing to gallery). The other two pairs span the open wells in the gallery floor: hop from one plate to the other while the far one is lower.
+- A fall into a well costs time, not life: the concourse is underneath, and the lifts come back down.
+- A steam grille is the lab's vent with the same warning and the same timing. Three of them are set into the gallery under the maintenance landings and beside the middle landing.
+- A bleacher slides out of the wall above a bench: in for 1.6 s, a cue for 0.7 s, out for 2.2 s. Out, it is a ledge, and the step up to a maintenance landing with three gold atoms. It never hurts, and when it slides back you drop to the gallery.
+- The Cardboard Champion stands under a leaking pipe. A drip lands, it goes soft, flops, and folds flat for 1.2 s; folded, its wings are a ledge under a gold atom. Then it dries and stands up. It never hurts.
+- Both check-ins are up on the gallery. Each refills the life bar, and a wipeout after one puts you back beside it, upstairs.
+- There is no bell and no countdown here: the clock counts up, as in Level 1.
+- 31 blue atoms mark the main route and 10 gold atoms sit on detours. All 41 in one run earns the Gold Galleria Stamp.
+- Arriving from Level 2 carries the extra lives and the score over. This is the last level built: its results card offers Replay and Back to Level 1.
+
+[LEVEL-3-NOTES.md](LEVEL-3-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, what was verified and how, and the device checklist.
 
 ## Development reference
 
@@ -111,7 +133,7 @@ The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Level 2 was built ahead of the student playtest the plan puts before it. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Levels 2 and 3 were built ahead of the student playtest the plan puts before them. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
 ## License
 

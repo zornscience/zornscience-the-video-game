@@ -1,5 +1,6 @@
 // What a level is made of, and Level 1, "The Demo Went Fine", laid out on the
-// 16 px tile grid. Level 2 is in hall.ts; levels.ts lists them in order.
+// 16 px tile grid. Level 2 is in hall.ts and Level 3 in galleria.ts; levels.ts
+// lists them in order.
 // Edit the numbers in LAB to move or resize things. Horizontal positions and
 // sizes are in tiles; "high" and "above" are tiles above the floor.
 
@@ -8,8 +9,8 @@ import { VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker';
-export type LevelId = 'lab' | 'hall';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier';
+export type LevelId = 'lab' | 'hall' | 'galleria';
 
 export interface Rect {
   x: number;
@@ -30,6 +31,7 @@ export interface Caption {
   touch: StringKey; // shown once a touch has been seen
   joke?: boolean; // show the Joke of the Day here instead
   rush?: StringKey; // shown instead once the late rush has started
+  atOrBelow?: number; // a low caption only: shown while his feet are at or below this y
   takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
 }
 
@@ -53,6 +55,7 @@ export interface VentDef {
   plumeHeight: number;
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
   waitZone: Rect | null; // marked safe standing area, drawn on the floor
+  baseY?: number; // the surface the grille is set into, when that is not the level's floor
 }
 
 export interface ProjectorDef {
@@ -125,6 +128,78 @@ export interface HallDecor {
 export interface CheckpointDef {
   x: number; // stamped when the player's centre passes this
   spawnX: number;
+  /** The surface it stands on, when that is not the level's floor: it is stamped only from there or above, and he comes back there. */
+  surfaceY?: number;
+}
+
+/**
+ * A lift: a platform that travels straight up and down between two stops on a
+ * fixed cycle. It is a floor from above and nothing from below or from the
+ * side. Lifts come in pairs joined by a rope: both travel the same distance,
+ * and one starts at the top while the other starts at the bottom, so one
+ * always rises as the other sinks.
+ */
+export interface LiftDef {
+  id: string;
+  x: number; // left edge
+  w: number;
+  top: number; // y of its surface at the upper stop
+  bottom: number; // y of its surface at the lower stop
+  startsUp: boolean; // at the upper stop when an attempt starts
+  pair: string; // the id of the lift on the other end of its rope
+}
+
+/** A lift's platform is this thick, in px. Only its top edge matters to play. */
+export const LIFT_THICKNESS = 6;
+
+/**
+ * A ledge that comes and goes on a fixed cycle, and is a floor from above only
+ * while it is out. A bleacher unit slides out of its wall mount: x is the
+ * mount's right edge and y the ledge's surface. The Cardboard Champion stands
+ * on the floor at (x, y), goes limp when the pipe over it drips, and for a
+ * moment its folded wings are a ledge.
+ */
+export type LedgeKind = 'bleacher' | 'champion';
+export interface TimedLedgeDef {
+  id: string;
+  kind: LedgeKind;
+  x: number;
+  y: number;
+  offset: number; // seconds into its cycle at the start of an attempt
+}
+
+/** The phases of each kind's cycle, in order. */
+export const LEDGE_CYCLE = {
+  bleacher: ['retracted', 'cue', 'mid', 'extended', 'closing'],
+  champion: ['dry', 'damp', 'flop', 'folded', 'drying'],
+} as const;
+
+/** The pack's sizes: a bleacher's ledge half out and fully out, and the Champion's folded wings and how high they are. */
+export const LEDGE_SIZE = { bleacherMid: 41, bleacherFull: 62, championWide: 61, championHigh: 36 } as const;
+
+/** The surface of a timed ledge in phase `phase` of its cycle, or null while there is nothing to stand on. */
+export function ledgeRect(def: TimedLedgeDef, phase: number): Rect | null {
+  if (def.kind === 'bleacher') {
+    if (phase < 2) return null;
+    return { x: def.x + 1, y: def.y, w: phase === 3 ? LEDGE_SIZE.bleacherFull : LEDGE_SIZE.bleacherMid, h: LIFT_THICKNESS };
+  }
+  if (phase < 3) return null;
+  return { x: def.x - 30, y: def.y - LEDGE_SIZE.championHigh, w: LEDGE_SIZE.championWide, h: LIFT_THICKNESS };
+}
+
+/** Scenery for the galleria. Nothing here can be stood on or touched. */
+export interface GalleriaDecor {
+  gallery: number; // y of the gallery floor
+  pedestal: string; // id of the solid that is the Brassman's empty pedestal
+  gym: number; // centre of the GYMNASIUM doorway in the back wall of the concourse
+  upper: number; // left edge of the pack's scenic strip, placed once at the top of the atrium
+  signs: number[]; // centre of each hanging sign to the cafeteria, over the gallery
+  speakers: number[]; // centre of each PA speaker on the gallery wall
+  plaque: number; // centre of the keep-dry plaque beside the Cardboard Champion
+  tear: Point; // centre of the fading tear near the exit
+  brass: { from: number; to: number; seenAt: number }; // the statue walks the far gallery from `from` to a doorway at `to`, once he is this far along the near one
+  rails: { x: number; w: number }[]; // guardrails along the back of the gallery
+  wells: { x: number; w: number }[]; // the open wells in the gallery floor, pier to pier: their floors are the concourse
 }
 
 export type AtomKind = 'main' | 'bonus';
@@ -147,6 +222,8 @@ export interface Level {
   name: string;
   width: number;
   height: number;
+  /** The ceiling: 0 for a room one screen high, negative for a taller one. The view follows him up to here. */
+  top: number;
   floorY: number;
   solids: Solid[];
   spawn: Point; // feet position at the entrance
@@ -160,6 +237,8 @@ export interface Level {
   spills: SpillDef[];
   doors: LockerDoorDef[];
   bookCarts: BookCartDef[];
+  lifts: LiftDef[];
+  ledges: TimedLedgeDef[];
   atoms: AtomDef[];
   goggles: Point | null; // centre of the pickup
   coffee: Point | null;
@@ -167,11 +246,16 @@ export interface Level {
   puff: Point | null; // the Dry-Ice Puff jar
   /** The clock counts down to the bell, with an announcement, a late rush, and an On Time stamp. */
   countdown: boolean;
+  /** The tardy bell rings here: at the exit, or at its time limit. Past the passing period there is no bell. */
+  bell: boolean;
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];
+  /** Hints for when he is down a floor from the route, such as on the concourse under a well. Where one applies it is shown instead of the route's hint. */
+  lowCaptions?: Caption[];
   decor: Decor | null; // the lab's joke props
   hall: HallDecor | null; // the locker hall's scenery
+  galleria: GalleriaDecor | null; // the galleria's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------
@@ -385,13 +469,13 @@ export function blockToSolid(b: Block, floorY: number): Solid {
   return { id: b.id, kind: b.kind, x: b.x * T, y: top, w: b.wide * T, h: b.high * T };
 }
 
-/** The floor and the two end walls of a level `width` px long. */
-export function roomSolids(width: number, floorY: number): Solid[] {
+/** The floor and the two end walls of a level `width` px long, whose ceiling is at `top`. */
+export function roomSolids(width: number, floorY: number, top = 0): Solid[] {
   const wall = 32;
   return [
     { id: 'floor', kind: 'floor', x: -wall, y: floorY, w: width + wall * 2, h: VIEW.height - floorY + 32 },
-    { id: 'wall-left', kind: 'wall', x: -wall, y: -200, w: wall, h: floorY + 200 },
-    { id: 'wall-right', kind: 'wall', x: width, y: -200, w: wall, h: floorY + 200 },
+    { id: 'wall-left', kind: 'wall', x: -wall, y: top - 200, w: wall, h: floorY - top + 200 },
+    { id: 'wall-right', kind: 'wall', x: width, y: top - 200, w: wall, h: floorY - top + 200 },
   ];
 }
 
@@ -449,6 +533,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     name: lab.name,
     width,
     height,
+    top: 0,
     floorY,
     solids,
     spawn: { x: px(lab.spawnTile), y: floorY },
@@ -470,10 +555,14 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     spills: lab.spills.map((sp) => ({ id: sp.id, x: px(sp.x), w: px(sp.wide) })),
     doors: [],
     bookCarts: [],
+    lifts: [],
+    ledges: [],
     pass: null,
     puff: null,
     countdown: false,
+    bell: true,
     hall: null,
+    galleria: null,
     vents: lab.vents.map((v) => ({
       id: v.id,
       x: px(v.x),
@@ -534,7 +623,7 @@ export function plumeRect(level: Level, vent: VentDef): Rect {
   const inset = 3;
   return {
     x: vent.x + inset,
-    y: level.floorY - vent.plumeHeight,
+    y: (vent.baseY ?? level.floorY) - vent.plumeHeight,
     w: vent.w - inset * 2,
     h: vent.plumeHeight,
   };
@@ -583,6 +672,17 @@ export function riderRect(
     w: tune.staticWidth,
     h: tune.staticHeight,
   };
+}
+
+/** A lift's platform with its surface at y. */
+export function liftRect(lift: LiftDef, y: number): Rect {
+  return { x: lift.x, y, w: lift.w, h: LIFT_THICKNESS };
+}
+
+/** The hint for where he is: a low caption if he is down where one applies, otherwise the route's hint for this stretch. */
+export function captionAt(level: Level, centre: number, feetY: number): Caption | undefined {
+  const inside = (c: Caption): boolean => centre >= c.from && centre < c.to;
+  return level.lowCaptions?.find((c) => inside(c) && feetY >= (c.atOrBelow ?? -Infinity)) ?? level.captions.find(inside);
 }
 
 /** Pickup boxes for the goggles, the coffee mug, the hall pass and the dry-ice jar, centred on their points. */

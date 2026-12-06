@@ -33,10 +33,11 @@ function passLockout(game: Game): void {
 }
 
 describe('opening scene', () => {
-  it('runs about 10 to 15 seconds and then hands over control', () => {
+  it('gives the five story beats about 20 to 25 seconds and then hands over control', () => {
     const total = sceneFrames('intro');
-    expect(total / 60).toBeGreaterThanOrEqual(10);
-    expect(total / 60).toBeLessThanOrEqual(15);
+    expect(SCENES.intro).toHaveLength(5);
+    expect(total / 60).toBeGreaterThanOrEqual(20);
+    expect(total / 60).toBeLessThanOrEqual(25);
     const game = newGame(true);
     expect(game.phase).toBe('intro');
     for (let i = 0; i < total - 1; i++) game.step(NO_INPUT);

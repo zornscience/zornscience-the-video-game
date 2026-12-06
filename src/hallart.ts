@@ -294,7 +294,7 @@ export function drawBrassPoster(ctx: Ctx, x: number, y: number, w: number, h: nu
   rect(ctx, C.steelLo, x + 9, feet, 43, 4);
   rect(ctx, C.steelHi, x + 9, feet, 43, 1);
   if (figure) {
-    brassman(ctx, x + 14, feet, 1.5, false, 0);
+    brassman(ctx, x + 14, feet, 51, false);
   } else {
     // Only the outline of where it stood is left.
     ctx.fillStyle = C.paperLine;

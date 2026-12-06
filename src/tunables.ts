@@ -87,6 +87,12 @@ export interface Tunables {
   bookCartHeight: number;
   riderGather: number; // s of warning before a Staticling that boards a cart can hurt
 
+  // Lifts: platforms that travel between two stops, waiting at each.
+  liftSpeed: number; // px/s
+  liftDwell: number; // s at each stop
+  bleacherCycle: readonly number[]; // s in each phase: retracted, cue, half out, fully out, half out again
+  championCycle: readonly number[]; // s in each phase: dry, damp, flop, folded, drying
+
   // Express Hall Pass
   passTime: number; // s of extra speed
   passSpeed: number; // px/s top speed while it lasts
@@ -112,6 +118,8 @@ export interface Tunables {
   cameraLookAhead: number; // px ahead of the facing direction
   cameraLookSpeed: number; // px/s, how fast the look-ahead swings around
   cameraMaxSpeed: number; // px/s, cap on camera travel
+  cameraRiseSpeed: number; // px/s, how fast the view follows him up or down in a tall room
+  cameraHeadroom: number; // px kept clear above his head in a tall room
 }
 
 export const TUNE: Tunables = {
@@ -176,6 +184,11 @@ export const TUNE: Tunables = {
   bookCartHeight: 32,
   riderGather: 1.2,
 
+  liftSpeed: 80,
+  liftDwell: 1.3,
+  bleacherCycle: [1.6, 0.7, 0.25, 2.2, 0.25],
+  championCycle: [2.3, 0.7, 0.5, 1.2, 0.8],
+
   passTime: 6,
   passSpeed: 210,
 
@@ -196,6 +209,8 @@ export const TUNE: Tunables = {
   cameraLookAhead: 56,
   cameraLookSpeed: 140,
   cameraMaxSpeed: 420,
+  cameraRiseSpeed: 300,
+  cameraHeadroom: 24,
 };
 
 export function gravity(t: Tunables): number {

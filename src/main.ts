@@ -2,11 +2,13 @@
 // binding. Game rules live in sim.ts and the scene/results flow in game.ts.
 
 import './style.css';
+import './title.css';
 import { Sfx } from './audio';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
+import { captionAt, ledgeRect } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
@@ -16,6 +18,7 @@ import { drawScene } from './sceneart';
 import { LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
+import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn } from './zorn';
 import { drawText } from './font';
@@ -35,9 +38,12 @@ canvas.height = VIEW.height * ART;
 ctx.setTransform(ART, 0, 0, ART, 0, 0);
 ctx.imageSmoothingEnabled = false;
 
+const app = el('app');
+const titleScreen = el('title-screen');
 const play = el('play');
 const stage = el('stage');
 const frameEl = el('frame');
+const picture = el('picture');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -74,6 +80,7 @@ const chipPuff = el('chip-puff');
 
 const params = new URLSearchParams(location.search);
 const showBoxes = params.has('boxes');
+const directLaunch = params.has('autostart') || params.has('level') || params.has('nointro');
 
 const storage = browserStorage();
 const input = new InputState();
@@ -106,12 +113,21 @@ const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS[lang][key];
 let screenWords: ScreenWords; // filled by applyLang()
+const titleMenu = setupTitleMenu(titleScreen, {
+  text: t,
+  language: () => lang,
+  soundOn: () => !sfx.muted,
+  start: startGame,
+  toggleSound: () => setMuted(!sfx.muted),
+  toggleLanguage: () => setLang(lang === 'en' ? 'es' : 'en'),
+});
 
 // ---- Language ---------------------------------------------------------------
 
 function applyLang(): void {
   document.documentElement.lang = lang;
-  document.title = t(game.entry.text.title);
+  document.title = app.hidden ? `ZornScience · ${t('menuSubtitle')}` : t(game.entry.text.title);
+  titleMenu.refresh();
   canvas.setAttribute('aria-label', t(game.entry.text.canvas));
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
   btnRestart.textContent = t('restart');
@@ -360,6 +376,7 @@ function syncPauseButton(): void {
 function setMuted(muted: boolean): void {
   sfx.setMuted(muted);
   syncMuteButton();
+  titleMenu.refresh();
 }
 
 function syncMuteButton(): void {
@@ -371,6 +388,8 @@ function syncMuteButton(): void {
 /** Show or hide the Skip control to match the game, and keep focus somewhere useful. */
 function syncScene(): void {
   const inScene = game.scene !== null;
+  if (inScene && captionEl.parentElement !== picture) picture.append(captionEl);
+  if (!inScene && captionEl.parentElement === picture) play.before(captionEl);
   if (inScene === !sceneControls.hidden) return;
   sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);
@@ -426,6 +445,8 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   puffGet: { key: 'toastPuffGet', rank: 4 },
   puff: { key: 'toastPuff', rank: 2, cancels: ['toastPuffGet'] },
   gagRide: { key: 'toastRide', rank: 3 },
+  gagLift: { key: 'toastLift', rank: 3 },
+  gagBrass: { key: 'toastBrass', rank: 5 },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
@@ -512,7 +533,7 @@ function cardOpenLongEnough(): boolean {
 // ---- Keyboard ---------------------------------------------------------------
 
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
+  if (app.hidden || e.ctrlKey || e.metaKey || e.altKey) return; // leave menus and browser shortcuts alone
   if (card !== null && e.code === 'Tab') {
     // Tab and Shift+Tab go round the card's own buttons and nowhere else.
     e.preventDefault();
@@ -728,7 +749,7 @@ function updatePage(nowMs: number): void {
   // its time limit, was captioned then and is not announced again.
   const sceneCaption = game.sceneCaption();
   const centre = s.player.x + TUNE.playerWidth / 2;
-  const here = level.captions.find((c) => centre >= c.from && centre < c.to);
+  const here = captionAt(level, centre, s.player.y + TUNE.playerHeight);
   // A hint that has to be read before the next thing ends the station's line early.
   if (!sceneCaption && here?.takesOver) toasts.giveWay(here.takesOver, laneMs);
   const toastKey = toasts.current(laneMs);
@@ -795,7 +816,7 @@ function frame(nowMs: number): void {
   }
 
   if (game.scene) {
-    drawScene(ctx, game.scene, TUNE, screenWords);
+    drawScene(ctx, game.scene, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
     render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
@@ -804,10 +825,6 @@ function frame(nowMs: number): void {
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
   updatePage(nowMs);
 }
-
-sfx.setMuted(true);
-applyLang();
-syncScene();
 
 // ---- Start ------------------------------------------------------------------
 // The game starts once the artwork of its first level has loaded. If a sheet
@@ -857,7 +874,23 @@ function loadArt(): void {
   });
 }
 
-loadArt();
+function startGame(): void {
+  if (!app.hidden) return;
+  titleMenu.hide();
+  app.hidden = false;
+  input.clearAll();
+  applyLang();
+  syncScene();
+  sceneTarget().focus({ preventScroll: true });
+  layout();
+  loadArt();
+}
+
+if (directLaunch) startGame();
+else {
+  applyLang();
+  titleMenu.show();
+}
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------
 // For the browser check script only. It can read the running game, place the
@@ -969,6 +1002,12 @@ if (params.has('debug')) {
         puff: { ...game.sim.puff },
         rush: game.sim.rush,
         riding: game.sim.riding,
+        lift: game.sim.lift,
+        lifts: game.sim.lifts.map((l) => ({ ...l })),
+        ledge: game.sim.ledge,
+        ledges: game.sim.ledges.map((l) => ({ ...l })),
+        ledgeRects: game.level.ledges.map((d, i) => ledgeRect(d, game.sim.ledges[i]!.phase)),
+        cameraY: game.sim.camera.y,
         doors: game.sim.doors.map((d) => ({ ...d })),
         carts: game.sim.carts.map((c) => ({ ...c })),
         bellRung: game.sim.bellRung,

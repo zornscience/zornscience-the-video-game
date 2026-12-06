@@ -6,7 +6,8 @@
 // Run:  npm run build && npm run check:browser
 //       (add SERIAL=1 to run the device sections one after another,
 //        or ONLY=lifeAndThreats to run named sections; the Level 2 sections are
-//        hallDesktop, campaign, hallPhone and hallArtFails)
+//        hallDesktop, campaign, hallPhone and hallArtFails, and the Level 3 ones
+//        galleriaDesktop, galleriaPhone and galleriaArtFails)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -36,7 +37,8 @@ const PAGE = `${ORIGIN}${BASE}`;
 const OUT = path.resolve(__dirname, '..', 'test-results', 'browser-check');
 mkdirSync(OUT, { recursive: true });
 const BEST_KEY = 'zornscience.level1.best.v2';
-const HALL_BEST_KEY = 'zornscience.level2.best.v1';
+const HALL_BEST_KEY = 'zornscience.level2.best.v2';
+const GALLERIA_BEST_KEY = 'zornscience.level3.best.v1';
 const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 
 const results = [];
@@ -92,7 +94,7 @@ async function openPage(browser, { width, height, touch = false, query = '', ini
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   const go = async (q = query) => {
-    await page.goto(`${PAGE}?debug=1${q}`, { waitUntil: 'load' });
+    await page.goto(`${PAGE}?debug=1&autostart${q}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn);
     await installRecorder(page);
   };
@@ -166,11 +168,11 @@ const capStart = (page) => page.evaluate(() => { window.__cap.seen = []; window.
 const capStop = (page) => page.evaluate(() => { window.__cap.on = false; return window.__cap.seen; });
 /** Wait until the camera has stopped moving after the player was placed somewhere. */
 async function settle(page) {
-  let last = NaN;
+  let last = [NaN, NaN];
   for (let i = 0; i < 80; i++) {
-    const c = (await snap(page)).cameraX;
-    if (Math.abs(c - last) < 0.01) return;
-    last = c;
+    const z = await snap(page);
+    if (Math.abs(z.cameraX - last[0]) < 0.01 && Math.abs(z.cameraY - last[1]) < 0.01) return;
+    last = [z.cameraX, z.cameraY];
     await sleep(120);
   }
 }
@@ -317,6 +319,9 @@ async function delivery(browser) {
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   await page.goto(PAGE, { waitUntil: 'load' }); // the plain address, without the inspection hook
+  check('the plain URL opens the title screen before starting the game', await page.isVisible('#title-start') && !(await page.isVisible('#game')));
+  await page.click('#title-start');
+  await page.waitForSelector('#btn-skip:not([hidden])', { state: 'visible' });
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
   const total = log.responses.reduce((n, r) => n + r.bytes, 0);
@@ -330,6 +335,65 @@ async function delivery(browser) {
   await ctx.close();
 }
 
+// ---- Title menu -----------------------------------------------------------------
+
+async function titleMenu(browser) {
+  const check = checker('title screen');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.goto(`${PAGE}?debug=1`);
+  check('Start Game has focus and the opening has not advanced', await page.evaluate(() =>
+    document.activeElement?.id === 'title-start' && document.getElementById('app').hidden && typeof window.__zorn === 'undefined',
+  ));
+  await shot(page, 'title-desktop');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  check('About opens from the keyboard with the placeholder visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));
+  await page.keyboard.press('Escape');
+  check('Escape returns from About and restores focus', await page.isVisible('#title-start') && await page.evaluate(() => document.activeElement?.id === 'title-about'));
+  await page.click('#title-options');
+  await page.click('#title-sound');
+  check('Sound can be enabled from Options', await page.getAttribute('#title-sound', 'aria-pressed') === 'true');
+  await page.click('#title-language');
+  check('language switches the whole menu', await page.getAttribute('html', 'lang') === 'es' && await page.textContent('#title-options-heading') === 'Opciones');
+  if (await page.isEnabled('#title-fullscreen')) {
+    await page.click('#title-fullscreen');
+    await page.waitForFunction(() => document.fullscreenElement || !document.getElementById('title-fullscreen-status').hidden);
+    const entered = await page.evaluate(() => Boolean(document.fullscreenElement));
+    check('fullscreen works when allowed or explains why it failed', entered || await page.isVisible('#title-fullscreen-status'));
+    if (entered) {
+      check('fullscreen reflects the active state', await page.getAttribute('#title-fullscreen', 'aria-pressed') === 'true');
+      await page.click('#title-fullscreen');
+      await page.waitForFunction(() => !document.fullscreenElement);
+    }
+  } else {
+    check('unsupported fullscreen is explained', await page.isVisible('#title-fullscreen-status'));
+  }
+  await page.click('#title-options-back');
+  await page.click('#title-start');
+  await page.waitForFunction(() => window.__zorn);
+  const ready = await snap(page);
+  check('Start Game opens the intro with the chosen settings', ready.phase === 'intro' && ready.lang === 'es' && !ready.muted && !(await page.isVisible('#title-screen')));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  const mobile = await phone.newPage();
+  await mobile.goto(`${PAGE}?lang=es`);
+  await shot(mobile, 'title-phone');
+  const fits = await mobile.evaluate(() => {
+    const start = document.getElementById('title-start').getBoundingClientRect();
+    return start.width >= 48 && start.height >= 48 && start.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
+  });
+  check('on a small Spanish phone, Start is visible and touch-sized', fits);
+  await mobile.tap('#title-about');
+  await mobile.tap('#title-about-back');
+  check('About and Back work by touch', await mobile.isVisible('#title-start'));
+  await phone.close();
+}
+
 // ---- Desktop: opening scene -----------------------------------------------------
 
 async function desktopIntro(browser) {
@@ -341,7 +405,7 @@ async function desktopIntro(browser) {
   let s = await snap(page);
   check('starts on the opening scene, muted, with nothing simulated', s.phase === 'intro' && s.muted && s.tick === 0 && s.runTicks === 0);
   check('Skip is visible and focused', (await page.isVisible('#btn-skip')) && s.focus === 'btn-skip', s.focus);
-  check('caption lane shows the first story caption', s.caption === F.en.intro1, s.caption);
+  check('the first story caption overlays the artwork', s.caption === F.en.intro1 && await page.locator('#picture > #caption').count() === 1, s.caption);
   check('touch deck is hidden on a keyboard-and-mouse desktop', !(await page.isVisible('#pad-left')));
   await shot(page, 'desktop-intro');
 
@@ -357,8 +421,9 @@ async function desktopIntro(browser) {
   check('resuming gives focus back to Skip', !s.paused && s.focus === 'btn-skip', s.focus);
 
   const seen = new Set([0, 1]);
-  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 16000, 'the opening scene to finish by itself');
-  check('watched to the end: four panels, then play starts by itself', seen.size === 4 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 24000, 'the opening scene to finish by itself');
+  check('watched to the end: five panels, then play starts by itself', seen.size === 5 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  check('in play, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   check('the level clock did not run during the scene', natural.runTicks === 0 && natural.tick < 20, `tick ${natural.tick}, run clock ${natural.runTicks}`);
   check('after the scene, Skip is gone and focus is on the playfield', !(await page.isVisible('#btn-skip')) && natural.focus === 'game', natural.focus);
   const start = (x) => ({ lives: x.lives, score: x.score, atomCount: x.atomCount, checkpoint: x.checkpoint, goggles: x.goggles.worn, coffee: x.coffee.timer, at: Math.round(x.x) });
@@ -369,7 +434,7 @@ async function desktopIntro(browser) {
   await sleep(300);
   await page.click('#btn-skip');
   s = await snap(page);
-  check('mouse: Skip starts play at once', s.phase === 'play' && s.tick < 5 && s.focus === 'game', `tick ${s.tick}, focus ${s.focus}`);
+  check('mouse: Skip starts play at once', s.phase === 'play' && s.runTicks === 0 && s.tick < 60 && s.focus === 'game', `tick ${s.tick}, focus ${s.focus}`);
   check('skipped and watched openings start the level identically', JSON.stringify(start(s)) === naturalStart, `${JSON.stringify(start(s))} vs ${naturalStart}`);
 
   // Right for the next panel, then a held Jump key to skip.
@@ -423,7 +488,15 @@ async function desktopRules(browser) {
 
   // Toolbar from the keyboard.
   const order = [];
-  for (let i = 0; i < 4; i++) {
+  // Starting the game puts focus on the playfield, which comes after the toolbar: Shift+Tab is the way back to it.
+  // (Tab forward from the playfield leaves the page, and leaving the page pauses.)
+  const startFocus = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  await page.keyboard.press('Shift+Tab');
+  const toolbarEnd = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  check('starting the game puts focus on the playfield, and Shift+Tab from it reaches the toolbar', startFocus === 'game' && toolbarEnd === 'btn-lang' && !(await snap(page)).paused, `${startFocus}, then ${toolbarEnd}`);
+  await page.focus('#btn-restart');
+  order.push('btn-restart');
+  for (let i = 0; i < 3; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => document.activeElement && document.activeElement.id));
   }
@@ -778,7 +851,7 @@ async function desktopClears(browser) {
   check('bot, keys: zero-atom clear', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.score === 0 && s.result.wipeouts === 0, `${secs(s.result.timeTicks)}, with the Coffee`);
   check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms && s.result.livesLeft === want.lives, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   const lastSceneStep = Math.max(...sceneRows.map((r) => r.sceneT));
-  check('exit scene watched to the end (three panels, about 7.4 s by its own step count)', lastSceneStep >= 400 && lastSceneStep <= 444 && sceneRows.length > 50, `scene step ${lastSceneStep} of 444, ${sceneRows.length} frames`);
+  check('exit scene watched to the end (three panels, about 7.9 s by its own step count)', lastSceneStep >= 430 && lastSceneStep <= 474 && sceneRows.length > 50, `scene step ${lastSceneStep} of 474, ${sceneRows.length} frames`);
   check('nothing is simulated during the exit scene', sceneRows.every((r) => r.tick === sceneRows[0].tick));
   check('watching changed nothing: same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   times.push(s.result.timeTicks);
@@ -1331,7 +1404,9 @@ async function phoneSmallSpanish(browser) {
   await shot(page, 'phone-320-intro');
   await page.tap('#btn-skip');
   s = await snap(page);
-  check('touch: Skip button starts play', s.phase === 'play' && s.tick < 5);
+  // A fresh run: the run clock has not started, and play is at most a second old.
+  // (The step count alone is not asked to be under 5: on a busy machine the reply to this read can take longer than that.)
+  check('touch: Skip button starts play', s.phase === 'play' && s.runTicks === 0 && s.tick < 60, `phase ${s.phase}, step ${s.tick}`);
 
   g = await pageGeometry(page);
   const bar = await toolbarFits(page);
@@ -1419,7 +1494,7 @@ function hallFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, exit: L.exit, total: L.atoms.length,
+      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
       bell: Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -1518,6 +1593,42 @@ async function reachExit(page, F, hold, release) {
   return s;
 }
 
+/**
+ * Hop for the Hall Pass with Right held and never let go, as a player in a hurry
+ * does: what the caption lane says from the pickup until the first wet floor
+ * costs a segment.
+ */
+async function passToWetFloor(page, F, right, jump) {
+  await stand(page, F.pass.x - 50, F.floorY);
+  await settle(page);
+  await page.evaluate(() => {
+    const lane = (window.__lane = { on: true, rows: [] });
+    const el = document.getElementById('caption');
+    const loop = () => {
+      if (!lane.on) return;
+      const z = window.__zorn.snapshot();
+      lane.rows.push({ tick: z.tick, caption: z.caption, hp: z.hp, pass: z.pass.timer, clipped: el.scrollHeight > el.clientHeight + 1 });
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await right.hold();
+  await jump.hold();
+  await waitFor(page, (x) => x.pass.timer > 0, 2500, 'the Hall Pass');
+  await jump.release();
+  const hit = await waitFor(page, (x) => x.hp < F.hp, 5000, 'the first wet floor');
+  await right.release();
+  const rows = await page.evaluate(() => { window.__lane.on = false; return window.__lane.rows; });
+  const from = rows.findIndex((r) => r.pass > 0);
+  const to = rows.findIndex((r) => r.hp < F.hp);
+  const spill = F.spills.filter((sp) => sp.x > F.pass.x).sort((a, b) => a.x - b.x)[0];
+  return { steps: rows[to].tick - rows[from].tick, between: rows.slice(from, to), atSpill: hit.x + F.w > spill.x && hit.x < spill.x + spill.w };
+}
+const restart = async (page, F) => {
+  await page.tap('#btn-restart');
+  await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.pass.timer === 0, 2000, 'Restart');
+};
+
 async function hallDesktop(browser) {
   const check = checker('hall desktop');
   const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=2' });
@@ -1556,16 +1667,19 @@ async function hallDesktop(browser) {
   s = await snap(page);
   check('the top of a locker is a safe place to stand through a whole cycle of its door', s.hp === F.hp && s.grounded && Math.abs(s.y + F.h - (F.floorY - LOCKER.h)) < 1, `life ${s.hp}, feet ${s.y + F.h}`);
 
-  // A book cart at its easy tempo.
-  const c = F.carts[0];
+  // A book cart at its easy tempo. The second one: a Staticling patrols the floor in front of the first,
+  // and on a busy machine it could reach him three times while these checks waited.
+  const c = F.carts[1];
   await stand(page, c.xMin - 90, F.floorY);
   await settle(page);
-  const easy = await cartSpeed(page, 0);
+  const easy = await cartSpeed(page, 1);
   check('a book cart rolls at its set speed', Math.abs(easy - F.cartSpeed) < 3, `${easy.toFixed(1)} px/s`);
   s = await snap(page);
   check('before the rush nobody rides the carts', !s.rush && s.carts.every((k) => k.rider === 'none'));
   await shot(page, 'hall-desktop-cart');
-  const rim = await cartRim(page, 0);
+  // The cart keeps rolling: sample its rim while it is well inside the view, however busy the machine is.
+  await waitFor(page, (x) => { const left = Math.round(x.carts[1].x) - Math.round(x.cameraX); return left > 40 && left < 380; }, 12000, 'the cart to be well inside the view');
+  const rim = await cartRim(page, 1);
   check('a book cart has a pale rim along its whole top, exactly at the height he lands on, with a dark line over it', rim.onScreen && rim.pale === rim.across && rim.darkAbove === rim.across, JSON.stringify(rim));
 
   // The Dry-Ice Puff: picked up with a jump, spent with a second press in midair.
@@ -1630,7 +1744,7 @@ async function hallDesktop(browser) {
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   let body = await page.textContent('#card-body');
-  check('results card: ON TIME stamp, time to spare, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleHall && (await page.textContent('#card-body .stamp.ontime')) === F.en.resultsOnTime && body.includes(F.en.resultsSpare) && s.result.onTime === true && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  check('results card: ON TIME stamp, time to spare, Next level and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleHall && (await page.textContent('#card-body .stamp.ontime')) === F.en.resultsOnTime && body.includes(F.en.resultsSpare) && s.result.onTime === true && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   const tabs = await tabBothWays(page);
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'hall-desktop-results');
@@ -1667,15 +1781,16 @@ async function hallDesktop(browser) {
   await ctx.close();
 }
 
-// Level 1 into Level 2 and back: what a player who never types an address sees.
+// Level 1 into Level 2, into Level 3 and back: what a player who never types an address sees.
 async function campaign(browser) {
   const check = checker('campaign');
   const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
   const L1 = await levelFacts(page);
   await place(page, L1.exitTile - 2, L1.floorY);
   await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
+  const labScene = await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
   await page.keyboard.up('ArrowRight');
+  check('the lab exit has its story over the picture', labScene.caption.includes(L1.en.outro1) && await page.locator('#picture > #caption').count() === 1, labScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   let s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
@@ -1693,14 +1808,35 @@ async function campaign(browser) {
   await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the hall');
   await stand(page, F.exit.x - 40, F.floorY);
   await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
+  const hallScene = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
   await page.keyboard.up('ArrowRight');
+  check('the hall exit has its story over the picture', hallScene.caption.includes(F.en.hallOutro1) && await page.locator('#picture > #caption').count() === 1, hallScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const body = await page.textContent('#card-body');
-  check('Level 2 results show the campaign score and offer the way back to Level 1', body.includes(F.en.resultsCampaign) && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === F.en.backToLab, s.cardButtons.join());
+  check('Level 2 results show the campaign score and offer Next level first, focused', body.includes(F.en.resultsCampaign) && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  const carried2 = s.result.livesLeft;
+  const banked = s.result.campaignScore;
   await shot(page, 'campaign-results-2');
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (x) => x.levelIndex === 2 && x.card === null, 4000, 'the galleria');
+  await sleep(150);
+  s = await snap(page);
+  const G = await galleriaFacts(page);
+  check('Enter on Next level starts the galleria with the extra lives carried over and a plain clock', s.levelId === G.id && s.lives === carried2 && s.title === G.en.titleGalleria && s.hud.timeLabel === G.en.hudTime && !s.standalone, `${s.lives} of ${carried2} extra lives, ${s.title}, ${s.hud.timeLabel}`);
+  if (s.phase !== 'play') await page.click('#btn-skip');
+  await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the galleria');
+  const galleryScene = await reachCafeteria(page, G, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the cafeteria exit has its story over the picture', galleryScene.caption.includes(G.en.galleriaOutro1) && await page.locator('#picture > #caption').count() === 1, galleryScene.caption);
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('on results, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
+  const body3 = await page.textContent('#card-body');
+  check('Level 3 results add to the campaign score and offer the way back to Level 1', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === G.en.backToLab, `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
+  await shot(page, 'campaign-results-3');
   await sleep(600);
   await page.click('#card-back');
   s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
@@ -1788,6 +1924,15 @@ async function hallPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
+  // The Hall Pass taken in a hurry: the caption lane must say to jump before the first wet floor arrives.
+  const jumpPad = { hold: () => rig.down(2, J), release: () => rig.up(2) };
+  let dash = await passToWetFloor(page, F, thumb, jumpPad);
+  const cued = (d, text) => d.between.length > 30 && d.between.slice(3).every((r) => r.caption === text && !r.clipped);
+  check('multi-touch: hopping for the Hall Pass with RIGHT held, the first wet floor costs a segment within two seconds', dash.atSpill && dash.steps > 60 && dash.steps < 120, `${dash.steps} steps after the pickup`);
+  check('from the pickup to that wet floor the caption lane tells him to jump the wet floors, and the line fits at 360 px', /Jump the wet floors/.test(F.en.toastPass) && cued(dash, F.en.toastPass), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  await shot(page, 'hall-phone-pass-dash');
+  await restart(page, F);
+
   // Spanish.
   await page.tap('#btn-lang');
   await sleep(150);
@@ -1795,6 +1940,9 @@ async function hallPhone(browser) {
   check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  dash = await passToWetFloor(page, F, thumb, jumpPad);
+  check('Spanish: the same hurried run is told to jump the wet floors all the way, and the line fits at 360 px', /Salta los charcos/.test(F.es.toastPass) && cued(dash, F.es.toastPass), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  await restart(page, F);
   await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.puff.available = false; sim.puff.charged = true; });
   await sleep(120);
   g = await pageGeometry(page);
@@ -1944,6 +2092,589 @@ async function hallArtFails(browser) {
 }
 
 
+// ---- Level 3: The Galleria Has a Second Floor? ------------------------------------
+// The galleria is opened directly with ?level=3. Situations are set up with the
+// ?debug=1 hook (placing the player); the presses that follow are synthesized
+// keys or emulated touch points.
+
+function galleriaFacts(page) {
+  return page.evaluate(() => {
+    const Z = window.__zorn;
+    const L = Z.level;
+    return {
+      id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, brass: L.galleria.brass, upper: L.galleria.upper, tear: L.galleria.tear,
+      lifts: L.lifts, ledges: L.ledges, vents: L.vents, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
+      solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
+      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, liftSpeed: Z.tune.liftSpeed,
+      en: Z.strings.en, es: Z.strings.es,
+    };
+  });
+}
+
+/** What the lifts, the timed ledges and his feet do, step by step, for a while. */
+const traceSim = (page, ms) =>
+  page.evaluate((dur) => new Promise((done) => {
+    const Z = window.__zorn;
+    const rows = [];
+    const t0 = performance.now();
+    let last = -1;
+    const loop = () => {
+      const s = Z.game.sim;
+      if (s.tick !== last) {
+        last = s.tick;
+        rows.push({ tick: s.tick, lifts: s.lifts.map((l) => l.y), ledges: s.ledges.map((l) => l.phase), feet: s.player.y + Z.tune.playerHeight, lift: s.lift, ledge: s.ledge, hp: s.hp, grounded: s.player.grounded });
+      }
+      if (performance.now() - t0 < dur) requestAnimationFrame(loop);
+      else done(rows);
+    };
+    requestAnimationFrame(loop);
+  }), ms);
+
+/** The phases a timed ledge went through, in order, without repeats of the one it is in. */
+const phaseOrder = (rows, i) => rows.map((r) => r.ledges[i]).filter((p, k, all) => k === 0 || p !== all[k - 1]);
+const inCycleOrder = (order, n) => new Set(order).size === n && order.every((p, k) => k === 0 || p === (order[k - 1] + 1) % n);
+
+/** The colour drawn at a point of the level, read through a copy of the playfield. */
+const pixelAt = (page, wx, wy) =>
+  page.evaluate(([x, y]) => {
+    const z = window.__zorn.snapshot();
+    const cv = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = cv.width;
+    copy.height = cv.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.drawImage(cv, 0, 0);
+    const k = cv.width / 480;
+    const p = g.getImageData(Math.floor((x - Math.round(z.cameraX) + 0.5) * k), Math.floor((y - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+    return [p[0], p[1], p[2]];
+  }, [wx, wy]);
+
+/** The colours of a block of the level as drawn, one "r,g,b" string per logical pixel, read through a copy of the playfield. */
+const blockAt = (page, wx, wy, w, h) =>
+  page.evaluate(([x, y, bw, bh]) => {
+    const z = window.__zorn.snapshot();
+    const cv = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = cv.width;
+    copy.height = cv.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.drawImage(cv, 0, 0);
+    const k = cv.width / 480;
+    const out = [];
+    for (let j = 0; j < bh; j++) {
+      for (let i = 0; i < bw; i++) {
+        const p = g.getImageData(Math.floor((x + i - Math.round(z.cameraX) + 0.5) * k), Math.floor((y + j - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+        out.push(`${p[0]},${p[1]},${p[2]}`);
+      }
+    }
+    return out;
+  }, [wx, wy, w, h]);
+
+/** The playfield as it is drawn now: one colour per logical pixel, row by row. */
+const frameColours = (page) =>
+  page.evaluate(() => {
+    const cv = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = 480;
+    copy.height = 270;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingEnabled = false;
+    g.drawImage(cv, 0, 0, 480, 270);
+    const d = g.getImageData(0, 0, 480, 270).data;
+    const out = [];
+    for (let i = 0; i < d.length; i += 4) out.push((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    return out;
+  });
+
+/**
+ * The statue in the exit scene, found without knowing its artwork: his colours are the ones that
+ * are in the frame while he walks, in the pixels that have changed by the end of the panel, and
+ * that the second panel has nowhere right of the tear. If he were still standing in the doorway
+ * in either later frame, those colours would be there too and the counts below would show it.
+ */
+function statueCounts(walking, panelEnd, second) {
+  const right = (i) => i % 480 >= 312; // right of the tear and the Staticling
+  const inSecond = new Set(second.filter((_, i) => right(i)));
+  const his = new Set();
+  walking.forEach((c, i) => { if (right(i) && c !== panelEnd[i] && !inSecond.has(c)) his.add(c); });
+  const count = (frame) => frame.reduce((n, c, i) => n + (right(i) && his.has(c) ? 1 : 0), 0);
+  // With him gone, the doorway is the same bare backdrop at the end of the first panel and in the second.
+  const lingering = second.reduce((n, c, i) => n + (right(i) && c !== panelEnd[i] ? 1 : 0), 0);
+  return { walking: count(walking), gone: count(panelEnd), lingering, colours: his.size };
+}
+
+const setLife = (page, hp) => page.evaluate((n) => { window.__zorn.game.sim.hp = n; }, hp);
+
+/** Walk into the cafeteria doors, up on the gallery, from just short of them. */
+async function reachCafeteria(page, F, hold, release) {
+  await stand(page, F.exit.x - 40, F.gallery);
+  await hold();
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the cafeteria doors');
+  await release();
+  return s;
+}
+
+async function galleriaDesktop(browser) {
+  const check = checker('galleria desktop');
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=3' });
+  const F = await galleriaFacts(page);
+  const feet = (z) => z.y + F.h;
+  const keys = { hold: () => page.keyboard.down('ArrowRight'), release: () => page.keyboard.up('ArrowRight') };
+
+  // The opening: straight into play on the concourse, a plain clock, sound off.
+  let s = await snap(page);
+  check('?level=3 opens the galleria, in play, with its own page title', s.levelId === F.id && s.levelIndex === 2 && s.phase === 'play' && s.title === F.en.titleGalleria, `${s.levelId}, ${s.title}`);
+  check('no bell here: the clock counts up under the plain Time label, with sound muted', s.muted && s.hud.timeLabel === F.en.hudTime && !s.bellRung, `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the first caption says where the cafeteria is', s.caption === F.en.hintGalStart, s.caption);
+  check('on the concourse the view sits at floor level', s.cameraY === 0 && Math.abs(feet(s) - F.floorY) < 0.01, `camera ${s.cameraY}`);
+  await settle(page);
+  await shot(page, 'galleria-desktop-opening');
+
+  // The linked lifts, watched from the concourse.
+  const A = F.lifts[0];
+  await stand(page, A.x - 150, F.floorY);
+  await settle(page);
+  const watched = await traceSim(page, 5200);
+  const ya = watched.map((r) => r.lifts[0]);
+  check('a lift travels between its two stops and waits at each', Math.min(...ya) === A.top && Math.max(...ya) === A.bottom && count(ya, A.top) > 20 && count(ya, A.bottom) > 20, `${Math.min(...ya)} to ${Math.max(...ya)}`);
+  const fastest = Math.max(...watched.slice(1).map((r, k) => Math.abs(r.lifts[0] - watched[k].lifts[0]) / (r.tick - watched[k].tick)));
+  check('it moves at its set speed', Math.abs(fastest * 60 - F.liftSpeed) < 1, `${(fastest * 60).toFixed(1)} px/s`);
+  const pairs = F.lifts.map((l, i) => [i, F.lifts.findIndex((m) => m.id === l.pair)]);
+  const slack = pairs.map(([i, j]) => Math.max(...watched.map((r) => Math.abs(r.lifts[i] - F.lifts[i].top + (r.lifts[j] - F.lifts[j].top) - (F.lifts[i].bottom - F.lifts[i].top)))));
+  check('each pair hangs on one rope: as one lift rises its partner descends by the same amount', pairs.every(([, j]) => j >= 0) && slack.every((d) => d < 0.01), pairs.map(([i, j], k) => `${F.lifts[i].id}${F.lifts[j].id} ${slack[k].toFixed(2)}`).join(', '));
+  await waitFor(page, (x) => x.lifts[0].phase === 'up' && x.lifts[0].y < A.bottom - 30, 8000, 'the first lift on its way up');
+  await shot(page, 'galleria-desktop-lifts');
+
+  // Riding one, then walking off at the top with a real key.
+  await waitFor(page, (x) => x.lifts[0].phase === 'bottom' && x.lifts[0].t < 20, 8000, 'the first lift at the concourse');
+  await capStart(page);
+  await stand(page, A.x + A.w / 2, A.bottom);
+  const ride = await traceSim(page, 2700);
+  const heard = await capStop(page);
+  const aboard = ride.filter((r) => r.lift === 0);
+  check('standing on the plate, the lift carries him up to the next floor with his feet on it all the way', aboard.length > 60 && aboard.every((r) => r.grounded && Math.abs(r.feet - r.lifts[0]) < 0.01) && aboard.some((r) => r.lifts[0] === A.top) && ride.every((r) => r.hp === F.hp), `${aboard.length} steps aboard`);
+  check('the first ride is confirmed in the caption lane, sound muted', heard.includes(F.en.toastLift), heard.join(' | '));
+  await waitFor(page, (x) => x.lifts[0].phase === 'top' && x.lift === 0, 6000, 'the lift waiting at the landing');
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.lift === -1 && x.grounded && x.x > A.x + A.w, 3000, 'stepping off onto the landing');
+  await page.keyboard.up('ArrowRight');
+  check('keys: he walks off the lift onto the landing at the same height', Math.abs(feet(s) - A.top) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, landing ${A.top}`);
+
+  // The raised check-in, and where a wipeout puts him back.
+  const cp = F.checkpoints[0];
+  await stand(page, cp.x - 30, F.gallery);
+  await setLife(page, 1);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.checkpointAt === 0, 3000, 'the gallery check-in');
+  await page.keyboard.up('ArrowRight');
+  check('keys: walking past the check-in up on the gallery stamps it and refills the life bar', s.checkpoint && s.hp === F.hp, `life ${s.hp}`);
+  await settle(page);
+  await shot(page, 'galleria-desktop-checkin');
+  const grille = F.vents.find((v) => v.baseY === F.gallery && v.x > cp.x);
+  const before = await snap(page);
+  await stand(page, grille.x + grille.w / 2, F.gallery);
+  await setLife(page, 1);
+  await waitFor(page, (x) => x.wipeouts > before.wipeouts, 9000, 'the gallery grille to fire');
+  s = await waitFor(page, (x) => x.mode === 'play' && x.grounded && x.hp === F.hp, 8000, 'the restart');
+  check('a grille on the gallery fires from the gallery floor, and the wipeout puts him back beside the check-in, up there, one extra life down', Math.abs(feet(s) - F.gallery) < 0.01 && Math.abs(s.x - cp.spawnX) < 2 && s.lives === before.lives - 1, `feet ${feet(s)}, x ${Math.round(s.x)}, ${s.lives} lives`);
+
+  // The tall room: the view follows him up and comes back down.
+  const views = [];
+  for (const [name, x, y] of [['landing', F.lifts[1].x - 16, A.top], ['gallery', F.checkpoints[0].x - 40, F.gallery], ['maintenance landing', F.solids.K1.x + F.solids.K1.w / 2, F.solids.K1.y], ['concourse', A.x - 150, F.floorY]]) {
+    await stand(page, x, y);
+    await settle(page);
+    const z = await snap(page);
+    views.push({ name, cameraY: z.cameraY, head: z.y - z.cameraY, feet: feet(z) - z.cameraY, grounded: z.grounded });
+    if (name !== 'concourse') await shot(page, `galleria-desktop-view-${name.replace(' ', '-')}`);
+  }
+  const say = views.map((v) => `${v.name} ${v.cameraY}`).join(', ');
+  check('the view rises with him: higher on the gallery than on the landing, higher again on a maintenance landing, never past the ceiling', views[0].cameraY < 0 && views[1].cameraY < views[0].cameraY && views[2].cameraY < views[1].cameraY && views[2].cameraY >= F.top, say);
+  check('wherever he stands, all of him is on screen', views.every((v) => v.grounded && v.head >= 0 && v.feet <= 270), views.map((v) => `${v.name} head ${v.head.toFixed(0)} feet ${v.feet.toFixed(0)}`).join(', '));
+  check('back on the concourse the view is back at floor level', views[3].cameraY === 0, say);
+
+  // A bleacher: watched through a whole cycle, then stood on.
+  const X = F.ledges.findIndex((l) => l.kind === 'bleacher');
+  const bl = F.ledges[X];
+  const bench = Object.values(F.solids).find((b) => b.kind === 'bench' && bl.x - (b.x + b.w) >= 0 && bl.x - (b.x + b.w) < 48);
+  await stand(page, bench.x + 20, bench.y); // on the bench: a Staticling walks the floor beside it
+  await settle(page);
+  s = await waitFor(page, (x) => x.ledges[X].phase === 0 && x.ledges[X].t > 6, 8000, 'the bleacher slid in');
+  check('slid in, a bleacher is nothing to stand on', s.ledgeRects[X] === null);
+  await shot(page, 'galleria-desktop-bleacher-in');
+  const slid = phaseOrder(await traceSim(page, 5600), X);
+  check('a bleacher runs its cycle in order: in, cue, sliding out, out, sliding back', inCycleOrder(slid, 5), slid.join(' '));
+  await waitFor(page, (x) => x.ledges[X].phase === 1 && x.ledges[X].t > 6, 8000, 'the cue');
+  await shot(page, 'galleria-desktop-bleacher-cue');
+  s = await waitFor(page, (x) => x.ledges[X].phase === 3 && x.ledges[X].t > 2 && x.ledges[X].t < 20, 8000, 'the bleacher out');
+  await shot(page, 'galleria-desktop-bleacher-out');
+  let r = s.ledgeRects[X];
+  const calm = s.wipeouts;
+  await stand(page, r.x + r.w - 14, r.y);
+  s = await waitFor(page, (x) => x.ledge === X && x.grounded, 1000, 'standing on the bleacher');
+  check('slid out above the bench, it is a ledge at jump height: he stands on it', Math.abs(feet(s) - bl.y) < 0.01 && bl.y < F.gallery - 30 && bl.y > F.gallery - 68 - bench.h, `${F.gallery - bl.y} px above the gallery`);
+  s = await waitFor(page, (x) => x.ledges[X].phase < 2 && x.grounded && x.ledge === -1, 6000, 'the bleacher to slide back under him');
+  check('when it slides back he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp && s.wipeouts === calm, `feet ${feet(s)}, life ${s.hp}`);
+
+  // The statue, seen from the near gallery.
+  await stand(page, F.brass.seenAt - 20, F.gallery);
+  await settle(page);
+  s = await snap(page);
+  const unseen = s.gags.brass;
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.gags.brass >= 0, 2000, 'the statue to start walking');
+  await page.keyboard.up('ArrowRight');
+  await sleep(350);
+  await shot(page, 'galleria-desktop-statue');
+  await sleep(900);
+  const seen = await capStop(page);
+  check('once he is far enough along the gallery the statue starts across the far one, and the caption lane says so', unseen === -1 && seen.includes(F.en.toastBrass), seen.join(' | '));
+
+  // The second check-in. Its hint is read before the stamp, with the bar as it is; the stamp's own line announces the refill.
+  const cp2 = F.checkpoints[1];
+  await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
+  await stand(page, cp2.x - 24, F.floorY); // on the well floor under it, as after a missed hop between the lifts
+  await sleep(250);
+  s = await snap(page);
+  check('down on the well floor under the second check-in, the lane says how to get back up and promises nothing', s.caption === F.en.hintWellFloor && s.checkpointAt === 0 && Math.abs(feet(s) - F.floorY) < 0.01, s.caption);
+  await shot(page, 'galleria-desktop-well-floor');
+  await stand(page, cp2.x - 24, F.gallery);
+  await setLife(page, 2);
+  await sleep(250);
+  s = await snap(page);
+  check('on the gallery just short of it with two segments, the hint promises the refill and does not announce it', s.hp === 2 && s.checkpointAt === 0 && s.caption === F.en.hintGalCheckpoint2 && !/full again|refilled/i.test(s.caption), s.caption);
+  await capStart(page);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
+  await page.keyboard.up('ArrowRight');
+  await sleep(300);
+  const stamped = await capStop(page);
+  s = await snap(page);
+  check('keys: walking past it stamps it, the bar refills, and the stamp’s own line says so', s.hp === F.hp && stamped.includes(F.en.toastCheckpoint2) && /refilled/i.test(F.en.toastCheckpoint2), `life ${s.hp}; ${stamped.join(' | ')}`);
+
+  // The Cardboard Champion: watched through a whole cycle, then stood on.
+  const C = F.ledges.findIndex((l) => l.kind === 'champion');
+  const ch = F.ledges[C];
+  await stand(page, ch.x - 46, F.gallery);
+  await settle(page);
+  s = await waitFor(page, (x) => x.ledges[C].phase === 0 && x.ledges[C].t > 6 && x.ledges[C].t < 60, 9000, 'the Champion dry');
+  check('standing up dry, the Cardboard Champion is scenery: nothing to stand on, nothing that hurts', s.ledgeRects[C] === null && s.hp === F.hp);
+  await shot(page, 'galleria-desktop-champion-dry');
+  const fold = phaseOrder(await traceSim(page, 6000), C);
+  check('the Champion runs its cycle in order: dry, damp, flopping, folded, drying', inCycleOrder(fold, 5), fold.join(' '));
+  await waitFor(page, (x) => x.ledges[C].phase === 1 && x.ledges[C].t > 3 && x.ledges[C].t < 12, 9000, 'the drip to land');
+  await shot(page, 'galleria-desktop-champion-damp');
+  s = await waitFor(page, (x) => x.ledges[C].phase === 3 && x.ledges[C].t > 2 && x.ledges[C].t < 12, 9000, 'the Champion folded');
+  await shot(page, 'galleria-desktop-champion-folded');
+  r = s.ledgeRects[C];
+  await stand(page, r.x + r.w / 2, r.y);
+  s = await waitFor(page, (x) => x.ledge === C && x.grounded, 1000, 'standing on the folded Champion');
+  check('folded flat, its wings are a ledge: he stands on it', Math.abs(feet(s) - r.y) < 0.01 && r.y < F.gallery - 20, `${F.gallery - r.y} px above the gallery`);
+  s = await waitFor(page, (x) => x.ledges[C].phase !== 3 && x.grounded && x.ledge === -1, 6000, 'the Champion to stand back up');
+  check('when it stands back up he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, life ${s.hp}`);
+
+  // The cafeteria doors, up on the gallery.
+  await stand(page, F.exit.x - 200, F.gallery);
+  await settle(page);
+  await shot(page, 'galleria-desktop-exit-far');
+  // The small Staticling at the tear beside the doors. Within one try the tear keeps its size, so
+  // whatever differs in the opening between the top of the try and the rest after it is the Staticling.
+  await stand(page, F.exit.x - 120, F.gallery);
+  await settle(page);
+  const opening = [F.tear.x - 8, F.tear.y - 5, 8, 10]; // the left half of the opening, at its middle
+  await waitFor(page, (x) => x.tick % 150 >= 72 && x.tick % 150 < 80, 6000, 'the top of a try at the tear');
+  const pressedOn = await blockAt(page, ...opening);
+  await shot(page, 'galleria-desktop-tear-pressed');
+  await waitFor(page, (x) => x.tick % 150 >= 128 && x.tick % 150 < 140, 6000, 'the rest after the try');
+  const atRest = await blockAt(page, ...opening);
+  const touched = pressedOn.filter((c, i) => c !== atRest[i]).length;
+  check('the small Staticling reaches the tear: at the top of a try it is drawn inside the opening, and at rest it is not', touched >= 8, `${touched} of ${pressedOn.length} pixels of the opening change`);
+  s = await reachCafeteria(page, F, keys.hold, keys.release);
+  check('the cafeteria doors on the gallery end the level and start its exit scene', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro1), s.caption);
+  await sleep(900);
+  const walking = await frameColours(page);
+  await shot(page, 'galleria-desktop-outro-1');
+  await waitFor(page, (x) => x.phase !== 'outro' || x.scene.panel > 0 || x.scene.panelT >= 200, 8000, 'the end of the first panel');
+  s = await snap(page);
+  const panelEnd = await frameColours(page);
+  await shot(page, 'galleria-desktop-outro-1-end');
+  const endedOn = s;
+  s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.galleriaOutro2), 8000, 'the second panel');
+  check('the second panel is the Staticling at the fading tear', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro2), s.caption);
+  await sleep(900);
+  const statue = statueCounts(walking, panelEnd, await frameColours(page));
+  check('first panel: the statue walks in through the doors and is out of sight behind the far jamb before the panel ends', endedOn.phase === 'outro' && endedOn.scene.panel === 0 && statue.walking > 300 && statue.gone === 0, `${statue.walking} statue pixels (${statue.colours} colours) while he walks, ${statue.gone} at step ${endedOn.scene.panelT} of the panel`);
+  check('second panel: no part of the statue is left in the doorway', statue.lingering === 0, `${statue.lingering} pixels right of the tear differ from the empty doorway`);
+  await shot(page, 'galleria-desktop-outro-2');
+  if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
+  const body = await page.textContent('#card-body');
+  const stamps = await page.$$('#card-body .stamp.ontime, #card-body .stamp.late');
+  check('results card: Galleria cleared, no bell stamp, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleGalleria && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextGalleria) && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === F.en.backToLab, s.cardButtons.join());
+  const tabs = await tabBothWays(page);
+  check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
+  await shot(page, 'galleria-desktop-results');
+  await sleep(600);
+  await page.click('#card-button');
+
+  // A whole run by the scripted player, with real key events.
+  const want = await dryRun(page, 'zero');
+  const run = await botToExit(page, 'zero', 'keys');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('bot, keys: rides the lifts to the cafeteria without a hit, touching no atom', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.wipeouts === 0 && s.hp === F.hp && s.gags.liftSaid, `${secs(s.result.timeTicks)}`);
+  check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
+
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
+async function galleriaPhone(browser) {
+  const check = checker('galleria phone 360x740');
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=3' });
+  const F = await galleriaFacts(page);
+  const feet = (z) => z.y + F.h;
+  const rig = await touchRig(page);
+  const R = await rig.centre('pad-right');
+  const J = await rig.centre('pad-jump');
+  const thumb = { hold: () => rig.down(1, R), release: () => rig.up(1) };
+
+  let g = await pageGeometry(page);
+  check('the galleria fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  await settle(page);
+  await shot(page, 'galleria-phone-opening');
+
+  // A lift by thumb: walk onto the plate from the concourse, lift the thumb, ride.
+  const A = F.lifts[0];
+  await stand(page, A.x - 26, F.floorY);
+  await settle(page);
+  await waitFor(page, (x) => x.lifts[0].phase === 'bottom' && x.lifts[0].t < 12, 8000, 'the first lift at the concourse');
+  await capStart(page);
+  await thumb.hold();
+  await waitFor(page, (x) => x.lift === 0, 2000, 'stepping onto the plate');
+  await thumb.release();
+  await sleep(400);
+  g = await pageGeometry(page);
+  const lane = await snap(page);
+  let s = await waitFor(page, (x) => x.lifts[0].phase === 'top', 6000, 'the top of the ride');
+  const heard = await capStop(page);
+  check('multi-touch: a thumb on RIGHT walks him onto the plate and the lift carries him up to the landing', s.lift === 0 && s.grounded && Math.abs(feet(s) - A.top) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, landing ${A.top}`);
+  check('muted on a phone, the lift caption shows and fits its lane', lane.muted && heard.includes(F.en.toastLift) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, heard.join(' | '));
+  await shot(page, 'galleria-phone-lift');
+
+  // The gallery and its mechanisms at phone size.
+  const X = F.ledges.findIndex((l) => l.kind === 'bleacher');
+  const bench = Object.values(F.solids).find((b) => b.kind === 'bench' && F.ledges[X].x - (b.x + b.w) >= 0 && F.ledges[X].x - (b.x + b.w) < 48);
+  await stand(page, bench.x + 20, bench.y); // on the bench: a Staticling walks the floor beside it
+  await settle(page);
+  s = await snap(page);
+  check('up on the gallery the view has risen and all of him is on screen', s.grounded && s.hp === F.hp && s.cameraY < 0 && s.y - s.cameraY >= 0 && feet(s) - s.cameraY <= 270, `camera ${s.cameraY}`);
+  await waitFor(page, (x) => x.ledges[X].phase === 3 && x.ledges[X].t > 2 && x.ledges[X].t < 30, 8000, 'the bleacher out');
+  await shot(page, 'galleria-phone-bleacher-out');
+  const C = F.ledges.findIndex((l) => l.kind === 'champion');
+  await stand(page, F.ledges[C].x - 46, F.gallery);
+  await settle(page);
+  await waitFor(page, (x) => x.ledges[C].phase === 3 && x.ledges[C].t > 2 && x.ledges[C].t < 20, 9000, 'the Champion folded');
+  await shot(page, 'galleria-phone-champion-folded');
+  await stand(page, F.exit.x - 60, F.gallery);
+  await settle(page);
+  await shot(page, 'galleria-phone-exit');
+
+  // Every atom, by the scripted player on the touch pads.
+  const want = await dryRun(page, 'all');
+  const run = await botToExit(page, 'all', 'touch');
+  await shot(page, 'galleria-phone-outro');
+  await pastLockout(page);
+  await rig.down(2, J);
+  await sleep(40);
+  await rig.up(2);
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, bleachers and Champion included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
+  let cg = await cardGeometry(page);
+  check('results card fits on screen without scrolling; buttons at least 48 CSS px', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'galleria-phone-results');
+  const stored = JSON.parse(await page.evaluate((k) => localStorage.getItem(k), GALLERIA_BEST_KEY));
+  check('the galleria keeps its own best on the device', !!stored && stored.atoms === F.total && stored.timeTicks === s.result.timeTicks, JSON.stringify(stored));
+  await sleep(600);
+  await page.tap('#card-button');
+  await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
+
+  // Spanish.
+  await page.tap('#btn-lang');
+  await sleep(150);
+  s = await snap(page);
+  check('Spanish: the page title and the first caption change', s.lang === 'es' && s.title === F.es.titleGalleria && s.caption === F.es[F.captions[0].touch], `${s.title}; ${s.caption}`);
+  const bar = await toolbarFits(page);
+  check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  // Every caption of the level, shown in turn by holding him in the air over its stretch.
+  const lanes = await page.evaluate(async ([spots, y]) => {
+    const Z = window.__zorn;
+    const el = document.getElementById('caption');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const out = [];
+    for (const c of spots) {
+      // A check-in or the statue can put its own message in the lane first: wait that out.
+      for (let i = 0; i < 600 && (i < 4 || Z.snapshot().toast); i++) {
+        Z.place(c.at / 16, y);
+        await frame();
+      }
+      out.push({ key: c.touch, text: Z.snapshot().caption, clipped: el.scrollHeight > el.clientHeight + 1 });
+    }
+    Z.place(4, Z.level.floorY);
+    return out;
+  }, [F.captions, F.top + 90]);
+  const wrong = lanes.filter((l) => l.text !== F.es[l.key]);
+  const clipped = lanes.filter((l) => l.clipped);
+  check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  // The hint for the floor of a well is not on the route above, so the sweep does not show it.
+  await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
+  await stand(page, F.checkpoints[1].x - 24, F.floorY);
+  await sleep(250);
+  g = await pageGeometry(page);
+  s = await snap(page);
+  check('Spanish: on the floor of a well the lane says how to get back up, and the line fits at 360 px', s.caption === F.es.hintWellFloor && !g.captionClipped, s.caption);
+  await stand(page, F.ledges[C].x - 46, F.gallery);
+  await settle(page);
+  await shot(page, 'galleria-phone-es');
+  await reachCafeteria(page, F, thumb.hold, thumb.release);
+  await pastLockout(page);
+  await rig.down(2, J);
+  await sleep(40);
+  await rig.up(2);
+  await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  cg = await cardGeometry(page);
+  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleGalleria, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'galleria-phone-results-es');
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Landscape.
+  const wide = await openPage(browser, { width: 740, height: 360, touch: true, query: '&nointro&level=3' });
+  const rig2 = await touchRig(wide.page);
+  const R2 = await rig2.centre('pad-right');
+  const J2 = await rig2.centre('pad-jump');
+  g = await pageGeometry(wide.page);
+  check('landscape: the galleria fits with no scrolling and the pads sit beside the playfield', g.sw <= g.vw && g.sh <= g.vh && g.right.right <= g.canvas.x + 0.5 && g.jump.x >= g.canvas.right - 0.5, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  await stand(wide.page, F.lifts[2].x - 60, F.gallery);
+  await settle(wide.page);
+  await shot(wide.page, 'galleria-landscape-well');
+  await reachCafeteria(wide.page, F, () => rig2.down(1, R2), () => rig2.up(1));
+  await pastLockout(wide.page);
+  await rig2.down(2, J2);
+  await sleep(40);
+  await rig2.up(2);
+  await waitFor(wide.page, (x) => x.card === 'results', 1500, 'results');
+  cg = await cardGeometry(wide.page);
+  check('landscape: the results card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(wide.page, 'galleria-landscape-results');
+  check('landscape: no console errors or warnings', wide.log.console.length === 0, wide.log.console.join(' | '));
+  await wide.ctx.close();
+}
+
+// ---- A Level 3 sprite sheet that does not load -----------------------------------
+// The hall draws nothing from the Level 3 pack, so it starts and plays without
+// it. The artwork card opens at the step into the galleria. Five of the six
+// Level 3 sheets are under 4 kB and are built into the script, so they cannot
+// fail on their own; the scenic strip over the atrium is the one separate file.
+
+async function galleriaArtFails(browser) {
+  const check = checker('galleria art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/assets/galleria-') && asked.push(r.url().replace(PAGE, '')));
+  const blocked = /\/assets\/galleria-upper-[^/]*\.png/;
+  const abort = (route) => route.abort();
+  await page.route(blocked, abort);
+  await page.goto(`${PAGE}?debug=1&nointro&level=2`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  await installRecorder(page);
+  const H = await hallFacts(page);
+  let s = await snap(page);
+  let c = await cardText(page);
+  check('with a Level 3 sheet blocked, the locker hall starts: no card, the hall is drawn', s.phase === 'play' && s.card === null && s.levelIndex === 1 && !c.open && !c.blank, `phase ${s.phase}, card ${s.card}`);
+  await reachExit(page, H, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  await sleep(600);
+  check('the hall can be cleared and still offers Next level', s.focus === 'card-next' && s.result !== null);
+  asked.length = 0;
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.card === 'loaderror', 3000, 'the artwork card at the step into Level 3');
+  c = await cardText(page);
+  check('Next level does not start the galleria without its sheet: the artwork card opens, in both languages', s.levelIndex === 1 && c.open && c.title === H.en.loadErrorTitle && c.body.length === 2 && c.body[1].lang === 'es' && c.button === `${H.en.loadRetry} · ${H.es.loadRetry}`, `${c.title} / ${c.button}`);
+  check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && asked.length === 1 && /galleria-upper-[^/]*\.png\?retry=\d+$/.test(asked[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
+  await shot(page, 'galleria-art-fails');
+
+  // The sheet comes back.
+  await page.unroute(blocked, abort);
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.levelIndex === 2 && x.card === null, 4000, 'the galleria once its sheet loads');
+  await sleep(200);
+  c = await cardText(page);
+  const F = await galleriaFacts(page);
+  check('once the sheet loads, Try again starts the galleria, drawn', s.levelId === F.id && s.phase === 'play' && !c.blank && !c.open);
+  // The strip is drawn at the top of the atrium. Its own pixels are compared with the playfield there.
+  const K = F.solids.K1;
+  await stand(page, K.x + K.w / 2, K.y);
+  await settle(page);
+  const strip = await page.evaluate(async ([x0, y0]) => {
+    const url = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /galleria-upper-[^/]*\.png/.test(n)).pop();
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const read = (source, w, h) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(source, 0, 0);
+      return g;
+    };
+    const cv = document.getElementById('game');
+    const own = read(img, img.width, img.height);
+    const shown = read(cv, cv.width, cv.height);
+    const z = window.__zorn.snapshot();
+    const k = cv.width / 480;
+    let n = 0;
+    let same = 0;
+    for (let sx = 30; sx < 460; sx += 23) {
+      for (let sy = 12; sy < 110; sy += 9) {
+        const ix = sx + Math.round(z.cameraX) - x0;
+        const iy = sy + Math.round(z.cameraY) - y0;
+        if (ix < 0 || iy < 0 || ix >= img.width || iy >= img.height) continue;
+        const a = own.getImageData(ix, iy, 1, 1).data;
+        if (a[3] < 255) continue;
+        const b = shown.getImageData(Math.floor((sx + 0.5) * k), Math.floor((sy + 0.5) * k), 1, 1).data;
+        n += 1;
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= 6) same += 1;
+      }
+    }
+    return { n, same, retried: /retry=/.test(url) };
+  }, [F.upper, F.top]);
+  await shot(page, 'galleria-art-recovered');
+  check('the sheet that failed at first is drawn after the retry: the strip’s own pixels are on the playfield at the top of the atrium', strip.retried && strip.n >= 60 && strip.same >= strip.n * 0.7, `${strip.same} of ${strip.n} sampled points match`);
+  check('the only console errors are the blocked requests', log.console.length >= 2 && log.console.every((m) => /Failed to load resource|net::ERR_FAILED/.test(m)), log.console.join(' | '));
+  await ctx.close();
+
+  // Straight into Level 3 with its sheet blocked: the card opens before anything is drawn.
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=3', sheet: 'galleria-upper' });
+  c = await cardText(direct.page);
+  check('?level=3 with a galleria sheet blocked: the artwork card opens instead of the galleria, with Try again only', c.open && c.hook === 'undefined' && c.blank && c.focus === 'card-button' && !(await direct.page.isVisible('#card-back')), `hook ${c.hook}`);
+  await direct.unblock();
+  await direct.page.click('#card-button');
+  await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  s = await snap(direct.page);
+  check('Try again starts the galleria once the sheet loads', s.card === null && s.levelIndex === 2 && s.phase === 'play');
+  await direct.ctx.close();
+}
+
+
 // ---- A sprite sheet that does not load -------------------------------------------
 // The request for one sheet is aborted in the browser. The game must not start
 // with that art missing; it shows a card in both languages with a retry button.
@@ -1995,7 +2726,7 @@ async function openBlocked(browser, { width, height, touch = false, query, sheet
     await route.abort();
   };
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1${query}`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&autostart${query}`, { waitUntil: 'load' });
   await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
   const unblock = () => page.unroute(blocked, abort);
   return { ctx, page, log, asked, unblock, gate };
@@ -2250,10 +2981,11 @@ async function lifeAndThreats(browser) {
   check('standing in a spill costs a segment', s.hp === dry - 1 && s.lives === 3, `hp ${dry} -> ${s.hp}`);
 
   // Bunsen burner: safe while it warns, hurts while lit.
-  await waitFor(page, (x) => x.shieldTimer === 0, 3000, 'recovery to end');
-  await sim(page, () => { window.__zorn.game.sim.hp = 3; });
   const b = L.burners[0];
-  await place(page, b.x / 16 - 2, b.baseY); // on the same table top, clear of the flame
+  // Out of the spill, a full bar and no leftover protection, all in one step. Done as
+  // separate calls, a simulation step could fall between the refill and the move, and
+  // the spill he was still standing in took a segment again.
+  await stand(page, b.x - 32, b.baseY); // on the same table top, clear of the flame
   await settle(page);
   await waitFor(page, (x) => x.burners[0].phase === 'warn' && x.burners[0].t > 12, 6000, 'the burner to warn');
   await shot(page, 'threat-burner-warn');
@@ -2368,7 +3100,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails];
+  const all = [delivery, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
