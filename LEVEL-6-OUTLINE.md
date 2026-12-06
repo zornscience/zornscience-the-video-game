@@ -82,7 +82,7 @@ The ball leaves the barrel at the top of an arc and lands at `tl` = 0.5, 1.5 and
 
 ## 6. Layout rules to enforce in tests
 
-1. A player standing still at the centre of any safe box for 12 s is never hit, with one launcher or two.
+1. A player standing still at the centre of any safe box for 12 s is never hit, with one launcher or two. The same holds on the observation tier in beat 4 and the scoreboard balcony, tested with him hanging 19 px past each edge.
 2. A scripted player crossing each span box to box, leaving each box as a ball passes overhead, is never hit.
 3. Each reticle lights, and each launcher shows its warning frame, at least 0.6 s ahead.
 4. No Staticling patrol overlaps a reticle, a safe box or a check-in.

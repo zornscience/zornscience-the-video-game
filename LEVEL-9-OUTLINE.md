@@ -29,11 +29,11 @@ This is the last level. The game plan calls it Level 8; it is Level 9 here becau
 | --- | --- | --- |
 | Shelf and pipe ledges | one-way, 52 px and 104 px above the floor | Each rise 16 px under his apex |
 | Brassman | hurt box 40 wide × 76 tall | Taller than his 68 px jump: it cannot be jumped |
-| Brassman's track | its left edge moves between 88 and 352 px from the chamber's left wall | It never reaches under either side tier |
-| Side tiers | one-way, 52 px up; left 16 to 84, right 396 to 464 | Refuges at both ends, 4 px beyond its reach |
+| Brassman's track | its left edge moves between 108 and 332 px from the chamber's left wall, so its body spans 108 to 372 at most | See the next row |
+| Side tiers | one-way, 52 px up; left 16 to 84, right 396 to 464 | Refuges at both ends. The track stops 24 px short of each: a one-way surface holds him with as little as 1 px of his 20 px body over it (`lands` in `src/sim.ts` tests only horizontal overlap), so he can hang 19 px past a tier's edge, and at 52 px up he is within the Brassman's 76 px height. 24 px leaves 5 px spare |
 | Centre catwalk | one-way, 104 px up, 148 to 332 | 28 px above the Brassman; a 64 px gap and 52 px rise from either tier |
-| Relays | floor strips 80 px wide: relay 1 at 96 to 176, relay 2 at 304 to 384 | "Broad floor strips" |
-| Dash | 260 px/s | The longest dash takes about 1.0 s |
+| Relays | floor strips 80 px wide: relay 1 at 96 to 176, relay 2 at 304 to 384 | "Broad floor strips". The Brassman's centre can reach 128 to 352, so a target anywhere on a strip is limited to a point still on that strip |
+| Dash | 260 px/s | The longest dash (224 px) takes about 0.9 s |
 
 ## 4. The Brassman
 
@@ -59,8 +59,9 @@ State `brass: { phase, t, x, dir, targetX, relays: [boolean, boolean], capsule: 
 - While the Coffee lasts he cannot be hurt, as everywhere else. The relays still have to be lit the normal way.
 - Relays may be lit in either order. Relay 1 is by the door, so the game plan's order is the natural one.
 - When the second relay lights, both show the homeward arrow and the capsule drops out of its chest onto the marked patch on the catwalk.
-- Walking over the loose capsule picks it up (`carried`). Touching the station while carrying it sets `home`: the pointer swings to HOME, the Brassman freezes on that step whatever its phase, and the level is complete.
+- Walking over the loose capsule picks it up (`carried`). Touching the station while carrying it sets `home`: the pointer swings to HOME, and the Brassman freezes on that step whatever its phase: its position on the track is kept, but its drawing switches at once to one shared `frozen` pose (mid-stride, one boot in the air, facing the station), defined once in `src/brass.ts` and used again by both `ending` panels that show it. The level is then complete.
 - Why this meets "without precise baiting": to light a relay he stands anywhere on an 80 px strip until the Brassman leans, then climbs the tier beside it. From the far end of a strip that takes about 1.0 s; he has 1.5 s plus the dash.
+- A refuge must be safe for his whole body wherever on it he can stand, including hanging over its inner edge. That is why the track stops 24 px short of each tier (section 3, and rule 1 in section 6).
 - Why he can never be trapped: the dash stops at its target, and on the side of the target away from the Brassman there is always a tier.
 
 ### 4.3 The three beats, as the game plan lists them
@@ -83,16 +84,17 @@ State `brass: { phase, t, x, dir, targetX, relays: [boolean, boolean], capsule: 
 
 ## 6. Layout rules to enforce in tests
 
-1. The Brassman's hurt box never overlaps the space above either side tier or the catwalk, at any position on its track.
+1. With the Brassman at every position on its track, a player standing on a side tier is never inside its hurt box. Test him at every position the landing check allows, including with a single pixel over the tier's inner edge and the other 19 px beyond it, at both tiers. Test the same on the catwalk at both of its ends.
 2. A full jump cannot clear the Brassman.
-3. From any point on either relay strip, with the Brassman anywhere on its track, a scripted player who starts moving 0.5 s after `cue` begins reaches the nearer tier before the Brassman's hurt box reaches him.
+3. (If this fails, lengthen `cue`; do not move the tiers closer to the track.) From any point on either relay strip, with the Brassman anywhere on its track, a scripted player who starts moving 0.5 s after `cue` begins reaches the nearer tier before the Brassman's hurt box reaches him.
 4. From any point on the chamber floor, the same player can get clear of the dash.
 5. The Brassman never leaves `idle` while he is on a tier or the catwalk.
 6. A strike with its centre on a strip lights that relay; a strike anywhere else lights nothing; a lit relay stays lit until a wipeout.
 7. The capsule cannot be picked up before both relays are lit, and the station does nothing unless he carries it.
 8. After a wipeout he respawns at the chamber door; `brass` equals its starting value; both relays are dark; the awakening scene does not replay. After Game Over, Retry Level starts at tile 0.
 9. Tiers, catwalk, relays, the target mark, the floor arrow, the capsule and the station are all inside the view on desktop and in the portrait-phone crop, and all are drawn at full brightness.
-10. The level is clearable by scripted players for: relay 1 then 2, relay 2 then 1, and a run that wastes two dashes on the bare floor first.
+10. Returning the capsule switches the Brassman to the shared `frozen` pose from every phase. Test at least from `idle` and from mid-dash; in both cases the pose drawn on the HOME frame is the same `frozen` pose that `ending` panel 2 draws.
+11. The level is clearable by scripted players for: relay 1 then 2, relay 2 then 1, and a run that wastes two dashes on the bare floor first.
 
 ## 7. Captions and scenes
 

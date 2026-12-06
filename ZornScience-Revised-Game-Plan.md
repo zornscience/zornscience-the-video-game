@@ -2,6 +2,19 @@
 
 **Revised design and build plan · Express Hall Pass · December 5, 2026**
 
+> **Superseded in part on December 6, 2026: the level order after Level 4.** The campaign now has nine levels, in the order the sprite packs follow. Build from the outline for each level, not from the Level 5 to 8 rows and sections of this document. Levels 1 to 4, the story spine, the characters, scoring, the Coffee and everything else here still stand.
+>
+> | Level | Room | Build from | In this document |
+> | --- | --- | --- | --- |
+> | 5 | Staff Office | `LEVEL-5-OUTLINE.md` | Level 5, but its exit now leads to the gymnasium |
+> | 6 | Gymnasium | `LEVEL-6-OUTLINE.md` | Was Level 7, "Final Exam". The exam scanner is not in the build |
+> | 7 | Auditorium | `LEVEL-7-OUTLINE.md` | Was Level 6, "Cue the Chaos". The cued carts are not in the build; the tech-check finish stays |
+> | 8 | Field House Atrium | `LEVEL-8-OUTLINE.md` | Not in this document |
+> | 9 | The Basement Below, and the Brassman | `LEVEL-9-OUTLINE.md` | Was Level 8. Its three boss beats still stand |
+> | Ending | | `ENDING-SCENE-OUTLINE.md` | The **Ending** paragraph still stands |
+>
+> The story handoffs between Levels 5 and 9 in the outlines are proposals until the designer confirms them. Sections below that this note overrides are marked **Superseded**.
+
 ## The game
 
 It’s Friday at **Fair Verona High School**. Mr. Zorn digs through a dusty science closet and finds a **1958** demonstration box with a faded yellow radiation-warning label. He carries it to the lab and plugs it in. The demo foams to the ceiling, a portal opens, and the school’s brass mascot statue comes to life. It steals the box’s **sealed plutonium capsule** and disappears down the hall. Mr. Zorn follows it to get the capsule back and send the visitors home.
@@ -96,6 +109,8 @@ Use a short **+1 EXTRA LIFE** pop-up and an optional sound when the bonus lands.
 
 ## Fictional school environments
 
+> **Superseded for Levels 5 to 8.** The level numbers, order and handoffs in the rows for Levels 5 to 8 below are replaced by the table at the top of this document and by `LEVEL-5-OUTLINE.md` to `LEVEL-9-OUTLINE.md`.
+
 Use the school, auditorium, and cafeteria reference photos for materials, lighting, and silhouettes. Draw original, side-on pixel-art tiles for the seven spaces below. Repeat pale stone, dark metal, and warm flooring across the fictional campus. Redesign room shapes, stair runs, window divisions, and connections around the platforming routes.
 
 | Space | Cues from the photos | How it works in the level |
@@ -132,6 +147,8 @@ Aim for a typical first clear near two minutes, treating the small playtest as a
 
 ## Level-to-level story
 
+> **Superseded for Levels 5 to 8.** The level numbers, order and handoffs in the rows for Levels 5 to 8 below are replaced by the table at the top of this document and by `LEVEL-5-OUTLINE.md` to `LEVEL-9-OUTLINE.md`.
+
 | Stage | What sends Mr. Zorn into the next level |
 | --- | --- |
 | **1 · The Demo Went Fine** | Mr. Zorn stabilizes the lab projector with **HDMI 2**. At the classroom door an enormous brass boot lands beside him. The stolen capsule glints, and its owner disappears into the locker hall. |
@@ -144,6 +161,8 @@ Aim for a typical first clear near two minutes, treating the small playtest as a
 | **8 · The Basement Below** | Follow the original foundation walls to the return station. Use the Brassman’s momentum to recover the capsule, turn the passage homeward, and return the Staticlings. The statue goes still. |
 
 ## Where the game goes next
+
+> **Superseded for Levels 5 to 8.** The level numbers, order and handoffs in the rows for Levels 5 to 8 below are replaced by the table at the top of this document and by `LEVEL-5-OUTLINE.md` to `LEVEL-9-OUTLINE.md`.
 
 | Level | New idea after the first stage proves itself |
 | --- | --- |
@@ -178,6 +197,8 @@ Keep **Left, Right, and Jump** as the only gameplay controls. The tray belt is a
 
 ## Coffee power-up and placement
 
+> **Superseded for Levels 5 to 8.** The level numbers, order and handoffs in the rows for Levels 5 to 8 below are replaced by the table at the top of this document and by `LEVEL-5-OUTLINE.md` to `LEVEL-9-OUTLINE.md`.
+
 Each level has one optional steaming mug across all routes. Touch the mug to activate **eight seconds of invincibility**. Mr. Zorn can pass through damaging enemy and hazard contacts without taking a hit, getting knocked back, losing a life, or spending a Safety Goggles shield. Movement speed, jump height, and terrain collisions stay the same.
 
 Use a steady warm outline and a cup icon with a countdown. An optional sip sound can mark pickup. The timer runs during active play and pauses when the game is paused or the tab is hidden. Clear the effect on a level change or wipeout. Once collected, the mug stays gone through checkpoint respawns and backtracking. A fresh Retry Level or Replay resets it for that new attempt.
@@ -197,6 +218,8 @@ Set each mug on a safe, visible perch beside the main route. Players can leave i
 
 ### Level 6 · Cue the Chaos
 
+> **Superseded.** The auditorium is now Level 7 and is built from `LEVEL-7-OUTLINE.md`. Of this section, only the tech-check finish is kept.
+
 The copier prints a pass for a tech check, so Mr. Zorn heads into the empty auditorium. The auto-rehearsal is running anyway. He has to get from the back aisle to the stage-side control desk while the set changes rehearse themselves.
 
 | Section | Playable beat |
@@ -209,6 +232,8 @@ The copier prints a pass for a tech check, so Mr. Zorn heads into the empty audi
 Keep **Left, Right, and Jump** as the only gameplay controls. Use a single repeatable scenery cycle, with a visible warning, a brief crossing, and a safe reset. Give each lane a standing area and verify on a muted portrait phone that the whole warning is visible before the player commits. Use stable house lighting with no blackouts or strobes. Draw empty seats, generic projection slides, and original decorative patterns. Keep the photographed audience, performers, event signage, and identifying marks out of the art.
 
 ### Level 8 · The Basement Below
+
+> **Renumbered.** This is now Level 9, built from `LEVEL-9-OUTLINE.md`, which keeps these three boss beats and adds the rules for them.
 
 Make the descent the quietest stretch of the game. Start with ordinary utility shelves and wide steps, then move into rougher stone, dust, and a copper-rimmed arch. Put a **1958** installation plate beside a recess shaped like the demonstrator. Mr. Zorn slides the box into the station. The Brassman plants its feet in front of the arch with the capsule lodged in its chest. A Staticling peers out from behind a pipe and points toward the homeward arrow.
 
