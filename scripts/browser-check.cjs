@@ -1125,7 +1125,7 @@ async function phonePortrait(browser) {
   // Opening scene on a phone.
   let g = await pageGeometry(page);
   check('opening scene: page fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
-  check('Skip is at least 48 CSS px and inside the playfield', Math.min(g.skip.w, g.skip.h) >= 48 && g.skip.x >= g.canvas.x && g.skip.right <= g.canvas.right + 0.5 && g.skip.y >= g.canvas.y - 0.5, `${g.skip.w.toFixed(0)} x ${g.skip.h.toFixed(0)}`);
+  check('Skip is at least 48 CSS px and below the scene artwork', Math.min(g.skip.w, g.skip.h) >= 48 && g.skip.x >= g.canvas.x && g.skip.right <= g.canvas.right + 0.5 && g.skip.y >= g.canvas.bottom && g.skip.bottom <= g.vh, `${g.skip.w.toFixed(0)} x ${g.skip.h.toFixed(0)}`);
   check('the story caption fits its lane', !g.captionClipped);
   await shot(page, 'phone-360-intro');
   await sleep(300);
@@ -1324,6 +1324,7 @@ async function phoneSmallSpanish(browser) {
   await sleep(100);
   g = await pageGeometry(page);
   check('the longest Spanish story caption fits its lane', !g.captionClipped, (await snap(page)).caption);
+  check('the Spanish Skip button clears the artwork and touch deck', g.skip.y >= g.canvas.bottom && g.skip.bottom <= g.zoneMove.y && g.skip.right <= g.vw);
   await shot(page, 'phone-320-intro');
   await page.tap('#btn-skip');
   s = await snap(page);
