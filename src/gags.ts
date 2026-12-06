@@ -6,7 +6,7 @@ import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
 
-export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart';
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart' | 'gagBall';
 
 export const JOKE_COUNT = 6;
 
@@ -46,6 +46,7 @@ export interface GagState {
   beltSaid: boolean; // the first ride on a tray belt has been confirmed
   burstSaid: boolean; // the first copier warning on screen has been explained
   cartSaid: boolean; // the first file cart cue on screen has been explained
+  ballSaid: boolean; // the first launcher warning on screen has been explained
   brass: number; // steps the statue has been walking the far gallery, -1 before it is seen
   fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
   bubble: number; // frames left of the pendulum thought
@@ -70,6 +71,7 @@ export function createGags(level: Level, attempt: number): GagState {
     beltSaid: false,
     burstSaid: false,
     cartSaid: false,
+    ballSaid: false,
     brass: -1,
     fromLift: -1,
     bubble: 0,
@@ -204,6 +206,11 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
   if (!g.cartSaid && playing && simEvents.includes('cartCue')) {
     g.cartSaid = true;
     out.push('gagCart');
+  }
+  // The gymnasium: the first launcher warning on screen gets its line.
+  if (!g.ballSaid && playing && simEvents.includes('ballWarn')) {
+    g.ballSaid = true;
+    out.push('gagBall');
   }
   if (level.galleria) {
     if (g.brass >= 0) g.brass += 1;

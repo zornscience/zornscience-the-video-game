@@ -134,6 +134,17 @@ export class Sfx {
       case 'cartCue':
         for (let i = 0; i < 4; i++) this.tone('square', 220, 200, 0.03, 0.04, i * 0.06);
         break;
+      case 'ballWarn':
+        // Two rising beeps from the launcher.
+        this.tone('square', 520, 560, 0.05, 0.04);
+        this.tone('square', 700, 760, 0.05, 0.04, 0.12);
+        break;
+      case 'ballLaunch':
+        this.tone('triangle', 180, 90, 0.08, 0.06);
+        break;
+      case 'ballBounce':
+        this.tone('sine', 140, 70, 0.07, 0.07);
+        break;
       case 'latch':
         this.tone('square', 200, 120, 0.06, 0.08);
         this.tone('square', 600, 600, 0.06, 0.04, 0.07);

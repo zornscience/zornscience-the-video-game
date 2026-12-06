@@ -168,6 +168,7 @@ function applyLang(): void {
     champion: [t('championTop'), t('championBottom')],
     lunch: { special: t('wordSpecial'), bread: t('wordBread'), tag: t('wordLunchTag'), please: t('wordTrayPlease'), archive: t('wordArchive') },
     office: { staffOnly: t('wordStaffOnly'), jam: t('wordPaperJam'), card: t('wordCard'), capsule: t('wordCapsule'), station: t('wordReturnStation') },
+    gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
   };
   lastCaption = '';
   lastChips = '';
@@ -473,6 +474,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagBelt: { key: 'toastBelt', rank: 3 },
   gagBurst: { key: 'toastBurst', rank: 4 },
   gagCart: { key: 'toastCart', rank: 3 },
+  gagBall: { key: 'toastBall', rank: 4 },
   latch: { key: 'toastLatch', rank: 5 },
   jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },

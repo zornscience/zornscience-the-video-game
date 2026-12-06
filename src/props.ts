@@ -112,6 +112,7 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
     case 'stack':
     case 'copier': // the staff office's furniture is drawn by officeart.ts
     case 'filer':
+    case 'launcher': // the gymnasium's launchers are drawn by gymart.ts
       return blank(1, 1);
   }
 }

@@ -25,6 +25,7 @@ export interface ScreenWords {
   champion: readonly [string, string]; // under the Cardboard Champion poster in the hall
   lunch: { special: string; bread: string; tag: string; please: string; archive: string }; // in the cafeteria's scenes
   office: { staffOnly: string; jam: string; card: string; capsule: string; station: string }; // in the staff office's scenes
+  gym: { backstage: string; launchers: string }; // in the gymnasium's scenes
 }
 
 /** Logical heights: the ceiling band, and how far the floor's tiles start above the line he stands on. */

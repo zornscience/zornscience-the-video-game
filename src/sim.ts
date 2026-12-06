@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
-import { trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
+import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -55,6 +55,9 @@ export type SimEvent =
   | 'cartCue' // a stopped file cart rattles: it is about to set off
   | 'latch' // landed on the lit latch: it closes
   | 'jamCleared' // the last latch: the jam is cleared and the exit opens
+  | 'ballWarn' // a ball launcher shows its amber triangle: a shot is coming
+  | 'ballLaunch' // a ball leaves the barrel
+  | 'ballBounce' // a ball touches the floor
   | 'wipeout'
   | 'respawn'
   | 'gameover'
@@ -520,6 +523,25 @@ function stepDoors(state: SimState, level: Level, tune: Tunables): void {
   }
 }
 
+// A ball launcher keeps no state: its ball is where the clock says. Only its
+// sounds are decided here, on the step each cue or landing begins, and only
+// when it is near enough to hear.
+function stepLaunchers(state: SimState, level: Level, tune: Tunables): void {
+  for (const def of level.launchers ?? []) {
+    const was = state.tick - 1;
+    // The warning is for anyone who can see the span: its rings light at the same time, even with the launcher itself out of view.
+    const net = def.x + def.dir * ballSpan(tune);
+    const spanHeard = inEarshot(state, def.x) || inEarshot(state, net) || (Math.min(def.x, net) < state.camera.x && Math.max(def.x, net) > state.camera.x + VIEW.width);
+    if (launcherWarning(def, tune, state.tick) && !launcherWarning(def, tune, was) && spanHeard) state.events.push('ballWarn');
+    const now = ballAge(def, tune, state.tick);
+    const before = ballAge(def, tune, was);
+    if (now < before && inEarshot(state, def.x)) state.events.push('ballLaunch');
+    for (const land of ballLandings(tune)) {
+      if (before < land.t && now >= land.t && inEarshot(state, def.x + def.dir * land.at)) state.events.push('ballBounce');
+    }
+  }
+}
+
 function stepJets(state: SimState, level: Level, tune: Tunables): void {
   const len = jetFrames(tune);
   for (let i = 0; i < state.jets.length; i++) {
@@ -828,6 +850,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepDoors(state, level, tune);
   stepCarts(state, level, tune);
   stepJets(state, level, tune);
+  stepLaunchers(state, level, tune);
   stepLifts(state, level, tune);
   stepLedges(state, level, tune);
 
@@ -956,8 +979,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     p.jumping = false;
   }
   // The top of the room is a ceiling. In a room one screen high, only a jump from a high shelf with the Dry-Ice Puff reaches it.
-  if (box.y < level.top && dy < 0) {
-    box.y = level.top;
+  const ceiling = level.ceiling ?? level.top;
+  if (box.y < ceiling && dy < 0) {
+    box.y = ceiling;
     p.vy = 0;
     p.jumping = false;
     state.events.push('bonk');
@@ -1083,13 +1107,17 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.events.push('coffee');
   }
   // Checkpoints are stamped in order, each once. A stamp also refills the life bar.
-  // One on an upper floor is stamped only from that floor or above it: walking under it does not count.
-  const nextStop = level.checkpoints[state.checkpointAt + 1];
-  if (nextStop && centre >= nextStop.x && (nextStop.surfaceY === undefined || p.y + tune.playerHeight <= nextStop.surfaceY + 1)) {
-    state.checkpointAt += 1;
+  // One on an upper floor is stamped only from that floor or above it: walking under it does not count,
+  // but it does not hold back the ones after it either.
+  for (let k = state.checkpointAt + 1; k < level.checkpoints.length; k++) {
+    const stop = level.checkpoints[k]!;
+    if (centre < stop.x) break;
+    if (stop.surfaceY !== undefined && (p.y + tune.playerHeight > stop.surfaceY + 1 || (stop.surfaceTo !== undefined && centre > stop.surfaceTo))) continue;
+    state.checkpointAt = k;
     state.checkpoint = true;
     state.hp = tune.health;
     state.events.push('checkpoint');
+    break;
   }
 
   if (overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2 && !exitLocked(state, level)) {
@@ -1259,6 +1287,10 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     const r = level.jets![i]!;
     // A cleared jam's bursts hurt nobody, even on the step the last latch closes.
     if (state.jets[i]!.phase === 'active' && !jetHeld(state, level, r) && overlaps(body, r)) return { x: r.x, y: r.y, w: r.w, h: r.h };
+  }
+  for (const def of level.launchers ?? []) {
+    const r = ballRect(def, tune, level.floorY, state.tick);
+    if (overlaps(body, r)) return r;
   }
   for (const def of level.trays ?? []) {
     const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);

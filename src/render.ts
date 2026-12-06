@@ -17,6 +17,7 @@ import {
   liftRect,
   trayRect,
   trayRiderRect,
+  ballRect,
   passRect,
   plumeRect,
   puffRect,
@@ -37,6 +38,7 @@ import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoin
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor, steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
+import { drawBalls, drawCourtMarks, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { drawFileCart, drawJet, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { pack } from './pack';
 import { GAG, thumbsUp, type GagState } from './gags';
@@ -379,6 +381,10 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number):
       drawOfficeCheckpoint(ctx, x, floorY, stamped);
       continue;
     }
+    if (level.id === 'gym') {
+      drawGymCheckpoint(ctx, x, surface, stamped);
+      continue;
+    }
     if (level.id === 'hall') {
       // The pack's hall check-in: a wooden stand whose lamp turns green once it is set.
       put1(ctx, pack(stamped ? 'checkpoint-active' : 'checkpoint-idle'), x - ANCHOR.checkpoint.x, floorY - ANCHOR.checkpoint.y);
@@ -492,6 +498,8 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
     drawServiceDoor(ctx, x + e.w / 2, level.floorY);
   } else if (level.id === 'office') {
     drawOfficeDoor(ctx, x + e.w / 2, level.floorY, locked, tick);
+  } else if (level.id === 'gym') {
+    drawGymDoor(ctx, x + e.w / 2, e.y + e.h);
   } else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
@@ -556,6 +564,10 @@ export function render(
   } else if (level.id === 'office') {
     drawOfficeWall(ctx, level, camX, state.tick);
     drawOfficeFloor(ctx, level, camX);
+  } else if (level.id === 'gym') {
+    drawGymWall(ctx, level, camX);
+    drawGymFloor(ctx, level, camX);
+    drawCourtMarks(ctx, level, tune, camX, state.tick);
   } else {
     drawWall(ctx, level, camX);
     drawDecor(ctx, level, gags, options.words, camX);
@@ -583,6 +595,11 @@ export function render(
   } else if (level.id === 'office') {
     for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
     drawOfficeTops(ctx, level, state, camX);
+  } else if (level.id === 'gym') {
+    drawNets(ctx, level, tune, camX);
+    drawGymTops(ctx, level, camX);
+    drawGymPulls(ctx, level, state.ledges, camX);
+    drawLaunchers(ctx, level, tune, camX, state.tick);
   } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {
@@ -615,6 +632,7 @@ export function render(
   }
   // Paper goes in front of the desks and carts it flies past.
   for (let i = 0; i < (level.jets ?? []).length; i++) drawJet(ctx, level.jets![i]!, state.jets[i]!, tune, camX, state.tick, level.floorY);
+  if (level.id === 'gym') drawBalls(ctx, level, tune, camX, state.tick);
 
   for (let i = 0; i < level.atoms.length; i++) {
     if (state.atoms[i]) continue;
@@ -738,6 +756,7 @@ export function render(
       ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
       ...state.carts.map((c) => bookCartRect(level, tune, c.x)),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
+      ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.trays ?? []).flatMap((def) => {
         const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
         const rider = tray && def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
