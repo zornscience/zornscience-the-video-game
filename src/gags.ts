@@ -21,6 +21,7 @@ export const GAG = {
   shineTime: 1.0,
   popTime: 0.25, // atom ring collapsing
   flyTime: 0.5, // goggles flying off
+  puffFrame: 0.07, // each of the three frames of the dry-ice burst
 } as const;
 
 export interface Pop {
@@ -42,6 +43,7 @@ export interface GagState {
   rideSaid: boolean; // the first ride on a book cart has been confirmed
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
+  burst: { x: number; y: number; dir: -1 | 1; t: number } | null; // the Dry-Ice Puff going off: x, y is where his feet were
   seenAtoms: boolean[];
 }
 
@@ -58,6 +60,7 @@ export function createGags(level: Level, attempt: number): GagState {
     rideSaid: false,
     pops: [],
     fly: null,
+    burst: null,
     seenAtoms: level.atoms.map(() => false),
   };
 }
@@ -184,6 +187,13 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     if (g.fly.t >= frames(GAG.flyTime)) g.fly = null;
   }
   if (simEvents.includes('shield')) g.fly = { x: p.x + tune.playerWidth / 2, y: p.y + 8, dir: p.facing === 1 ? -1 : 1, t: 0 };
+
+  // The Dry-Ice Puff leaves its cloud where he was when he spent it.
+  if (g.burst) {
+    g.burst.t += 1;
+    if (g.burst.t >= frames(GAG.puffFrame) * 3) g.burst = null;
+  }
+  if (simEvents.includes('puff')) g.burst = { x: p.prevX + tune.playerWidth / 2, y: p.prevY + tune.playerHeight, dir: p.facing, t: 0 };
 
   return out;
 }

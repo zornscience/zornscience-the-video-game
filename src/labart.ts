@@ -22,6 +22,7 @@ export interface ScreenWords {
   input: string;
   ok: string;
   brainBreak: readonly [string, string];
+  champion: readonly [string, string]; // under the Cardboard Champion poster in the hall
 }
 
 /** Logical heights: the ceiling band, and how far the floor's tiles start above the line he stands on. */

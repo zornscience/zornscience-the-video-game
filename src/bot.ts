@@ -76,7 +76,7 @@ export const ROUTE_ALL: BotRoute = {
 // Gates stand clear of every door, cart lane, wet floor and Staticling beat.
 // Two of them are on furniture beside a cart lane: the trophy case and the last bin.
 const HALL_GATES = tiles([
-  54.5, 71, 93, 116, 139, 250, 255, 278, 295.5, 302.5, 310, 330, 348, 360, 366, 369, 389.5, 396.5, 405, 418, 425.5,
+  54.5, 71, 93.5, 116, 139, 250, 255, 278, 295.5, 302.5, 310.5, 330, 348, 360, 365.75, 369, 389.5, 396.5, 405, 418, 425.5,
 ]);
 
 /** Hall, ground route. No atoms; rides the first wide wet floor and takes the Coffee through the last crossing. */

@@ -26,6 +26,7 @@ export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Leve
     doors: [],
     bookCarts: [],
     pass: null,
+    puff: null,
     countdown: false,
     hall: null,
     vents: [],

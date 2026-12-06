@@ -90,6 +90,13 @@ export class Sfx {
       case 'passEnd':
         this.tone('sawtooth', 500, 250, 0.12, 0.04);
         break;
+      case 'puffGet':
+        this.tone('sine', 660, 990, 0.16, 0.05);
+        break;
+      case 'puff':
+        this.burst(0.18, 0.05);
+        this.tone('sine', 520, 880, 0.12, 0.04);
+        break;
       case 'notice':
         this.tone('sine', 784, 784, 0.18, 0.05);
         this.tone('sine', 587, 587, 0.3, 0.05, 0.2);

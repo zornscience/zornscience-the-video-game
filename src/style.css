@@ -190,6 +190,11 @@ button[aria-pressed='true'] {
   color: var(--gold);
 }
 
+#chip-puff {
+  border-color: var(--cyan, #7fd8f0);
+  color: var(--cyan, #7fd8f0);
+}
+
 /* The last minute before the bell: the countdown takes the warm colour and stays that way. No flashing. */
 #stat-time.rush b {
   color: var(--warm);

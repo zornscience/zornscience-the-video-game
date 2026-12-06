@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, ProjectorDef, Rect, StaticlingDef, VentDef } from './level';
-import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, passRect, plumeRect, riderRect, spillRect } from './level';
+import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -44,6 +44,8 @@ export type SimEvent =
   | 'doorOpen'
   | 'pass'
   | 'passEnd'
+  | 'puffGet' // picked up the Dry-Ice Puff
+  | 'puff' // spent it on a jump in midair
   | 'notice' // the two-minute announcement
   | 'rush' // one minute left: the late rush starts
   | 'coffee'
@@ -115,6 +117,7 @@ export interface SimState {
   riding: number; // index of the book cart under his feet, -1 when not on one
   rush: boolean; // the late rush has started
   pass: { available: boolean; timer: number }; // timer = frames of extra speed left
+  puff: { available: boolean; charged: boolean }; // charged = he carries the one extra jump
   atoms: boolean[]; // collected flags, same order as level.atoms
   atomCount: number;
   score: number;
@@ -222,6 +225,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     riding: -1,
     rush: false,
     pass: { available: level.pass !== null, timer: 0 },
+    puff: { available: level.puff !== null, charged: false },
     atoms: level.atoms.map(() => false),
     atomCount: 0,
     score: 0,
@@ -560,6 +564,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   if (p.buffer > 0 && (p.grounded || p.coyote > 0)) {
     launch(state, v0);
+  } else if (input.jumpPressed && state.puff.charged && !p.grounded) {
+    // The Dry-Ice Puff: a fresh press in midair is one more jump, from wherever he is.
+    state.puff.charged = false;
+    launch(state, v0 * tune.puffBoost);
+    state.events.push('puff');
   } else if (!p.grounded && p.coyote > 0) {
     p.coyote -= 1;
   }
@@ -605,20 +614,33 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     p.vy = 0;
     p.jumping = false;
   }
-  // Coming down onto a book cart: its top holds him, like any furniture.
+  // The top of the view is a ceiling. Only a jump from a high shelf with the Dry-Ice Puff reaches it.
+  if (box.y < 0 && dy < 0) {
+    box.y = 0;
+    p.vy = 0;
+    p.jumping = false;
+    state.events.push('bonk');
+  }
+  // Coming down onto a book cart or an open locker door: its top holds him, like any furniture.
   state.riding = -1;
   if (dy >= 0 && !p.grounded) {
     const prevFeet = p.y + box.h;
-    for (let i = 0; i < state.carts.length; i++) {
-      const r = bookCartRect(level, tune, state.carts[i]!.x);
-      if (box.x >= r.x + r.w || box.x + box.w <= r.x) continue;
-      if (prevFeet > r.y + CART_STEP_UP || box.y + box.h < r.y) continue;
+    const lands = (r: Rect): boolean => {
+      if (box.x >= r.x + r.w || box.x + box.w <= r.x) return false;
+      if (prevFeet > r.y + CART_STEP_UP || box.y + box.h < r.y) return false;
       box.y = r.y - box.h;
       p.grounded = true;
       p.vy = 0;
       p.jumping = false;
+      return true;
+    };
+    for (let i = 0; i < state.carts.length; i++) {
+      if (!lands(bookCartRect(level, tune, state.carts[i]!.x))) continue;
       state.riding = i;
       break;
+    }
+    for (let i = 0; i < state.doors.length && !p.grounded; i++) {
+      if (state.doors[i]!.phase === 'active') lands(doorRect(level, tune, level.doors[i]!));
     }
   }
   p.y = box.y;
@@ -650,6 +672,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.pass.available = false;
     state.pass.timer = frames(tune.passTime);
     state.events.push('pass');
+  }
+  if (level.puff && state.puff.available && overlaps(body, puffRect(level.puff))) {
+    state.puff.available = false;
+    state.puff.charged = true;
+    state.events.push('puffGet');
   }
   if (level.coffee && state.coffee.available && overlaps(body, coffeeRect(level.coffee))) {
     state.coffee.available = false;
@@ -721,7 +748,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepCamera(state, level, tune);
 }
 
-/** How far below a cart's top his feet may have been, the step before, and still count as landing on it. */
+/** How far below a cart's or an open door's top his feet may have been, the step before, and still count as landing on it. */
 const CART_STEP_UP = 4;
 
 // The announcement and the late rush, counted back from the bell.
@@ -800,8 +827,8 @@ function stompRiders(state: SimState, level: Level, tune: Tunables, body: Rect):
 /**
  * The damaging thing the body overlaps, if any: an active plume, a charging
  * cart, a lit burner, a live Staticling, a spill, an open locker door, or the
- * side of a book cart. Standing on a book cart is not a touch: his feet rest
- * on its top edge and do not overlap it.
+ * side of a book cart. Standing on a book cart or on an open door is not a
+ * touch: his feet rest on its top edge and do not overlap it.
  */
 export function hazardTouched(state: SimState, level: Level, tune: Tunables, body: Rect): Rect | null {
   for (let i = 0; i < state.vents.length; i++) {
@@ -885,6 +912,7 @@ function respawn(state: SimState, level: Level, tune: Tunables): void {
   // Hazards and the goggles go back to their starting state and the life bar
   // is full again. Atoms, score, extra lives already earned, the checkpoints,
   // the coffee mug and the Hall Pass (once used, it stays gone) do not change.
+  // A Dry-Ice Puff he was still carrying stays with him.
   resetThreats(state, level, tune);
   state.hp = tune.health;
   state.goggles = { available: level.goggles !== null, worn: false };

@@ -8,7 +8,7 @@ import { VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker';
 export type LevelId = 'lab' | 'hall';
 
 export interface Rect {
@@ -89,13 +89,18 @@ export interface SpillDef {
   w: number;
 }
 
-/** A locker whose door swings out into the route on a fixed cycle. */
+/**
+ * A free-standing locker. Its body is furniture (a solid with the same id in
+ * `solids`); its door swings out to the right of the body on a fixed cycle.
+ */
 export interface LockerDoorDef {
   id: string;
-  x: number; // left edge of the open door
+  x: number; // left edge of the locker's body
   offset: number; // seconds into the shut-rattle-open cycle at the start of an attempt
-  waitZone: Rect | null; // marked safe standing area, drawn on the floor
 }
+
+/** The locker's body, in px. It matches the sprite pack's locker frames: 27 wide, cap 41 above the floor. */
+export const LOCKER = { w: 27, h: 41 } as const;
 
 /** A book cart rolling back and forth along its lane. */
 export interface BookCartDef {
@@ -109,9 +114,10 @@ export interface BookCartDef {
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */
 export interface HallDecor {
-  recesses: { x: number; w: number }[]; // classroom doorways set back into the locker wall
+  recesses: { x: number; w: number }[]; // classroom doorways set back into the wall
   banner: Rect; // FAIR VERONA HIGH SCHOOL
   poster: Rect; // BRASSMEN: BUILT TO STAND STILL
+  champion: number; // centre of the Cardboard Champion poster
   signs: number[]; // centre of each hanging wayfinding sign
   wetSigns: number[]; // centre of the floor sign beside each wet floor
 }
@@ -158,6 +164,7 @@ export interface Level {
   goggles: Point | null; // centre of the pickup
   coffee: Point | null;
   pass: Point | null; // the Express Hall Pass
+  puff: Point | null; // the Dry-Ice Puff jar
   /** The clock counts down to the bell, with an announcement, a late rush, and an On Time stamp. */
   countdown: boolean;
   exit: Rect;
@@ -464,6 +471,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     doors: [],
     bookCarts: [],
     pass: null,
+    puff: null,
     countdown: false,
     hall: null,
     vents: lab.vents.map((v) => ({
@@ -548,9 +556,14 @@ export function spillRect(level: Level, tune: { spillDepth: number }, spill: Spi
   return { x: spill.x + inset, y: level.floorY - tune.spillDepth, w: spill.w - inset * 2, h: tune.spillDepth };
 }
 
-/** The open locker door: the whole rectangle that hurts. */
+/** The locker's body: furniture, always there. */
+export function lockerRect(level: Level, door: LockerDoorDef): Rect {
+  return { x: door.x, y: level.floorY - LOCKER.h, w: LOCKER.w, h: LOCKER.h };
+}
+
+/** The open locker door, standing out to the right of the body. Its top edge can be stood on; the rest hurts. */
 export function doorRect(level: Level, tune: { doorWidth: number; doorHeight: number }, door: LockerDoorDef): Rect {
-  return { x: door.x, y: level.floorY - tune.doorHeight, w: tune.doorWidth, h: tune.doorHeight };
+  return { x: door.x + LOCKER.w, y: level.floorY - tune.doorHeight, w: tune.doorWidth, h: tune.doorHeight };
 }
 
 /** Body of a book cart at left edge x. Its top edge is the surface he can stand on. */
@@ -572,9 +585,13 @@ export function riderRect(
   };
 }
 
-/** Pickup boxes for the goggles, the coffee mug and the hall pass, centred on their points. */
+/** Pickup boxes for the goggles, the coffee mug, the hall pass and the dry-ice jar, centred on their points. */
 export function passRect(p: Point): Rect {
   return { x: p.x - 8, y: p.y - 6, w: 16, h: 12 };
+}
+
+export function puffRect(p: Point): Rect {
+  return { x: p.x - 6, y: p.y - 10, w: 12, h: 20 };
 }
 
 export function gogglesRect(p: Point): Rect {

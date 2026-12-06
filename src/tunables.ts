@@ -71,7 +71,9 @@ export interface Tunables {
   projectorWidth: number;
   projectorHeight: number;
 
-  // Locker door: the same safe-warn-active cycle as a vent. Open, it stands in the route.
+  // Locker door: the same safe-warn-active cycle as a vent. Open, it stands out
+  // beside its locker: its top can be stood on, and the rest of it hurts. The
+  // size is the sprite pack's open door.
   doorSafe: number; // s shut
   doorWarn: number; // s rattling
   doorOpen: number; // s swung out
@@ -79,6 +81,7 @@ export interface Tunables {
   doorHeight: number;
 
   // Book cart: rolls back and forth along its lane. Its top can be stood on; its sides bump.
+  // The size is the sprite pack's cart: the shelves and the books on them.
   bookCartSpeed: number; // px/s
   bookCartWidth: number;
   bookCartHeight: number;
@@ -87,6 +90,9 @@ export interface Tunables {
   // Express Hall Pass
   passTime: number; // s of extra speed
   passSpeed: number; // px/s top speed while it lasts
+
+  // Dry-Ice Puff: one extra jump in midair
+  puffBoost: number; // the extra jump's launch speed, as a share of a normal jump's
 
   // Countdown levels
   noticeTime: number; // s before the bell when the announcement is made
@@ -162,16 +168,18 @@ export const TUNE: Tunables = {
   doorSafe: 1.6,
   doorWarn: 0.7,
   doorOpen: 0.9,
-  doorWidth: 14,
-  doorHeight: 64,
+  doorWidth: 13,
+  doorHeight: 36,
 
   bookCartSpeed: 60,
-  bookCartWidth: 44,
-  bookCartHeight: 26,
+  bookCartWidth: 32,
+  bookCartHeight: 32,
   riderGather: 1.2,
 
   passTime: 6,
   passSpeed: 210,
+
+  puffBoost: 1,
 
   noticeTime: 120,
   rushTime: 60,

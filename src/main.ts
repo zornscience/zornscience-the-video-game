@@ -70,6 +70,7 @@ const statTime = el('stat-time');
 const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
 const chipPass = el('chip-pass');
+const chipPuff = el('chip-puff');
 
 const params = new URLSearchParams(location.search);
 const showBoxes = params.has('boxes');
@@ -135,6 +136,7 @@ function applyLang(): void {
     input: t('osdInput'),
     ok: t('osdOk'),
     brainBreak: [t('ventSignTop'), t('ventSignBottom')],
+    champion: [t('championTop'), t('championBottom')],
   };
   lastCaption = '';
   lastChips = '';
@@ -407,6 +409,8 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   rush: { key: 'toastRush', rank: 7 }, // the music cue, for a player with the sound off
   notice: { key: 'toastNotice', rank: 6 },
   pass: { key: 'toastPass', rank: 4 },
+  puffGet: { key: 'toastPuffGet', rank: 4 },
+  puff: { key: 'toastPuff', rank: 2, cancels: ['toastPuffGet'] },
   gagRide: { key: 'toastRide', rank: 3 },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
@@ -686,7 +690,8 @@ function updatePage(nowMs: number): void {
   const gogglesText = s.goggles.worn ? t('hudGoggles') : s.shieldTimer > 0 ? t('hudShield') : '';
   const passLeft = s.pass.timer / 60;
   const passText = s.pass.timer > 0 ? `${t('hudPass')} ${passLeft < 2 ? passLeft.toFixed(1) : Math.ceil(passLeft)} s` : '';
-  const chips = `${gogglesText}|${coffeeText}|${passText}`;
+  const puffText = s.puff.charged ? t('hudPuff') : '';
+  const chips = `${gogglesText}|${coffeeText}|${passText}|${puffText}`;
   if (chips !== lastChips) {
     lastChips = chips;
     chipGoggles.hidden = gogglesText === '';
@@ -697,6 +702,8 @@ function updatePage(nowMs: number): void {
     chipPass.hidden = passText === '';
     chipPass.textContent = passText;
     chipPass.classList.toggle('low', s.pass.timer > 0 && passLeft < 2);
+    chipPuff.hidden = puffText === '';
+    chipPuff.textContent = puffText;
   }
 
   // Caption lane: during a scene, the story caption; otherwise a toast, or
@@ -928,6 +935,7 @@ if (params.has('debug')) {
         shieldTimer: game.sim.shieldTimer,
         coffee: { ...game.sim.coffee },
         pass: { ...game.sim.pass },
+        puff: { ...game.sim.puff },
         rush: game.sim.rush,
         riding: game.sim.riding,
         doors: game.sim.doors.map((d) => ({ ...d })),
@@ -944,7 +952,7 @@ if (params.has('debug')) {
           time: hudTime.textContent,
           timeLabel: lblTime.textContent,
           timeLabelShown: !lblTime.classList.contains('sr-only'),
-          chips: [chipGoggles, chipCoffee, chipPass].filter((c) => !c.hidden).map((c) => c.textContent),
+          chips: [chipGoggles, chipCoffee, chipPass, chipPuff].filter((c) => !c.hidden).map((c) => c.textContent),
           health: hudHealth.getAttribute('aria-label'),
           segments: [...hudHealth.children].map((c) => c.className),
         },

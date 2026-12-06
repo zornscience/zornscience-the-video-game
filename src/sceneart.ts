@@ -5,11 +5,11 @@
 
 import type { SceneId, SceneState } from './game';
 import { SCENES } from './game';
-import { drawBrassPoster, drawHallFloorDeep } from './hallart';
+import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { pack } from './pack';
 import { put1 } from './pix';
-import { bookCart, furniture, galleriaDoor, groundMark, staticling, staticlingGrounded } from './props';
+import { furniture, groundMark, staticling, staticlingGrounded } from './props';
 import { brassman } from './brass';
 import { C, drawProjector, rect, type Ctx } from './render';
 import { VIEW, frames, type Tunables } from './tunables';
@@ -33,9 +33,7 @@ const X = {
   portalA: '#7a3cc4',
   portalB: '#c35ad6',
   portalC: '#f0b6ff',
-  locker: '#2c4a7c',
-  lockerDark: '#213a63',
-  hall: '#16263f',
+  hall: '#16263f', // the hall glimpsed through the lab's doorway
   bag: '#9b7a4d',
   bagDark: '#7a5d37',
   green: '#3ecf7c',
@@ -268,20 +266,10 @@ const OUTRO: PanelArt[] = [
   },
   // Into the blue-locker hall: a brass boot and the dial.
   (ctx, k, tick) => {
-    rect(ctx, X.hall, 0, 0, W, FLOOR);
-    drawFloorTiles(ctx, FLOOR, 0, 4);
-    // Uneven runs of lockers.
-    let lx = 130;
-    for (const run of [4, 3, 5, 2]) {
-      for (let i = 0; i < run; i++) {
-        rect(ctx, X.lockerDark, lx, 34, 22, FLOOR - 34);
-        rect(ctx, X.locker, lx + 1, 35, 20, FLOOR - 36);
-        rect(ctx, X.lockerDark, lx + 5, 44, 12, 2);
-        rect(ctx, C.steel, lx + 16, 92, 2, 6);
-        lx += 22;
-      }
-      lx += 14;
-    }
+    // The same hall Level 2 is played in, with its lockers seen close.
+    drawHallBackdrop(ctx, FLOOR);
+    drawBank(ctx, 118, FLOOR, 6, 2);
+    drawBank(ctx, 268, FLOOR, 9, 2);
     // Lab door frame on the left, Mr. Zorn looking down the hall.
     rect(ctx, C.exitFrame, 0, FLOOR - 104, 92, 104);
     rect(ctx, C.wall, 0, FLOOR - 98, 86, 98);
@@ -292,22 +280,13 @@ const OUTRO: PanelArt[] = [
   },
 ];
 
-/** The end of the locker hall: pale wall, a run of lockers, and the galleria doors on the right. */
+/** The end of the locker hall: the plaster wall, banks of lockers, and the galleria doors on the right, open. */
 function hallEnd(ctx: Ctx): void {
-  rect(ctx, C.hallWall, 0, 0, W, FLOOR);
-  rect(ctx, C.hallCeil, 0, 0, W, 24);
-  rect(ctx, C.ceilEdge, 0, 22, W, 2);
-  rect(ctx, C.hallTrim, 0, 30, W, 3);
-  drawHallFloorDeep(ctx, FLOOR);
-  for (let i = 0; i < 4; i++) {
-    const lx = 20 + i * 24;
-    rect(ctx, C.lockerLine, lx, 62, 24, FLOOR - 62);
-    rect(ctx, C.locker, lx + 1, 63, 22, FLOOR - 64);
-    rect(ctx, C.lockerHi, lx + 1, 63, 22, 1);
-    rect(ctx, C.lockerLo, lx + 6, 72, 12, 2);
-    rect(ctx, C.steel, lx + 18, 104, 2, 6);
-  }
-  put1(ctx, galleriaDoor(96, 110), 360, FLOOR - 116);
+  drawHallBackdrop(ctx, FLOOR);
+  drawBank(ctx, 10, FLOOR, 9);
+  drawBank(ctx, 316, FLOOR, 5);
+  // The pack's doors at twice their size, like the figures in front of them.
+  put1(ctx, pack('exit-open'), 404 - ANCHOR.exit.x * 2, FLOOR - ANCHOR.exit.y * 2, false, 2);
 }
 
 const HALL_OUTRO: PanelArt[] = [
@@ -324,11 +303,11 @@ const HALL_OUTRO: PanelArt[] = [
     ctx.save();
     ctx.translate(40, FLOOR);
     ctx.scale(2, 2);
-    put1(ctx, bookCart(44, 26, 0), 0, -26);
+    put1(ctx, pack('cart-roll-0'), -16, -ANCHOR.cart.y);
     const flat = staticlingGrounded();
-    put1(ctx, flat, 12, -26 - flat.height);
+    put1(ctx, flat, 6, -32 - flat.height);
     const mark = groundMark();
-    put1(ctx, mark, 22 - mark.width / 2, -26 - flat.height - 12);
+    put1(ctx, mark, 16 - mark.width / 2, -32 - flat.height - 12);
     // A second one hops down and away, a step at a time.
     const hop = Math.min(1, k * 1.6);
     const s = staticling(Math.floor(tick / 10) % 2);
