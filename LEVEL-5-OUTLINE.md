@@ -57,6 +57,7 @@ Targets: about 48 atoms (34 on the main route, 14 bonus), two check-ins, one Cof
 4. **Same setup after every wipeout.** New hazard state lives in `SimState` and is restored in `resetThreats` (`src/sim.ts`), as vents and carts are. Do not make it a function of `state.tick` the way cafeteria trays are.
 5. **Two threats never close every lane at once.** Where a burst and a cart share a screen, their warnings start at least 0.6 s apart and at least one of the three places to be (floor, desk, copier top) is safe at every moment. Section 5 gives the periods that make this hold; a unit test must prove it.
 6. **What is drawn is what hurts.** Draw each hazard from the same rectangle the sim tests. Level 4's review found a rider drawn before it could hurt; `trayRiderRect` in `src/level.ts` is the fix to copy.
+7. **A safe place is safe for all of him.** A one-way surface holds him with as little as 1 px of his 20 px body over it (`lands` in `src/sim.ts` tests only horizontal overlap), so he can stand with 19 px hanging past an edge. Measure every clearance between a refuge and a hazard from that position, and test landings at each edge. A review of the Level 9 outline found a boss refuge that was 4 px clear of the hazard and 15 px short of safe.
 
 ## 4. Sizes, in this game's pixels
 

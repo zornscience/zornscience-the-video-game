@@ -68,7 +68,7 @@ A vent placed in the mezzanine gap, drawn as a volleyball instead of steam. Same
 
 1. A running full jump clears each gap from a 16 px take-off window. A jump from a standstill at the edge does not, and lands on plain floor. If the second half fails, widen the gap.
 2. A player standing on a hurdle island for 20 s is never hit, and no cart's hurt box ever overlaps an island.
-3. The island is outside every vent's hurt box on every step.
+3. A player standing on an island is outside every vent's hurt box on every step, wherever the landing check lets him stand: test him hanging 19 px past each edge.
 4. From the safe spot before each cart, the cart's whole run is inside the 480 × 270 view, and inside the portrait-phone crop.
 5. Two vents in a pair never begin their active phase less than 0.6 s apart.
 6. No Staticling patrol overlaps a cart run, a vent, an island or a check-in.
