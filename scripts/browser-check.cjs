@@ -5,7 +5,8 @@
 // not a dependency of this project:  npm i -D playwright && npx playwright install chromium
 // Run:  npm run build && npm run check:browser
 //       (add SERIAL=1 to run the device sections one after another,
-//        or ONLY=lifeAndThreats to run named sections)
+//        or ONLY=lifeAndThreats to run named sections; the Level 2 sections are
+//        hallDesktop, campaign and hallPhone)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -35,6 +36,7 @@ const PAGE = `${ORIGIN}${BASE}`;
 const OUT = path.resolve(__dirname, '..', 'test-results', 'browser-check');
 mkdirSync(OUT, { recursive: true });
 const BEST_KEY = 'zornscience.level1.best.v2';
+const HALL_BEST_KEY = 'zornscience.level2.best.v1';
 const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 
 const results = [];
@@ -249,7 +251,7 @@ async function tabBothWays(page) {
     }),
   );
   await page.evaluate(() => document.getElementById('card-button').focus());
-  return { stays: out.every((id) => id === 'card-button'), seen: out.join(','), inert: s.behindInert, reachable };
+  return { stays: out.every((id) => s.cardButtons.includes(id)), seen: out.join(','), inert: s.behindInert, reachable };
 }
 
 // Emulated multi-touch through the DevTools protocol: every finger is its own
@@ -687,7 +689,7 @@ async function desktopRules(browser) {
   await armEarlyCardPress(page);
   await page.keyboard.press('KeyW');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'the results card');
-  check('keys: a fresh Jump skips to the results card', s.phase === 'results' && s.focus === 'card-button', s.focus);
+  check('keys: a fresh Jump skips to the results card; with a level after this one, Next level has focus and Replay comes second', s.phase === 'results' && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.focus}; ${s.cardButtons.join()}`);
   earlyCard = await earlyCardPressIgnored(page, 'results');
   check('a press in the first half second of the results card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
   check('skipping changed nothing: same result, counted once', sameResult(s.result, atExit.result) && s.clearsRecorded === 1);
@@ -695,7 +697,7 @@ async function desktopRules(browser) {
   check('results card: Score, Atoms 0/40, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
   check('no Gold Lab Stamp below 40 atoms; the card says how to earn it', !(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGoldHint));
   tabs = await tabBothWays(page);
-  check('results card: Tab and Shift+Tab stay on Replay; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
+  check('results card: Tab and Shift+Tab move between Next level and Replay only; nothing behind is focusable', tabs.stays && tabs.seen.includes('card-next') && tabs.seen.includes('card-button') && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await sleep(600);
   await page.click('#card-button');
   s = await snap(page);
@@ -781,6 +783,7 @@ async function desktopClears(browser) {
   check('watching changed nothing: same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   times.push(s.result.timeTicks);
   await sleep(600);
+  await page.keyboard.press('Tab'); // from Next level to Replay
   await page.keyboard.press('Enter');
   s = await snap(page);
   check('keys: Replay from the results card starts a separate run', s.phase === 'play' && s.attempt === run.atExit.attempt + 1 && s.lives === 3 && s.score === 0 && s.runTicks < 5);
@@ -1403,6 +1406,403 @@ async function phoneLandscape(browser) {
   await ctx.close();
 }
 
+// ---- Level 2: Three-Minute Passing Period -----------------------------------------
+// The hall is opened directly with ?level=2, as a tester would. The situations
+// are set up with the ?debug=1 hook (placing the player, moving the run clock);
+// the presses that follow are synthesized keys or emulated touch points.
+
+const T = 16;
+const LOCKER = { w: 27, h: 41 }; // src/level.ts
+
+function hallFacts(page) {
+  return page.evaluate(() => {
+    const Z = window.__zorn;
+    const L = Z.level;
+    return {
+      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, exit: L.exit, total: L.atoms.length,
+      doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
+      bell: Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
+      en: Z.strings.en, es: Z.strings.es,
+    };
+  });
+}
+
+/** Stand him somewhere, in px, with a full life bar and no leftover protection. */
+const stand = (page, x, feetY) =>
+  page.evaluate(([px, y]) => {
+    const Z = window.__zorn;
+    Z.place(px / 16, y);
+    Z.game.sim.hp = Z.tune.health;
+    Z.game.sim.shieldTimer = 0;
+    Z.game.sim.flinch = 0;
+  }, [x, feetY]);
+
+/** Move the run clock so that `seconds` are left before the tardy bell. */
+const setClock = (page, seconds) => page.evaluate((left) => { const Z = window.__zorn; Z.game.sim.run.started = true; Z.game.sim.run.ticks = Math.round((Z.tune.bellTime - left) * 60); }, seconds);
+
+/** Book-cart speed in px/s, measured over a stretch where it does not turn round. */
+async function cartSpeed(page, i) {
+  for (let tries = 0; tries < 8; tries++) {
+    const a = await snap(page);
+    await sleep(300);
+    const b = await snap(page);
+    if (a.carts[i].dir === b.carts[i].dir && b.tick > a.tick) return Math.abs(b.carts[i].x - a.carts[i].x) / ((b.tick - a.tick) / 60);
+  }
+  return NaN;
+}
+
+/** Track how high he gets, frame by frame, until read. */
+const trackTop = (page) => page.evaluate(() => {
+  window.__top = Infinity;
+  const loop = () => {
+    window.__top = Math.min(window.__top, window.__zorn.game.sim.player.y);
+    requestAnimationFrame(loop);
+  };
+  if (!window.__topOn) requestAnimationFrame(loop);
+  window.__topOn = true;
+});
+const readTop = (page) => page.evaluate(() => window.__top);
+
+/** Captures of a locker shut, rattling and open, from a safe distance. Returns the life bar seen at the end. */
+async function lockerStates(page, F, check, tag) {
+  const d = F.doors[0];
+  await stand(page, d.x - 60, F.floorY);
+  await settle(page);
+  await waitFor(page, (s) => s.doors[0].phase === 'safe' && s.doors[0].t > 20, 6000, 'the first locker to be shut');
+  await shot(page, `${tag}-locker-shut`);
+  await waitFor(page, (s) => s.doors[0].phase === 'warn' && s.doors[0].t > 8, 6000, 'the first locker to rattle');
+  await shot(page, `${tag}-locker-rattle`);
+  await waitFor(page, (s) => s.doors[0].phase === 'active' && s.doors[0].t > 8, 6000, 'the first locker to open');
+  await shot(page, `${tag}-locker-open`);
+  const s = await snap(page);
+  check('a locker goes from shut to rattling to open while he watches from a step away, unhurt', s.hp === F.hp && s.wipeouts === 0, `life ${s.hp}`);
+}
+
+/** Walk into the galleria doors from just short of them and wait for the exit scene. */
+async function reachExit(page, F, hold, release) {
+  await stand(page, F.exit.x - 40, F.floorY);
+  await hold();
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
+  await release();
+  return s;
+}
+
+async function hallDesktop(browser) {
+  const check = checker('hall desktop');
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=2' });
+  const F = await hallFacts(page);
+  const keys = { hold: () => page.keyboard.down('ArrowRight'), release: () => page.keyboard.up('ArrowRight') };
+
+  // The opening: straight into play, the countdown showing, sound off.
+  let s = await snap(page);
+  check('?level=2 opens the locker hall, in play, with its own page title', s.levelId === F.id && s.levelIndex === 1 && s.phase === 'play' && s.title === F.en.titleHall, `${s.levelId}, ${s.title}`);
+  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(3:00|2:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the first caption says what the clock means', s.caption === F.en.hintHallStart, s.caption);
+  await settle(page);
+  await shot(page, 'hall-desktop-opening');
+  await sleep(600);
+  const waiting = await snap(page);
+  await page.keyboard.down('ArrowRight');
+  await sleep(90);
+  await page.keyboard.up('ArrowRight');
+  await sleep(1300);
+  const later = await snap(page);
+  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '3:00' && later.runTicks > 60 && later.hud.time !== '3:00', `${waiting.hud.time} then ${later.hud.time}`);
+
+  // A locker: shut, rattling, open.
+  await lockerStates(page, F, check, 'hall-desktop');
+  const d = F.doors[0];
+  // Standing where the door swings.
+  await waitFor(page, (x) => x.doors[0].phase === 'safe' && x.doors[0].t < 30, 6000, 'the locker to shut again');
+  await stand(page, d.x + LOCKER.w + F.w / 2 + 1, F.floorY); // clear of the body, inside the door's swing
+  const stoodAt = (await snap(page)).tick;
+  s = await waitFor(page, (x) => x.hp < F.hp || x.tick > stoodAt + 260, 8000, 'the door to swing out');
+  check('standing where the door swings costs one segment of the life bar when it opens', s.hp === F.hp - 1 && s.doors[0].phase === 'active', `life ${s.hp}, door ${s.doors[0].phase}`);
+  // Standing on the locker.
+  await stand(page, d.x + LOCKER.w / 2, F.floorY - LOCKER.h);
+  const from = (await snap(page)).tick;
+  await waitFor(page, (x) => x.tick > from + 220, 8000, 'a whole door cycle on top of the locker');
+  s = await snap(page);
+  check('the top of a locker is a safe place to stand through a whole cycle of its door', s.hp === F.hp && s.grounded && Math.abs(s.y + F.h - (F.floorY - LOCKER.h)) < 1, `life ${s.hp}, feet ${s.y + F.h}`);
+
+  // A book cart at its easy tempo.
+  const c = F.carts[0];
+  await stand(page, c.xMin - 90, F.floorY);
+  await settle(page);
+  const easy = await cartSpeed(page, 0);
+  check('a book cart rolls at its set speed', Math.abs(easy - F.cartSpeed) < 3, `${easy.toFixed(1)} px/s`);
+  s = await snap(page);
+  check('before the rush nobody rides the carts', !s.rush && s.carts.every((k) => k.rider === 'none'));
+  await shot(page, 'hall-desktop-cart');
+
+  // The Dry-Ice Puff: picked up with a jump, spent with a second press in midair.
+  await stand(page, F.puff.x, F.floorY);
+  await settle(page);
+  s = await snap(page);
+  check('the Dry-Ice Puff jar waits in the doorway after the check-in', s.puff.available && !s.puff.charged && !s.hud.chips.includes(F.en.hudPuff));
+  await shot(page, 'hall-desktop-puff-jar');
+  await page.keyboard.down('KeyW');
+  s = await waitFor(page, (x) => x.puff.charged, 2000, 'the jar to be picked up');
+  await page.keyboard.up('KeyW');
+  check('jumping into the jar charges one air jump: a HUD chip and a caption say so', !s.puff.available && s.hud.chips.includes(F.en.hudPuff) && s.caption === F.en.toastPuffGet, `${s.hud.chips.join(' | ')}; ${s.caption}`);
+  await waitFor(page, (x) => x.grounded, 2000, 'landing');
+  await sleep(150);
+  await trackTop(page);
+  await page.evaluate(() => { window.__top = Infinity; });
+  await page.keyboard.down('KeyW');
+  await waitFor(page, (x) => !x.grounded && x.vy > -60, 2000, 'the top of the first jump');
+  const single = F.floorY - ((await readTop(page)) + F.h);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyW');
+  await sleep(50);
+  await shot(page, 'hall-desktop-puff-burst');
+  s = await waitFor(page, (x) => !x.puff.charged, 1000, 'the puff to be spent');
+  await waitFor(page, (x) => x.grounded, 3000, 'landing');
+  await page.keyboard.up('KeyW');
+  const double = F.floorY - ((await readTop(page)) + F.h);
+  s = await snap(page);
+  check('keys: a second Jump in midair spends the Puff for a second full jump', single > 55 && single < 72 && double > single + 50, `one jump ${single.toFixed(0)} px, with the Puff ${double.toFixed(0)} px`);
+  check('the chip goes and the jar does not come back', !s.puff.charged && !s.puff.available && !s.hud.chips.includes(F.en.hudPuff), s.hud.chips.join(' | '));
+
+  // The late rush, with sound muted: the caption carries the music cue, the notes are on the wall.
+  await stand(page, F.doors[1].x - 40, F.floorY);
+  await settle(page);
+  await capStart(page);
+  await setClock(page, F.rushTime + 0.4);
+  s = await waitFor(page, (x) => x.rush, 3000, 'the late rush');
+  await sleep(700);
+  const heard = await capStop(page);
+  s = await snap(page);
+  check('one minute left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
+  check('the countdown reads one minute or less', /^0:5\d|^1:00/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
+  await shot(page, 'hall-desktop-rush-notes');
+  await stand(page, c.xMin - 90, F.floorY);
+  await settle(page);
+  s = await waitFor(page, (x) => x.carts.some((k) => k.rider === 'live'), 5000, 'the Staticlings to board the carts');
+  const rushed = await cartSpeed(page, 0);
+  check('in the rush the carts carry riders and keep the same speed (only their animation quickens)', Math.abs(rushed - F.cartSpeed) < 3, `${rushed.toFixed(1)} px/s`);
+  await shot(page, 'hall-desktop-cart-rush');
+
+  // The galleria exit, on time.
+  await stand(page, F.exit.x - 200, F.floorY);
+  await settle(page);
+  await shot(page, 'hall-desktop-exit-far');
+  await stand(page, F.exit.x - 60, F.floorY);
+  await settle(page);
+  await shot(page, 'hall-desktop-exit-near');
+  s = await reachExit(page, F, keys.hold, keys.release);
+  check('the galleria doors end the level and start its exit scene', s.phase === 'outro' && s.caption.includes(F.en.hallOutro1), s.caption);
+  await shot(page, 'hall-desktop-outro');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  let body = await page.textContent('#card-body');
+  check('results card: ON TIME stamp, time to spare, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleHall && (await page.textContent('#card-body .stamp.ontime')) === F.en.resultsOnTime && body.includes(F.en.resultsSpare) && s.result.onTime === true && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  const tabs = await tabBothWays(page);
+  check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
+  await shot(page, 'hall-desktop-results');
+
+  // Late: the bell rings in the hall, play goes on, and the level still clears.
+  await go('&nointro&level=2');
+  await capStart(page);
+  await setClock(page, 0.5);
+  s = await waitFor(page, (x) => x.bellRung, 3000, 'the tardy bell');
+  await sleep(300);
+  const rang = await capStop(page);
+  s = await snap(page);
+  check('the bell rings at zero: a caption with the bell cue says so, and play goes on', rang.includes(F.en.toastBellLate) && s.phase === 'play' && s.mode === 'play', rang.join(' | '));
+  await shot(page, 'hall-desktop-late');
+  s = await reachExit(page, F, keys.hold, keys.release);
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('a late arrival still clears the level: LATE, BUT PRESENT', s.result.onTime === false && (await page.textContent('#card-body .stamp.late')) === F.en.resultsLate && s.clearsRecorded === 1);
+  await sleep(600);
+  await page.click('#card-button');
+
+  // A whole run by the scripted player, with real key events.
+  const want = await dryRun(page, 'zero');
+  const run = await botToExit(page, 'zero', 'keys');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check('bot, keys: clears the hall on time without a hit, touching no atom', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.wipeouts === 0 && s.result.onTime === true && s.hp === F.hp, `${secs(s.result.timeTicks)}`);
+  check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
+  check('the scripted player never needs the Dry-Ice Puff', s.puff.available && !s.puff.charged);
+
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
+// Level 1 into Level 2 and back: what a player who never types an address sees.
+async function campaign(browser) {
+  const check = checker('campaign');
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
+  const L1 = await levelFacts(page);
+  await place(page, L1.exitTile - 2, L1.floorY);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the lab exit');
+  await page.keyboard.up('ArrowRight');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  let s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  const carried = s.result.livesLeft;
+  check('Level 1 results offer Next level first, focused', s.focus === 'card-next' && (await page.textContent('#card-next')) === L1.en.nextLevel && s.hasNext);
+  await shot(page, 'campaign-results-1');
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (x) => x.levelIndex === 1 && x.card === null, 2000, 'the locker hall');
+  await sleep(150); // one frame for the HUD to follow
+  s = await snap(page);
+  const F = await hallFacts(page);
+  check('Enter on Next level starts the locker hall with the extra lives carried over', s.levelId === F.id && s.lives === carried && s.title === F.en.titleHall && s.hud.timeLabel === F.en.hudBellIn && !s.standalone, `${s.lives} of ${carried} extra lives, ${s.title}, ${s.hud.timeLabel}, standalone ${s.standalone}, ${s.levelId} vs ${F.id}`);
+  if (s.phase !== 'play') await page.click('#btn-skip');
+  await waitFor(page, (x) => x.phase === 'play', 2000, 'play in the hall');
+  await stand(page, F.exit.x - 40, F.floorY);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.phase === 'outro', 5000, 'the galleria doors');
+  await page.keyboard.up('ArrowRight');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  const body = await page.textContent('#card-body');
+  check('Level 2 results show the campaign score and offer the way back to Level 1', body.includes(F.en.resultsCampaign) && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === F.en.backToLab, s.cardButtons.join());
+  await shot(page, 'campaign-results-2');
+  await sleep(600);
+  await page.click('#card-back');
+  s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
+  check('Back to Level 1 starts a new campaign: three extra lives, no score', s.lives === 3 && s.score === 0 && s.title === L1.en.title, `${s.lives} lives, ${s.title}`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
+async function hallPhone(browser) {
+  const check = checker('hall phone 360x740');
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=2' });
+  const F = await hallFacts(page);
+  const rig = await touchRig(page);
+  const R = await rig.centre('pad-right');
+  const J = await rig.centre('pad-jump');
+  const thumb = { hold: () => rig.down(1, R), release: () => rig.up(1) };
+
+  let g = await pageGeometry(page);
+  check('the hall fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  let s = await snap(page);
+  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(3:00|2:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  await settle(page);
+  await shot(page, 'hall-phone-opening');
+  await lockerStates(page, F, check, 'hall-phone');
+  await stand(page, F.carts[0].xMin - 90, F.floorY);
+  await settle(page);
+  await shot(page, 'hall-phone-cart');
+
+  // The Puff by thumb.
+  await stand(page, F.puff.x, F.floorY);
+  await settle(page);
+  await shot(page, 'hall-phone-puff-jar');
+  await rig.down(2, J);
+  s = await waitFor(page, (x) => x.puff.charged, 2000, 'the jar to be picked up');
+  await rig.up(2);
+  g = await pageGeometry(page);
+  check('with the Puff chip showing, the page still fits and the caption is not clipped', g.sw <= g.vw && g.sh <= g.vh && !g.captionClipped && s.hud.chips.includes(F.en.hudPuff), s.hud.chips.join(' | '));
+  await waitFor(page, (x) => x.grounded, 2000, 'landing');
+  await sleep(150);
+  await trackTop(page);
+  await page.evaluate(() => { window.__top = Infinity; });
+  await rig.down(2, J);
+  await waitFor(page, (x) => !x.grounded && x.vy > -60, 2000, 'the top of the first jump');
+  await rig.up(2);
+  await rig.down(2, J);
+  await sleep(50);
+  await shot(page, 'hall-phone-puff-burst');
+  await waitFor(page, (x) => !x.puff.charged, 1000, 'the puff to be spent');
+  await waitFor(page, (x) => x.grounded, 3000, 'landing');
+  await rig.up(2);
+  const top = F.floorY - ((await readTop(page)) + F.h);
+  check('multi-touch: a second JUMP touch in midair spends the Puff', top > 110, `${top.toFixed(0)} px above the floor`);
+
+  // The rush on a phone, muted.
+  await stand(page, F.doors[1].x - 40, F.floorY);
+  await settle(page);
+  await capStart(page);
+  await setClock(page, F.rushTime + 0.4);
+  await waitFor(page, (x) => x.rush, 3000, 'the late rush');
+  await sleep(700);
+  const heard = await capStop(page);
+  g = await pageGeometry(page);
+  check('muted on a phone, the rush caption names the music and fits its lane', (await snap(page)).muted && heard.includes(F.en.toastRush) && !g.captionClipped, heard.join(' | '));
+  await shot(page, 'hall-phone-rush');
+  await stand(page, F.exit.x - 60, F.floorY);
+  await settle(page);
+  await shot(page, 'hall-phone-exit');
+
+  // Every atom, by the scripted player on the touch pads.
+  const want = await dryRun(page, 'all');
+  const run = await botToExit(page, 'all', 'touch');
+  await shot(page, 'hall-phone-outro');
+  await pastLockout(page);
+  await rig.down(2, J);
+  await sleep(40);
+  await rig.up(2);
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  check(`bot, touch pads: ${F.total}/${F.total} clear on time with the gold stamp`, s.result.atoms === F.total && s.result.gold && s.result.onTime === true && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
+  let cg = await cardGeometry(page);
+  check('results card with both stamps fits on screen without scrolling; buttons at least 48 CSS px', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'hall-phone-results');
+  const stored = JSON.parse(await page.evaluate((k) => localStorage.getItem(k), HALL_BEST_KEY));
+  check('the hall keeps its own best on the device', !!stored && stored.atoms === F.total && stored.timeTicks === s.result.timeTicks, JSON.stringify(stored));
+  await sleep(600);
+  await page.tap('#card-button');
+  await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
+
+  // Spanish.
+  await page.tap('#btn-lang');
+  await sleep(150);
+  s = await snap(page);
+  check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
+  const bar = await toolbarFits(page);
+  check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.puff.available = false; sim.puff.charged = true; });
+  await sleep(120);
+  g = await pageGeometry(page);
+  s = await snap(page);
+  check('Spanish: with the Puff chip showing the page still fits', g.sw <= g.vw && g.sh <= g.vh && s.hud.chips.includes(F.es.hudPuff), s.hud.chips.join(' | '));
+  await shot(page, 'hall-phone-es');
+  await reachExit(page, F, thumb.hold, thumb.release);
+  await pastLockout(page);
+  await rig.down(2, J);
+  await sleep(40);
+  await rig.up(2);
+  await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  cg = await cardGeometry(page);
+  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleHall, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'hall-phone-results-es');
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Landscape: the card has three rows more than Level 1's.
+  const wide = await openPage(browser, { width: 740, height: 360, touch: true, query: '&nointro&level=2' });
+  const rig2 = await touchRig(wide.page);
+  const R2 = await rig2.centre('pad-right');
+  const J2 = await rig2.centre('pad-jump');
+  g = await pageGeometry(wide.page);
+  check('landscape: the hall fits with no scrolling and the pads sit beside the playfield', g.sw <= g.vw && g.sh <= g.vh && g.right.right <= g.canvas.x + 0.5 && g.jump.x >= g.canvas.right - 0.5, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  await settle(wide.page);
+  await shot(wide.page, 'hall-landscape-opening');
+  await reachExit(wide.page, F, () => rig2.down(1, R2), () => rig2.up(1));
+  await pastLockout(wide.page);
+  await rig2.down(2, J2);
+  await sleep(40);
+  await rig2.up(2);
+  await waitFor(wide.page, (x) => x.card === 'results', 1500, 'results');
+  cg = await cardGeometry(wide.page);
+  check('landscape: the results card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(wide.page, 'hall-landscape-results');
+  check('landscape: no console errors or warnings', wide.log.console.length === 0, wide.log.console.join(' | '));
+  await wide.ctx.close();
+}
+
+
 // ---- A sprite sheet that does not load -------------------------------------------
 // The request for one sheet is aborted in the browser. The game must not start
 // with that art missing; it shows a card in both languages with a retry button.
@@ -1827,7 +2227,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape];
+  const all = [delivery, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
