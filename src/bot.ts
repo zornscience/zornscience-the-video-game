@@ -64,7 +64,7 @@ const tiles = (list: number[]): number[] => list.map((x) => x * T);
 
 // Gates stand clear of every plume, cart lane, flame, spill and Staticling beat.
 const LOWER_GATES = tiles([
-  62.5, 80.5, 130.5, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 487.5,
+  29, 62.5, 80.5, 130.5, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 487.5,
 ]);
 const BENCH_ROW = { T11: 10, T12: 10, T15: 10 }; // table to table, over a spill or a vent
 
@@ -93,7 +93,7 @@ export const ROUTE_ALL: BotRoute = {
   coffee: false,
   lipJumps: { T3: 10, T4: FULL, T5: FULL, C1: FULL, SH3: 9, SH4: 1, T9: FULL, ...BENCH_ROW, C3: FULL, C4: FULL, T8: FULL },
   gates: tiles([
-    62.5, 80.5, 130.5, 138, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 472.5, 487.5,
+    29, 62.5, 80.5, 130.5, 138, 156.5, 167, 199.5, 221, 244.5, 269, 287.5, 300, 309.5, 323, 329, 357.5, 371.25, 374.75, 381.5, 404.5, 414, 433.5, 454, 464.5, 472.5, 487.5,
   ]),
 };
 
@@ -101,7 +101,7 @@ export const ROUTE_ALL: BotRoute = {
 // Gates stand clear of every door, cart lane, wet floor and Staticling beat.
 // Two of them are on furniture beside a cart lane: the trophy case and the last bin.
 const HALL_GATES = tiles([
-  25.5, 54.5, 71, 93.5, 111.75, 120, 139, 156, 162, 182, 200, 206.5, 218, 226.5, 233, 250, 255, 276, 282.5, 295.5, 304.5, 312.5, 330, 348, 360, 365.75,
+  25.5, 56.5, 71, 93.5, 111.75, 120, 139, 156, 162, 182, 200, 206.5, 218, 226.5, 233, 250, 255, 276, 282.5, 295.5, 304.5, 312.5, 330, 348, 360, 365.75,
   369, 389.5, 396.25, 407.25, 415, 420, 426,
 ]);
 
@@ -690,6 +690,13 @@ function decide(
       if (st.grounded || def.y !== feet) continue;
       const r = staticlingRect(def, tune, st.x);
       if (r.x + r.w > p.x && r.x <= right + 14) hold = FULL;
+    }
+  }
+
+  // Jump a prop flying toward him. A high shot is easier to run under.
+  if (hold === 0) {
+    for (const { shot } of state.staticlings) {
+      if (shot && shot.dir === -1 && shot.x >= right && shot.x <= right + 44 && shot.y >= feet - 36 && shot.y < feet) hold = FULL;
     }
   }
 

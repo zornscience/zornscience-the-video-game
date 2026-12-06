@@ -33,7 +33,7 @@ import {
   type StaticlingDef,
   type VentDef,
 } from './level';
-import { burnerFrames, doorFrames, exitLocked, projectorRect, staticlingRect, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { burnerFrames, doorFrames, exitLocked, projectorRect, staticlingRect, staticlingTaunting, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts, drawPendulum } from './galleriaart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor, steamed } from './lunchart';
@@ -68,7 +68,9 @@ import {
   plume as plumeSprite,
   spill as spillSprite,
   staticling as staticlingSprite,
+  staticlingAct,
   staticlingGrounded,
+  staticlingProp,
   station,
   wisps,
   type CartPose,
@@ -213,8 +215,9 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
     put1(ctx, mark, x + tune.staticWidth / 2 - mark.width / 2, def.y - flat.height - 4 - lift);
     return;
   }
-  const s = staticlingSprite(Math.floor(tick / 8) % 2);
-  put1(ctx, s, x - 3, def.y - s.height, st.dir === -1);
+  const acting = st.windup > 0 || staticlingTaunting(st) ? def.throws : undefined;
+  const s = acting ? staticlingAct(acting, st.windup > 0) : staticlingSprite(Math.floor(tick / 8) % 2);
+  put1(ctx, s, x - (acting ? 7 : 3), def.y - s.height, st.dir === -1);
 }
 
 // ---- Locker doors, book carts, the Hall Pass -------------------------------------
@@ -612,6 +615,13 @@ export function render(
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
+  for (const { shot } of state.staticlings) {
+    if (!shot) continue;
+    const x = Math.round(lerp(shot.prevX, shot.x, alpha)) - camX;
+    if (x + shot.w < 0 || x > VIEW.width) continue;
+    const y = Math.round(lerp(shot.prevY, shot.y, alpha));
+    put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
+  }
 
   // Charge arrows go under the carts and the player; carts go under the pickups.
   for (let i = 0; i < level.projectors.length; i++) drawChargePath(ctx, state.projectors[i]!, level, tune, camX);

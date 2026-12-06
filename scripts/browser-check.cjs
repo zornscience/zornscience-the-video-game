@@ -929,7 +929,7 @@ async function desktopClears(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 5, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 3, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
   check('main route matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('mouse: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 2);
   times.push(s.result.timeTicks);
@@ -946,7 +946,7 @@ async function desktopClears(browser) {
   await pastLockout(page);
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 4, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
   check('40/40 matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.score === want.score, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('keys: Space on the Skip button keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 3);
   const body = await page.textContent('#card-body');
@@ -1434,7 +1434,7 @@ async function phonePortrait(browser) {
   await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
+  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 4 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
   check('the touch run matches the page-free simulation', s.result.timeTicks === want.timeTicks, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('touch: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   const cg = await cardGeometry(page);
@@ -2459,10 +2459,10 @@ async function galleriaDesktop(browser) {
   check('down on the well floor under the second check-in, the lane says how to get back up and promises nothing', s.caption === F.en.hintWellFloor && s.checkpointAt === 0 && Math.abs(feet(s) - F.floorY) < 0.01, s.caption);
   await shot(page, 'galleria-desktop-well-floor');
   await stand(page, cp2.x - 24, F.gallery);
-  await setLife(page, 2);
+  await setLife(page, 1);
   await sleep(250);
   s = await snap(page);
-  check('on the gallery just short of it with two segments, the hint promises the refill and does not announce it', s.hp === 2 && s.checkpointAt === 0 && s.caption === F.en.hintGalCheckpoint2 && !/full again|refilled/i.test(s.caption), s.caption);
+  check('on the gallery just short of it with one segment, the hint promises the refill before the stamp', s.hp === 1 && s.checkpointAt === 0 && s.caption === F.en.hintGalCheckpoint2 && !/full again|refilled/i.test(s.caption), s.caption);
   await capStart(page);
   await page.keyboard.down('ArrowRight');
   await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
@@ -3658,37 +3658,32 @@ async function lifeAndThreats(browser) {
     };
   });
   let s = await snap(page);
-  check('the HUD shows a full life bar of three segments', s.hp === 3 && L.health === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.hud.health === `${F.en.hudHealth}: 3 of 3`, `${s.hud.health} [${s.hud.segments}]`);
+  check('the HUD shows a full life bar of two segments', s.hp === 2 && L.health === 2 && s.hud.segments.join(',') === 'seg full,seg full' && s.hud.health === `${F.en.hudHealth}: 2 of 2`, `${s.hud.health} [${s.hud.segments}]`);
   check('the life bar is labelled in words', (await page.textContent('#lbl-health')) === F.en.hudLife);
 
   // A hit costs a segment, not an extra life.
   await place(page, F.ventTile, F.floorY);
-  s = await waitFor(page, (x) => x.hp === 2, 9000, 'the first plume');
+  s = await waitFor(page, (x) => x.hp === 1, 9000, 'the first plume');
   const hitAt = s.tick;
-  check('a hit costs one segment: no extra life spent, no respawn', s.hp === 2 && s.lives === 3 && s.wipeouts === 0 && s.mode === 'play', `hp ${s.hp}, lives ${s.lives}`);
+  check('a hit costs one segment: no extra life spent, no respawn', s.hp === 1 && s.lives === 3 && s.wipeouts === 0 && s.mode === 'play', `hp ${s.hp}, lives ${s.lives}`);
   await sleep(80);
   s = await snap(page);
-  check('the bar shows two full segments and one hollow', s.hud.segments.join(',') === 'seg full,seg full,seg' && s.hud.health === `${F.en.hudHealth}: 2 of 3`, `${s.hud.health} [${s.hud.segments}]`);
+  check('the bar marks the one remaining segment', s.hud.segments.join(',') === 'seg full last,seg' && s.hud.health === `${F.en.hudHealth}: 1 of 2`, `${s.hud.health} [${s.hud.segments}]`);
   check('the first hit explains the bar in the caption lane, and the chip says Recovering', s.caption === F.en.toastHurt && s.toast && (await page.textContent('#chip-goggles')) === F.en.hudShield, s.caption);
   check('the hit knocks him back and shows the hit pose', s.flinch > 0 || s.tick - hitAt > 18, `flinch ${s.flinch}`);
   await shot(page, 'life-hit');
   // Stand in the same plume through the recovery: it cannot hit twice.
   await place(page, F.ventTile, F.floorY);
-  s = await waitFor(page, (x) => x.shieldTimer <= 6 || x.hp < 2, 4000, 'the recovery to run down');
-  check('during recovery the same plume cannot hit again', s.hp === 2 && s.shieldTimer <= 6, `hp ${s.hp}, recovery ${s.shieldTimer}`);
-  s = await waitFor(page, (x) => x.hp === 1, 9000, 'the second hit');
-  await sleep(80);
-  s = await snap(page);
-  check('the last segment is marked', s.hud.segments.join(',') === 'seg full last,seg,seg', `[${s.hud.segments}]`);
-  await place(page, F.ventTile, F.floorY);
+  s = await waitFor(page, (x) => x.shieldTimer <= 6 || x.hp < 1, 4000, 'the recovery to run down');
+  check('during recovery the same plume cannot hit again', s.hp === 1 && s.shieldTimer <= 6, `hp ${s.hp}, recovery ${s.shieldTimer}`);
   s = await waitFor(page, (x) => x.wipeouts === 1, 9000, 'the hit that empties the bar');
   check('an empty bar is a wipeout: one extra life spent', s.lives === 2 && s.wipeouts === 1, `lives ${s.lives}`);
-  s = await waitFor(page, (x) => x.mode === 'play' && x.hp === 3, 3000, 'the respawn');
-  check('the respawn refills the bar', s.hp === 3 && full(s) === 3);
+  s = await waitFor(page, (x) => x.mode === 'play' && x.hp === 2, 3000, 'the respawn');
+  check('the respawn refills the bar', s.hp === 2 && full(s) === 2);
   // The first hit of an attempt is the only one explained.
   await capStart(page);
   await place(page, F.ventTile, F.floorY);
-  await waitFor(page, (x) => x.hp === 2, 9000, 'another hit');
+  await waitFor(page, (x) => x.hp === 1, 9000, 'another hit');
   await place(page, 10, F.floorY);
   await sleep(300);
   const again = await capStop(page);
@@ -3701,13 +3696,13 @@ async function lifeAndThreats(browser) {
   s = await waitFor(page, (x) => x.goggles.worn, 1500, 'the goggles');
   await sleep(80);
   s = await snap(page);
-  check('Safety Goggles add a fourth, round segment to the bar', s.hud.segments.join(',') === 'seg full,seg full,seg full,seg armor' && s.hud.health === `${F.en.hudHealth}: 3 of 3, ${F.en.hudHealthGoggles}`, `${s.hud.health} [${s.hud.segments}]`);
+  check('Safety Goggles add a round armor segment to the bar', s.hud.segments.join(',') === 'seg full,seg full,seg armor' && s.hud.health === `${F.en.hudHealth}: 2 of 2, ${F.en.hudHealthGoggles}`, `${s.hud.health} [${s.hud.segments}]`);
   await shot(page, 'life-goggles');
   await place(page, F.ventTile, F.floorY);
   s = await waitFor(page, (x) => !x.goggles.worn, 9000, 'the plume');
   await sleep(80);
   s = await snap(page);
-  check('the goggles take the hit: their segment goes, the three stay', s.hp === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.lives === 3, `hp ${s.hp} [${s.hud.segments}]`);
+  check('the goggles take the hit: their armor goes, the life bar stays full', s.hp === 2 && s.hud.segments.join(',') === 'seg full,seg full' && s.lives === 3, `hp ${s.hp} [${s.hud.segments}]`);
 
   // Staticling: land on it to ground it; walking into a live one costs a segment.
   await page.click('#btn-restart');
@@ -3726,7 +3721,7 @@ async function lifeAndThreats(browser) {
     Z.place((z.x + w / 2) / 16, Z.level.staticlings[0].y - 30);
   }, L.staticWidth);
   s = await waitFor(page, (x) => x.staticlings[0].grounded, 2000, 'the landing on the Staticling');
-  check('landing on a Staticling grounds it and bounces him, with no hit', s.staticlings[0].grounded && s.hp === 3 && s.shieldTimer === 0, `hp ${s.hp}`);
+  check('landing on a Staticling grounds it and bounces him, with no hit', s.staticlings[0].grounded && s.hp === 2 && s.shieldTimer === 0, `hp ${s.hp}`);
   await sleep(700);
   s = await snap(page);
   const heard = await capStop(page);
@@ -3737,14 +3732,14 @@ async function lifeAndThreats(browser) {
   }, L.staticWidth);
   await sleep(400);
   s = await snap(page);
-  check('a grounded Staticling is harmless and stays where it is', s.hp === 3 && s.staticlings[0].grounded);
+  check('a grounded Staticling is harmless and stays where it is', s.hp === 2 && s.staticlings[0].grounded);
   await shot(page, 'threat-staticling-grounded');
   await sim(page, (w) => {
     const Z = window.__zorn;
     Z.place((Z.game.sim.staticlings[1].x + w / 2) / 16, Z.level.staticlings[1].y);
   }, L.staticWidth);
-  s = await waitFor(page, (x) => x.hp === 2, 1500, 'the touch of a live Staticling');
-  check('touching a live Staticling from the side costs a segment', s.hp === 2 && !s.staticlings[1].grounded && s.lives === 3);
+  s = await waitFor(page, (x) => x.hp === 1, 1500, 'the touch of a live Staticling');
+  check('touching a live Staticling from the side costs a segment', s.hp === 1 && !s.staticlings[1].grounded && s.lives === 3);
 
   // Spill: standing in it costs a segment.
   await waitFor(page, (x) => x.shieldTimer === 0, 3000, 'recovery to end');
@@ -3769,14 +3764,14 @@ async function lifeAndThreats(browser) {
   await waitFor(page, (x) => x.burners[0].phase === 'active' && x.burners[0].t > 6, 6000, 'the burner to light');
   await shot(page, 'threat-burner-lit');
   s = await snap(page);
-  check('standing beside a lit burner is safe', s.hp === 3);
+  check('standing beside a lit burner is safe', s.hp === 2);
   await waitFor(page, (x) => x.burners[0].phase === 'warn', 6000, 'the next warning');
   await place(page, b.x / 16, b.baseY);
   await sleep(150);
   s = await snap(page);
-  check('the burner does not hurt while it warns', s.hp === 3 && s.burners[0].phase === 'warn', `hp ${s.hp}, ${s.burners[0].phase}`);
-  s = await waitFor(page, (x) => x.hp === 2, 3000, 'the flame');
-  check('the lit flame costs a segment', s.hp === 2 && s.burners[0].phase === 'active', s.burners[0].phase);
+  check('the burner does not hurt while it warns', s.hp === 2 && s.burners[0].phase === 'warn', `hp ${s.hp}, ${s.burners[0].phase}`);
+  s = await waitFor(page, (x) => x.hp === 1, 3000, 'the flame');
+  check('the lit flame costs a segment', s.hp === 1 && s.burners[0].phase === 'active', s.burners[0].phase);
 
   // Second attendance station: its own caption, a refill, and the respawn point.
   const c1 = L.checkpoints[0];
@@ -3794,7 +3789,7 @@ async function lifeAndThreats(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second station');
   await page.keyboard.up('ArrowRight');
-  check('keys: the second station stamps and refills the bar', s.checkpointAt === 1 && s.hp === 3, `hp ${s.hp}`);
+  check('keys: the second station stamps and refills the bar', s.checkpointAt === 1 && s.hp === 2, `hp ${s.hp}`);
   await sleep(1200);
   const said = await capStop(page);
   check('the second station has its own caption', said[said.length - 1] === F.en.toastCheckpoint2 && count(said, F.en.toastCheckpoint) <= 1, JSON.stringify(said)); // the first station's line may still be showing
@@ -3831,7 +3826,7 @@ async function lifeAndThreats(browser) {
       canvasTop: document.getElementById('game').getBoundingClientRect().y,
     };
   });
-  checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 4 && fit.label === F.es.hudLife, JSON.stringify(fit));
+  checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 3 && fit.label === F.es.hudLife, JSON.stringify(fit));
   await shot(small.page, 'phone-320-lifebar-es');
   walk = await runStationToSpill(small.page, F, L, F.es);
   checker('phone 320x568 es')('Right held through the second station: the Spanish spill instruction is up before the puddle', walk.stampLineTicks >= 20 && walk.late === 0 && walk.hintLead >= 30, `station line ${walk.stampLineTicks} steps, instruction ${walk.hintLead} steps before the hit`);

@@ -175,7 +175,7 @@ export const TUNE: Tunables = {
 
   respawnDelay: 0.5,
 
-  health: 3,
+  health: 2,
   hurtRecovery: 1.5,
   hurtFlinch: 0.3,
   hurtPop: 150,
@@ -255,7 +255,7 @@ export const TUNE: Tunables = {
   coffeeTime: 8,
   startLives: 3,
   atomPoints: 100,
-  atomsPerLife: 10,
+  atomsPerLife: 35,
   atomHalf: 6,
   bellTime: 180,
 

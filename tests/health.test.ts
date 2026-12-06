@@ -19,9 +19,9 @@ describe('life bar', () => {
     return { dir: c < mid - 2 ? (1 as const) : c > mid + 2 ? (-1 as const) : (0 as const) };
   };
 
-  it('starts full with three segments', () => {
-    expect(TUNE.health).toBe(3);
-    expect(createState(level, TUNE).hp).toBe(3);
+  it('starts full with two segments', () => {
+    expect(TUNE.health).toBe(2);
+    expect(createState(level, TUNE).hp).toBe(TUNE.health);
   });
 
   it('a hit costs one segment and play goes on: no wipeout, no life spent', () => {
@@ -29,7 +29,7 @@ describe('life bar', () => {
     const log = record(state, level, tune, 600, intoPlume, (s) => s.events.includes('hurt'));
     expect(count(log, 'hurt')).toBe(1);
     expect(count(log, 'wipeout')).toBe(0);
-    expect(state).toMatchObject({ mode: 'play', hp: 2, lives: 3, wipeouts: 0 });
+    expect(state).toMatchObject({ mode: 'play', hp: 1, lives: 3, wipeouts: 0 });
   });
 
   it('the hit knocks him up and away from what hit him', () => {
@@ -44,18 +44,18 @@ describe('life bar', () => {
 
   it('then he is protected for the recovery window, and the next hit lands on the step after it', () => {
     const state = createState(level, tune);
-    const log = record(state, level, tune, 900, intoPlume, (s) => count([...s.events.map((event) => ({ event }))], 'hurt') > 0 && s.hp === 1);
-    const hits = log.filter((e) => e.event === 'hurt');
+    const log = record(state, level, tune, 900, intoPlume, (s) => s.events.includes('wipeout'));
+    const hits = log.filter((e) => e.event === 'hurt' || e.event === 'wipeout');
     expect(hits).toHaveLength(2);
     expect(hits[1]!.tick - hits[0]!.tick).toBeGreaterThanOrEqual(frames(tune.hurtRecovery) + 1);
     // The hit pose is short and ends well inside the window.
     expect(frames(tune.hurtFlinch)).toBeLessThan(frames(tune.hurtRecovery) / 2);
   });
 
-  it('the third hit empties the bar: one wipeout, one extra life spent', () => {
+  it('the second hit empties the bar: one wipeout, one extra life spent', () => {
     const state = createState(level, tune);
     const log = record(state, level, tune, 1200, intoPlume, (s) => s.mode === 'hit');
-    expect(count(log, 'hurt')).toBe(2);
+    expect(count(log, 'hurt')).toBe(1);
     expect(count(log, 'wipeout')).toBe(1);
     expect(state).toMatchObject({ hp: 0, lives: 2, wipeouts: 1 });
   });
@@ -63,13 +63,13 @@ describe('life bar', () => {
   it('a respawn comes back with a full bar', () => {
     const state = createState(level, tune);
     run(state, level, tune, 1500, intoPlume, (s) => s.events.includes('respawn'));
-    expect(state).toMatchObject({ mode: 'play', hp: 3, shieldTimer: 0, flinch: 0 });
+    expect(state).toMatchObject({ mode: 'play', hp: TUNE.health, shieldTimer: 0, flinch: 0 });
   });
 
-  it('four bars to Game Over: nine hits respawn three times, the twelfth ends the attempt', () => {
+  it('four bars to Game Over: three respawns and eight hits total', () => {
     const state = createState(level, tune);
     const log = record(state, level, tune, 60 * 120, intoPlume, (s) => s.mode === 'gameover');
-    expect(count(log, 'hurt')).toBe(8);
+    expect(count(log, 'hurt')).toBe(4);
     expect(count(log, 'wipeout')).toBe(4);
     expect(count(log, 'respawn')).toBe(3);
     expect(state.mode).toBe('gameover');
@@ -81,7 +81,7 @@ describe('life bar', () => {
     const log = record(state, both, tune, 900, intoPlume, (s) => s.events.includes('hurt'));
     expect(log.findIndex((e) => e.event === 'shield')).toBeLessThan(log.findIndex((e) => e.event === 'hurt'));
     expect(count(log, 'shield')).toBe(1);
-    expect(state.hp).toBe(2);
+    expect(state.hp).toBe(TUNE.health - 1);
   });
 
   it('Coffee protects the bar as well', () => {
@@ -89,7 +89,7 @@ describe('life bar', () => {
     const state = createState(both, tune);
     run(state, both, tune, 900, intoPlume, (s) => s.events.includes('coffee'));
     run(state, both, tune, frames(tune.coffeeTime) - 2, intoPlume);
-    expect(state).toMatchObject({ hp: 3, mode: 'play' });
+    expect(state).toMatchObject({ hp: TUNE.health, mode: 'play' });
   });
 
   it('a checkpoint refills the bar when it is stamped, once', () => {
@@ -98,10 +98,10 @@ describe('life bar', () => {
     const p0 = plumeRect(withStop, withStop.vents[0]!);
     // Stand in the plume for one hit, then walk on to the checkpoint.
     run(state, withStop, tune, 600, (_, s) => ({ dir: s.player.x < p0.x + 4 ? 1 : 0 }), (s) => s.events.includes('hurt'));
-    expect(state.hp).toBe(2);
+    expect(state.hp).toBe(TUNE.health - 1);
     const log = record(state, withStop, tune, 600, () => ({ dir: 1 }), (s) => s.events.includes('checkpoint'));
     expect(count(log, 'checkpoint')).toBe(1);
-    expect(state.hp).toBe(3);
+    expect(state.hp).toBe(TUNE.health);
   });
 });
 
@@ -203,7 +203,7 @@ describe('Staticling', () => {
     placePlayer(state, level, still, 300, FLOOR);
     const log = record(state, level, still, 60, () => ({ dir: 1 }), (s) => s.events.includes('hurt'));
     expect(count(log, 'hurt')).toBe(1);
-    expect(state.hp).toBe(2);
+    expect(state.hp).toBe(TUNE.health - 1);
     expect(state.staticlings[0]!.grounded).toBe(false);
   });
 
@@ -230,7 +230,7 @@ describe('Staticling', () => {
     const after = record(state, level, still, 240);
     expect(count(after, 'hurt') + count(after, 'stomp')).toBe(0);
     expect(feet(state, still)).toBe(FLOOR);
-    expect(state.hp).toBe(3);
+    expect(state.hp).toBe(TUNE.health);
   });
 
   it('a grounded one does not walk; a respawn puts it back on its beat', () => {
@@ -260,6 +260,55 @@ describe('Staticling', () => {
   });
 });
 
+describe('Staticling throws', () => {
+  const tune = tuned({ staticSpeed: 0 });
+  const thrower = (throws: NonNullable<StaticlingDef['throws']>) => ({
+    id: 'thrower', y: FLOOR, xMin: 290, xMax: 385, startX: 300, dir: 1 as const, throws,
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('shows a windup before a %s can hit', (kind) => {
+    const level = rig();
+    level.staticlings = [thrower(kind)];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 1);
+    const st = state.staticlings[0]!;
+    expect(st.windup).toBeGreaterThanOrEqual(frames(0.5));
+    expect(st.dir).toBe(-1);
+    run(state, level, tune, st.windup - 1);
+    expect(st.shot).toBeNull();
+    expect(state.hp).toBe(tune.health);
+    run(state, level, tune, 1);
+    expect(st.shot).toMatchObject({ kind, dir: -1 });
+    run(state, level, tune, 60, () => ({}), (s) => s.events.includes('hurt'));
+    expect(state.hp).toBe(tune.health - 1);
+  });
+
+  it('a wall stops the throw, even with the player in range', () => {
+    const level = rig({ solids: [{ id: 'divider', kind: 'wall', x: 224, y: FLOOR - 80, w: 8, h: 80 }] });
+    level.staticlings = [thrower('paper-plane')];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 45);
+    expect(state.staticlings[0]!.shot).not.toBeNull();
+    run(state, level, tune, 24);
+    expect(state.staticlings[0]!.shot).toBeNull();
+    expect(state.hp).toBe(tune.health);
+  });
+
+  it('stomping a thrower mid-windup cancels the shot', () => {
+    const level = rig();
+    level.staticlings = [thrower('stopper')];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 1);
+    placePlayer(state, level, tune, 299, FLOOR - tune.staticHeight - 2);
+    run(state, level, tune, 40);
+    expect(state.staticlings[0]).toMatchObject({ grounded: true, windup: 0, shot: null });
+    expect(state.hp).toBe(tune.health);
+  });
+});
+
 describe('spill', () => {
   const spill: SpillDef = { id: 'S', x: 300, w: 48 };
   const level = rig({});
@@ -271,7 +320,7 @@ describe('spill', () => {
     placePlayer(state, level, TUNE, 240, FLOOR);
     const log = record(state, level, TUNE, 40, () => ({ dir: 1 }));
     expect(count(log, 'hurt')).toBe(1);
-    expect(state.hp).toBe(2);
+    expect(state.hp).toBe(TUNE.health - 1);
   });
 
   it('a running held jump clears a three-tile spill; a tap clears a two-tile one', () => {

@@ -18,7 +18,7 @@ import { GALLERIA_WORDS, GAL_BENCH } from './galleria';
 import type { Level, Solid } from './level';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put1, sprite, type Sprite } from './pix';
+import { blank, poly, put1, sprite, wash, type Sprite } from './pix';
 import { staticling } from './props';
 import { ledgeFrames, type LedgeState, type LiftState } from './sim';
 import { VIEW, type Tunables } from './tunables';
@@ -193,6 +193,41 @@ function sill(ctx: Ctx, x: number, y: number, w: number): void {
 
 // ---- The room -------------------------------------------------------------------
 
+/** The distant limestone is pale under the skylights. */
+function litLimestone(): Sprite {
+  return sprite('gal:lit-limestone', () => {
+    const stone = pack('limestone-wall');
+    const g = blank(stone.width, stone.height);
+    g.drawImage(stone, 0, 0);
+    wash(g, '#e8dfc9', 0.59);
+    return g;
+  });
+}
+
+function roofBrace(): Sprite {
+  return sprite('gal:roof-brace', () => {
+    const g = blank(112, 78);
+    poly(g, '#c9c2b3', [[0, 75], [10, 48], [23, 30], [48, 12], [82, 1], [112, 0], [112, 5], [83, 7], [51, 18], [27, 35], [14, 53], [7, 78]]);
+    poly(g, '#f4efe1', [[3, 70], [12, 47], [25, 29], [47, 13], [82, 1], [112, 0], [112, 3], [83, 4], [49, 16], [27, 32], [15, 49], [6, 72]]);
+    return g;
+  });
+}
+
+/** Cream steel supports continue from the trusses down to the concourse. */
+function concoursePiers(ctx: Ctx, camX: number, top: number, floorY: number): void {
+  const spacing = 256;
+  const light = '#ebe6d8';
+  const brace = roofBrace();
+  for (let x = 60 - wrap(camX, spacing) - spacing; x < W + brace.width; x += spacing) {
+    put1(ctx, brace, x + 4, top);
+    put1(ctx, brace, x + 7 - brace.width, top, true);
+    rect(ctx, '#b8b0a1', x, top + 48, 12, floorY - top - 48);
+    rect(ctx, light, x + 2, top + 48, 6, floorY - top - 48);
+    rect(ctx, '#d0c8b8', x - 4, floorY - 12, 20, 12);
+    rect(ctx, light, x - 4, floorY - 12, 20, 2);
+  }
+}
+
 /** The back wall: stone, glass, roof, rails, signs and fittings. `brass` is how many steps the statue has been walking, -1 before it is seen. */
 export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: number, tick: number, brass: number): void {
   const d = level.galleria;
@@ -204,7 +239,7 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
   const bandTop = top + ROOF;
 
   // Limestone from the roof to under the floor.
-  tile(ctx, pack('limestone-wall'), 0, camY, W, VIEW.height, -camX, 0, camY);
+  tile(ctx, litLimestone(), 0, camY, W, VIEW.height, -camX, 0, camY);
 
   // The upper storey: bays of glass between limestone piers.
   if (camY < bandTop + BAND + 6) {
@@ -236,6 +271,8 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     rect(ctx, S.ink, x - 1, floorY - LOW_WINDOW_UP - 1, 98, 1);
     sill(ctx, x, floorY - LOW_WINDOW_UP + 96, 96);
   }
+
+  concoursePiers(ctx, camX, bandTop, floorY);
 
   // Where a gallery is overhead, the concourse wall is in its shade.
   for (const r of d.rails) {

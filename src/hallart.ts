@@ -33,7 +33,7 @@ export const HALL_BACK = 6;
 /** The granite band along the foot of the wall, in px. */
 export const WAINSCOT_H = 38;
 /** One wall locker's face, and the tile plinth the bank stands on. */
-export const BANK = { w: 10, h: 54, plinth: 4, end: 3 } as const;
+export const BANK = { w: 10, h: 62, plinth: 4, end: 3 } as const;
 const BANK_H = BANK.h + BANK.plinth;
 const RECESS_H = 76;
 
@@ -132,7 +132,7 @@ function bank(n: number, seed: number): Sprite {
       px(g, C.bankLine, x, 0, 1, BANK.h); // the seam between two doors
       px(g, C.bankHi, x + 1, 1, 1, BANK.h - 1);
       for (let y = 4; y <= 12; y += 2) px(g, C.bankLo, x + 3, y, 6, 1); // louvres
-      for (let y = 43; y <= 49; y += 2) px(g, C.bankLo, x + 3, y, 6, 1);
+      for (let y = BANK.h - 11; y <= BANK.h - 5; y += 2) px(g, C.bankLo, x + 3, y, 6, 1);
       px(g, C.steel, x + 4, 16, 3, 1); // number plate
       px(g, C.bankLine, x + 6, 25, 3, 6); // the latch in its recess
       px(g, C.steelHi, x + 7, 26, 1, 3);
