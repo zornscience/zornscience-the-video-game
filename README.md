@@ -128,7 +128,7 @@ The galleria, from the locker hall's doors to the cafeteria doors upstairs: eigh
 
 ## Level 4: Lunch Rush
 
-The cafeteria after lunch, from its doors to the SERVICE door: eight beats, 46 atoms, ten tables, five tray belts in two lines with steel counters between them, four trays, five steam grilles, nine Staticlings, two spills of milk, three stacks of chairs, two check-ins, one Coffee. It is one screen high. The tables, bench, serving cabinet, belts, counters, tray, windows, piers, lights, mural, chairs, floor, doors and the scene art come from the Level 4 sprite pack; the stone courses, the tile dado, the moving belt slats, the hatch lamp, the milk and the signs are drawn in code.
+The cafeteria after lunch, from its doors to the SERVICE door: eight beats, 46 atoms, ten tables, five tray belts in two lines with steel counters between them, four trays, five steam grilles, eight Staticlings, two carts, two spills of milk, three stacks of chairs, two check-ins, one Coffee. It is one screen high. The tables, bench, serving cabinet, belts, counters, tray, windows, piers, lights, mural, chairs, floor, doors and the scene art come from the Level 4 sprite pack; the stone courses, the tile dado, the moving belt slats, the hatch lamp, the milk and the signs are drawn in code.
 
 ### Rules that are new here
 

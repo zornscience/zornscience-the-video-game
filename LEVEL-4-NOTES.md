@@ -8,7 +8,7 @@ Built and checked on December 6, 2026, on top of the first three levels. Nobody 
 - 46 atoms: 32 blue on the main route and 14 gold over the table tops and over the jump between the last two belts.
 - Ten tables in three groups (one to practise on, then three, four and two), four benches, the closed serving line (two cabinets end to end), three stacks of chairs.
 - Five tray belts in two lines, with a steel counter between each pair. Two run with him and three against him. Four trays ride the three opposing belts: one, then two on the long belt, then one with a Staticling sitting on it.
-- Nine Staticlings on foot (eight in the aisle, five of those under tables; one on the far half of the serving counter), five steam grilles, two spills of milk.
+- Eight Staticlings on foot (seven in the aisle, four of those under tables; one on the far half of the serving counter), two carts patrolling the aisle, five steam grilles, two spills of milk. The carts, one Staticling fewer, and a shorter gap between the two trays on the long belt came from the designer's rebalance after this was first written; the scripted clear times in the table below predate it.
 - Two check-ins: before the serving line, and after the first tray return. One Coffee, over the steel counter between the first two belts, where the plan puts it.
 - Story: an arrival scene of three panels (the menu board flips to TODAY'S SPECIAL · BREAD WITH A SIDE OF BREAD; his own lunch and its GLUTEN-FREE · VEGETARIAN label; the tray return rattles and he follows it), a tray return up on the wall near each end with one tray going round on it, and an exit scene of two panels (PLEASE RETURN YOUR TRAY; the scrap stamped 1958 · STAFF ARCHIVE).
 - The first ride on a belt puts one line in the caption lane. It gives way on the steel counter after that belt to the warning about the first tray.
@@ -29,8 +29,8 @@ You said Level 2 was not challenging enough. Level 3 was built dense in answer. 
 | | Level 3 | Level 4 |
 | --- | --- | --- |
 | Length | 346 tiles | 392 tiles |
-| Staticlings | 12 | 9 on foot, 1 on a tray |
-| Timed hazards | 12 steam grilles | 5 steam grilles, 4 trays |
+| Staticlings | 12 | 8 on foot, 1 on a tray |
+| Timed hazards | 12 steam grilles | 5 steam grilles, 4 trays, 2 carts |
 | Standing hazards | none | 2 spills |
 | Things to time that do not hurt | 6 lifts, 2 bleachers, the Champion | 5 belts |
 | Scripted clear, no hit | 48 to 56 s | 42 to 48 s |
@@ -81,7 +81,7 @@ All three Level 4 sheets are separate files (63 kB, 247 kB and 189 kB). If one f
 4. Does the long belt with two trays feel like a rush, or like a wait?
 5. Is the ridden tray fair with a held jump?
 6. Is pale steam as clear to you as the green was?
-7. Are five grilles, nine Staticlings and four trays enough?
+7. Are five grilles, eight Staticlings, two carts and four trays enough?
 8. Does the arrival scene earn its eleven seconds, or do you reach for Skip?
 
 ## What was verified, and how
@@ -89,8 +89,8 @@ All three Level 4 sheets are separate files (63 kB, 247 kB and 189 kB). If one f
 All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
-- **Unit tests:** `npm test`. 459 tests pass, 71 of them in `tests/lunch.test.ts`. They cover the belt (carrying at the tuned speed both ways, adding to and taking from his walk, a jump leaving it, setting him down at its end, stopping at a solid); the tray (its loop, coming out and going in a sliver at a time, never past either end of its belt, the lamp's notice, the rider's box at every step of the loop being the part of its body over the belt, the first and last steps it is there both hurting and the steps either side not, a touch costing one segment, a jump clearing it, with and without the rider); table tops (walked past, jumped onto from below, walked off, a Staticling underneath never meeting him); the layout rules above and the sizes of everything he stands on against the frames cut from the pack; captions in both languages within 90 characters and covering the level without gaps; the first tray's warning taking the lane on the counter and on the belt, and how much warning a run with Right held gets at every moment of the tray's clock; the painted words inside the pixel font; three scripted clears (0, 32 and 46 atoms; 0, 3,200 and 4,600 points; no hit; all five belts ridden; the same run every time); and the campaign from the galleria into the cafeteria, with and without the arrival scene.
-- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 494 checks pass across the four levels and the title screen. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
+- **Unit tests:** `npm test`. 463 tests pass, 72 of them in `tests/lunch.test.ts`. They cover the belt (carrying at the tuned speed both ways, adding to and taking from his walk, a jump leaving it, setting him down at its end, stopping at a solid); the tray (its loop, coming out and going in a sliver at a time, never past either end of its belt, the lamp's notice, the rider's box at every step of the loop being the part of its body over the belt, the first and last steps it is there both hurting and the steps either side not, a touch costing one segment, a jump clearing it, with and without the rider); table tops (walked past, jumped onto from below, walked off, a Staticling underneath never meeting him); the layout rules above and the sizes of everything he stands on against the frames cut from the pack; captions in both languages within 90 characters and covering the level without gaps; the first tray's warning taking the lane on the counter and on the belt, and how much warning a run with Right held gets at every moment of the tray's clock; the painted words inside the pixel font; three scripted clears (0, 32 and 46 atoms; 0, 3,200 and 4,600 points; no hit; all five belts ridden; the same run every time); and the campaign from the galleria into the cafeteria, with and without the arrival scene.
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 499 checks pass across the four levels and the title screen. For this level, at 1280 x 800 with synthesized keys and at 360 x 740 with emulated touch points:
   - the cafeteria opens from `?level=4` in play with `?nointro`, and on its arrival scene without it; the three panels in order with nothing in the level moving, Skip starting the level, Restart not replaying the scene;
   - a table walked past in the aisle with his feet on the floor throughout, jumped onto from below by key and by thumb, and walked off;
   - four seconds on a table island with a Staticling passing under him and no touch;
