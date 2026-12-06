@@ -181,6 +181,18 @@ export function chevron(): Sprite {
   });
 }
 
+/** A right-pointing chevron for the projector's charge lane. */
+export function chargeMark(warning: boolean): Sprite {
+  return sprite(`charge-mark:${warning}`, () => {
+    const g = blank(14, 22);
+    const color = warning ? C.warn : C.white;
+    limb(g, color, [3, 3], [11, 11], 1.5);
+    limb(g, color, [11, 11], [3, 19], 1.5);
+    outline(g, warning ? C.warnEdge : C.redLo);
+    return g;
+  });
+}
+
 // ---- Bunsen burner, Staticling, spill ----------------------------------------------
 // The pack has no art for these three yet. They are drawn here at the pack's
 // pixel size as stand-ins, each with a dark edge so its limit reads without colour.
