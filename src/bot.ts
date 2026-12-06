@@ -25,7 +25,21 @@ export interface BotRoute {
   strict?: boolean; // a rehearsal that picks up an atom this route does not want is no good
   snugClimbs?: boolean; // climb furniture up to 50 px high with a part-held jump that only just clears it, so an atom over its top is left alone
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
+  moves?: readonly BotMove[]; // set jumps from one surface to the next, in route order (the gymnasium's tiers and pull-outs)
   gates: number[]; // px, player centre, in route order
+}
+
+/**
+ * A set jump. On the surface `on` px above the floor, with his centre at tile `at`, he jumps for tile `aim`.
+ * With `stop` he first stands still on that spot; with `ledge` he also waits there until that pull-out has just come fully out.
+ */
+export interface BotMove {
+  at: number;
+  on: number;
+  aim: number;
+  hold?: number; // frames of Jump; a full jump by default
+  stop?: boolean;
+  ledge?: string;
 }
 
 export interface BotMemory {
@@ -34,6 +48,7 @@ export interface BotMemory {
   holdDir: 0 | 1; // which way to steer while it is down
   prevJump: boolean;
   aim: number; // px: where he is steering his centre to in this jump, -1 when he just holds right
+  move: number; // index of the next set jump in the route's moves
 }
 
 export interface BotInput {
@@ -257,6 +272,103 @@ export const OFFICE_ALL: BotRoute = {
   gates: OFFICE_GATES,
 };
 
+// ---- Level 6: the gymnasium ----
+// Gates are the safe spots: plain floor clear of every span and Staticling
+// beat, the painted boxes, and the tiers. Past a launcher's barrel is safe:
+// its ball only goes the other way. Up on the tiers and pull-outs nothing
+// reaches him, so the high road needs no gates of its own.
+const GYM_FLOOR_GATES = tiles([
+  22, 34, 49, 60, 68, 79, 86, 99, 116, 125, 135, 146, 156, 164, 175, 185, 199, 213.5, 225.5, 236.5, 244.5, 255, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
+]);
+/** The main and high routes stop on T2 before its walk-off, on the observation tier, and on T10. */
+const GYM_UP_GATES = tiles([
+  17.5, 34, 49, 60, 68, 79, 86, 99, 116, 125, 143.8, 156, 164, 175, 185, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
+]);
+const LOW = 52;
+const HIGH = 104;
+const TOP = 136;
+/** Up the steps at the backstage door: onto T13 short of its atom, and on to T14. */
+const GYM_EXIT_MOVES: BotMove[] = [
+  { at: 330, on: 0, aim: 331.2 },
+  { at: 334.3, on: LOW, aim: 337.5 },
+];
+/** Beat 1's steps, the balcony and the observation tier, the equipment room's zigzag, and beat 6's steps. */
+const GYM_STEPS = {
+  beat1: [
+    { at: 9.2, on: 0, aim: 11.5 },
+    { at: 13.3, on: LOW, aim: 16 },
+  ],
+  beat4: [
+    { at: 126.2, on: 0, aim: 128.3 },
+    { at: 132.3, on: LOW, aim: 137.6 },
+    { at: 139.6, on: LOW, aim: 142 },
+  ],
+  beat5: [
+    { at: 200.2, on: 0, aim: 202 },
+    { at: 204.3, on: LOW, aim: 207.5 },
+    { at: 214.5, on: LOW, aim: 219.5 }, // the rise takes E3's atom on the way
+    { at: 226.5, on: LOW, aim: 231.2 }, // and E5's
+  ],
+  beat6: [
+    { at: 244.8, on: 0, aim: 246.8 },
+    { at: 248.9, on: LOW, aim: 251.5 },
+  ],
+} satisfies Record<string, BotMove[]>;
+
+/** Gymnasium, the floor: no atoms, no Coffee. Under every tier, through every box, over every Staticling. */
+export const GYM_ZERO: BotRoute = {
+  name: 'gym: zero atoms, the floor',
+  atoms: 'none',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: GYM_EXIT_MOVES,
+  gates: GYM_FLOOR_GATES,
+};
+
+/** Gymnasium, the floor route: the steps for the main atoms and the boxes across every span, without the Coffee. */
+export const GYM_MAIN: BotRoute = {
+  name: 'gym: main route, the floor, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: [...GYM_STEPS.beat1, ...GYM_STEPS.beat4, ...GYM_STEPS.beat5, ...GYM_STEPS.beat6, ...GYM_EXIT_MOVES],
+  gates: GYM_UP_GATES,
+};
+
+/** Gymnasium, the high route: all atoms, the pull-outs over the Staticlings, the top tiers and the pull-outs over the boxes, with the Coffee. */
+export const GYM_ALL: BotRoute = {
+  name: 'gym: all atoms, the high road, with Coffee',
+  atoms: 'all',
+  coffee: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: [
+    ...GYM_STEPS.beat1,
+    // Beat 3: onto X2 as it comes out, up for its atom, across to X3, up for its atom.
+    { at: 100.3, on: 0, aim: 103.2, ledge: 'X2' },
+    { at: 103.5, on: LOW, aim: 103.5, stop: true },
+    { at: 105.3, on: LOW, aim: 109.9, ledge: 'X3' },
+    { at: 110.5, on: LOW, aim: 110.5, stop: true },
+    ...GYM_STEPS.beat4,
+    // Beat 4: up from the observation tier to the top tiers.
+    { at: 144.3, on: HIGH, aim: 147.5 },
+    { at: 149.8, on: TOP, aim: 155 },
+    ...GYM_STEPS.beat5,
+    ...GYM_STEPS.beat6,
+    // Beat 6: up to T11, and over the span on the pull-outs to T12.
+    { at: 253.9, on: HIGH, aim: 257.5 },
+    { at: 259.8, on: TOP, aim: 265.6, ledge: 'P1' },
+    { at: 266.7, on: TOP, aim: 273.75, ledge: 'P2' },
+    { at: 275, on: TOP, aim: 278 },
+    ...GYM_EXIT_MOVES,
+  ],
+  gates: GYM_UP_GATES,
+};
+
 /** The three routes for each level: no atoms, the main route, and everything. */
 export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
   lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
@@ -264,10 +376,11 @@ export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotR
   galleria: { zero: GALLERIA_ZERO, main: GALLERIA_MAIN, all: GALLERIA_ALL },
   lunch: { zero: LUNCH_ZERO, main: LUNCH_MAIN, all: LUNCH_ALL },
   office: { zero: OFFICE_ZERO, main: OFFICE_MAIN, all: OFFICE_ALL },
+  gym: { zero: GYM_ZERO, main: GYM_MAIN, all: GYM_ALL },
 };
 
 export function newBotMemory(): BotMemory {
-  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1 };
+  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1, move: 0 };
 }
 
 /** An atom this route wants that only a jump from the top of cart `i` reaches. */
@@ -411,6 +524,31 @@ function decide(
 
   // Jump needs a released frame between presses.
   if (!p.grounded || mem.prevJump) return { dir: 1, jump: false };
+
+  // Set jumps: the next one whose spot he is at, on its surface.
+  let moveAhead = Infinity; // x of the next set jump just ahead on this surface: a pickup at or past it is left to that jump
+  const moves = route.moves ?? [];
+  for (let k = mem.move; k < moves.length; k++) {
+    const m = moves[k]!;
+    if (Math.abs(feet - (level.floorY - m.on)) > 0.5) continue;
+    const x = m.at * T;
+    const waits = m.stop === true || m.ledge !== undefined;
+    if (x - centre > 0 && x - centre <= 48) moveAhead = Math.min(moveAhead, x);
+    if (centre < x - (waits ? 40 : 3) || centre > x + 16) continue;
+    if (waits) {
+      if (Math.abs(centre - x) > 3) return { dir: steer(centre, x), jump: false };
+      if (Math.abs(p.vx) > 12) return { dir: 0, jump: false };
+      if (m.ledge !== undefined) {
+        const i = level.ledges.findIndex((l) => l.id === m.ledge);
+        const ls = state.ledges[i]!;
+        if (ls.phase !== 3 || ls.t > 40) return { dir: 0, jump: false };
+      }
+    }
+    mem.move = k + 1;
+    mem.hold = (m.hold ?? FULL) - 1;
+    mem.aim = m.aim * T;
+    return { dir: steer(centre, mem.aim), jump: true };
+  }
 
   if (route.ledgeSteps) {
     // On a bleacher: walk to its far end and jump for the landing beyond it.
@@ -604,6 +742,7 @@ function decide(
   if (hold === 0 && !gateFirst) {
     const overhead = (x: number, y: number): boolean => {
       const dx = x - centre;
+      if (x >= moveAhead - 8) return false;
       const up = feet - y;
       return dx >= -4 && dx <= 26 && up > tune.playerHeight && up <= tune.playerHeight + 30;
     };
@@ -645,7 +784,7 @@ function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables,
   const unwanted = (): number =>
     route.atoms === 'none' ? s.atomCount : route.atoms === 'main' ? level.atoms.filter((a, i) => s.atoms[i] && a.kind !== 'main').length : 0;
   const before = route.strict ? unwanted() : 0;
-  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim };
+  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim, move: mem.move };
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);

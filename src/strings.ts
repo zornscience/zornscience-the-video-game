@@ -341,8 +341,50 @@ const en = {
   resultsTitleOffice: 'Staff office cleared',
   resultsGoldOffice: 'GOLD OFFICE STAMP',
   resultsGoldHintOffice: 'Collect all 49 atoms in one run for the Gold Office Stamp.',
-  resultsNextOffice: 'Next: the gymnasium, where the Brassman went. That level is not built yet.',
+  resultsNextOffice: 'Next: the gymnasium, where the Brassman went.',
   gameOverTextOffice: 'No extra lives left. Retry starts at the office door with 3 extra lives, and this level’s atoms and score start over.',
+
+  // ---- Level 6: Full Court (the gymnasium) ----
+  titleGym: 'ZornScience: Full Court',
+  canvasLabelGym: 'Full Court, the gymnasium. Time the ball launchers, use the painted boxes and the tiers, and reach the backstage door.',
+  hintGymStart: 'The gymnasium. Someone left the ball launchers running.',
+  hintTier: 'Bleacher tiers hold you from above. Jump up through one; walk off the end to get down.',
+  hintGymStatic: 'A Staticling on the court. Jump over it, or land on it to ground it.',
+  hintBall: 'A ball launcher. The rings show where the ball lands. The painted boxes are safe.',
+  hintBallBoxes: 'Wait in a box while the ball passes over. Go as it lands behind you.',
+  hintBallPast: 'Its amber triangle lights before each shot. Pass under the launcher between shots.',
+  hintBleacher: 'These seats slide out and back. Wait for them.',
+  hintBleacherStatic: 'Staticlings under the seats. Cross on top while the seats are out.',
+  hintGymCheckpoint: 'The scoreboard on the balcony is a check-in. Jump up to it.',
+  hintHighRoad: 'Another launcher. Climb the tiers: the top ones are above where any ball goes.',
+  hintBallAgain: 'On the floor, wait in the boxes. Up top, nothing reaches you.',
+  hintBallPast2: 'Past the launcher. The equipment room is next.',
+  hintEquipment: 'The equipment room. Three Staticlings. Hop tier to tier above them.',
+  paGym: 'PA: The mascot is asked to remain on its pedestal.',
+  hintGymCoffee: 'Coffee on the last high tier: 8 seconds of safety.',
+  hintGymCheckpoint2: 'Second check-in, on the floor ahead. It refills the life bar.',
+  hintRally: 'Rally. Over this span, pull-out seats carry the high road. Time the seats, not the ball.',
+  hintRallyPulls: 'On the floor, use the boxes. Up top, wait for each seat to slide out.',
+  hintRallyPast: 'One more Staticling, then the last span.',
+  hintTwins: 'Two launchers, one span, half a shot apart. The boxes are still safe.',
+  hintGymExit: 'Up the tiers to the backstage door.',
+
+  toastBall: 'Ball incoming! It lands on the lit rings. Stand in a painted box.',
+
+  // Words on things in the gymnasium scenes.
+  wordBackstage: 'BACKSTAGE',
+  wordLaunchers: 'LAUNCHERS ON',
+
+  gymIntro1: 'Through the office’s service door: the gymnasium. The ball launchers are still running.',
+  gymIntro2: 'Boot prints cross the court toward the far door. Mr. Zorn follows them.',
+  gymOutro1: 'The backstage door. The Brassman’s boot prints lead through it.',
+  gymOutro2: 'Beyond it, stage lights. Mr. Zorn steps through.',
+
+  resultsTitleGym: 'Gymnasium cleared',
+  resultsGoldGym: 'GOLD COURT STAMP',
+  resultsGoldHintGym: 'Collect all 44 atoms in one run for the Gold Court Stamp.',
+  resultsNextGym: 'Next: the auditorium. That level is not built yet.',
+  gameOverTextGym: 'No extra lives left. Retry starts at the gym doors with 3 extra lives, and this level’s atoms and score start over.',
 };
 
 export type StringKey = keyof typeof en;
@@ -686,8 +728,49 @@ const es: Strings = {
   resultsTitleOffice: 'Oficina del personal completada',
   resultsGoldOffice: 'SELLO DE ORO DE LA OFICINA',
   resultsGoldHintOffice: 'Reúne los 49 átomos en un solo intento para ganar el Sello de Oro de la oficina.',
-  resultsNextOffice: 'Siguiente: el gimnasio, adonde fue el Brassman. Ese nivel aún no está hecho.',
+  resultsNextOffice: 'Siguiente: el gimnasio, adonde fue el Brassman.',
   gameOverTextOffice: 'No quedan vidas extra. Reintentar empieza en la puerta de la oficina con 3 vidas extra, y los átomos y puntos de este nivel vuelven a cero.',
+
+  // ---- Nivel 6: Cancha completa (el gimnasio) ----
+  titleGym: 'ZornScience: Cancha completa',
+  canvasLabelGym: 'Cancha completa, el gimnasio. Mide los lanzadores, usa las casillas pintadas y las gradas, y llega a la puerta del escenario.',
+  hintGymStart: 'El gimnasio. Alguien dejó encendidos los lanzadores de balones.',
+  hintTier: 'Las gradas te sostienen desde arriba. Salta a través de una; baja por el borde.',
+  hintGymStatic: 'Un Staticling en la cancha. Sáltalo, o cae encima para descargarlo.',
+  hintBall: 'Un lanzador. Los aros marcan dónde cae el balón. Las casillas pintadas son seguras.',
+  hintBallBoxes: 'Espera en una casilla mientras pasa el balón. Avanza cuando rebote detrás de ti.',
+  hintBallPast: 'Su triángulo ámbar se enciende antes de cada tiro. Pasa bajo el lanzador entre tiros.',
+  hintBleacher: 'Estos asientos salen y se recogen. Espéralos.',
+  hintBleacherStatic: 'Staticlings bajo los asientos. Cruza por arriba mientras estén afuera.',
+  hintGymCheckpoint: 'El marcador del balcón es un registro. Sube de un salto.',
+  hintHighRoad: 'Otro lanzador. Sube por las gradas: las más altas quedan sobre cualquier balón.',
+  hintBallAgain: 'En el piso, espera en las casillas. Arriba, nada te alcanza.',
+  hintBallPast2: 'Pasaste el lanzador. Sigue el cuarto de material.',
+  hintEquipment: 'El cuarto de material. Tres Staticlings. Salta de grada en grada sobre ellos.',
+  paGym: 'Altavoz: Se pide a la mascota que permanezca en su pedestal.',
+  hintGymCoffee: 'Café en la última grada alta: 8 segundos a salvo.',
+  hintGymCheckpoint2: 'Segundo registro, en el piso más adelante. Rellena la barra de vida.',
+  hintRally: 'Peloteo. Sobre esta cancha, asientos retráctiles forman el camino alto. Mide los asientos.',
+  hintRallyPulls: 'En el piso, usa las casillas. Arriba, espera a que salga cada asiento.',
+  hintRallyPast: 'Un Staticling más, y luego la última cancha.',
+  hintTwins: 'Dos lanzadores, una cancha, medio tiro de diferencia. Las casillas siguen seguras.',
+  hintGymExit: 'Sube por las gradas hasta la puerta del escenario.',
+
+  toastBall: '¡Viene un balón! Cae en los aros encendidos. Párate en una casilla pintada.',
+
+  wordBackstage: 'ESCENARIO',
+  wordLaunchers: 'TIROS ACTIVOS',
+
+  gymIntro1: 'Tras la puerta de servicio de la oficina: el gimnasio. Los lanzadores siguen encendidos.',
+  gymIntro2: 'Huellas de botas cruzan la cancha hacia la puerta del fondo. El Sr. Zorn las sigue.',
+  gymOutro1: 'La puerta del escenario. Las huellas del Brassman la atraviesan.',
+  gymOutro2: 'Al otro lado, luces de escenario. El Sr. Zorn entra.',
+
+  resultsTitleGym: 'Gimnasio completado',
+  resultsGoldGym: 'SELLO DE ORO DE LA CANCHA',
+  resultsGoldHintGym: 'Reúne los 44 átomos en un solo intento para ganar el Sello de Oro de la cancha.',
+  resultsNextGym: 'Siguiente: el auditorio. Ese nivel aún no está hecho.',
+  gameOverTextGym: 'No quedan vidas extra. Reintentar empieza en las puertas del gimnasio con 3 vidas extra, y los átomos y puntos de este nivel empiezan de cero.',
 };
 
 export type Lang = 'en' | 'es';

@@ -61,7 +61,7 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=5` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, or Level 5, the staff office, as a stand-alone run. There is no level select yet |
+| `?level=2` to `?level=6` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, or Level 6, the gymnasium, as a stand-alone run. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. Not for play |
 
@@ -70,7 +70,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles and Coffee times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
@@ -155,9 +155,23 @@ The office behind the cafeteria's service door, to the door that looks onto the 
 - File carts stop at each end. Their lamp lights and they rattle just before they roll.
 - The shared copier has three numbered latches. Land on them in the order they light. The third clears the jam and unlocks the door. Closed latches stay closed after a wipeout.
 - 36 blue atoms on the main route and 13 gold. All 49 in one run earns the Gold Office Stamp.
-- This is the last level built: its results card offers Replay and Back to Level 1.
+- Its results card offers Next level into the gymnasium.
 
 [LEVEL-5-NOTES.md](LEVEL-5-NOTES.md) has the choices made, what departs from the outline, what was verified and how, and the device checklist.
+
+## Level 6: Full Court (the gymnasium)
+
+The gymnasium past the office, to the backstage door: seven beats, 44 atoms, 5 ball launchers (two of them twins on one span), bleacher tiers, the scoreboard balcony, 5 pull-out bleachers, 7 Staticlings, two check-ins, one Coffee. One screen high. Launchers, balls, rings, tiers, seats, the balcony, scoreboards, hoops, padding, the floor and the door come from the Level 6 sprite pack (cut by `python3 -I scripts/cut-level6.py`); the painted boxes, stands, seat lamps, wall and signs are drawn in code. "Full Court" is a placeholder title.
+
+### Rules that are new here
+
+- A ball launcher fires along the floor toward him every 3 s. The ball touches the floor three times, 128 px apart, then drops into the catch net. Its amber triangle lights before each shot, and each ring on the floor lights before the ball lands there.
+- The painted boxes between the rings are safe: the ball is always over his head there. Wait in one while the ball passes, and go as it lands behind you.
+- Tiers hold him from above. He walks past in front of them and jumps up through them. The top tiers are over the highest a ball goes, so they are a high road over a span.
+- 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Court Stamp.
+- This is the last level built: its results card offers Replay and Back to Level 1.
+
+[LEVEL-6-NOTES.md](LEVEL-6-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and the device checklist.
 
 ## Development reference
 

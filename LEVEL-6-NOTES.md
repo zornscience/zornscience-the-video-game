@@ -1,0 +1,93 @@
+# Level 6 notes: Full Court (the gymnasium)
+
+Built and checked on December 6, 2026, on top of Levels 1 to 5, from `LEVEL-6-OUTLINE.md` and the Level 6 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
+
+## What is in the build
+
+- Seven beats, 5,520 px long (345 tiles), from the office's service door to the backstage door. One screen high.
+- 44 atoms: 32 blue on the main route and 12 gold. All 44 can be taken in one run (the Gold stamp needs that), and a scripted run does it.
+- 5 ball launchers (B4 and B5 are twins on one span, 1.5 s apart), 20 bleacher tiers (one-way tops at 52, 104 and 136 px), the scoreboard balcony, 5 pull-out bleachers, 7 Staticlings, 2 check-ins, 1 Coffee.
+- **The ball launcher.** It hangs on a stand with its barrel 120 px up and fires toward him. The ball's place is a formula of the clock, as the outline gives it: it leaves the barrel at the top of an arc, touches the floor 64, 192 and 320 px out, and drops into a catch net 384 px away as the next one leaves. The launcher shows its amber warning frame for the last 0.6 s before a shot, and each ring lights 0.6 s before its landing. Two painted boxes (128 and 256 px out) are where the ball is always over his head. A respawn does not move the ball.
+- Story: an arrival scene of two panels (the gym through the office door with a launcher running; boot prints across the court) and an exit scene of two panels (the BACKSTAGE door; stage lights coming up as he steps through).
+- One caption line for the first launcher warning. Simple sounds for the warning, the shot and each bounce (sound is off by default).
+- Level 5's results card now offers Next level into the gym. This level's card offers Replay and Back to Level 1, and says the auditorium is not built yet.
+- English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
+
+## Where this departs from the outline
+
+1. **A third tier height, 136 px, for the high roads.** The outline has tiers at 52 and 104 only. A ball's top edge reaches 128 px, so a high road at 104 px would be hit. Top tiers and the two pull-outs over beat 6's span are at 136 px.
+2. **The high roads end in the boxes.** Walking off T5 lands in B2's far box, T6 in its near box, T11 in B3's far box (tested to within 8 px). Walking off T12 lands past B3's barrel. The outline says this for beat 4; I did it in beat 6 too.
+3. **Rule 6 cannot hold as written.** A pull-out is 62 px wide and a box 48 px, so a pull-out cannot sit "wholly above" a box. Each one is centred over its box instead (tested to 1 px).
+4. **The ceiling is out of sight.** A full jump from a 136 px tier would hit the top of a one-screen room, so the gym's ceiling is 80 px above the view. On those jumps his head goes up to 38 px off the top of the screen for a moment. The other way out was a taller room whose view climbs with him, which would hide the floor and the balls while he is on the high road. If the moment off-screen reads badly in play, that is the alternative.
+5. **Atoms moved so all 44 fit in one run.** With main atoms in every box under a high road, a player could not take both the box atoms and the gold above them. So beat 4's far-box atom is on the observation tier instead, and beat 6's two box atoms are on its steps and the floor before them. Boxes in beats 2 and 7 keep their atoms. The equipment room's gold sits at the far end of each high step, a hop up, so the zigzag through the room does not take it by accident.
+6. **Twins, from before the span.** Setting off the moment a ball drops into the net gets clipped by the twin's ball by 1 px. Setting off as a ball bounces on the ring nearest you is safe, with one launcher or two. Rule 2's test uses that cue, and the box-to-box legs use "go as the ball passes overhead" as written. The caption says "Go as it lands behind you."
+7. **Rule 7, before a span.** From the safe spot before a span the launcher is off screen: the span is 384 px and the camera looks 56 px ahead, so 480 px does not reach the barrel. From both boxes the barrel, all three rings and the other box are in view (tested). The warning sound and its caption now fire when any part of a span is in view, not only the barrel.
+8. **Check-ins (a rule change for every level).** The balcony check-in is stamped only from the balcony, as Level 3's upper ones are. Before this change, a player who walked under it never got the floor check-in after it either. Now a missed upper check-in no longer holds back the next one. That also applies in the galleria.
+9. **Pull-out timing.** X3 comes out 1.4 s after X2, and P2 1.4 s after P1, so each can be crossed in one cycle. The first offsets I wrote had the sign the wrong way round.
+10. **The catch net is the pack's basketball hoop on a post.** The pack has no net. It is drawn behind the tiers.
+11. **Small things.** Z1 and Z3's patrols are a little shorter, so walking off T2 or X3 does not land on them. The Spanish card says TIROS ACTIVOS, because the pixel font has no Z for LANZADORES. The title "Full Court" is still the outline's placeholder (designer decision 2).
+
+## Choices I made that you have not confirmed
+
+- The bot that takes all 44 also takes the Coffee. The floor-only bot takes neither atoms nor Coffee (in earlier levels the zero-atom run took the Coffee).
+- The launcher frame is drawn at the pack's size. Twins are drawn one behind and above the other.
+
+## What the outline asked that is not proven
+
+- Rule 5 is tested walking off the right-hand end of every tier, the balcony and every pull-out at full speed, and when a pull-out retracts under him. Walking off a left-hand end is not tested.
+- Rule 7 is tested from the boxes only (see departure 7).
+- Whether a person sees a lit ring in time, and whether the boxes read as safe at a glance.
+
+## How dense it is
+
+| | Level 4 | Level 5 | Level 6 |
+| --- | --- | --- | --- |
+| Length | 392 tiles | 384 tiles | 345 tiles |
+| Staticlings | 8 + 1 on a tray | 6 | 7 |
+| Timed hazards | 5 grilles, 4 trays, 2 carts | 9 bursts, 7 carts | 5 launchers, 5 pull-outs |
+| Scripted clear, no hit | 42 to 48 s | 49 to 56 s | 37 to 47 s |
+
+## What was verified, and how
+
+All of this is automated. None of it is a person playing.
+
+- **Type check and build:** `npm run typecheck`, `npm run build`. Clean.
+- **Unit tests:** `npm test`. 547 pass, 35 of them in `tests/gym.test.ts`:
+  - the ball's arcs, landings and boxes against the outline's numbers, and that a respawn does not move it;
+  - the warning and the rings at least 0.6 s ahead;
+  - rule 1, every box for 12 s with one launcher and with two, 6 px either side of centre, plus the observation tier and the balcony with him hanging 19 px past either edge;
+  - rule 2, every span crossed box to box from every start time;
+  - rules 4 to 8;
+  - the check-in change;
+  - captions covering the level in both languages within 90 characters, and canvas words inside the font;
+  - sizes against the cut frames;
+  - three scripted clears (0, 32 and 44 atoms, no hit, the same run every time);
+  - the campaign from the office into the gym.
+- **Browser check:** `npm run check:browser`, the built game in headless Chromium from the nested path. 552 checks pass across all six levels. For this level, at 1280 x 800 with synthesized keys:
+  - the gym opens from `?level=6`;
+  - the first warning and its caption are shown from the safe spot;
+  - he stands in both boxes of B1, in the twins' near box and on the high road through two shots each without a touch;
+  - the door, both exit panels and the results card;
+  - both arrival panels and Skip;
+  - the scripted player clears all 44 by keys.
+
+  At 360 x 740 with emulated touch:
+  - a tier is reached with two thumbs;
+  - the main route is cleared by touch.
+
+  The check also covers the gym sheet blocked and then retried, and Level 5 to Level 6 through Next level with lives and score carried.
+- **Screenshots** in `test-results/browser-check/` (not tracked). I looked at the spans, boxes, rings, the high road, the pull-outs, the twins and the scenes.
+
+Emulated, not measured on a device: touch, phone sizes, drawing cost. Not checked at all: sound, and whether it is fun.
+
+## Device checklist
+
+Run `npm run play` and open `http://127.0.0.1:4173/zornscience/level-1/?level=6`. On a phone on the same network, `npm run preview:lan` and the printed address with `?level=6`.
+
+1. Watch B1 from before its span. Do the rings and the amber triangle tell you where and when?
+2. Stand in a painted box while a ball passes. Does it feel safe, or do you flinch?
+3. Cross B2 on the floor, then again on the high road. Did you notice the high road?
+4. Jump along the top tiers. Does your head leaving the top of the screen bother you?
+5. Cross the pull-outs over the Staticlings and over B3.
+6. Cross the twins. Did "go as it lands behind you" work?
+7. On a phone: are the lit rings readable at arm's length?

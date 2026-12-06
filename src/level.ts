@@ -9,8 +9,8 @@ import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer';
-export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher';
+export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym';
 
 export interface Rect {
   x: number;
@@ -162,6 +162,88 @@ export interface OfficeDecor {
   windows: number[]; // left edge of each window onto the gymnasium corridor
 }
 
+/**
+ * A ball launcher (Level 6). It is mounted on the wall with its barrel's mouth
+ * at x and fires along the floor in direction dir. Its ball leaves the barrel
+ * at the top of an arc, touches the floor three times, and drops into the
+ * catch net 384 px away just as the next one leaves. Where the ball is, and
+ * whether the warning or a reticle is lit, is a formula of the clock alone.
+ */
+export interface BallLauncherDef {
+  id: string;
+  x: number; // the barrel's mouth, px
+  dir: -1 | 1;
+  offset: number; // s into its cycle at tick 0
+}
+
+/** The gymnasium's scenery (Level 6). Nothing here is collision; x values are px. */
+export interface GymDecor {
+  entry: number; // centre of the office door he came in by
+  hoops: number[]; // centre of each backboard on the wall
+  pads: { x: number; w: number }[]; // runs of wall padding
+  banks: { x: number; w: number }[]; // folded bleacher banks against the wall
+  scoreboards: number[]; // centre of each scoreboard on the wall (not the check-ins)
+  pa: number; // centre of the PA horn over the equipment room
+}
+
+/** The phases of a ball's flight, all from the same clock. */
+export interface BallTune {
+  ballSize: number;
+  ballHeight: number;
+  ballBounce: number;
+  ballSpeed: number;
+  ballPeriod: number;
+  ballWarn: number;
+}
+
+/** Seconds since launcher `def` last fired, at simulation step `tick`. */
+export function ballAge(def: BallLauncherDef, tune: BallTune, tick: number): number {
+  const p = tune.ballPeriod;
+  return ((((tick / 60 + def.offset) % p) + p) % p);
+}
+
+/** Its ball's hurt box at step `tick`. One ball is always in the air: it leaves the barrel as the last one drops into the net. */
+export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect {
+  const tl = ballAge(def, tune, tick);
+  const cx = def.x + def.dir * tune.ballSpeed * tl;
+  const u = ((((tl / tune.ballBounce + 0.5) % 1) + 1) % 1) - 0.5; // -0.5 to 0.5, zero at the top of an arc
+  const lower = tune.ballHeight * (1 - 4 * u * u);
+  const s = tune.ballSize;
+  return { x: cx - s / 2, y: floorY - lower - s, w: s, h: s };
+}
+
+/** How far the ball travels in one shot, barrel to net. */
+export function ballSpan(tune: BallTune): number {
+  return tune.ballSpeed * tune.ballPeriod;
+}
+
+/** Centres of the three places the ball touches the floor, px from the barrel along dir, and when (s after the shot). */
+export function ballLandings(tune: BallTune): { at: number; t: number }[] {
+  const out: { at: number; t: number }[] = [];
+  for (let t = tune.ballBounce / 2; t < tune.ballPeriod; t += tune.ballBounce) out.push({ at: tune.ballSpeed * t, t });
+  return out;
+}
+
+/** Centres of the safe boxes painted between the landings, px from the barrel: where the ball is at the top of an arc. */
+export function safeBoxes(tune: BallTune): number[] {
+  const out: number[] = [];
+  for (let t = tune.ballBounce; t < tune.ballPeriod - 1e-9; t += tune.ballBounce) out.push(tune.ballSpeed * t);
+  return out;
+}
+
+/** True for the last `ballWarn` seconds before launcher `def` fires. */
+export function launcherWarning(def: BallLauncherDef, tune: BallTune, tick: number): boolean {
+  return ballAge(def, tune, tick) >= tune.ballPeriod - tune.ballWarn - 1e-9;
+}
+
+/** True for the `ballWarn` seconds before the ball touches the floor at landing `i` (0, 1, 2 from the barrel). */
+export function reticleLit(def: BallLauncherDef, tune: BallTune, tick: number, i: number): boolean {
+  const land = tune.ballBounce / 2 + i * tune.ballBounce;
+  const p = tune.ballPeriod;
+  const until = (((land - ballAge(def, tune, tick)) % p) + p) % p; // s until the next landing there
+  return until <= tune.ballWarn + 1e-9;
+}
+
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */
 export interface HallDecor {
   recesses: { x: number; w: number }[]; // classroom doorways set back into the wall
@@ -278,7 +360,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch';
+  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -322,6 +404,8 @@ export interface Level {
   height: number;
   /** The ceiling: 0 for a room one screen high, negative for a taller one. The view follows him up to here. */
   top: number;
+  /** y of the ceiling he bonks on, when it is not the top of the view: the gymnasium's is out of sight, over the top tiers. */
+  ceiling?: number;
   floorY: number;
   solids: Solid[];
   spawn: Point; // feet position at the entrance
@@ -364,6 +448,9 @@ export interface Level {
   latches?: LatchDef[];
   jam?: JamDef;
   office?: OfficeDecor; // the staff office's scenery
+  /** Ball launchers (Level 6). */
+  launchers?: BallLauncherDef[];
+  gym?: GymDecor; // the gymnasium's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------

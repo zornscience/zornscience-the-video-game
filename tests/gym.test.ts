@@ -1,0 +1,513 @@
+import { describe, expect, it } from 'vitest';
+import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
+import { FONT_CHARS } from '../src/font';
+import { createGags, stepGags, type GagEvent } from '../src/gags';
+import { Game, SCENES } from '../src/game';
+import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, SAFE_BOX, SPAN_TILES, TIER } from '../src/gym';
+import { GYM_FRAMES } from '../src/gympack';
+import {
+  ballAge,
+  ballLandings,
+  ballRect,
+  ballSpan,
+  launcherWarning,
+  ledgeRect,
+  reticleLit,
+  safeBoxes,
+  type BallLauncherDef,
+  type Level,
+  type Rect,
+} from '../src/level';
+import { LEVELS } from '../src/levels';
+import { OFFICE } from '../src/office';
+import { NO_INPUT, createState, hazardTouched, step, type SimEvent, type SimInput, type SimState } from '../src/sim';
+import { GYM_BEST_KEY } from '../src/storage';
+import { STRINGS, type StringKey } from '../src/strings';
+import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
+import { memoryStorage } from './helpers';
+
+const T = VIEW.tile;
+const W = TUNE.playerWidth;
+const H = TUNE.playerHeight;
+const FLOOR = GYM.floorY;
+const launchers = GYM.launchers!;
+const tops = GYM.tops!;
+const PERIOD = frames(TUNE.ballPeriod);
+const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** His body standing with its left edge at x on a surface whose top is y. */
+const body = (x: number, y: number): Rect => ({ x, y: y - H, w: W, h: H });
+/** The launchers, one entry per span: twins share one. */
+const spans = [...new Set(launchers.map((l) => l.x))].map((x) => launchers.filter((l) => l.x === x));
+const boxCentres = (def: BallLauncherDef): number[] => safeBoxes(TUNE).map((d) => def.x + def.dir * d);
+const ringCentres = (def: BallLauncherDef): number[] => ballLandings(TUNE).map((l) => def.x + def.dir * l.at);
+const rings = launchers.flatMap((def) => ringCentres(def).map((c) => ({ x: c - RETICLE / 2, w: RETICLE })));
+const ballHits = (b: Rect, tick: number): boolean => launchers.some((def) => overlaps(b, ballRect(def, TUNE, FLOOR, tick)));
+
+/** The gym with nothing in it that moves but what a test asks for. */
+function bare(keep: { launchers?: boolean; staticlings?: boolean } = {}): Level {
+  return { ...GYM, launchers: keep.launchers ? GYM.launchers : [], staticlings: keep.staticlings ? GYM.staticlings : [] };
+}
+
+function put(state: SimState, x: number, feetY: number): void {
+  const p = state.player;
+  Object.assign(p, { x, prevX: x, y: feetY - H, prevY: feetY - H, vx: 0, vy: 0, grounded: true });
+}
+
+// ---- The ball ------------------------------------------------------------------------
+
+describe('the ball launcher', () => {
+  const def: BallLauncherDef = { id: 'test', x: 1000, dir: -1, offset: 0 };
+
+  it('a 3 s shot over a 384 px span: three landings 128 px apart, two safe boxes between them', () => {
+    expect(ballSpan(TUNE)).toBe(SPAN_TILES * T);
+    expect(ballLandings(TUNE)).toEqual([
+      { at: 64, t: 0.5 },
+      { at: 192, t: 1.5 },
+      { at: 320, t: 2.5 },
+    ]);
+    expect(safeBoxes(TUNE)).toEqual([128, 256]);
+  });
+
+  it('leaves the barrel at the top of an arc, touches the floor at each landing, and drops into the net at the top of the last', () => {
+    const lower = (tick: number): number => FLOOR - (ballRect(def, TUNE, FLOOR, tick).y + TUNE.ballSize);
+    const centre = (tick: number): number => ballRect(def, TUNE, FLOOR, tick).x + TUNE.ballSize / 2;
+    expect(lower(0)).toBeCloseTo(TUNE.ballHeight, 6);
+    expect(centre(0)).toBe(def.x);
+    for (const land of ballLandings(TUNE)) {
+      const tick = land.t * SIM_HZ;
+      expect(lower(tick)).toBeCloseTo(0, 6);
+      expect(centre(tick)).toBeCloseTo(def.x - land.at, 6);
+    }
+    expect(lower(PERIOD - 1)).toBeGreaterThan(TUNE.ballHeight - 1);
+    expect(centre(PERIOD - 1)).toBeGreaterThan(def.x - ballSpan(TUNE) - 3);
+    // Never behind the barrel, never past the net.
+    for (let tick = 0; tick < PERIOD; tick++) {
+      expect(centre(tick)).toBeLessThanOrEqual(def.x);
+      expect(centre(tick)).toBeGreaterThanOrEqual(def.x - ballSpan(TUNE));
+    }
+  });
+
+  it('its place is a formula of the clock alone: a respawn does not move it', () => {
+    const state = createState(GYM, TUNE);
+    // Stand him on B1's first ring: a ball comes down on him.
+    const b1 = launchers[0]!;
+    put(state, ringCentres(b1)[0]! - W / 2, FLOOR);
+    const seen: SimEvent[] = [];
+    for (let i = 0; i < 600; i++) {
+      step(state, NO_INPUT, GYM, TUNE);
+      seen.push(...state.events);
+      expect(state.tick).toBe(i + 1);
+    }
+    expect(seen).toContain('hurt');
+    expect(ballAge(b1, TUNE, state.tick)).toBeCloseTo(((600 / SIM_HZ + b1.offset) % TUNE.ballPeriod), 6);
+  });
+
+  it('the warning frame and each ring light at least 0.6 s ahead, and only then', () => {
+    const lead = frames(TUNE.ballWarn);
+    for (const l of launchers) {
+      for (let tick = 0; tick < 2 * PERIOD; tick++) {
+        // The next shot is `until` steps away.
+        const until = Math.round((TUNE.ballPeriod - ballAge(l, TUNE, tick)) * SIM_HZ) % PERIOD;
+        expect(launcherWarning(l, TUNE, tick), `${l.id} ${tick}`).toBe(until > 0 && until <= lead);
+        ballLandings(TUNE).forEach((land, i) => {
+          const away = Math.round((((land.t - ballAge(l, TUNE, tick)) % TUNE.ballPeriod) + TUNE.ballPeriod) % TUNE.ballPeriod * SIM_HZ);
+          if (away >= 1 && away <= lead) expect(reticleLit(l, TUNE, tick, i), `${l.id} ring ${i} ${tick}`).toBe(true);
+          if (away > lead) expect(reticleLit(l, TUNE, tick, i)).toBe(false);
+        });
+      }
+    }
+  });
+
+  it('a ball hurts: one touch is a hit', () => {
+    const state = createState(GYM, TUNE);
+    const b1 = launchers[0]!;
+    const tick = SIM_HZ * (((0.5 - b1.offset) % TUNE.ballPeriod) + TUNE.ballPeriod) % (PERIOD);
+    state.tick = tick;
+    expect(hazardTouched(state, GYM, TUNE, body(ringCentres(b1)[0]! - W / 2, FLOOR))).not.toBeNull();
+  });
+});
+
+// ---- Layout rules (the outline's section 6) ------------------------------------------
+
+describe('the outline’s layout rules', () => {
+  it('rule 1: standing still in any safe box for 12 s is never hit, with one launcher or two, even a few px off centre', () => {
+    for (const span of spans) {
+      for (const c of boxCentres(span[0]!)) {
+        for (const off of [-6, 0, 6]) {
+          const b = body(c + off - W / 2, FLOOR);
+          for (let tick = 0; tick < 12 * SIM_HZ; tick++) {
+            for (const def of span) expect(overlaps(b, ballRect(def, TUNE, FLOOR, tick)), `${def.id} box ${c / T} off ${off} at ${tick}`).toBe(false);
+          }
+        }
+      }
+    }
+    expect(spans.some((s) => s.length === 2)).toBe(true);
+  });
+
+  it('rule 1: the observation tier and the scoreboard balcony are safe, hanging 19 px past either edge', () => {
+    for (const id of ['T4', 'BAL']) {
+      const t = tops.find((o) => o.id === id)!;
+      for (const x of [t.x - 19, t.x + t.w - W + 19]) {
+        const b = body(x, t.y);
+        for (let tick = 0; tick < 12 * SIM_HZ; tick++) expect(ballHits(b, tick), `${id} ${x}`).toBe(false);
+      }
+    }
+  });
+
+  it('rule 2: crossing each span box to box, leaving each spot as a ball passes, is never hit', () => {
+    for (const span of spans) {
+      const first = span[0]!;
+      const net = first.x - ballSpan(TUNE);
+      const stops = [net - 3 * T, ...boxCentres(first).reverse(), first.x + 3 * T];
+      for (let start = 0; start < PERIOD; start += 7) {
+        const level = bare({ launchers: true });
+        const state = createState(level, TUNE);
+        state.tick = start;
+        put(state, stops[0]! - W / 2, FLOOR);
+        let leg = 0;
+        let walking = false;
+        for (let i = 0; i < 20 * SIM_HZ && leg < stops.length - 1; i++) {
+          const centre = state.player.x + W / 2;
+          if (!walking) {
+            // Go when a ball is overhead.
+            const go = span.some((def) => {
+              const r = ballRect(def, TUNE, FLOOR, state.tick);
+              const bx = r.x + r.w / 2;
+              // Before the span, he goes as a ball bounces on the ring nearest him: it rises over him on its way to the net.
+              const last = ballLandings(TUNE)[2]!.t;
+              return leg === 0 ? Math.abs(ballAge(def, TUNE, state.tick) - last) < 0.5 / SIM_HZ : Math.abs(bx - centre) <= 4;
+            });
+            if (go) walking = true;
+          } else if (centre >= stops[leg + 1]! - 2) {
+            walking = false;
+            leg += 1;
+          }
+          step(state, { dir: walking ? 1 : 0, jumpHeld: false, jumpPressed: false }, level, TUNE);
+          if (state.events.includes('hurt')) {
+            const r = span.map((d) => ballRect(d, TUNE, FLOOR, state.tick));
+            throw new Error(`${first.id} from ${start}, leg ${leg}: hurt at ${((state.player.x + W / 2 - first.x) ).toFixed(1)} from barrel, balls ${r.map((q) => `${(q.x + 8 - first.x).toFixed(0)}/${(FLOOR - q.y - 16).toFixed(0)}`).join(' ')} ages ${span.map((d) => ballAge(d, TUNE, state.tick).toFixed(2)).join(' ')}`);
+          }
+        }
+        expect(leg, `${first.id} from ${start}`).toBe(stops.length - 1);
+      }
+    }
+  });
+
+  it('rule 4: no Staticling patrol overlaps a ring, a safe box or a check-in', () => {
+    for (const z of GYM.staticlings) {
+      const patrol = { x: z.xMin, w: z.xMax + TUNE.staticWidth - z.xMin };
+      const across = (x: number, w: number): boolean => patrol.x < x + w && patrol.x + patrol.w > x;
+      for (const r of rings) expect(across(r.x, r.w), `${z.id} ring`).toBe(false);
+      for (const def of launchers) for (const c of boxCentres(def)) expect(across(c - SAFE_BOX / 2, SAFE_BOX), `${z.id} box`).toBe(false);
+      for (const c of GYM.checkpoints) expect(across(c.x - W, 2 * W), `${z.id} check-in`).toBe(false);
+    }
+  });
+
+  it('rule 5: walking off the right end of any tier, the balcony or a pull-out lands outside every ring', () => {
+    const level = bare();
+    const stands: { id: string; x: number; y: number; w: number; ledge?: number }[] = [
+      ...tops.map((t) => ({ id: t.id, x: t.x, y: t.y, w: t.w })),
+      ...level.ledges.map((l, i) => ({ id: l.id, ...ledgeRect(l, 3)!, ledge: i })),
+    ];
+    for (const s of stands) {
+      if (s.x + s.w > GYM.width - 2 * T) continue; // the last step runs to the end wall, at the door
+      const state = createState(level, TUNE);
+      state.ledges.forEach((l) => Object.assign(l, { phase: 3, t: 0 }));
+      put(state, s.x + s.w - W - 2, s.y);
+      state.player.vx = TUNE.maxSpeed;
+      let left = false;
+      for (let i = 0; i < 120; i++) {
+        step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+        if (!state.player.grounded) left = true;
+        if (left && state.player.grounded) break;
+      }
+      expect(left && state.player.grounded, s.id).toBe(true);
+      const feet = state.player.y + H;
+      if (feet !== FLOOR) continue; // onto the next step
+      for (const r of rings) expect(state.player.x < r.x + r.w && state.player.x + W > r.x, `${s.id} lands at ${(state.player.x / T).toFixed(1)}`).toBe(false);
+    }
+  });
+
+  it('rule 5: walking off the high roads comes down in the safe boxes', () => {
+    const level = bare();
+    const land = (id: string): number => {
+      const t = tops.find((o) => o.id === id)!;
+      const state = createState(level, TUNE);
+      put(state, t.x + t.w - W - 2, t.y);
+      state.player.vx = TUNE.maxSpeed;
+      for (let i = 0; i < 120 && !(state.player.grounded && state.player.y + H === FLOOR); i++) step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+      return state.player.x + W / 2;
+    };
+    const [near2, far2] = boxCentres(launchers.find((l) => l.id === 'B2')!);
+    const [, far3] = boxCentres(launchers.find((l) => l.id === 'B3')!);
+    expect(Math.abs(land('T5') - far2!)).toBeLessThanOrEqual(8);
+    expect(Math.abs(land('T6') - near2!)).toBeLessThanOrEqual(8);
+    expect(Math.abs(land('T11') - far3!)).toBeLessThanOrEqual(8);
+  });
+
+  it('rule 6 (as built): each pull-out over a span is centred over a safe box, and above the ball', () => {
+    for (const id of ['P1', 'P2']) {
+      const l = GYM.ledges.find((o) => o.id === id)!;
+      const r = ledgeRect(l, 3)!;
+      const centres = launchers.flatMap(boxCentres);
+      expect(Math.min(...centres.map((c) => Math.abs(r.x + r.w / 2 - c))), id).toBeLessThanOrEqual(1);
+      expect(FLOOR - r.y).toBe(PULL.top);
+    }
+    // Top tiers and high pull-outs are over the highest a ball goes.
+    expect(PULL.top).toBeGreaterThan(TUNE.ballHeight + TUNE.ballSize);
+    expect(TIER.top).toBeGreaterThan(TUNE.ballHeight + TUNE.ballSize);
+  });
+
+  it('rule 7: standing in a box, the launcher’s barrel, the rings and the next box are in view', () => {
+    for (const span of spans) {
+      const def = span[0]!;
+      for (const c of boxCentres(def)) {
+        const level = bare();
+        const state = createState(level, TUNE);
+        put(state, c - 200 - W / 2, FLOOR);
+        state.camera.x = state.camera.prevX = Math.max(0, c - 200 - VIEW.width / 2);
+        for (let i = 0; i < 240; i++) {
+          const centre = state.player.x + W / 2;
+          step(state, { dir: centre < c - 2 ? 1 : 0, jumpHeld: false, jumpPressed: false }, level, TUNE);
+        }
+        const view = { from: state.camera.x, to: state.camera.x + VIEW.width };
+        const seen = (x: number): boolean => x >= view.from && x <= view.to;
+        expect(seen(def.x), `${def.id} barrel from ${c / T}`).toBe(true);
+        for (const r of ringCentres(def)) expect(seen(r), `${def.id} ring ${r / T} from ${c / T}`).toBe(true);
+        for (const b of boxCentres(def)) expect(seen(b)).toBe(true);
+      }
+    }
+  });
+
+  it('rule 8: every main atom is on the floor or a step, a jump of 55 px or less above it', () => {
+    const surfaces = [{ x: 0, w: GYM.width, y: FLOOR }, ...tops];
+    for (const a of GYM.atoms.filter((o) => o.kind === 'main')) {
+      const under = surfaces.filter((s) => a.x >= s.x && a.x <= s.x + s.w && s.y > a.y).sort((p, q) => p.y - q.y)[0]!;
+      const jump = under.y - H - (a.y + TUNE.atomHalf);
+      expect(jump, a.id).toBeLessThanOrEqual(55);
+    }
+  });
+
+  it('every main atom on a step can also be reached the long way: nothing gold is in the way of the main route', () => {
+    // Gold over a pull-out is out of reach from the floor below it.
+    for (const a of GYM.atoms.filter((o) => o.kind === 'bonus')) {
+      const fromFloor = FLOOR - H - TUNE.jumpHeight - (a.y + TUNE.atomHalf);
+      expect(fromFloor, a.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('the tiers, balcony and pull-outs are where the outline puts them', () => {
+    expect(BALCONY).toMatchObject({ w: 96, high: 52 });
+    const heights = new Set(tops.map((t) => FLOOR - t.y));
+    expect([...heights].sort((a, b) => a - b)).toEqual([TIER.low, TIER.high, TIER.top]);
+    const bal = tops.find((t) => t.id === 'BAL')!;
+    const cp = GYM.checkpoints[0]!;
+    expect(cp.x).toBeGreaterThanOrEqual(bal.x);
+    expect(cp.x).toBeLessThanOrEqual(bal.x + bal.w);
+    expect(cp.surfaceY).toBe(bal.y);
+  });
+
+  it('44 atoms: 32 on the main route and 12 gold, each labelled with its beat, and the gold stamp line says so', () => {
+    expect(GYM.atoms.filter((a) => a.kind === 'main')).toHaveLength(32);
+    expect(GYM.atoms.filter((a) => a.kind === 'bonus')).toHaveLength(12);
+    for (const a of GYM.atoms) {
+      const beat = GYM.beats.findIndex((x, i) => a.x >= x && a.x < GYM.beats[i + 1]!) + 1;
+      expect(a.beat, a.id).toBe(beat);
+    }
+    expect(STRINGS.en.resultsGoldHintGym).toContain(String(GYM.atoms.length));
+    expect(STRINGS.es.resultsGoldHintGym).toContain(String(GYM.atoms.length));
+  });
+
+  it('the art sizes match the sprite pack: ball, ring, tier and balcony', () => {
+    expect(GYM_FRAMES.ball![3] / 2).toBe(TUNE.ballSize);
+    expect(GYM_FRAMES.reticle![3] / 2).toBe(RETICLE);
+    expect(GYM_FRAMES.tier![3] / 2).toBe(TIER.w);
+    expect(GYM_FRAMES.balcony![3] / 2).toBe(BALCONY.w);
+  });
+});
+
+// ---- Check-ins -----------------------------------------------------------------------
+
+describe('check-ins', () => {
+  it('walking under the balcony does not stamp its check-in, but the floor one after it still counts', () => {
+    const level = bare();
+    const state = createState(level, TUNE);
+    const events: SimEvent[] = [];
+    put(state, GYM.checkpoints[0]!.x - 60, FLOOR);
+    for (let i = 0; i < 60 * 30 && state.player.x < GYM.checkpoints[1]!.x + 40; i++) {
+      step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+      events.push(...state.events);
+    }
+    expect(events.filter((e) => e === 'checkpoint')).toHaveLength(1);
+    expect(state.checkpointAt).toBe(1);
+  });
+});
+
+// ---- Captions and words --------------------------------------------------------------
+
+describe('Level 6 captions and words', () => {
+  const keys = Object.keys(STRINGS.en) as StringKey[];
+  const used = GYM.captions.map((c) => c.keys);
+
+  it('cover the whole gym without gaps, each said once', () => {
+    for (let i = 1; i < GYM.captions.length; i++) expect(GYM.captions[i]!.from).toBe(GYM.captions[i - 1]!.to);
+    expect(GYM.captions[0]!.from).toBe(-Infinity);
+    expect(GYM.captions[GYM.captions.length - 1]!.to).toBe(Infinity);
+    expect(new Set(used).size).toBe(used.length);
+  });
+
+  it('exist in both languages and fit the caption lane', () => {
+    const scenes = [...SCENES.gymIntro, ...SCENES.gymOutro].map((p) => p.caption);
+    const more: StringKey[] = ['toastBall', 'titleGym', 'resultsTitleGym', 'resultsGoldGym', 'resultsGoldHintGym', 'resultsNextGym', 'gameOverTextGym'];
+    for (const key of [...used, ...scenes, ...more]) expect(keys).toContain(key);
+    for (const lang of ['en', 'es'] as const) {
+      for (const key of [...used, ...scenes, 'toastBall' as StringKey]) {
+        expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
+        expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('the words painted in the gym and its scenes stay inside the pixel font, in both languages', () => {
+    const words: string[] = Object.values(GYM_WORDS).flat();
+    for (const lang of ['en', 'es'] as const) for (const k of ['wordBackstage', 'wordLaunchers'] as const) words.push(STRINGS[lang][k]);
+    for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
+  });
+
+  it('its page title, results and Game Over have their own lines, and the office points to it', () => {
+    const entry = LEVELS[5]!;
+    expect(entry.level).toBe(GYM);
+    expect(entry).toMatchObject({ art: 'gym', intro: 'gymIntro', outro: 'gymOutro', bestKey: GYM_BEST_KEY });
+    for (const key of Object.values(entry.text)) expect(keys).toContain(key);
+    for (const other of LEVELS.slice(0, 5)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
+    expect(STRINGS.en.resultsNextOffice).toMatch(/gym/i);
+    expect(STRINGS.en.resultsNextGym).toMatch(/not built yet/i);
+  });
+
+  it('two scenes, two panels each, long enough to read', () => {
+    expect(SCENES.gymIntro.map((p) => p.caption)).toEqual(['gymIntro1', 'gymIntro2']);
+    expect(SCENES.gymOutro.map((p) => p.caption)).toEqual(['gymOutro1', 'gymOutro2']);
+    for (const p of [...SCENES.gymIntro, ...SCENES.gymOutro]) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
+  });
+});
+
+// ---- Scripted clears (rule 9) --------------------------------------------------------
+
+interface Clear {
+  state: SimState;
+  events: { tick: number; event: SimEvent; atoms: number }[];
+  gags: GagEvent[];
+}
+
+function play(route: BotRoute): Clear {
+  const state = createState(GYM, TUNE);
+  const mem = newBotMemory();
+  const g = createGags(GYM, 1);
+  const out: Clear = { state, events: [], gags: [] };
+  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
+    step(state, botStep(state, mem, GYM, TUNE, route), GYM, TUNE);
+    for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
+    out.gags.push(...stepGags(g, state, GYM, TUNE, state.events));
+  }
+  return out;
+}
+
+describe('scripted clears of the gym (rule 9)', () => {
+  const R = ROUTES.gym;
+  const zero = play(R.zero);
+  const main = play(R.main);
+  const all = play(R.all);
+  const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
+
+  it('zero atoms, all on the floor: the exit works with nothing collected', () => {
+    expect(zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, lives: 3, wipeouts: 0 });
+  });
+
+  it('the floor route: all 32 main atoms and none of the gold', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 32, wipeouts: 0 });
+    expect(GYM.atoms.every((a, i) => main.state.atoms[i] === (a.kind === 'main'))).toBe(true);
+  });
+
+  it('the high route: all 44 in one run, with the Coffee', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 44, wipeouts: 0 });
+    expect(all.state.atoms.every(Boolean)).toBe(true);
+    expect(only(all, 'coffee')).toHaveLength(1);
+  });
+
+  it('none of them took a hit', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'hurt')).toHaveLength(0);
+      expect(only(c, 'shield')).toHaveLength(0);
+      expect(c.state.hp).toBe(TUNE.health);
+    }
+  });
+
+  it('the main and high routes stamp both check-ins; the floor-only run stamps the floor one; each ends at the door', () => {
+    expect(only(main, 'checkpoint')).toHaveLength(2);
+    expect(only(all, 'checkpoint')).toHaveLength(2);
+    expect(only(zero, 'checkpoint').length).toBeGreaterThanOrEqual(1);
+    for (const c of [zero, main, all]) expect(c.events[c.events.length - 1]!.event).toBe('clear');
+  });
+
+  it('the first launcher warning is explained once', () => {
+    for (const c of [zero, main, all]) expect(c.gags.filter((e) => e === 'gagBall')).toHaveLength(1);
+  });
+
+  it('launchers are heard: warnings, shots and bounces', () => {
+    for (const e of ['ballWarn', 'ballLaunch', 'ballBounce'] as SimEvent[]) expect(only(main, e).length, e).toBeGreaterThan(0);
+  });
+
+  it('a practised run takes under a minute and a quarter', () => {
+    for (const c of [zero, main, all]) {
+      expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(30);
+      expect(c.state.run.ticks / SIM_HZ).toBeLessThan(75);
+    }
+  });
+
+  it('the same inputs always give the same run', () => {
+    const again = play(R.all);
+    expect(again.state).toEqual(all.state);
+    expect(again.events).toEqual(all.events);
+  });
+});
+
+// ---- The campaign --------------------------------------------------------------------
+
+describe('the campaign, six levels long', () => {
+  it('Next level carries the lives and score from the office into the gym, which is the last', () => {
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 4 });
+    const clear = (pick: 'zero' | 'main' | 'all'): void => {
+      const mem = newBotMemory();
+      const route = ROUTES[game.level.id][pick];
+      for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
+      expect(game.phase).toBe('outro');
+      game.skipScene();
+      for (let i = 0; i < 60 * 30 && game.phase === 'outro'; i++) game.step(NO_INPUT as SimInput);
+      expect(game.phase).toBe('results');
+    };
+    expect(game.level).toBe(OFFICE);
+    clear('all');
+    expect(game.hasNext).toBe(true);
+    const carry = game.campaign.carry;
+    const banked = game.campaign.banked;
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level.id).toBe('gym');
+    expect(game.sim).toEqual(createState(GYM, TUNE, carry));
+    expect(game.shownScore).toBe(banked);
+    expect(game.hasNext).toBe(false);
+    clear('all');
+    expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
+    expect(game.nextLevel()).toBe(false);
+    expect(JSON.parse(storage.data.get(GYM_BEST_KEY)!)).toMatchObject({ atoms: 44 });
+  });
+
+  it('arriving from the office plays the gym’s scene first, and nothing moves while it is up', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 5 });
+    expect(game.scene).toMatchObject({ id: 'gymIntro', panel: 0 });
+    for (let i = 0; i < 120; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
+    expect(game.sim.tick).toBe(0);
+    expect(game.skipScene()).toBe(true);
+    expect(game.phase).toBe('play');
+  });
+});

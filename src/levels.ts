@@ -5,12 +5,13 @@ import { GALLERIA } from './galleria';
 import { HALL } from './hall';
 import { LEVEL, type Level } from './level';
 import { LUNCH } from './lunch';
+import { GYM } from './gym';
 import { OFFICE } from './office';
 import type { ArtSet } from './pack';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro';
 
 export interface LevelEntry {
   level: Level;
@@ -108,6 +109,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintOffice',
       next: 'resultsNextOffice',
       gameOver: 'gameOverTextOffice',
+    },
+  },
+  {
+    level: GYM,
+    intro: 'gymIntro',
+    outro: 'gymOutro',
+    bestKey: GYM_BEST_KEY,
+    art: 'gym',
+    text: {
+      title: 'titleGym',
+      canvas: 'canvasLabelGym',
+      cleared: 'resultsTitleGym',
+      gold: 'resultsGoldGym',
+      goldHint: 'resultsGoldHintGym',
+      next: 'resultsNextGym',
+      gameOver: 'gameOverTextGym',
     },
   },
 ];

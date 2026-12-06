@@ -6,6 +6,7 @@ import { SCENES } from './game';
 import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop } from './galleriaart';
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
+import { K as GYM_K, drawGymBackdrop } from './gymart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
@@ -485,6 +486,89 @@ const OFFICE_OUTRO: PanelArt[] = [
   },
 ];
 
+/** A row of boot prints across a scene floor, from x0 to x1; `k` of them shown, the rest still to come. */
+function bootPrints(ctx: Ctx, x0: number, x1: number, k: number): void {
+  const n = Math.max(0, Math.floor(((x1 - x0) / 18) * k));
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * 18;
+    const y = FLOOR + 6 + (i % 2) * 5;
+    rect(ctx, '#6b4527', x, y, 8, 3);
+    rect(ctx, '#6b4527', x + 9, y, 3, 3);
+  }
+}
+
+/** A scene launcher, big: its barrel's mouth at (x, y), firing a ball along an arc at phase t (0..1). */
+function sceneLauncher(ctx: Ctx, x: number, y: number, t: number, warn: boolean): void {
+  rect(ctx, GYM_K.steel, x + 30, y, 6, FLOOR - y);
+  big(ctx, warn ? 'launcher-warning' : 'launcher-idle', x, y - 30, 1.4);
+  // The ball, bouncing away from the barrel across the court.
+  const bx = x - 20 - t * 360;
+  const u = (((t * 3) + 0.5) % 1) - 0.5;
+  const up = 110 * (1 - 4 * u * u);
+  rect(ctx, GYM_K.shade, bx - 6, FLOOR - 1, 14, 2);
+  big(ctx, 'ball', bx - 8, FLOOR - 16 * 1.4 - up, 1.4);
+}
+
+const GYM_INTRO: PanelArt[] = [
+  // Through the office's service door: the gym, launchers still running.
+  (ctx, k, tick, words) => {
+    drawGymBackdrop(ctx, FLOOR);
+    big(ctx, 'scoreboard', 40, 16, 1.2);
+    sceneLauncher(ctx, 380, 64, (tick % 150) / 150, tick % 150 > 120);
+    card(ctx, words.gym.launchers, 360, 12, 9);
+    // The office door, open on the left edge; he looks in from it.
+    rect(ctx, C.outline, 0, 30, 34, FLOOR - 30);
+    rect(ctx, '#596066', 0, 32, 32, FLOOR - 32);
+    zorn(ctx, 70 + Math.min(1, k * 2) * 20, FLOOR, 3, 1);
+  },
+  // Boot prints cross the court toward the far door. He follows them.
+  (ctx, k, _tick) => {
+    drawGymBackdrop(ctx, FLOOR);
+    big(ctx, 'basketball-hoop', 300, 30, 1.2);
+    bootPrints(ctx, 120, 470, 1);
+    zorn(ctx, 60 + k * 120, FLOOR, 3, 1, k > 0.1 ? 'run' : 'idle', Math.floor(k * 24) % 4);
+  },
+];
+
+const GYM_OUTRO: PanelArt[] = [
+  // The backstage door. The boot prints lead through it.
+  (ctx, k, _tick, words) => {
+    drawGymBackdrop(ctx, FLOOR);
+    big(ctx, 'auditorium-exit', 290, FLOOR - 96 * 1.3, 1.3);
+    card(ctx, words.gym.backstage, 336, 16, 9);
+    bootPrints(ctx, 40, 300, Math.min(1, 0.4 + k));
+    zorn(ctx, 70, FLOOR, 3, 1);
+  },
+  // Beyond it, stage lights. He steps through.
+  (ctx, k) => {
+    rect(ctx, '#140f18', 0, 0, W, VIEW.height);
+    // The stage: a pale apron and the curtain's edge.
+    rect(ctx, '#5a1d2a', 0, 0, 60, FLOOR);
+    rect(ctx, '#5a1d2a', W - 60, 0, 60, FLOOR);
+    rect(ctx, '#3a2a20', 0, FLOOR, W, 16);
+    rect(ctx, '#7a5a3a', 0, FLOOR, W, 2);
+    // Lights come up one by one along the batten.
+    for (let i = 0; i < 6; i++) {
+      const on = k >= 0.1 + i * 0.12;
+      const x = 90 + i * 60;
+      rect(ctx, C.outline, x - 6, 14, 12, 10);
+      if (!on) continue;
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = X.brassLight;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, 24);
+      ctx.lineTo(x + 4, 24);
+      ctx.lineTo(x + 30, FLOOR);
+      ctx.lineTo(x - 30, FLOOR);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      rect(ctx, X.brassLight, x - 4, 22, 8, 3);
+    }
+    zorn(ctx, 30 + k * 160, FLOOR, 3, 1, 'run', Math.floor(k * 24) % 4);
+  },
+];
+
 const PANELS: Record<SceneId, PanelArt[]> = {
   intro: INTRO,
   outro: OUTRO,
@@ -494,6 +578,8 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   lunchOutro: LUNCH_OUTRO,
   officeIntro: OFFICE_INTRO,
   officeOutro: OFFICE_OUTRO,
+  gymIntro: GYM_INTRO,
+  gymOutro: GYM_OUTRO,
 };
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {

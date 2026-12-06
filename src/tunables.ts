@@ -114,6 +114,14 @@ export interface Tunables {
   cartDwell: number; // s stopped at each end
   cartCue: number; // s at the end of each stop when its lamp and rattle say it is about to go
 
+  // Ball launchers (Level 6). A ball's place is a formula of the clock: no physics, nothing to reset.
+  ballSize: number; // px, the hurt box is this square
+  ballHeight: number; // px from the floor to the ball's lower edge at the top of each arc
+  ballBounce: number; // s from one floor contact to the next
+  ballSpeed: number; // px/s sideways
+  ballPeriod: number; // s between shots; one ball per launcher is in the air at a time
+  ballWarn: number; // s the launcher's amber triangle shows before a shot, and a reticle lights before its landing
+
   // Express Hall Pass
   passTime: number; // s of extra speed
   passSpeed: number; // px/s top speed while it lasts
@@ -227,6 +235,13 @@ export const TUNE: Tunables = {
 
   cartDwell: 0.8,
   cartCue: 0.6,
+
+  ballSize: 16,
+  ballHeight: 112,
+  ballBounce: 1.0,
+  ballSpeed: 128,
+  ballPeriod: 3.0,
+  ballWarn: 0.6,
 
   passTime: 6,
   passSpeed: 210,
