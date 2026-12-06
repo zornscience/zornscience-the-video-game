@@ -21,8 +21,9 @@ export interface BotRoute {
   carefulHops?: boolean; // leave a pickup for after the next gate when a hop for it now would carry him past that gate
   highAtoms?: boolean; // stop under a wanted atom that only a full jump from this spot reaches, and jump straight up
   ledgeSteps?: boolean; // climb by the bleachers, and wait for the Cardboard Champion to fold when a wanted atom is over it
-  tables?: boolean; // climb onto table tops and cross from one to the next
+  tables?: boolean | readonly string[]; // climb onto table tops and cross from one to the next: all of them, or only these
   strict?: boolean; // a rehearsal that picks up an atom this route does not want is no good
+  snugClimbs?: boolean; // climb furniture up to 50 px high with a part-held jump that only just clears it, so an atom over its top is left alone
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
   gates: number[]; // px, player centre, in route order
 }
@@ -205,12 +206,64 @@ export const LUNCH_ALL: BotRoute = {
   gates: LUNCH_GATES.filter((x) => !LUNCH_AISLE_GATES.has(x)),
 };
 
+// ---- Level 5: the staff office ----
+// Gates stand clear of every burst's band, cart lane and Staticling beat. Copier
+// lids are gates: nothing reaches them. So are the filing cabinets' tops, the
+// desk over the cart in copy alley, and the third latch.
+const OFFICE_GATES = tiles([
+  15, 38, 60, 71.2, 86, 90.5, 107.5, 123.5, 137, 146, 160, 169.2, 177.5, 191.5, 197, 204.6, 211.85, 219.35, 228, 238, 248, 253, 263.2, 276.25, 285.2, 305.5, 310,
+  316.5, 330.5, 341, 351.2, 354.75, 364,
+]);
+
+/** Office, the floor and the copier lids. No atoms; takes the Coffee from the desk. */
+export const OFFICE_ZERO: BotRoute = {
+  name: 'office: zero atoms, with Coffee',
+  atoms: 'none',
+  coffee: true,
+  shortHops: true,
+  carefulHops: true,
+  tables: ['D9', 'D15', 'D16'],
+  strict: true,
+  snugClimbs: true,
+  lipJumps: { F1: 1, F2: 1 },
+  gates: OFFICE_GATES,
+};
+
+/** Office, collecting the main atoms, without the Coffee. */
+export const OFFICE_MAIN: BotRoute = {
+  name: 'office: main route, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  highAtoms: true,
+  shortHops: true,
+  carefulHops: true,
+  tables: ['D15', 'D16'],
+  strict: true,
+  snugClimbs: true,
+  lipJumps: { F1: 1, F2: 1 },
+  gates: OFFICE_GATES,
+};
+
+/** Office, every detour: the desks in the bursts' reach, the cabinet tops and the shared copier's lid, without the Coffee. */
+export const OFFICE_ALL: BotRoute = {
+  name: 'office: all atoms, desks, cabinets and the shared copier',
+  atoms: 'all',
+  coffee: false,
+  shortHops: true,
+  carefulHops: true,
+  highAtoms: true,
+  tables: true,
+  lipJumps: { F1: 1, F2: 1 },
+  gates: OFFICE_GATES,
+};
+
 /** The three routes for each level: no atoms, the main route, and everything. */
 export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
   lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
   hall: { zero: HALL_ZERO, main: HALL_MAIN, all: HALL_ALL },
   galleria: { zero: GALLERIA_ZERO, main: GALLERIA_MAIN, all: GALLERIA_ALL },
   lunch: { zero: LUNCH_ZERO, main: LUNCH_MAIN, all: LUNCH_ALL },
+  office: { zero: OFFICE_ZERO, main: OFFICE_MAIN, all: OFFICE_ALL },
 };
 
 export function newBotMemory(): BotMemory {
@@ -225,6 +278,8 @@ function cartAtom(state: SimState, level: Level, tune: Tunables, route: BotRoute
   for (let k = 0; k < level.atoms.length; k++) {
     const a = level.atoms[k]!;
     if (state.atoms[k] || a.x < def.xMin || a.x > def.xMax) continue;
+    // An atom over a desk beside the lane belongs to the desk, not the cart.
+    if (def.stops && (level.tops ?? []).some((t) => a.x >= t.x && a.x <= t.x + t.w)) continue;
     const up = top - a.y;
     if (up > tune.playerHeight + 30 && up <= tune.playerHeight + tune.jumpHeight) return a;
   }
@@ -394,7 +449,22 @@ function decide(
     }
   }
 
-  const tops = route.tables ? level.tops ?? [] : [];
+  // The shared copier's latches: stand short of the lit one and jump for it, one after another.
+  const lit = level.latches?.[state.latch];
+  if (lit) {
+    const L = lit.top;
+    const rise = feet - L.y;
+    if (rise > 0 && rise <= tune.jumpHeight - 8 && centre >= L.x - 60 && centre <= L.x + L.w) {
+      if (centre < L.x - 22) return { dir: 1, jump: false };
+      if (Math.abs(p.vx) > 40 && centre > L.x - 10) return { dir: 0, jump: false };
+      mem.hold = FULL - 1;
+      mem.aim = L.x + L.w / 2;
+      return { dir: 1, jump: true };
+    }
+  }
+
+  const tables = route.tables;
+  const tops = tables ? (level.tops ?? []).filter((t) => t.kind !== 'latch' && (tables === true || tables.includes(t.id))) : [];
   const on = tops.find((t) => t.y === feet && right > t.x && p.x < t.x + t.w);
   if (route.tables) {
     if (on) {
@@ -404,6 +474,7 @@ function decide(
       const atom = level.atoms.find((a, k) => {
         const up = feet - a.y;
         if (state.atoms[k] || a.x <= on.x || a.x >= on.x + on.w || Math.abs(a.x - centre) > 48 || up <= tune.playerHeight) return false;
+        if (route.atoms === 'none' || (route.atoms === 'main' && a.kind !== 'main')) return false;
         return up <= tune.playerHeight + 30 ? nearEnd : up <= tune.playerHeight + tune.jumpHeight - 4;
       });
       if (atom) {
@@ -413,11 +484,27 @@ function decide(
         mem.aim = atom.x; // and stay under it on the way down
         return { dir: 0, jump: true };
       }
+      // At the end of a table with something taller just past it (a filing cabinet): jump up onto that,
+      // and come down under a wanted atom over it if there is one.
+      const taller = level.solids.find((s) => s.kind !== 'floor' && s.kind !== 'wall' && s.y < on.y && on.y - s.y <= 32 && s.x >= on.x + on.w && s.x - (on.x + on.w) <= T);
+      if (taller && right >= on.x + on.w - 1) {
+        const high = level.atoms.find((a, k) => !state.atoms[k] && a.x > taller.x && a.x < taller.x + taller.w && taller.y - a.y > tune.playerHeight + 30);
+        mem.hold = FULL - 1;
+        mem.aim = high ? high.x - 6 : taller.x + 12;
+        return { dir: 1, jump: true };
+      }
       // At the end of a table: jump for the next one, when there is one within a jump.
       const next = tops.find((t) => t.y === on.y && t.x > on.x && t.x - (on.x + on.w) <= 4.5 * T);
       if (next && right >= on.x + on.w - 1) {
         mem.hold = FULL - 1;
         mem.aim = next.x + 22;
+        return { dir: 1, jump: true };
+      }
+      // Or for a copier's lid a little higher, within a jump.
+      const lid = level.solids.find((s) => s.kind === 'copier' && s.y < on.y && on.y - s.y <= 20 && s.x > on.x && s.x - (on.x + on.w) <= 6 * T);
+      if (!next && lid && right >= on.x + on.w - 1) {
+        mem.hold = FULL - 1;
+        mem.aim = lid.x + lid.w / 2;
         return { dir: 1, jump: true };
       }
     } else {
@@ -439,11 +526,16 @@ function decide(
   let hold = 0;
   let stand = false; // jump straight up
 
-  // Something solid directly ahead: jump onto it.
+  // Something solid directly ahead: jump onto it. With a wanted atom high over it, come down under that atom.
   for (const s of level.solids) {
     if (s.kind === 'floor' || s.kind === 'wall') continue;
     if (s.x >= right - 0.01 && s.x <= right + 2 && s.y < feet && s.y + s.h > p.y) {
-      hold = Math.max(hold, holdForRise(feet - s.y));
+      const rise = feet - s.y;
+      hold = Math.max(hold, route.snugClimbs && rise > 32 && rise <= 50 ? 9 : holdForRise(rise));
+      if (route.highAtoms) {
+        const high = level.atoms.find((a, k) => !state.atoms[k] && a.x > s.x && a.x < s.x + s.w && s.y - a.y > tune.playerHeight + 30 && s.y - a.y <= tune.playerHeight + tune.jumpHeight - 4);
+        if (high) mem.aim = high.x - 6;
+      }
     }
   }
 
@@ -533,6 +625,7 @@ function decide(
       const dx = a.x - centre;
       const up = feet - a.y;
       if (state.atoms[i] || dx < 0 || dx > 12 || up <= tune.playerHeight + 30 || up > tune.playerHeight + tune.jumpHeight - 4) continue;
+      if (route.atoms === 'main' && a.kind !== 'main') continue;
       hold = FULL;
       stand = true;
     }

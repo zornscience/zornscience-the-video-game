@@ -104,6 +104,16 @@ export interface Tunables {
   trayHeight: number;
   trayAway: number; // s a tray is out of sight between two trips along its belt
 
+  // Paper bursts (Level 5): the same safe-warn-active cycle as a vent, fired sideways out of a copier.
+  jetSafe: number; // s
+  jetWarn: number; // s
+  jetActive: number; // s
+  jetRecover: number; // s the spent sheets drift down after a burst (they hurt nothing)
+
+  // Stop-start file carts (Level 5): a cart with a dwell stops at each end of its patrol.
+  cartDwell: number; // s stopped at each end
+  cartCue: number; // s at the end of each stop when its lamp and rattle say it is about to go
+
   // Express Hall Pass
   passTime: number; // s of extra speed
   passSpeed: number; // px/s top speed while it lasts
@@ -209,6 +219,14 @@ export const TUNE: Tunables = {
   trayWidth: 28,
   trayHeight: 6,
   trayAway: 1.6,
+
+  jetSafe: 1.5,
+  jetWarn: 0.75,
+  jetActive: 0.95,
+  jetRecover: 0.5,
+
+  cartDwell: 0.8,
+  cartCue: 0.6,
 
   passTime: 6,
   passSpeed: 210,

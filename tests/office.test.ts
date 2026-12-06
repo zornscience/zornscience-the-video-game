@@ -1,0 +1,504 @@
+import { describe, expect, it } from 'vitest';
+import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
+import { FONT_CHARS } from '../src/font';
+import { createGags, stepGags, type GagEvent } from '../src/gags';
+import { Game, SCENES } from '../src/game';
+import { HALL } from '../src/hall';
+import { bookCartRect, type Rect } from '../src/level';
+import { LEVELS } from '../src/levels';
+import { LUNCH } from '../src/lunch';
+import { BIG, COPIER, DESK, FILER, OFFICE, OFFICE_WORDS } from '../src/office';
+import { OFFICE_ANCHORS } from '../src/officepack';
+import { frameSize } from '../src/pack';
+import { NO_INPUT, cartCueing, cartLoop, createState, exitLocked, hazardTouched, jamCleared, jetFrames, step, type SimEvent, type SimState } from '../src/sim';
+import { OFFICE_BEST_KEY } from '../src/storage';
+import { STRINGS, type StringKey } from '../src/strings';
+import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
+import { memoryStorage } from './helpers';
+
+const T = VIEW.tile;
+const W = TUNE.playerWidth;
+const H = TUNE.playerHeight;
+const FLOOR = OFFICE.floorY;
+const jets = OFFICE.jets!;
+const latches = OFFICE.latches!;
+const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const copiers = OFFICE.solids.filter((s) => s.kind === 'copier');
+const filers = OFFICE.solids.filter((s) => s.kind === 'filer');
+const desks = OFFICE.tops!.filter((t) => t.kind === 'desk');
+const PERIOD = Object.values(jetFrames(TUNE)).reduce((a, b) => a + b, 0);
+
+/** His body standing with its left edge at x on a surface whose top is y. */
+const body = (x: number, y: number): Rect => ({ x, y: y - H, w: W, h: H });
+
+function put(state: SimState, x: number, feetY: number): void {
+  const p = state.player;
+  Object.assign(p, { x, prevX: x, y: feetY - H, prevY: feetY - H, vx: 0, vy: 0 });
+}
+
+// ---- Paper bursts --------------------------------------------------------------------
+
+describe('paper bursts', () => {
+  it('a safe, warn, active cycle of 3.2 s: 1.5 s safe, 0.75 s warning, 0.95 s burst', () => {
+    expect(jetFrames(TUNE)).toEqual({ safe: 90, warn: 45, active: 57 });
+    expect(PERIOD).toBe(192);
+  });
+
+  it('hurts only while active: a body in the band is touched exactly on the active steps', () => {
+    const state = createState(OFFICE, TUNE);
+    const j = jets.findIndex((d) => d.id === 'C1L');
+    const def = jets[j]!;
+    const b = body(def.x + def.w / 2 - W / 2, FLOOR);
+    const seen = new Set<string>();
+    for (let i = 0; i < 2 * PERIOD; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      const phase = state.jets[j]!.phase;
+      seen.add(phase);
+      const hit = hazardTouched(state, OFFICE, TUNE, b);
+      expect(hit !== null && hit.x === def.x && hit.y === def.y, `${i} ${phase}`).toBe(phase === 'active');
+    }
+    expect([...seen].sort()).toEqual(['active', 'safe', 'warn']);
+  });
+
+  it('each band comes straight out of the side of its copier, low, and reaches 96 px', () => {
+    for (const d of jets) {
+      const c = OFFICE.solids.find((s) => s.id === d.copier)!;
+      expect(d.dir < 0 ? d.x + d.w : d.x, d.id).toBe(d.dir < 0 ? c.x : c.x + c.w);
+      expect(d.w).toBe(96);
+      expect(d.y + d.h, d.id).toBeLessThan(FLOOR); // off the floor: never a pit
+      expect(d.y, d.id).toBeGreaterThan(c.y); // below the lid
+    }
+  });
+
+  it('never reaches anyone standing on a copier lid or a filing cabinet, wherever on it he stands', () => {
+    for (const s of [...copiers, ...filers]) {
+      for (let x = s.x - W + 1; x <= s.x + s.w - 1; x++) {
+        for (const d of jets) expect(overlaps(body(x, s.y), d), `${s.id} ${x} ${d.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('does reach the floor and the desks beside a copier: the burst is what makes the desk next to it a timed spot', () => {
+    expect(jets.some((d) => overlaps(body(d.x + 10, FLOOR), d))).toBe(true);
+    expect(desks.some((t) => jets.some((d) => overlaps(body(Math.max(t.x, d.x), t.y), d) && t.x < d.x + d.w && t.x + t.w > d.x))).toBe(true);
+  });
+});
+
+// ---- Stop-start file carts -----------------------------------------------------------
+
+describe('stop-start file carts', () => {
+  const k1 = OFFICE.bookCarts.findIndex((c) => c.id === 'K1');
+
+  it('every office cart stops at its ends, and no cart in the hall or the cafeteria does', () => {
+    expect(OFFICE.bookCarts.length).toBe(7);
+    for (const c of OFFICE.bookCarts) expect(c.stops, c.id).toBeDefined();
+    for (const c of [...HALL.bookCarts, ...LUNCH.bookCarts]) expect(c.stops, c.id).toBeUndefined();
+  });
+
+  it('a loop is 6.4 s, exactly two burst cycles, so carts and bursts keep the same timing forever', () => {
+    for (const c of OFFICE.bookCarts) expect(cartLoop(c, TUNE), c.id).toBe(2 * PERIOD);
+  });
+
+  it('stands still 0.8 s at each end; the lamp shows for the last 0.6 s; then it rolls the lane at the cart speed', () => {
+    const state = createState(OFFICE, TUNE);
+    const def = OFFICE.bookCarts[k1]!;
+    const c = state.carts[k1]!;
+    expect(c).toMatchObject({ x: def.xMin, stopped: true, t: 0 });
+    const dwell = frames(TUNE.cartDwell);
+    const cue = frames(TUNE.cartCue);
+    const cueSteps: number[] = [];
+    let i = 0;
+    for (; i < dwell; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      expect(c.x).toBe(def.xMin);
+      if (cartCueing(c, TUNE)) cueSteps.push(i);
+      if (state.events.includes('cartCue')) expect(cartCueing(c, TUNE)).toBe(true);
+    }
+    expect(cueSteps.length).toBe(cue);
+    expect(c.stopped).toBe(false);
+    const start = c.x;
+    for (let k = 0; k < 30; k++) step(state, NO_INPUT, OFFICE, TUNE);
+    expect(c.x - start).toBeCloseTo(TUNE.bookCartSpeed * 0.5, 0);
+  });
+
+  it('rattles as its lamp lights, only when it is near the screen', () => {
+    const state = createState(OFFICE, TUNE);
+    let cues = 0;
+    for (let i = 0; i < 2 * PERIOD; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      cues += state.events.filter((e) => e === 'cartCue').length;
+    }
+    expect(cues).toBe(0); // at the start no cart is in view
+    const near = createState(OFFICE, TUNE);
+    near.coffee.timer = 60 * 60;
+    put(near, OFFICE.bookCarts[k1]!.xMin - 40, FLOOR);
+    near.camera.x = near.camera.prevX = OFFICE.bookCarts[k1]!.xMin - 120;
+    for (let i = 0; i < 2 * PERIOD; i++) {
+      step(near, NO_INPUT, OFFICE, TUNE);
+      if (!near.events.includes('cartCue')) continue;
+      cues += 1;
+      const lit = near.carts.some((c) => cartCueing(c, TUNE) && c.t === frames(TUNE.cartDwell) - frames(TUNE.cartCue) && Math.abs(c.x - near.camera.x - VIEW.width / 2) < VIEW.width);
+      expect(lit).toBe(true);
+    }
+    expect(cues).toBeGreaterThanOrEqual(2);
+  });
+
+  it('its box stays the 32 px book-cart box, and the 40 px picture overhangs it 4 px each side', () => {
+    expect(TUNE.bookCartWidth).toBe(32);
+    expect(OFFICE_ANCHORS.cart.w).toBe(40);
+    const r = bookCartRect(OFFICE, TUNE, 100);
+    expect(r.w).toBe(32);
+  });
+});
+
+// ---- Latches, the jam and the locked door --------------------------------------------
+
+describe('the shared copier’s latches', () => {
+  const big = OFFICE.solids.find((s) => s.id === 'BIG')!;
+
+  /** Drop him onto a latch from just above it, safe from the bursts, and let him settle. */
+  function landOn(state: SimState, i: number): void {
+    const top = latches[i]!.top;
+    state.coffee.timer = 60 * 60;
+    put(state, top.x + top.w / 2 - W / 2, top.y - 2);
+    for (let k = 0; k < 10; k++) step(state, NO_INPUT, OFFICE, TUNE);
+  }
+
+  it('three latches up the copier’s left side, each higher than the last, the third flush against it', () => {
+    expect(latches.map((l) => l.id)).toEqual(['L1', 'L2', 'L3']);
+    for (let i = 1; i < 3; i++) expect(latches[i]!.top.y).toBeLessThan(latches[i - 1]!.top.y);
+    expect(latches[2]!.top.x + latches[2]!.top.w).toBe(big.x);
+    expect(latches[2]!.top.y).toBeGreaterThan(big.y); // the lid is one more jump up
+  });
+
+  it('close in order: landing on the lit one closes it; landing on another does nothing', () => {
+    const state = createState(OFFICE, TUNE);
+    landOn(state, 1);
+    expect(state.latch).toBe(0);
+    landOn(state, 0);
+    expect(state.latch).toBe(1);
+    landOn(state, 0); // already closed
+    expect(state.latch).toBe(1);
+    landOn(state, 2);
+    expect(state.latch).toBe(1);
+    landOn(state, 1);
+    landOn(state, 2);
+    expect(state.latch).toBe(3);
+    expect(jamCleared(state, OFFICE)).toBe(true);
+  });
+
+  it('stay closed after a wipeout, like atoms', () => {
+    const state = createState(OFFICE, TUNE);
+    landOn(state, 0);
+    landOn(state, 1);
+    state.coffee.timer = 0;
+    state.hp = 1;
+    const d = jets.find((j) => j.id === 'C1L')!;
+    for (let i = 0; i < 60 * 10 && state.wipeouts === 0; i++) {
+      if (state.mode === 'play') put(state, d.x + 20, FLOOR);
+      step(state, NO_INPUT, OFFICE, TUNE);
+    }
+    expect(state.wipeouts).toBe(1);
+    for (let i = 0; i < 60 * 5 && state.mode !== 'play'; i++) step(state, NO_INPUT, OFFICE, TUNE);
+    expect(state.latch).toBe(2);
+  });
+
+  it('the door is locked until the third latch closes, then it is the exit', () => {
+    const at = (state: SimState): void => {
+      const e = OFFICE.exit;
+      put(state, e.x + e.w / 2 - W / 2, FLOOR);
+      step(state, NO_INPUT, OFFICE, TUNE);
+    };
+    const locked = createState(OFFICE, TUNE);
+    expect(exitLocked(locked, OFFICE)).toBe(true);
+    at(locked);
+    expect(locked.mode).toBe('play');
+    locked.latch = 3;
+    expect(exitLocked(locked, OFFICE)).toBe(false);
+    at(locked);
+    expect(locked.mode).toBe('cleared');
+  });
+
+  it('clearing the jam stops its bursts after the one under way, and parks the cart on the approach', () => {
+    for (let wait = 0; wait < PERIOD; wait += 16) {
+      const state = createState(OFFICE, TUNE);
+      for (let i = 0; i < wait; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      state.latch = 3;
+      const held = jets.map((d, i) => (OFFICE.jam!.jets.includes(d.id) ? i : -1)).filter((i) => i >= 0);
+      expect(held).toHaveLength(2);
+      for (let i = 0; i < frames(TUNE.jetActive) + 1; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      const k7 = OFFICE.bookCarts.findIndex((c) => c.id === 'K7');
+      for (let i = 0; i < 3 * PERIOD; i++) {
+        step(state, NO_INPUT, OFFICE, TUNE);
+        for (const j of held) expect(state.jets[j]!.phase, `${wait} ${i}`).toBe('safe');
+      }
+      const x = state.carts[k7]!.x;
+      for (let i = 0; i < PERIOD; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      expect(state.carts[k7]!.x).toBe(x);
+      expect(state.carts[k7]!.parked).toBe(true);
+      // The other copiers keep going.
+      expect(state.jets.some((j, i) => !held.includes(i) && j.phase !== 'safe') || state.jets.some((j, i) => !held.includes(i) && j.t > 0)).toBe(true);
+    }
+  });
+});
+
+// ---- Layout --------------------------------------------------------------------------
+
+describe('Level 5 layout', () => {
+  it('is one room a screen high, 384 tiles long, eight beats, no countdown', () => {
+    expect(OFFICE.width).toBe(384 * T);
+    expect(OFFICE.height).toBe(VIEW.height);
+    expect(OFFICE.beats).toHaveLength(9);
+    expect(OFFICE.countdown).toBe(false);
+    expect(OFFICE.bell).toBe(false);
+  });
+
+  it('what he stands on or bumps is the size of its picture in the sprite pack', () => {
+    const half = (id: Parameters<typeof frameSize>[0]) => ({ w: frameSize(id).w / 2, h: frameSize(id).h / 2 });
+    expect(Math.abs(half('staff-desk').w - DESK.w)).toBeLessThanOrEqual(1);
+    expect(half('staff-desk').h).toBe(DESK.high);
+    expect(half('filing-cabinet')).toEqual({ w: FILER.w, h: FILER.h });
+    expect(Math.abs(OFFICE_ANCHORS.copier.w - COPIER.w)).toBeLessThanOrEqual(1);
+    expect(half('copier-idle').h).toBe(COPIER.h);
+    expect(Math.abs(OFFICE_ANCHORS['big-copier'].w - BIG.w)).toBeLessThanOrEqual(1);
+    expect(half('big-copier-idle').h).toBe(BIG.h);
+  });
+
+  it('nothing solid stands in a cart’s lane, and no two solids overlap', () => {
+    const things = OFFICE.solids.filter((s) => s.kind === 'copier' || s.kind === 'filer');
+    for (const c of OFFICE.bookCarts) {
+      for (const s of things) expect(s.x >= c.xMax || s.x + s.w <= c.xMin, `${c.id} ${s.id}`).toBe(true);
+    }
+    for (let i = 0; i < things.length; i++) for (let k = i + 1; k < things.length; k++) expect(overlaps(things[i]!, things[k]!)).toBe(false);
+  });
+
+  it('no main atom floats in a burst band', () => {
+    for (const a of OFFICE.atoms.filter((a) => a.kind === 'main')) {
+      for (const d of jets) expect(overlaps({ x: a.x - 6, y: a.y - 6, w: 12, h: 12 }, d), `${a.id} ${d.id}`).toBe(false);
+    }
+  });
+
+  it('every check-in restart is on open floor: no burst, cart lane or Staticling beat under it', () => {
+    for (const cp of OFFICE.checkpoints) {
+      const b = body(cp.spawnX, FLOOR);
+      for (const d of jets) expect(overlaps(b, d)).toBe(false);
+      for (const c of OFFICE.bookCarts) expect(b.x >= c.xMax || b.x + b.w <= c.xMin, c.id).toBe(true);
+      for (const z of OFFICE.staticlings) expect(b.x >= z.xMax || b.x + b.w <= z.xMin, z.id).toBe(true);
+    }
+  });
+
+  it('where a burst and a cart share a screen, their warnings never start within 0.6 s of each other', () => {
+    // Bursts and carts share one 6.4 s clock (see the cart loop test), so one loop shows every case.
+    const state = createState(OFFICE, TUNE);
+    const loop = 2 * PERIOD;
+    const warnAt: number[][] = jets.map(() => []);
+    const cueAt: number[][] = OFFICE.bookCarts.map(() => []);
+    const cueStart = frames(TUNE.cartDwell) - frames(TUNE.cartCue);
+    for (let i = 0; i < loop; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      state.jets.forEach((j, k) => j.phase === 'warn' && j.t === 0 && warnAt[k]!.push(i));
+      state.carts.forEach((c, k) => c.stopped && c.t === cueStart && cueAt[k]!.push(i));
+    }
+    const gap = frames(0.6);
+    let pairs = 0;
+    jets.forEach((d, a) => {
+      OFFICE.bookCarts.forEach((c, b) => {
+        const mid = (c.xMin + c.xMax) / 2;
+        if (Math.abs(d.x + d.w / 2 - mid) > VIEW.width) return;
+        pairs += 1;
+        for (const w of warnAt[a]!) for (const q of cueAt[b]!) {
+          const dt = Math.abs(w - q) % loop;
+          expect(Math.min(dt, loop - dt), `${d.id} ${c.id}`).toBeGreaterThanOrEqual(gap);
+        }
+      });
+    });
+    expect(pairs).toBeGreaterThan(0);
+  });
+
+  it('every atom is labelled with the beat it is in', () => {
+    for (const a of OFFICE.atoms) {
+      const beat = OFFICE.beats.findIndex((x, i) => a.x >= x && a.x < OFFICE.beats[i + 1]!) + 1;
+      expect(a.beat, a.id).toBe(beat);
+    }
+  });
+
+  it('49 atoms: 36 on the main route and 13 gold, and the gold stamp line says so', () => {
+    expect(OFFICE.atoms.filter((a) => a.kind === 'main')).toHaveLength(36);
+    expect(OFFICE.atoms.filter((a) => a.kind === 'bonus')).toHaveLength(13);
+    expect(STRINGS.en.resultsGoldHintOffice).toContain(String(OFFICE.atoms.length));
+    expect(STRINGS.es.resultsGoldHintOffice).toContain(String(OFFICE.atoms.length));
+  });
+});
+
+// ---- Captions and words --------------------------------------------------------------
+
+describe('Level 5 captions and words', () => {
+  const keys = Object.keys(STRINGS.en) as StringKey[];
+  const used = OFFICE.captions.map((c) => c.keys);
+
+  it('cover the whole office without gaps, each said once, and the way-out hints know the door can be locked', () => {
+    for (let i = 1; i < OFFICE.captions.length; i++) expect(OFFICE.captions[i]!.from).toBe(OFFICE.captions[i - 1]!.to);
+    expect(OFFICE.captions[0]!.from).toBe(-Infinity);
+    expect(OFFICE.captions[OFFICE.captions.length - 1]!.to).toBe(Infinity);
+    expect(new Set(used).size).toBe(used.length);
+    expect(OFFICE.captions.filter((c) => c.locked).map((c) => c.keys)).toEqual(['hintJamPast', 'hintOfficeExit']);
+  });
+
+  it('exist in both languages and fit the caption lane', () => {
+    const scenes = [...SCENES.officeIntro, ...SCENES.officeOutro].map((p) => p.caption);
+    const toasts: StringKey[] = ['toastBurst', 'toastCart', 'toastLatch', 'toastJam', 'hintJamLocked'];
+    for (const key of [...used, ...toasts, ...scenes]) expect(keys).toContain(key);
+    for (const lang of ['en', 'es'] as const) {
+      for (const key of [...used, ...toasts, ...scenes]) {
+        expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
+        expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
+      }
+      expect(STRINGS[lang].hudLatch).toContain('{n}');
+    }
+  });
+
+  it('the words painted in the office and its scenes stay inside the pixel font, in both languages', () => {
+    const words: string[] = [...OFFICE_WORDS.office, ...OFFICE_WORDS.jam, ...OFFICE_WORDS.school, '1', '2', '3'];
+    for (const lang of ['en', 'es'] as const) {
+      for (const k of ['wordStaffOnly', 'wordPaperJam', 'wordCard', 'wordCapsule', 'wordReturnStation'] as const) words.push(STRINGS[lang][k]);
+    }
+    for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
+  });
+
+  it('its page title, results and Game Over have their own lines, and the cafeteria points to it', () => {
+    const entry = LEVELS[4]!;
+    expect(entry.level).toBe(OFFICE);
+    expect(entry).toMatchObject({ art: 'office', intro: 'officeIntro', outro: 'officeOutro', bestKey: OFFICE_BEST_KEY });
+    for (const key of Object.values(entry.text)) expect(keys).toContain(key);
+    for (const other of LEVELS.slice(0, 4)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
+    expect(STRINGS.en.resultsNextLunch).toMatch(/office/i);
+    expect(STRINGS.en.resultsNextOffice).toMatch(/not built yet/i);
+  });
+
+  it('two scenes, two panels each', () => {
+    expect(SCENES.officeIntro.map((p) => p.caption)).toEqual(['officeIntro1', 'officeIntro2']);
+    expect(SCENES.officeOutro.map((p) => p.caption)).toEqual(['officeOutro1', 'officeOutro2']);
+    for (const p of [...SCENES.officeIntro, ...SCENES.officeOutro]) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
+  });
+});
+
+// ---- Scripted clears -----------------------------------------------------------------
+
+interface Clear {
+  state: SimState;
+  events: { tick: number; event: SimEvent; atoms: number }[];
+  gags: GagEvent[];
+}
+
+function play(route: BotRoute): Clear {
+  const state = createState(OFFICE, TUNE);
+  const mem = newBotMemory();
+  const g = createGags(OFFICE, 1);
+  const out: Clear = { state, events: [], gags: [] };
+  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
+    step(state, botStep(state, mem, OFFICE, TUNE, route), OFFICE, TUNE);
+    for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
+    out.gags.push(...stepGags(g, state, OFFICE, TUNE, state.events));
+  }
+  return out;
+}
+
+describe('scripted clears of the office', () => {
+  const R = ROUTES.office;
+  const zero = play(R.zero);
+  const main = play(R.main);
+  const all = play(R.all);
+  const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
+
+  it('zero atoms: the exit works with nothing collected, and the Coffee is taken', () => {
+    expect(zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, lives: 3, wipeouts: 0 });
+    expect(only(zero, 'coffee')).toHaveLength(1);
+  });
+
+  it('main route: all 36 main atoms and none of the gold', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 36, wipeouts: 0 });
+    expect(OFFICE.atoms.every((a, i) => main.state.atoms[i] === (a.kind === 'main'))).toBe(true);
+  });
+
+  it('all 49', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 49, wipeouts: 0 });
+    expect(all.state.atoms.every(Boolean)).toBe(true);
+  });
+
+  it('none of them took a hit', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'hurt')).toHaveLength(0);
+      expect(only(c, 'shield')).toHaveLength(0);
+      expect(c.state.hp).toBe(TUNE.health);
+    }
+  });
+
+  it('each closes the three latches in order, clears the jam once, passes both check-ins, and ends at the door', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'latch')).toHaveLength(3);
+      expect(only(c, 'jamCleared')).toHaveLength(1);
+      expect(only(c, 'checkpoint')).toHaveLength(2);
+      expect(c.events[c.events.length - 1]!.event).toBe('clear');
+    }
+  });
+
+  it('the first burst warning and the first cart cue are each explained once', () => {
+    for (const c of [zero, main, all]) {
+      expect(c.gags.filter((e) => e === 'gagBurst')).toHaveLength(1);
+      expect(c.gags.filter((e) => e === 'gagCart')).toHaveLength(1);
+    }
+  });
+
+  it('a practised run takes about a minute', () => {
+    for (const c of [zero, main, all]) {
+      expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(40);
+      expect(c.state.run.ticks / SIM_HZ).toBeLessThan(70);
+    }
+  });
+
+  it('the same inputs always give the same run', () => {
+    const again = play(R.all);
+    expect(again.state).toEqual(all.state);
+    expect(again.events).toEqual(all.events);
+  });
+});
+
+// ---- The campaign --------------------------------------------------------------------
+
+describe('the campaign, five levels long', () => {
+  it('Next level carries the lives and score from the cafeteria into the office, which is the last', () => {
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 3 });
+    const clear = (pick: 'zero' | 'main' | 'all'): void => {
+      const mem = newBotMemory();
+      const route = ROUTES[game.level.id][pick];
+      for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
+      expect(game.phase).toBe('outro');
+      game.skipScene();
+      for (let i = 0; i < 60 * 30 && game.phase === 'outro'; i++) game.step(NO_INPUT);
+      expect(game.phase).toBe('results');
+    };
+    clear('all');
+    expect(game.hasNext).toBe(true);
+    const carry = game.campaign.carry;
+    const banked = game.campaign.banked;
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level.id).toBe('office');
+    expect(game.sim).toEqual(createState(OFFICE, TUNE, carry));
+    expect(game.shownScore).toBe(banked);
+    expect(game.hasNext).toBe(false);
+    clear('all');
+    expect(game.result).toMatchObject({ atoms: 49, total: 49, gold: true });
+    expect(game.nextLevel()).toBe(false);
+    expect(JSON.parse(storage.data.get(OFFICE_BEST_KEY)!)).toMatchObject({ atoms: 49 });
+  });
+
+  it('arriving from the cafeteria plays the office’s scene first, and nothing moves while it is up', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 4 });
+    expect(game.scene).toMatchObject({ id: 'officeIntro', panel: 0 });
+    for (let i = 0; i < 120; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
+    expect(game.sim.tick).toBe(0);
+    expect(game.skipScene()).toBe(true);
+    expect(game.phase).toBe('play');
+  });
+});

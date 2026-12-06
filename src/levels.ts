@@ -5,11 +5,12 @@ import { GALLERIA } from './galleria';
 import { HALL } from './hall';
 import { LEVEL, type Level } from './level';
 import { LUNCH } from './lunch';
+import { OFFICE } from './office';
 import type { ArtSet } from './pack';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro';
 
 export interface LevelEntry {
   level: Level;
@@ -91,6 +92,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintLunch',
       next: 'resultsNextLunch',
       gameOver: 'gameOverTextLunch',
+    },
+  },
+  {
+    level: OFFICE,
+    intro: 'officeIntro',
+    outro: 'officeOutro',
+    bestKey: OFFICE_BEST_KEY,
+    art: 'office',
+    text: {
+      title: 'titleOffice',
+      canvas: 'canvasLabelOffice',
+      cleared: 'resultsTitleOffice',
+      gold: 'resultsGoldOffice',
+      goldHint: 'resultsGoldHintOffice',
+      next: 'resultsNextOffice',
+      gameOver: 'gameOverTextOffice',
     },
   },
 ];

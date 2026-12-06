@@ -9,8 +9,8 @@ import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack';
-export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer';
+export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office';
 
 export interface Rect {
   x: number;
@@ -33,6 +33,7 @@ export interface Caption {
   rush?: StringKey; // shown instead once the late rush has started
   atOrBelow?: number; // a low caption only: shown while his feet are at or below this y
   takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
+  locked?: StringKey; // shown instead while the exit is still locked (Level 5)
 }
 
 /** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
@@ -114,6 +115,51 @@ export interface BookCartDef {
   startX: number; // left edge at the start of an attempt
   dir: -1 | 1;
   rider: boolean; // a Staticling rides it during the late rush
+  /**
+   * A stop-start cart (Level 5): it stops for `tune.cartDwell` at each end of
+   * its patrol and shows a cue before it sets off again. Without this it rolls
+   * without stopping, as in Levels 2 and 4. A stop-start cart's `startX` is
+   * one end of its patrol, where it is stopped at the start of an attempt, and
+   * `dir` is the way it will leave; `offset` is how many seconds into its
+   * stop-roll-stop-roll loop it is at that moment.
+   */
+  stops?: { offset: number };
+}
+
+/**
+ * A paper burst (Level 5): a copier's side tray throws a volley of paper out
+ * sideways on a safe-warn-active cycle, like a vent's plume turned on its
+ * side. x, y, w, h is the band that hurts while it is active, and nothing
+ * else. `copier` is the solid it comes out of; `dir` the way it fires.
+ */
+export interface PaperJetDef extends Rect {
+  id: string;
+  copier: string;
+  dir: -1 | 1;
+  offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
+}
+
+/** One of the shared copier's numbered latches: a plate he stands on. They are closed in order by landing on them. */
+export interface LatchDef {
+  id: string;
+  top: Rect; // also one of the level's tops
+}
+
+/** What clearing the jam switches off: these bursts go safe and stay safe, and these carts park at the end they are heading for. */
+export interface JamDef {
+  jets: readonly string[];
+  carts: readonly string[];
+  room: { from: number; to: number }; // px, player centre: where the latch chip shows
+}
+
+/** The staff office's scenery (Level 5). Nothing here is collision; x values are px. */
+export interface OfficeDecor {
+  entry: number; // centre of the service door he came in by
+  signs: { x: number; words: 'office' | 'jam' | 'school' }[]; // centre of each sign on the wall
+  boards: number[]; // left edge of each bulletin board
+  keys: number[]; // left edge of each key rack and PA speaker
+  slots: { x: number; w: number }[]; // banks of mail slots on the wall
+  windows: number[]; // left edge of each window onto the gymnasium corridor
 }
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */
@@ -232,7 +278,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long';
+  kind: 'round' | 'long' | 'desk' | 'latch';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -313,6 +359,11 @@ export interface Level {
   trays?: TrayDef[];
   tops?: TopDef[];
   lunch?: LunchDecor; // the cafeteria's scenery
+  /** Paper bursts, the shared copier's latches, and what the jam switches off (Level 5). */
+  jets?: PaperJetDef[];
+  latches?: LatchDef[];
+  jam?: JamDef;
+  office?: OfficeDecor; // the staff office's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------

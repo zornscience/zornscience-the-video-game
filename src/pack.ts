@@ -36,6 +36,9 @@ import lunchPlayUrl from './assets/lunch-gameplay-sheet.png';
 import propsUrl from './assets/prop-sheet.png';
 import transitionUrl from './assets/transition-sheet.png';
 import zornUrl from './assets/zorn-sheet-60.png';
+import officePlayUrl from './assets/office-play-sheet.png';
+import officeRoomUrl from './assets/office-room-sheet.png';
+import { OFFICE_FRAMES } from './officepack';
 import { blank, sprite, type Sprite } from './pix';
 
 const SHEETS = {
@@ -62,6 +65,9 @@ const SHEETS = {
   lunchPlay: lunchPlayUrl,
   lunchRoom: lunchRoomUrl,
   lunchScene: lunchSceneUrl,
+  // The Level 5 pack, cut and scaled to twice logical density by scripts/cut-level5.py (see LEVEL-5-NOTES.md).
+  officePlay: officePlayUrl,
+  officeRoom: officeRoomUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -213,6 +219,8 @@ const FRAMES = {
   'scene-tray-tag': ['lunchScene', 436, 204, 240, 100],
   'scene-tag': ['lunchScene', 0, 384, 208, 142],
   'return-hatch': ['lunchScene', 210, 384, 240, 164],
+  // Level 5, at art density like Level 4: stamp them with put. The table is generated (officepack.ts).
+  ...OFFICE_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;
@@ -221,19 +229,22 @@ export type PackId = keyof typeof FRAMES;
  * What a level draws from. 'lab' is Level 1 and everything shared: Mr. Zorn,
  * the pickups, the classroom and the scenes. 'hall' is all of that plus the
  * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack; 'lunch' is
- * all of 'lab' plus the Level 4 pack and the rolling cart sheet. A later
+ * all of 'lab' plus the Level 4 pack and the rolling cart sheet; 'office' is
+ * all of 'lab' plus the Level 5 pack. A later
  * level's sheet that fails to load must not stop an earlier level.
  */
-export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch';
+export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene']);
+const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
     (set === 'hall' || !HALL_ONLY.has(id) || (set === 'lunch' && id === 'hallHazards')) &&
     (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
-    (set === 'lunch' || !LUNCH_ONLY.has(id)),
+    (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
+    (set === 'office' || !OFFICE_ONLY.has(id)),
   );
 }
 

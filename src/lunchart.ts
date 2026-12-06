@@ -446,6 +446,7 @@ export function drawLunchSolid(ctx: Ctx, s: Solid, level: Level, camX: number): 
 /** Table tops. He is drawn after them: walking the aisle he passes in front, and standing on one he is on it. */
 export function drawLunchTops(ctx: Ctx, level: Level, camX: number): void {
   for (const t of level.tops ?? []) {
+    if (t.kind !== 'round' && t.kind !== 'long') continue;
     const size = TABLE[t.kind];
     const x = t.x - size.inset - camX;
     if (!on(x, size.w)) continue;

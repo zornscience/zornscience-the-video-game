@@ -6,7 +6,7 @@ import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
 
-export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt';
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart';
 
 export const JOKE_COUNT = 6;
 
@@ -44,6 +44,8 @@ export interface GagState {
   rideSaid: boolean; // the first ride on a book cart has been confirmed
   liftSaid: boolean; // the first ride on a lift has been confirmed
   beltSaid: boolean; // the first ride on a tray belt has been confirmed
+  burstSaid: boolean; // the first copier warning on screen has been explained
+  cartSaid: boolean; // the first file cart cue on screen has been explained
   brass: number; // steps the statue has been walking the far gallery, -1 before it is seen
   fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
   bubble: number; // frames left of the pendulum thought
@@ -66,6 +68,8 @@ export function createGags(level: Level, attempt: number): GagState {
     rideSaid: false,
     liftSaid: false,
     beltSaid: false,
+    burstSaid: false,
+    cartSaid: false,
     brass: -1,
     fromLift: -1,
     bubble: 0,
@@ -191,6 +195,15 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
   if (!g.beltSaid && playing && state.belt >= 0) {
     g.beltSaid = true;
     out.push('gagBelt');
+  }
+  // The office: the first copier warning and the first file-cart cue each get their line.
+  if (!g.burstSaid && playing && simEvents.includes('jetWarn')) {
+    g.burstSaid = true;
+    out.push('gagBurst');
+  }
+  if (!g.cartSaid && playing && simEvents.includes('cartCue')) {
+    g.cartSaid = true;
+    out.push('gagCart');
   }
   if (level.galleria) {
     if (g.brass >= 0) g.brass += 1;

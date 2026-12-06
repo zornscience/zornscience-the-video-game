@@ -7,7 +7,7 @@
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { BookCartDef, Level, LiftDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
+import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
 import { trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -50,6 +50,11 @@ export type SimEvent =
   | 'rush' // one minute left: the late rush starts
   | 'coffee'
   | 'coffeeEnd'
+  | 'jetWarn' // a copier's lamp turns amber: a paper burst is coming
+  | 'jetActive' // the paper flies
+  | 'cartCue' // a stopped file cart rattles: it is about to set off
+  | 'latch' // landed on the lit latch: it closes
+  | 'jamCleared' // the last latch: the jam is cleared and the exit opens
   | 'wipeout'
   | 'respawn'
   | 'gameover'
@@ -100,9 +105,17 @@ export type RiderPhase = 'none' | 'gather' | 'live' | 'grounded';
 export interface BookCartState {
   x: number; // left edge
   prevX: number;
-  dir: -1 | 1;
+  dir: -1 | 1; // the way it is rolling, or, while it is stopped, the way it will go
   rider: RiderPhase;
   riderT: number; // frames in the rider's current phase
+  stopped: boolean; // a stop-start cart standing at one end of its patrol
+  t: number; // frames into the stop or the roll
+  parked: boolean; // the jam is cleared: it stopped for good
+}
+
+/** A paper burst's cycle, and whether it has fired since the attempt started (the spent sheets are drawn only after a real burst). */
+export interface JetState extends VentState {
+  fired: boolean;
 }
 
 /** A lift waits at a stop, travels to the other, waits, and travels back. */
@@ -137,6 +150,8 @@ export interface SimState {
   ledges: LedgeState[];
   ledge: number; // index of the timed ledge under his feet, -1 when not on one
   belt: number; // index of the tray belt under his feet, -1 when not on one
+  jets: JetState[]; // paper bursts, same order as level.jets
+  latch: number; // how many of the shared copier's latches are closed. Like atoms, they stay closed after a wipeout.
   rush: boolean; // the late rush has started
   pass: { available: boolean; timer: number }; // timer = frames of extra speed left
   puff: { available: boolean; charged: boolean }; // charged = he carries the one extra jump
@@ -184,6 +199,29 @@ export function doorFrames(tune: Tunables): Record<VentPhase, number> {
   };
 }
 
+export function jetFrames(tune: Tunables): Record<VentPhase, number> {
+  return {
+    safe: frames(tune.jetSafe),
+    warn: frames(tune.jetWarn),
+    active: frames(tune.jetActive),
+  };
+}
+
+/** True once every latch of the level is closed. A level without latches has no jam. */
+export function jamCleared(state: SimState, level: Level): boolean {
+  return !!level.latches && level.latches.length > 0 && state.latch >= level.latches.length;
+}
+
+/** The exit is locked while the shared copier still has a latch open. */
+export function exitLocked(state: SimState, level: Level): boolean {
+  return !!level.latches && level.latches.length > 0 && state.latch < level.latches.length;
+}
+
+/** A burst the cleared jam has switched off for good. */
+function jetHeld(state: SimState, level: Level, def: PaperJetDef): boolean {
+  return jamCleared(state, level) && !!level.jam?.jets.includes(def.id);
+}
+
 function cycleStart(offset: number, len: Record<VentPhase, number>): VentState {
   let t = Math.round(offset * 60) % (len.safe + len.warn + len.active);
   if (t < len.safe) return { phase: 'safe', t };
@@ -208,8 +246,9 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.staticlings = level.staticlings.map(staticlingStart);
   state.doors = level.doors.map((d) => cycleStart(d.offset, doorFrames(tune)));
   // Once the rush has started, the riders are already aboard after a respawn.
-  state.carts = level.bookCarts.map((c) => cartStart(c, state.rush));
+  state.carts = level.bookCarts.map((c) => cartStart(c, state.rush, tune, state, level));
   state.riding = -1;
+  state.jets = (level.jets ?? []).map((j) => (jetHeld(state, level, j) ? { phase: 'safe', t: 0, fired: false } : { ...cycleStart(j.offset, jetFrames(tune)), fired: false }));
   state.lifts = level.lifts.map(liftStart);
   state.lift = -1;
   state.ledges = level.ledges.map((d) => ledgeStart(d, tune));
@@ -249,8 +288,62 @@ function liftStart(def: LiftDef): LiftState {
   return { y, prevY: y, phase: def.startsUp ? 'top' : 'bottom', t: 0 };
 }
 
-function cartStart(def: BookCartDef, rush: boolean): BookCartState {
-  return { x: def.startX, prevX: def.startX, dir: def.dir, rider: rush && def.rider ? 'live' : 'none', riderT: 0 };
+function cartStart(def: BookCartDef, rush: boolean, tune: Tunables, state: SimState, level: Level): BookCartState {
+  const c: BookCartState = { x: def.startX, prevX: def.startX, dir: def.dir, rider: rush && def.rider ? 'live' : 'none', riderT: 0, stopped: !!def.stops, t: 0, parked: false };
+  if (!def.stops) return c;
+  // Where its loop has got to after `offset` seconds, played out step by step so it is exactly where the stepping would put it.
+  const parked = jamCleared(state, level) && !!level.jam?.carts.includes(def.id);
+  if (parked) {
+    // The jam is cleared: it stands at the end it was heading for, for good.
+    c.x = c.dir === 1 ? def.xMax - tune.bookCartWidth : def.xMin;
+    c.prevX = c.x;
+    c.parked = true;
+    return c;
+  }
+  const n = Math.round(def.stops.offset * SIM_HZ) % cartLoop(def, tune);
+  for (let i = 0; i < n; i++) stepStopStart(c, def, tune);
+  c.prevX = c.x;
+  return c;
+}
+
+/** Steps in a stop-start cart's whole loop: stop, roll, stop, roll back. */
+export function cartLoop(def: BookCartDef, tune: Tunables): number {
+  const roll = Math.round((def.xMax - tune.bookCartWidth - def.xMin) / (tune.bookCartSpeed * DT));
+  return 2 * (frames(tune.cartDwell) + roll);
+}
+
+/** True while a stopped cart shows that it is about to set off: the last `cartCue` of its stop. */
+export function cartCueing(c: BookCartState, tune: Tunables): boolean {
+  return c.stopped && !c.parked && c.t >= frames(tune.cartDwell) - frames(tune.cartCue);
+}
+
+/**
+ * One step of a stop-start cart. It stands at an end for the dwell, then rolls
+ * to the other end at the cart speed, and stops there. Each trip takes a whole
+ * number of steps, so its loop never drifts against the paper bursts' clock.
+ */
+function stepStopStart(c: BookCartState, def: BookCartDef, tune: Tunables): boolean {
+  const hi = def.xMax - tune.bookCartWidth;
+  c.t += 1;
+  if (c.stopped) {
+    if (c.parked) return false;
+    const cueAt = frames(tune.cartDwell) - frames(tune.cartCue);
+    if (c.t >= frames(tune.cartDwell)) {
+      c.stopped = false;
+      c.t = 0;
+    }
+    return c.t === cueAt;
+  }
+  const roll = Math.round((hi - def.xMin) / (tune.bookCartSpeed * DT));
+  const from = c.dir === 1 ? def.xMin : hi;
+  const to = c.dir === 1 ? hi : def.xMin;
+  if (c.t >= roll) {
+    c.x = to;
+    c.stopped = true;
+    c.t = 0;
+    c.dir = c.dir === 1 ? -1 : 1; // standing here, it faces the way it will go
+  } else c.x = from + ((to - from) * c.t) / roll;
+  return false;
 }
 
 function projectorStart(def: ProjectorDef): ProjectorState {
@@ -287,6 +380,8 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     ledges: [],
     ledge: -1,
     belt: -1,
+    jets: [],
+    latch: 0,
     rush: false,
     pass: { available: level.pass !== null, timer: 0 },
     puff: { available: level.puff !== null, charged: false },
@@ -420,6 +515,31 @@ function stepDoors(state: SimState, level: Level, tune: Tunables): void {
   }
 }
 
+function stepJets(state: SimState, level: Level, tune: Tunables): void {
+  const len = jetFrames(tune);
+  for (let i = 0; i < state.jets.length; i++) {
+    const def = level.jets![i]!;
+    const j = state.jets[i]!;
+    if (jetHeld(state, level, def)) {
+      // The jam is cleared. A burst already under way finishes; then it stays safe.
+      if (j.phase === 'safe') {
+        j.t += 1;
+        continue;
+      }
+      if (j.phase === 'warn') {
+        j.phase = 'safe';
+        j.t = 0;
+        continue;
+      }
+    }
+    const was = j.phase;
+    const entered = stepCycle(j, len);
+    if (entered === 'safe' && was === 'active') j.fired = true;
+    if (!entered || entered === 'safe' || !inEarshot(state, def.x + def.w / 2)) continue;
+    state.events.push(entered === 'warn' ? 'jetWarn' : 'jetActive');
+  }
+}
+
 // A book cart rolls its lane at a steady pace and turns at each end. Like a
 // Staticling it never reacts to the player. A rider that boards during the
 // rush first gathers for a moment, harmless, so nobody standing on the cart is
@@ -429,6 +549,12 @@ function stepCarts(state: SimState, level: Level, tune: Tunables): void {
     const c = state.carts[i]!;
     const def = level.bookCarts[i]!;
     c.prevX = c.x;
+    if (def.stops) {
+      // Once the jam is cleared, a cart in that room finishes its trip and stays put.
+      if (!c.parked && c.stopped && jamCleared(state, level) && level.jam?.carts.includes(def.id)) c.parked = true;
+      if (stepStopStart(c, def, tune) && inEarshot(state, c.x)) state.events.push('cartCue');
+      continue;
+    }
     const hi = def.xMax - tune.bookCartWidth;
     let next = c.x + c.dir * tune.bookCartSpeed * DT;
     if (next <= def.xMin) {
@@ -697,6 +823,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepStaticlings(state, level, tune);
   stepDoors(state, level, tune);
   stepCarts(state, level, tune);
+  stepJets(state, level, tune);
   stepLifts(state, level, tune);
   stepLedges(state, level, tune);
 
@@ -858,6 +985,13 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       lands(top);
     }
   }
+  // Standing on the lit latch closes it, and the next one lights. Standing on any other does nothing.
+  const lit = level.latches?.[state.latch];
+  if (lit && p.grounded && Math.abs(box.y + box.h - lit.top.y) < 0.01 && box.x < lit.top.x + lit.top.w && box.x + box.w > lit.top.x) {
+    state.latch += 1;
+    state.events.push('latch');
+    if (jamCleared(state, level)) state.events.push('jamCleared');
+  }
   // A lift is a floor from above only. Its surface holds him when it is at
   // his feet, or up to a small step above them: so a platform flush with the
   // floor is boarded by walking onto it, and a rising one picks up whoever
@@ -954,7 +1088,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.events.push('checkpoint');
   }
 
-  if (overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2) {
+  if (overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2 && !exitLocked(state, level)) {
     // The exit works at any atom count. In the lab the bell rings here unless
     // the clock already rang it. On a countdown level an early arrival is on
     // time, and the bell has not rung.
@@ -1116,6 +1250,10 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   for (let i = 0; i < state.doors.length; i++) {
     const r = doorRect(level, tune, level.doors[i]!);
     if (state.doors[i]!.phase === 'active' && overlaps(body, r)) return r;
+  }
+  for (let i = 0; i < state.jets.length; i++) {
+    const r = level.jets![i]!;
+    if (state.jets[i]!.phase === 'active' && overlaps(body, r)) return { x: r.x, y: r.y, w: r.w, h: r.h };
   }
   for (const def of level.trays ?? []) {
     const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);

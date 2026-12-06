@@ -14,6 +14,7 @@ import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
 import { ART } from './pix';
 import { render } from './render';
+import { exitLocked, jamCleared } from './sim';
 import { drawScene } from './sceneart';
 import { LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
@@ -80,6 +81,7 @@ const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
 const chipPass = el('chip-pass');
 const chipPuff = el('chip-puff');
+const chipLatch = el('chip-latch');
 
 const params = new URLSearchParams(location.search);
 const showBoxes = params.has('boxes');
@@ -165,6 +167,7 @@ function applyLang(): void {
     brainBreak: [t('ventSignTop'), t('ventSignBottom')],
     champion: [t('championTop'), t('championBottom')],
     lunch: { special: t('wordSpecial'), bread: t('wordBread'), tag: t('wordLunchTag'), please: t('wordTrayPlease'), archive: t('wordArchive') },
+    office: { staffOnly: t('wordStaffOnly'), jam: t('wordPaperJam'), card: t('wordCard'), capsule: t('wordCapsule'), station: t('wordReturnStation') },
   };
   lastCaption = '';
   lastChips = '';
@@ -468,6 +471,10 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagLift: { key: 'toastLift', rank: 3 },
   gagBrass: { key: 'toastBrass', rank: 5 },
   gagBelt: { key: 'toastBelt', rank: 3 },
+  gagBurst: { key: 'toastBurst', rank: 4 },
+  gagCart: { key: 'toastCart', rank: 3 },
+  latch: { key: 'toastLatch', rank: 5 },
+  jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
@@ -750,7 +757,9 @@ function updatePage(nowMs: number): void {
   const passLeft = s.pass.timer / 60;
   const passText = s.pass.timer > 0 ? `${t('hudPass')} ${passLeft < 2 ? passLeft.toFixed(1) : Math.ceil(passLeft)} s` : '';
   const puffText = s.puff.charged ? t('hudPuff') : '';
-  const chips = `${gogglesText}|${coffeeText}|${passText}|${puffText}`;
+  // The jam: which latch is next, until all three are closed.
+  const latchText = level.latches && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : '';
+  const chips = `${gogglesText}|${coffeeText}|${passText}|${puffText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
     chipGoggles.hidden = gogglesText === '';
@@ -763,6 +772,8 @@ function updatePage(nowMs: number): void {
     chipPass.classList.toggle('low', s.pass.timer > 0 && passLeft < 2);
     chipPuff.hidden = puffText === '';
     chipPuff.textContent = puffText;
+    chipLatch.hidden = latchText === '';
+    chipLatch.textContent = latchText;
   }
 
   // Caption lane: during a scene, the story caption; otherwise a toast, or
@@ -789,7 +800,10 @@ function updatePage(nowMs: number): void {
     // The joke keeps the lane for its minimum time even after he walks on past the board.
     const entry = jokeHeld(game.gags, s, level, TUNE) ? level.captions.find((c) => c.joke) : here;
     // Once the late rush has started, a hint that would no longer be true gives way to its rush wording.
-    caption = entry ? t(entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys) : '';
+    // A hint about the way out says the door is still locked while the jam is not cleared.
+    caption = entry
+      ? t(entry.locked && exitLocked(s, level) ? entry.locked : entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys)
+      : '';
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
   const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
@@ -1041,6 +1055,8 @@ if (params.has('debug')) {
         cameraY: game.sim.camera.y,
         doors: game.sim.doors.map((d) => ({ ...d })),
         carts: game.sim.carts.map((c) => ({ ...c })),
+        jets: game.sim.jets.map((j) => ({ ...j })),
+        latch: game.sim.latch,
         bellRung: game.sim.bellRung,
         vents: game.sim.vents.map((v) => ({ ...v })),
         projectors: game.sim.projectors.map((p) => ({ ...p })),

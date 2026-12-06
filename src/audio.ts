@@ -125,6 +125,22 @@ export class Sfx {
       case 'gagEyeRoll':
         this.tone('sine', 420, 300, 0.25, 0.03);
         break;
+      case 'jetWarn':
+        for (let i = 0; i < 3; i++) this.tone('square', 660, 620, 0.06, 0.04, i * 0.16);
+        break;
+      case 'jetActive':
+        this.burst(0.35, 0.07);
+        break;
+      case 'cartCue':
+        for (let i = 0; i < 4; i++) this.tone('square', 220, 200, 0.03, 0.04, i * 0.06);
+        break;
+      case 'latch':
+        this.tone('square', 200, 120, 0.06, 0.08);
+        this.tone('square', 600, 600, 0.06, 0.04, 0.07);
+        break;
+      case 'jamCleared':
+        [392, 523, 659].forEach((f, i) => this.tone('square', f, f, 0.1, 0.05, i * 0.09));
+        break;
       case 'wipeout':
         this.tone('sawtooth', 300, 90, 0.3, 0.07);
         break;
