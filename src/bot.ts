@@ -8,7 +8,7 @@
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
-import { bookCartRect, type Level, type LevelId } from './level';
+import { LEDGE_SIZE, bookCartRect, ledgeRect, type Level, type LevelId, type LiftDef } from './level';
 import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -18,6 +18,9 @@ export interface BotRoute {
   coffee: boolean; // hop for the mug
   pass?: boolean; // hop for the Express Hall Pass
   shortHops?: boolean; // jump a wet floor only as far as its width asks, so atoms beyond it are left alone
+  carefulHops?: boolean; // leave a pickup for after the next gate when a hop for it now would carry him past that gate
+  highAtoms?: boolean; // stop under a wanted atom that only a full jump from this spot reaches, and jump straight up
+  ledgeSteps?: boolean; // climb by the bleachers, and wait for the Cardboard Champion to fold when a wanted atom is over it
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
   gates: number[]; // px, player centre, in route order
 }
@@ -27,6 +30,7 @@ export interface BotMemory {
   hold: number; // frames left to keep Jump down
   holdDir: 0 | 1; // which way to steer while it is down
   prevJump: boolean;
+  aim: number; // px: where he is steering his centre to in this jump, -1 when he just holds right
 }
 
 export interface BotInput {
@@ -110,14 +114,56 @@ export const HALL_ALL: BotRoute = {
   gates: HALL_GATES,
 };
 
+// ---- Level 3: the galleria ----
+// Gates stand clear of every steam grille and Staticling beat. Lifts need none:
+// he waits for a lift wherever one is the way on.
+// Two are on the benches under the bleachers.
+const GALLERIA_GATES = tiles([
+  40, 60.5, 67, 76.5, 90.5, 95.5, 119.5, 125, 136, 144.75, 150.5, 176.5, 186.5, 204.5, 210.5, 213, 219.5, 224.5, 229.25, 239, 244.75, 251, 263, 272.75, 278.5, 285.5, 291, 300.5, 305,
+  313.5,
+]);
+
+/** Galleria, the plain way through. No atoms; takes the Coffee through the three grilles. */
+export const GALLERIA_ZERO: BotRoute = {
+  name: 'galleria: zero atoms, with Coffee',
+  atoms: 'none',
+  coffee: true,
+  carefulHops: true,
+  lipJumps: {},
+  gates: GALLERIA_GATES,
+};
+
+/** Galleria, collecting the main atoms, without the Coffee. */
+export const GALLERIA_MAIN: BotRoute = {
+  name: 'galleria: main route, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  carefulHops: true,
+  lipJumps: {},
+  gates: GALLERIA_GATES,
+};
+
+/** Galleria, every detour: the shelf, the pedestal, both bleachers and landings, and the Cardboard Champion, without the Coffee. */
+export const GALLERIA_ALL: BotRoute = {
+  name: 'galleria: all atoms, bleachers, landings and the Champion',
+  atoms: 'all',
+  coffee: false,
+  carefulHops: true,
+  highAtoms: true,
+  ledgeSteps: true,
+  lipJumps: { P1: FULL },
+  gates: GALLERIA_GATES,
+};
+
 /** The three routes for each level: no atoms, the main route, and everything. */
 export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
   lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
   hall: { zero: HALL_ZERO, main: HALL_MAIN, all: HALL_ALL },
+  galleria: { zero: GALLERIA_ZERO, main: GALLERIA_MAIN, all: GALLERIA_ALL },
 };
 
 export function newBotMemory(): BotMemory {
-  return { gate: 0, hold: 0, holdDir: 1, prevJump: false };
+  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1 };
 }
 
 /** An atom this route wants that only a jump from the top of cart `i` reaches. */
@@ -148,6 +194,19 @@ function holdForSpill(w: number): number {
   return FULL;
 }
 
+/** The lift across a gap from lift `i`, when nothing level with its top stop touches its right edge: the way on is a jump. */
+function hopTarget(level: Level, i: number): number {
+  const def = level.lifts[i]!;
+  const edge = def.x + def.w;
+  if (level.solids.some((s) => s.y === def.top && s.x <= edge + 1 && s.x + s.w > edge + 1)) return -1;
+  return level.lifts.findIndex((l: LiftDef) => l.x > edge && l.x - edge <= 4 * T);
+}
+
+/** Which way to lean to bring his centre over x. */
+function steer(centre: number, x: number): -1 | 0 | 1 {
+  return x - centre > 3 ? 1 : x - centre < -3 ? -1 : 0;
+}
+
 function holdForRise(rise: number): number {
   if (rise <= 16) return 1; // a tap clears a stool
   if (rise <= 32) return 7; // about 45 px
@@ -173,9 +232,49 @@ function decide(
 
   if (mem.hold > 0) {
     mem.hold -= 1;
-    return { dir: mem.holdDir, jump: true };
+    return { dir: mem.aim >= 0 ? steer(centre, mem.aim) : mem.holdDir, jump: true };
   }
   mem.holdDir = 1;
+
+  // In the air after a jump for a lift or a ledge: steer for the spot he picked on it.
+  if (p.grounded) mem.aim = -1;
+  else if (mem.aim >= 0) return { dir: steer(centre, mem.aim), jump: false };
+  if (p.grounded && state.lift >= 0) {
+    const def = level.lifts[state.lift]!;
+    const ls = state.lifts[state.lift]!;
+    const j = hopTarget(level, state.lift);
+    if (j >= 0) {
+      // The way on is the other lift of the pair. Stand at this one's edge and
+      // jump once a full jump is sure to come down on that one.
+      const spot = def.x + def.w - 9;
+      if (centre < spot - 2) return { dir: 1, jump: false };
+      const other = state.lifts[j]!;
+      const speed = other.phase === 'up' ? tune.liftSpeed : other.phase === 'down' ? -tune.liftSpeed : 0;
+      const g = gravity(tune);
+      const v = jumpSpeed(tune) - speed; // closing speed at launch: how fast he rises relative to it
+      const higher = feet - other.y; // how far its surface is above his feet
+      const peak = (v * v) / (2 * g) - higher; // how far over it the top of the jump passes
+      const air = peak > 0 ? (v + Math.sqrt(2 * g * peak)) / g : 0;
+      const need = level.lifts[j]!.x - right + 10;
+      if (!mem.prevJump && peak >= 8 && tune.maxSpeed * air - 14 >= need) {
+        mem.hold = FULL - 1;
+        mem.aim = level.lifts[j]!.x + level.lifts[j]!.w / 2;
+        return { dir: 1, jump: true };
+      }
+      return { dir: 0, jump: false };
+    }
+    // Riding: keep to the middle until it reaches its upper stop.
+    if (ls.y !== def.top) return { dir: steer(centre, def.x + def.w / 2), jump: false };
+  }
+  // A lift is the way on from here, and it is somewhere else: wait at the edge of its shaft.
+  if (p.grounded && state.lift < 0) {
+    for (let i = 0; i < level.lifts.length; i++) {
+      const def = level.lifts[i]!;
+      if (def.top !== feet && def.bottom !== feet) continue;
+      if (def.x - right < -2 || def.x - right > 10) continue;
+      if (state.lifts[i]!.y !== feet) return { dir: 0, jump: false };
+    }
+  }
 
   // On a book cart he has a reason to stay on: a wet floor underneath, or an atom only its top reaches.
   for (let i = 0; i < state.carts.length; i++) {
@@ -207,7 +306,45 @@ function decide(
   // Jump needs a released frame between presses.
   if (!p.grounded || mem.prevJump) return { dir: 1, jump: false };
 
+  if (route.ledgeSteps) {
+    // On a bleacher: walk to its far end and jump for the landing beyond it.
+    if (state.ledge >= 0 && level.ledges[state.ledge]!.kind === 'bleacher') {
+      const r = ledgeRect(level.ledges[state.ledge]!, 3)!;
+      if (right < r.x + r.w - 2) return { dir: 1, jump: false };
+      const landing = level.solids.find((s) => s.y < feet && feet - s.y <= 40 && s.x >= right - 2 && s.x - right < 60);
+      mem.hold = FULL - 1;
+      mem.aim = landing ? landing.x + 13 : -1;
+      return { dir: 1, jump: true };
+    }
+    for (let i = 0; i < level.ledges.length; i++) {
+      const def = level.ledges[i]!;
+      const ls = state.ledges[i]!;
+      if (def.kind === 'bleacher') {
+        // On the bench beside a bleacher: wait at the bench's end until the bleacher has just slid out, then jump up to it.
+        const rise = feet - def.y;
+        const under = level.solids.find((s) => s.kind === 'bench' && s.y === feet && centre > s.x && p.x < s.x + s.w);
+        if (!under || rise < 30 || rise > 56 || def.x - (under.x + under.w) < 0 || def.x - (under.x + under.w) > 40) continue;
+        if (right < under.x + under.w - 1) return { dir: 1, jump: false };
+        if (ls.phase !== 3 || ls.t > 20) return { dir: 0, jump: false };
+        mem.hold = FULL - 1;
+        mem.aim = def.x + 30;
+        return { dir: 1, jump: true };
+      }
+      // The Cardboard Champion, with a wanted atom over it: wait beside it until the drip has just folded it, then jump onto its wings.
+      if (feet !== def.y || state.ledge >= 0) continue;
+      const atom = level.atoms.find((a, k) => !state.atoms[k] && Math.abs(a.x - def.x) < 24 && a.y < def.y - LEDGE_SIZE.championHigh - tune.playerHeight);
+      const spot = def.x - 46;
+      if (!atom || centre < spot - 40 || centre > def.x + 40) continue;
+      if (Math.abs(centre - spot) > 3) return { dir: steer(centre, spot), jump: false };
+      if (ls.phase !== 3 || ls.t > 6) return { dir: 0, jump: false };
+      mem.hold = FULL - 1;
+      mem.aim = atom.x - 5;
+      return { dir: 1, jump: true };
+    }
+  }
+
   let hold = 0;
+  let stand = false; // jump straight up
 
   // Something solid directly ahead: jump onto it.
   for (const s of level.solids) {
@@ -267,7 +404,9 @@ function decide(
   }
 
   // A wanted pickup a short hop overhead.
-  if (hold === 0) {
+  const nextGate = route.gates[mem.gate];
+  const gateFirst = route.carefulHops === true && nextGate !== undefined && nextGate - centre > 4 && nextGate - centre < 56;
+  if (hold === 0 && !gateFirst) {
     const overhead = (x: number, y: number): boolean => {
       const dx = x - centre;
       const up = feet - y;
@@ -284,9 +423,22 @@ function decide(
     if (route.pass && level.pass && state.pass.available && overhead(level.pass.x, level.pass.y)) hold = 1;
   }
 
+  // A wanted atom that only a full jump from this spot reaches: jump straight up, so he comes down where he stood.
+  if (route.highAtoms && hold === 0) {
+    for (let i = 0; i < level.atoms.length; i++) {
+      const a = level.atoms[i]!;
+      const dx = a.x - centre;
+      const up = feet - a.y;
+      if (state.atoms[i] || dx < 0 || dx > 12 || up <= tune.playerHeight + 30 || up > tune.playerHeight + tune.jumpHeight - 4) continue;
+      hold = FULL;
+      stand = true;
+    }
+  }
+
   if (hold > 0) {
     mem.hold = hold - 1;
-    return { dir: 1, jump: true };
+    mem.holdDir = stand ? 0 : 1;
+    return { dir: mem.holdDir, jump: true };
   }
   return { dir: 1, jump: false };
 }
@@ -294,7 +446,7 @@ function decide(
 /** Play a copy of the game ahead to the next gate. True if nothing touched the bot unprotected. */
 function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute): boolean {
   const s = structuredClone(state);
-  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump };
+  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim };
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);

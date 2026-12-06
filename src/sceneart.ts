@@ -5,6 +5,7 @@
 
 import type { SceneId, SceneState } from './game';
 import { SCENES } from './game';
+import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop, drawTear } from './galleriaart';
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { pack } from './pack';
@@ -319,7 +320,42 @@ const HALL_OUTRO: PanelArt[] = [
   },
 ];
 
-const PANELS: Record<SceneId, PanelArt[]> = { intro: INTRO, outro: OUTRO, hallOutro: HALL_OUTRO };
+/** The far end of the gallery: limestone, the rail, the name board on the wall, and the cafeteria doors on the right, open. */
+function galleryEnd(ctx: Ctx): void {
+  drawGalleriaBackdrop(ctx, FLOOR);
+  drawCafeteriaBoard(ctx, 214, 22, 2);
+  // The pack's doors at twice their size, like the figures in front of them.
+  drawCafeteriaDoors(ctx, 404, FLOOR, true, 2);
+}
+
+/** The Brassman going in through the doors: he passes in front of the near jamb and is gone at the far one. */
+function intoCafeteria(ctx: Ctx, x: number, tick: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 440, VIEW.height);
+  ctx.clip();
+  brassman(ctx, x, FLOOR, 3, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
+  ctx.restore();
+}
+
+const GALLERIA_OUTRO: PanelArt[] = [
+  // The statue ducks through the CAFETERIA doors with the dial.
+  (ctx, k, tick) => {
+    galleryEnd(ctx);
+    zorn(ctx, 84, FLOOR, 3, 1);
+    intoCafeteria(ctx, 300 + k * 130, tick);
+    chevrons(ctx, 250, 82, C.exitSign, 4, tick);
+  },
+  // Beside the doors, a small Staticling keeps trying a tear that is too small for it.
+  (ctx, _k, tick) => {
+    galleryEnd(ctx);
+    drawTear(ctx, 306, FLOOR - 52, FLOOR, tick, 2);
+    zorn(ctx, 84, FLOOR, 3, 1);
+    intoCafeteria(ctx, 424, tick);
+  },
+];
+
+const PANELS: Record<SceneId, PanelArt[]> = { intro: INTRO, outro: OUTRO, hallOutro: HALL_OUTRO, galleriaOutro: GALLERIA_OUTRO };
 
 export function drawScene(ctx: Ctx, scene: SceneState, tune: Tunables, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;

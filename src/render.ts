@@ -13,6 +13,8 @@ import {
   doorRect,
   flameRect,
   gogglesRect,
+  ledgeRect,
+  liftRect,
   passRect,
   plumeRect,
   puffRect,
@@ -30,6 +32,7 @@ import {
   type VentDef,
 } from './level';
 import { burnerFrames, doorFrames, projectorRect, staticlingRect, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts, drawPendulum } from './galleriaart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { HALL_BENCH } from './hall';
 import { pack } from './pack';
@@ -112,18 +115,20 @@ export function drawSolid(ctx: Ctx, s: Solid, floorY: number, camX: number): voi
 function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunables, camX: number): void {
   const x = v.x - camX;
   if (x > VIEW.width + 80 || x + v.w < -80) return;
-  const floorY = level.floorY;
+  const floorY = v.baseY ?? level.floorY; // the surface the grille is set in
   const plume = plumeRect(level, v);
   const px = plume.x - camX;
   const len = ventFrames(tune);
   const { phase, t } = vs;
 
-  // Waiting area (first vent only) and hazard markings on the floor.
+  // Waiting area and hazard markings on the floor. The footprints go in the floor's face, where there is one.
   const z = v.waitZone;
   if (z) {
     edged(ctx, C.wait, z.x - camX, floorY, z.w, 3);
-    edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
-    edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
+    if (floorY === level.floorY && level.id !== 'galleria') {
+      edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
+      edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
+    }
   }
   hazardStripe(ctx, x - 16, floorY, 16, 3);
   hazardStripe(ctx, x + v.w, floorY, 16, 3);
@@ -358,8 +363,13 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number):
     const x = Math.round(c.x - camX);
     if (x > VIEW.width + 30 || x < -30) continue;
     const stamped = i <= reached;
+    const surface = c.surfaceY ?? floorY;
     // Floor marker so the respawn spot is obvious once it is stamped.
-    if (stamped) edged(ctx, C.stamp, c.spawnX - camX - 4, floorY, 22, 3);
+    if (stamped) edged(ctx, C.stamp, c.spawnX - camX - 4, surface, 22, 3);
+    if (level.id === 'galleria') {
+      drawGalleriaCheckpoint(ctx, x, surface, stamped);
+      continue;
+    }
     if (level.id === 'hall') {
       // The pack's hall check-in: a wooden stand whose lamp turns green once it is set.
       put1(ctx, pack(stamped ? 'checkpoint-active' : 'checkpoint-idle'), x - ANCHOR.checkpoint.x, floorY - ANCHOR.checkpoint.y);
@@ -486,6 +496,9 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   if (level.id === 'hall') {
     // The pack's galleria doors, centred on the exit: shut from a distance, open by the time he reaches them.
     put1(ctx, pack(open ? 'exit-open' : 'exit-closed'), x + e.w / 2 - ANCHOR.exit.x, level.floorY - ANCHOR.exit.y);
+  } else if (level.id === 'galleria') {
+    drawCafeteriaDoors(ctx, x + e.w / 2, e.y + e.h, open);
+    drawCafeteriaBoard(ctx, x + e.w / 2, e.y + e.h - BOARD_UP);
   } else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
@@ -507,9 +520,9 @@ function drawStart(ctx: Ctx, level: Level, camX: number): void {
 }
 
 /** Hollow frame around the figure: steady, never flashing. x, y, bw, bh are his collision box. */
-function outlineFrame(ctx: Ctx, x: number, y: number, bw: number, bh: number, color: string, dashed: boolean): void {
+function outlineFrame(ctx: Ctx, x: number, y: number, bw: number, bh: number, color: string, dashed: boolean, viewTop = 0): void {
   const x0 = x - 6;
-  const y0 = Math.max(1, y - 6);
+  const y0 = Math.max(viewTop + 1, y - 6);
   const w = bw + 12;
   const h = y + bh + 3 - y0;
   const bar = (bx: number, by: number, bw: number, bh: number): void => edged(ctx, color, bx, by, bw, bh);
@@ -556,11 +569,18 @@ export function render(
 ): void {
   // The camera settles on whole logical pixels, so the bitmap art never lands between them.
   const camX = Math.round(lerp(state.camera.prevX, state.camera.x, alpha));
+  // In a tall room the view also follows him up and down. Everything below is drawn at its world height.
+  const camY = Math.round(lerp(state.camera.prevY, state.camera.y, alpha));
+  ctx.save();
+  ctx.translate(0, -camY);
   const p = state.player;
   const bob = Math.floor(state.tick / 20) % 2;
 
   const gags = options.gags;
-  if (level.id === 'hall') {
+  if (level.id === 'galleria') {
+    drawGalleriaWall(ctx, level, camX, camY, state.tick, gags.brass);
+    drawGalleriaFloor(ctx, level, camX, camY);
+  } else if (level.id === 'hall') {
     drawHallWall(ctx, level, camX, state.tick, state.rush, options.words);
     drawHallFloor(ctx, level.floorY, camX);
   } else {
@@ -573,7 +593,11 @@ export function render(
   drawStart(ctx, level, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick);
-  for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
+  if (level.id === 'galleria') {
+    for (const s of level.solids) drawGalleriaSolid(ctx, s, level, camX, camY);
+    drawLedges(ctx, level, state.ledges, tune, camX);
+    drawLifts(ctx, level, state.lifts, alpha, camX, camY, state.tick);
+  } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {
     const x = sp.x - camX;
@@ -682,16 +706,18 @@ export function render(
       // Warm frame for the whole effect; it turns dashed for the last two
       // seconds and is gone on the exact step protection ends.
       const total = frames(tune.coffeeTime);
-      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.warm, state.coffee.timer <= 120);
+      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.warm, state.coffee.timer <= 120, camY);
       // Move the mug and pips below his feet on jumps that reach the top of the view.
       const mid = x + tune.playerWidth / 2;
-      const mugY = y >= 33 ? y - 24 : y + tune.playerHeight + 14;
+      const mugY = y - camY >= 33 ? y - 24 : y + tune.playerHeight + 14;
       drawMug(ctx, mid, mugY);
       const left = Math.ceil((state.coffee.timer / total) * 4);
       for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, mugY + 12, 4, 2);
     } else if (state.shieldTimer > 0) {
-      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.shield, false);
+      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.shield, false, camY);
     }
+    // After a clean hop from one lift to the other: a thought about pendulums.
+    if (gags.bubble > 0) drawPendulum(ctx, x + tune.playerWidth, y, state.tick);
   }
 
   if (gags.fly) {
@@ -726,7 +752,7 @@ export function render(
     for (const r of hurts) ctx.strokeRect(Math.round(r.x - camX) + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     ctx.strokeStyle = '#3bff8a';
     ctx.strokeRect(level.exit.x - camX + 0.5, level.exit.y + 0.5, level.exit.w - 1, level.exit.h - 1);
-    for (const c of level.checkpoints) ctx.strokeRect(c.x - camX + 0.5, 0.5, 0, level.floorY);
+    for (const c of level.checkpoints) ctx.strokeRect(c.x - camX + 0.5, level.top + 0.5, 0, level.floorY - level.top);
     ctx.strokeStyle = '#ffe14d';
     const half = tune.atomHalf;
     for (let i = 0; i < level.atoms.length; i++) {
@@ -739,5 +765,11 @@ export function render(
     }
     ctx.strokeStyle = '#ffffff';
     for (const s of level.solids) ctx.strokeRect(s.x - camX + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
+    const stands = [
+      ...level.lifts.map((def, i) => liftRect(def, state.lifts[i]!.y)),
+      ...level.ledges.map((def, i) => ledgeRect(def, state.ledges[i]!.phase)).filter((r) => r !== null),
+    ];
+    for (const r of stands) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
+  ctx.restore();
 }

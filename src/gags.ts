@@ -6,7 +6,7 @@ import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
 
-export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide';
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass';
 
 export const JOKE_COUNT = 6;
 
@@ -22,6 +22,7 @@ export const GAG = {
   popTime: 0.25, // atom ring collapsing
   flyTime: 0.5, // goggles flying off
   puffFrame: 0.07, // each of the three frames of the dry-ice burst
+  bubbleTime: 1.8, // the pendulum thought after a lift-to-lift hop
 } as const;
 
 export interface Pop {
@@ -41,6 +42,10 @@ export interface GagState {
   hurtSaid: boolean; // the life bar has been explained
   groundedSaid: boolean;
   rideSaid: boolean; // the first ride on a book cart has been confirmed
+  liftSaid: boolean; // the first ride on a lift has been confirmed
+  brass: number; // steps the statue has been walking the far gallery, -1 before it is seen
+  fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
+  bubble: number; // frames left of the pendulum thought
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
   burst: { x: number; y: number; dir: -1 | 1; t: number } | null; // the Dry-Ice Puff going off: x, y is where his feet were
@@ -58,6 +63,10 @@ export function createGags(level: Level, attempt: number): GagState {
     hurtSaid: false,
     groundedSaid: false,
     rideSaid: false,
+    liftSaid: false,
+    brass: -1,
+    fromLift: -1,
+    bubble: 0,
     pops: [],
     fly: null,
     burst: null,
@@ -169,6 +178,25 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     g.rideSaid = true;
     out.push('gagRide');
   }
+
+  // The galleria: the first lift ride is confirmed, the statue is seen once across the first well,
+  // and a hop from one lift straight onto its partner earns a thought about pendulums.
+  if (!g.liftSaid && playing && state.lift >= 0) {
+    g.liftSaid = true;
+    out.push('gagLift');
+  }
+  if (level.galleria) {
+    if (g.brass >= 0) g.brass += 1;
+    else if (playing && centre >= level.galleria.brass.seenAt) {
+      g.brass = 0;
+      out.push('gagBrass');
+    }
+  }
+  if (g.bubble > 0) g.bubble -= 1;
+  if (state.lift >= 0) {
+    if (g.fromLift >= 0 && g.fromLift !== state.lift) g.bubble = frames(GAG.bubbleTime);
+    g.fromLift = state.lift;
+  } else if (p.grounded || !playing) g.fromLift = -1;
 
   // Atom rings collapse where they were picked up.
   for (const pop of g.pops) pop.t += 1;

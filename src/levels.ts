@@ -1,13 +1,14 @@
 // The levels in play order, with what the game needs to know around each one:
 // its scenes, where its records are kept, and the words on its cards.
 
+import { GALLERIA } from './galleria';
 import { HALL } from './hall';
 import { LEVEL, type Level } from './level';
 import type { ArtSet } from './pack';
-import { BEST_KEY, HALL_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro';
 
 export interface LevelEntry {
   level: Level;
@@ -57,6 +58,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintHall',
       next: 'resultsNextHall',
       gameOver: 'gameOverTextHall',
+    },
+  },
+  {
+    level: GALLERIA,
+    intro: null,
+    outro: 'galleriaOutro',
+    bestKey: GALLERIA_BEST_KEY,
+    art: 'galleria',
+    text: {
+      title: 'titleGalleria',
+      canvas: 'canvasLabelGalleria',
+      cleared: 'resultsTitleGalleria',
+      gold: 'resultsGoldGalleria',
+      goldHint: 'resultsGoldHintGalleria',
+      next: 'resultsNextGalleria',
+      gameOver: 'gameOverTextGalleria',
     },
   },
 ];

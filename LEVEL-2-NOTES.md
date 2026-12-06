@@ -9,7 +9,7 @@ Built and checked on December 6, 2026, on top of the Level 1 build, and made har
 - 13 lockers in play, four book carts (each takes a Staticling rider in the late rush), eight wet floors (six narrow, two wide), eight Staticlings on foot (six on the floor, two on shelves), four benches, three bins, two trophy cases, four wall shelves, one check-in, one Express Hall Pass, one Dry-Ice Puff.
 - A countdown to the tardy bell (3:00), an announcement at 2:00, the late rush at 1:00, the bell at 0:00.
 - An exit scene of two panels. Results card with an ON TIME or LATE, BUT PRESENT stamp, time to spare, and the campaign score when the run came from Level 1.
-- Level 1's results card now offers Next level first; Level 2's offers Back to Level 1.
+- Level 1's results card offers Next level first. So does Level 2's, now that the galleria is built; Back to Level 1 is on the last level's card.
 - English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
 
 ## What changed after you played it

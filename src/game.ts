@@ -39,6 +39,10 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'hallOutro1', seconds: 2.8 },
     { caption: 'hallOutro2', seconds: 3.0 },
   ],
+  galleriaOutro: [
+    { caption: 'galleriaOutro1', seconds: 2.8 },
+    { caption: 'galleriaOutro2', seconds: 3.2 },
+  ],
 };
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */

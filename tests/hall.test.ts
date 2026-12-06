@@ -1164,9 +1164,9 @@ function loseAll(game: Game): void {
 }
 
 describe('the campaign across levels', () => {
-  it('there are two levels in order, each with its own records', () => {
-    expect(LEVELS.map((e) => e.level.id)).toEqual(['lab', 'hall']);
-    expect(LEVELS.map((e) => e.bestKey)).toEqual([BEST_KEY, HALL_BEST_KEY]);
+  it('the lab and the hall come first, in order, each with its own records', () => {
+    expect(LEVELS.slice(0, 2).map((e) => e.level.id)).toEqual(['lab', 'hall']);
+    expect(LEVELS.slice(0, 2).map((e) => e.bestKey)).toEqual([BEST_KEY, HALL_BEST_KEY]);
     expect(BEST_KEY).not.toBe(HALL_BEST_KEY);
     expect(LEVELS[1]!.intro).toBeNull();
     expect(SCENES.hallOutro.length).toBeGreaterThanOrEqual(2);
@@ -1188,8 +1188,8 @@ describe('the campaign across levels', () => {
     expect(game.result).toBeNull();
     expect(game.sim).toEqual(createState(HALL, TUNE, 7));
     expect(game.shownScore).toBe(4000);
-    expect(game.hasNext).toBe(false);
-    expect(game.nextLevel()).toBe(false);
+    expect(game.hasNext).toBe(true); // the galleria is next
+    expect(game.nextLevel()).toBe(false); // but not before the hall is cleared
 
     botClear(game, 'main');
     // 27 atoms: two more extra lives on top of the seven carried in.
@@ -1292,7 +1292,7 @@ describe('the campaign across levels', () => {
     expect(game.sim).toEqual(createState(HALL, TUNE));
     expect(game.shownScore).toBe(0);
     // An index outside the list is brought inside it.
-    expect(new Game(LEVELS, TUNE, null, { intro: false, start: 9 }).level.id).toBe('hall');
+    expect(new Game(LEVELS, TUNE, null, { intro: false, start: 9 }).level.id).toBe(LEVELS[LEVELS.length - 1]!.level.id);
     expect(new Game(LEVELS, TUNE, null, { intro: false, start: -2 }).level.id).toBe('lab');
   });
 

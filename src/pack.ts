@@ -1,6 +1,7 @@
 // The sprite packs: bitmap art for Mr. Zorn, the pickups, the cart, the vents
 // and the classroom (Level 1), and for the lockers, book cart, Dry-Ice Puff,
-// wall fittings, check-in stand and galleria doors of the hall (Level 2). Every frame is drawn at logical density (one
+// wall fittings, check-in stand and galleria doors of the hall (Level 2), and for the lifts, bleachers, Cardboard
+// Champion, stonework and fittings of the galleria (Level 3). Every frame is drawn at logical density (one
 // sprite pixel per logical pixel of the 480 x 270 view) and is used as shipped;
 // the rectangles below come from the pack's manifest.
 //
@@ -11,13 +12,19 @@
 // sheet of real 60 px frames in that layout drops in with no code change.
 //
 // A level's sheets load before its first frame, and the level waits for all of
-// them. Level 1 does not wait for Level 2's (see ArtSet below).
+// them. No level waits for another level's sheets (see ArtSet below).
 // Each frame is then cut into its own small canvas and cached, so the rest of
 // the code treats it like any other sprite.
 
 import cutIdleUrl from './assets/cutscene-idle.png';
 import cutSelfieLowerUrl from './assets/cutscene-selfie-lower.png';
 import cutSelfieUrl from './assets/cutscene-selfie.png';
+import galArchUrl from './assets/galleria-architecture-sheet.png';
+import galFixturesUrl from './assets/galleria-fixtures-sheet.png';
+import galFxUrl from './assets/galleria-fx-sheet.png';
+import galMascotUrl from './assets/galleria-mascot-sheet.png';
+import galMechUrl from './assets/galleria-mechanisms-sheet.png';
+import galUpperUrl from './assets/galleria-upper.png';
 import hallFxUrl from './assets/hall-fx-sheet.png';
 import hallHazardsUrl from './assets/hall-hazards-sheet.png';
 import hallSceneryUrl from './assets/hall-scenery-sheet.png';
@@ -37,6 +44,13 @@ const SHEETS = {
   hallHazards: hallHazardsUrl,
   hallScenery: hallSceneryUrl,
   hallFx: hallFxUrl,
+  // The Level 3 pack's five atlases and its one backdrop strip, as shipped.
+  galMech: galMechUrl,
+  galMascot: galMascotUrl,
+  galFx: galFxUrl,
+  galArch: galArchUrl,
+  galFixtures: galFixturesUrl,
+  galUpper: galUpperUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -104,6 +118,44 @@ const FRAMES = {
   'checkpoint-active': ['hallScenery', 146, 140, 28, 32],
   'exit-closed': ['hallScenery', 218, 140, 54, 65],
   'exit-open': ['hallScenery', 2, 209, 54, 65],
+  // Level 3. Anchors are in galleriaart.ts. The check-in and exit frames carry a prefix: the hall has frames of the same name.
+  'lift-idle': ['galMech', 2, 2, 72, 31],
+  'lift-up': ['galMech', 78, 2, 72, 31],
+  'lift-down': ['galMech', 154, 2, 72, 31],
+  'pulley-0': ['galMech', 230, 2, 44, 23],
+  'pulley-1': ['galMech', 278, 2, 44, 23],
+  'pulley-2': ['galMech', 2, 37, 44, 23],
+  'rope-repeat': ['galMech', 50, 37, 5, 16],
+  'bleacher-retracted': ['galMech', 88, 37, 76, 32],
+  'bleacher-cue': ['galMech', 168, 37, 76, 32],
+  'bleacher-mid': ['galMech', 248, 37, 76, 32],
+  'bleacher-extended': ['galMech', 2, 79, 76, 32],
+  'champion-dry': ['galMascot', 2, 2, 73, 69],
+  'champion-damp': ['galMascot', 79, 2, 73, 69],
+  'champion-flop': ['galMascot', 156, 2, 73, 69],
+  'champion-folded': ['galMascot', 233, 2, 73, 69],
+  'champion-drying': ['galMascot', 2, 75, 73, 69],
+  'leaking-pipe': ['galMascot', 79, 75, 53, 25],
+  drip: ['galFx', 2, 2, 9, 13],
+  'splash-0': ['galFx', 15, 2, 27, 16],
+  'splash-1': ['galFx', 46, 2, 27, 16],
+  'splash-2': ['galFx', 77, 2, 27, 16],
+  'pendulum-0': ['galFx', 108, 2, 25, 24],
+  'pendulum-1': ['galFx', 137, 2, 25, 24],
+  'pendulum-2': ['galFx', 166, 2, 25, 24],
+  'limestone-wall': ['galArch', 2, 2, 64, 64],
+  'curtain-wall': ['galArch', 70, 2, 96, 96],
+  'skylight-truss': ['galArch', 170, 2, 96, 30],
+  'balcony-guardrail': ['galArch', 270, 2, 32, 24],
+  'balcony-edge': ['galArch', 306, 2, 32, 16],
+  'galleria-bench': ['galArch', 2, 102, 64, 30],
+  'pa-speaker': ['galFixtures', 2, 2, 28, 23],
+  'keep-dry-plaque': ['galFixtures', 34, 2, 34, 30],
+  'gal-checkpoint-idle': ['galFixtures', 72, 2, 32, 48],
+  'gal-checkpoint-active': ['galFixtures', 108, 2, 32, 48],
+  'upper-exit-closed': ['galFixtures', 144, 2, 63, 75],
+  'upper-exit-open': ['galFixtures', 211, 2, 63, 75],
+  'galleria-upper': ['galUpper', 0, 0, 720, 240],
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;
@@ -111,13 +163,15 @@ export type PackId = keyof typeof FRAMES;
 /**
  * What a level draws from. 'lab' is Level 1 and everything shared: Mr. Zorn,
  * the pickups, the classroom and the scenes. 'hall' is all of that plus the
- * Level 2 pack. A hall sheet that fails to load must not stop the lab.
+ * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack. A later
+ * level's sheet that fails to load must not stop an earlier level.
  */
-export type ArtSet = 'lab' | 'hall';
+export type ArtSet = 'lab' | 'hall' | 'galleria';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
+const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
-  return (Object.keys(SHEETS) as SheetId[]).filter((id) => set === 'hall' || !HALL_ONLY.has(id));
+  return (Object.keys(SHEETS) as SheetId[]).filter((id) => (set === 'hall' || !HALL_ONLY.has(id)) && (set === 'galleria' || !GALLERIA_ONLY.has(id)));
 }
 
 const images = new Map<SheetId, HTMLImageElement>();

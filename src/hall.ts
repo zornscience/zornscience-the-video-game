@@ -261,6 +261,7 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
     name: plan.name,
     width,
     height: VIEW.height,
+    top: 0,
     floorY,
     solids: [
       ...roomSolids(width, floorY),
@@ -315,6 +316,10 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
     pass: { x: px(plan.pass.x), y: floorY - plan.pass.hover },
     puff: { x: px(plan.puff.x), y: floorY - plan.puff.hover },
     countdown: true,
+    bell: true,
+    lifts: [],
+    ledges: [],
+    galleria: null,
     exit: { x: px(plan.exit.x), y: floorY - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
     beats: [...plan.beatStarts.map(px), width],
     captions,

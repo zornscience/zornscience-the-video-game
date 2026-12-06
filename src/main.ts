@@ -7,6 +7,7 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
+import { ledgeRect } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
@@ -426,6 +427,8 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   puffGet: { key: 'toastPuffGet', rank: 4 },
   puff: { key: 'toastPuff', rank: 2, cancels: ['toastPuffGet'] },
   gagRide: { key: 'toastRide', rank: 3 },
+  gagLift: { key: 'toastLift', rank: 3 },
+  gagBrass: { key: 'toastBrass', rank: 5 },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
@@ -969,6 +972,12 @@ if (params.has('debug')) {
         puff: { ...game.sim.puff },
         rush: game.sim.rush,
         riding: game.sim.riding,
+        lift: game.sim.lift,
+        lifts: game.sim.lifts.map((l) => ({ ...l })),
+        ledge: game.sim.ledge,
+        ledges: game.sim.ledges.map((l) => ({ ...l })),
+        ledgeRects: game.level.ledges.map((d, i) => ledgeRect(d, game.sim.ledges[i]!.phase)),
+        cameraY: game.sim.camera.y,
         doors: game.sim.doors.map((d) => ({ ...d })),
         carts: game.sim.carts.map((c) => ({ ...c })),
         bellRung: game.sim.bellRung,

@@ -7,8 +7,8 @@
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { BookCartDef, Level, ProjectorDef, Rect, StaticlingDef, VentDef } from './level';
-import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
+import type { BookCartDef, Level, LiftDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
+import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -104,6 +104,22 @@ export interface BookCartState {
   riderT: number; // frames in the rider's current phase
 }
 
+/** A lift waits at a stop, travels to the other, waits, and travels back. */
+export type LiftPhase = 'bottom' | 'up' | 'top' | 'down';
+
+export interface LiftState {
+  y: number; // its surface
+  prevY: number;
+  phase: LiftPhase;
+  t: number; // frames into a wait, or into a trip
+}
+
+/** Where a timed ledge is in its cycle: the index of the phase, and frames into it. */
+export interface LedgeState {
+  phase: number;
+  t: number;
+}
+
 export interface SimState {
   tick: number;
   mode: SimMode;
@@ -115,6 +131,10 @@ export interface SimState {
   doors: VentState[];
   carts: BookCartState[];
   riding: number; // index of the book cart under his feet, -1 when not on one
+  lifts: LiftState[];
+  lift: number; // index of the lift under his feet, -1 when not on one
+  ledges: LedgeState[];
+  ledge: number; // index of the timed ledge under his feet, -1 when not on one
   rush: boolean; // the late rush has started
   pass: { available: boolean; timer: number }; // timer = frames of extra speed left
   puff: { available: boolean; charged: boolean }; // charged = he carries the one extra jump
@@ -133,7 +153,7 @@ export interface SimState {
   bellRung: boolean;
   hitTimer: number; // frames until respawn
   hitAt: { x: number; y: number }; // where the last wipeout happened (for drawing)
-  camera: { x: number; prevX: number; look: number };
+  camera: { x: number; prevX: number; look: number; y: number; prevY: number; aimY: number };
   run: { started: boolean; ticks: number };
   events: SimEvent[];
 }
@@ -188,6 +208,42 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   // Once the rush has started, the riders are already aboard after a respawn.
   state.carts = level.bookCarts.map((c) => cartStart(c, state.rush));
   state.riding = -1;
+  state.lifts = level.lifts.map(liftStart);
+  state.lift = -1;
+  state.ledges = level.ledges.map((d) => ledgeStart(d, tune));
+  state.ledge = -1;
+}
+
+/** Frames in each phase of a timed ledge's cycle. */
+export function ledgeFrames(def: TimedLedgeDef, tune: Tunables): number[] {
+  return (def.kind === 'bleacher' ? tune.bleacherCycle : tune.championCycle).map(frames);
+}
+
+function ledgeStart(def: TimedLedgeDef, tune: Tunables): LedgeState {
+  const len = ledgeFrames(def, tune);
+  let t = Math.round(def.offset * 60) % len.reduce((a, b) => a + b, 0);
+  let phase = 0;
+  while (t >= len[phase]!) {
+    t -= len[phase]!;
+    phase += 1;
+  }
+  return { phase, t };
+}
+
+function stepLedges(state: SimState, level: Level, tune: Tunables): void {
+  for (let i = 0; i < state.ledges.length; i++) {
+    const l = state.ledges[i]!;
+    const len = ledgeFrames(level.ledges[i]!, tune);
+    l.t += 1;
+    if (l.t < len[l.phase]!) continue;
+    l.t = 0;
+    l.phase = (l.phase + 1) % len.length;
+  }
+}
+
+function liftStart(def: LiftDef): LiftState {
+  const y = def.startsUp ? def.top : def.bottom;
+  return { y, prevY: y, phase: def.startsUp ? 'top' : 'bottom', t: 0 };
 }
 
 function cartStart(def: BookCartDef, rush: boolean): BookCartState {
@@ -223,6 +279,10 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     doors: [],
     carts: [],
     riding: -1,
+    lifts: [],
+    lift: -1,
+    ledges: [],
+    ledge: -1,
     rush: false,
     pass: { available: level.pass !== null, timer: 0 },
     puff: { available: level.puff !== null, charged: false },
@@ -241,7 +301,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     bellRung: false,
     hitTimer: 0,
     hitAt: { x: 0, y: 0 },
-    camera: { x: 0, prevX: 0, look: 0 },
+    camera: { x: 0, prevX: 0, look: 0, y: 0, prevY: 0, aimY: 0 },
     run: { started: false, ticks: 0 },
     events: [],
   };
@@ -275,11 +335,19 @@ export function placePlayer(
     state.camera.look = tune.cameraLookAhead;
     state.camera.x = clampCamera(p.x + tune.playerWidth / 2 + state.camera.look - VIEW.width / 2, level);
     state.camera.prevX = state.camera.x;
+    state.camera.aimY = clampCameraY(feetY - level.floorY, level);
+    state.camera.y = state.camera.aimY;
+    state.camera.prevY = state.camera.y;
   }
 }
 
 function clampCamera(x: number, level: Level): number {
   return Math.max(0, Math.min(level.width - VIEW.width, x));
+}
+
+/** The view never shows above the ceiling or below the floor's own strip. */
+function clampCameraY(y: number, level: Level): number {
+  return Math.max(level.top, Math.min(0, y));
 }
 
 function overlaps(a: Rect, b: Rect): boolean {
@@ -361,6 +429,41 @@ function stepCarts(state: SimState, level: Level, tune: Tunables): void {
     if (c.rider === 'gather' && c.riderT >= frames(tune.riderGather)) {
       c.rider = 'live';
       c.riderT = 0;
+    }
+  }
+}
+
+// A lift never reacts to the player. Both lifts of a pair travel the same
+// distance at the same speed and wait the same time, and they start at
+// opposite stops, so they stay exactly out of step: one rises as the other sinks.
+function stepLifts(state: SimState, level: Level, tune: Tunables): void {
+  const wait = frames(tune.liftDwell);
+  for (let i = 0; i < state.lifts.length; i++) {
+    const l = state.lifts[i]!;
+    const def = level.lifts[i]!;
+    l.prevY = l.y;
+    if (l.phase === 'bottom' || l.phase === 'top') {
+      l.t += 1;
+      if (l.t >= wait) {
+        l.phase = l.phase === 'bottom' ? 'up' : 'down';
+        l.t = 0;
+      }
+    } else {
+      // A trip takes a whole number of steps and its height comes from the step
+      // count. Adding the speed up step by step let rounding give one lift of a
+      // pair an extra step now and then, and the two drifted out of time.
+      const span = def.bottom - def.top;
+      const steps = Math.max(1, Math.round(span / (tune.liftSpeed * DT)));
+      const up = l.phase === 'up';
+      l.t += 1;
+      if (l.t >= steps) {
+        l.y = up ? def.top : def.bottom;
+        l.phase = up ? 'top' : 'bottom';
+        l.t = 0;
+      } else {
+        const done = (span * l.t) / steps;
+        l.y = up ? def.bottom - done : def.top + done;
+      }
     }
   }
 }
@@ -485,7 +588,19 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
   const cam = state.camera;
   const p = state.player;
   cam.prevX = cam.x;
+  cam.prevY = cam.y;
   if (state.mode === 'hit') return; // hold the view on the wipeout until the respawn
+  // In a tall room the view settles with his feet on the usual floor line
+  // whenever he stands on something. In the air it holds, unless he is about
+  // to leave it: falling, it keeps his feet on the line; rising, it keeps
+  // clear space over his head.
+  const feet = p.y + tune.playerHeight;
+  if (p.grounded || feet - level.floorY > cam.aimY) cam.aimY = feet - level.floorY;
+  else if (p.y - tune.cameraHeadroom < cam.aimY) cam.aimY = p.y - tune.cameraHeadroom;
+  cam.aimY = clampCameraY(cam.aimY, level);
+  // Going down it never lags behind a fall; going up it pans.
+  const rate = cam.aimY > cam.y ? Math.max(tune.cameraRiseSpeed, p.vy) : tune.cameraRiseSpeed;
+  cam.y = approach(cam.y, cam.aimY, rate * DT);
   cam.look = approach(cam.look, p.facing * tune.cameraLookAhead, tune.cameraLookSpeed * DT);
   const target = p.x + tune.playerWidth / 2 + cam.look;
   const centre = cam.x + VIEW.width / 2;
@@ -512,7 +627,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.run.ticks += 1;
     if (level.countdown) stepCountdown(state, level, tune);
   }
-  if (!state.bellRung && state.run.ticks >= frames(tune.bellTime)) {
+  if (level.bell && !state.bellRung && state.run.ticks >= frames(tune.bellTime)) {
     state.bellRung = true;
     state.events.push('bell');
   }
@@ -523,6 +638,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepStaticlings(state, level, tune);
   stepDoors(state, level, tune);
   stepCarts(state, level, tune);
+  stepLifts(state, level, tune);
+  stepLedges(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -544,6 +661,29 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       carried.x = dx > 0 ? s.x - carried.w : s.x + s.w; // furniture in the way: he is pushed along the cart's top
     }
     p.x = carried.x;
+  }
+
+  // A lift carries whoever stood on it at the end of the last step. Going up,
+  // the edge of a deck beside the shaft nudges him back onto the platform.
+  // Going down, anything solid under him keeps him and the lift goes on alone.
+  if (state.lift >= 0) {
+    const l = state.lifts[state.lift]!;
+    const def = level.lifts[state.lift]!;
+    const carried: Rect = { x: p.x, y: l.y - tune.playerHeight, w: tune.playerWidth, h: tune.playerHeight };
+    if (l.y < l.prevY) {
+      for (const s of level.solids) {
+        if (overlaps(carried, s)) carried.x = s.x + s.w / 2 > def.x + def.w / 2 ? s.x - carried.w : s.x + s.w;
+      }
+      if (!level.solids.some((s) => overlaps(carried, s))) {
+        p.x = carried.x;
+        p.y = carried.y;
+      }
+    } else if (l.y > l.prevY) {
+      for (const s of level.solids) {
+        if (overlaps(carried, s)) carried.y = Math.min(carried.y, s.y - carried.h);
+      }
+      p.y = carried.y;
+    }
   }
 
   // --- Jump buffer, coyote time, variable height ---------------------------
@@ -614,9 +754,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     p.vy = 0;
     p.jumping = false;
   }
-  // The top of the view is a ceiling. Only a jump from a high shelf with the Dry-Ice Puff reaches it.
-  if (box.y < 0 && dy < 0) {
-    box.y = 0;
+  // The top of the room is a ceiling. In a room one screen high, only a jump from a high shelf with the Dry-Ice Puff reaches it.
+  if (box.y < level.top && dy < 0) {
+    box.y = level.top;
     p.vy = 0;
     p.jumping = false;
     state.events.push('bonk');
@@ -643,6 +783,38 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       if (state.doors[i]!.phase === 'active') lands(doorRect(level, tune, level.doors[i]!));
     }
   }
+  // A lift is a floor from above only. Its surface holds him when it is at
+  // his feet, or up to a small step above them: so a platform flush with the
+  // floor is boarded by walking onto it, and a rising one picks up whoever
+  // stands across its shaft as it passes. Of two in reach, the higher wins.
+  state.lift = -1;
+  if (dy >= 0) {
+    const prevFeet = p.y + box.h;
+    let best = Infinity;
+    for (let i = 0; i < state.lifts.length; i++) {
+      const r = liftRect(level.lifts[i]!, state.lifts[i]!.y);
+      if (box.x >= r.x + r.w || box.x + box.w <= r.x) continue;
+      if (prevFeet > r.y + CART_STEP_UP || box.y + box.h < r.y || r.y >= best) continue;
+      best = r.y;
+      state.lift = i;
+    }
+    // A timed ledge is the same kind of floor for as long as it is out.
+    state.ledge = -1;
+    for (let i = 0; i < state.ledges.length; i++) {
+      const r = ledgeRect(level.ledges[i]!, state.ledges[i]!.phase);
+      if (!r || box.x >= r.x + r.w || box.x + box.w <= r.x) continue;
+      if (prevFeet > r.y + CART_STEP_UP || box.y + box.h < r.y || r.y >= best) continue;
+      best = r.y;
+      state.lift = -1;
+      state.ledge = i;
+    }
+    if (state.lift >= 0 || state.ledge >= 0) {
+      box.y = best - box.h;
+      p.grounded = true;
+      p.vy = 0;
+      p.jumping = false;
+    }
+  } else state.ledge = -1;
   p.y = box.y;
   if (p.jumping) p.jumpSteps += 1;
   if (p.vy >= 0) p.jumping = false;
@@ -684,8 +856,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.events.push('coffee');
   }
   // Checkpoints are stamped in order, each once. A stamp also refills the life bar.
+  // One on an upper floor is stamped only from that floor or above it: walking under it does not count.
   const nextStop = level.checkpoints[state.checkpointAt + 1];
-  if (nextStop && centre >= nextStop.x) {
+  if (nextStop && centre >= nextStop.x && (nextStop.surfaceY === undefined || p.y + tune.playerHeight <= nextStop.surfaceY + 1)) {
     state.checkpointAt += 1;
     state.checkpoint = true;
     state.hp = tune.health;
@@ -697,7 +870,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     // the clock already rang it. On a countdown level an early arrival is on
     // time, and the bell has not rung.
     state.mode = 'cleared';
-    if (!state.bellRung && !level.countdown) {
+    if (level.bell && !state.bellRung && !level.countdown) {
       state.bellRung = true;
       state.events.push('bell');
     }
@@ -899,6 +1072,7 @@ function launch(state: SimState, v0: number): void {
   p.grounded = false;
   p.buffer = 0;
   p.coyote = 0;
+  state.lift = -1; // he has left whatever lift he stood on
   state.events.push('jump');
 }
 
@@ -908,7 +1082,7 @@ export function respawnX(state: SimState, level: Level): number {
 }
 
 function respawn(state: SimState, level: Level, tune: Tunables): void {
-  placePlayer(state, level, tune, respawnX(state, level), level.floorY);
+  placePlayer(state, level, tune, respawnX(state, level), level.checkpoints[state.checkpointAt]?.surfaceY ?? level.floorY);
   // Hazards and the goggles go back to their starting state and the life bar
   // is full again. Atoms, score, extra lives already earned, the checkpoints,
   // the coffee mug and the Hall Pass (once used, it stays gone) do not change.
