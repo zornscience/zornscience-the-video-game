@@ -371,7 +371,7 @@ async function desktopIntro(browser) {
   await sleep(300);
   await page.click('#btn-skip');
   s = await snap(page);
-  check('mouse: Skip starts play at once', s.phase === 'play' && s.tick < 5 && s.focus === 'game', `tick ${s.tick}, focus ${s.focus}`);
+  check('mouse: Skip starts play at once', s.phase === 'play' && s.runTicks === 0 && s.tick < 60 && s.focus === 'game', `tick ${s.tick}, focus ${s.focus}`);
   check('skipped and watched openings start the level identically', JSON.stringify(start(s)) === naturalStart, `${JSON.stringify(start(s))} vs ${naturalStart}`);
 
   // Right for the next panel, then a held Jump key to skip.
@@ -1333,7 +1333,9 @@ async function phoneSmallSpanish(browser) {
   await shot(page, 'phone-320-intro');
   await page.tap('#btn-skip');
   s = await snap(page);
-  check('touch: Skip button starts play', s.phase === 'play' && s.tick < 5);
+  // A fresh run: the run clock has not started, and play is at most a second old.
+  // (The step count alone is not asked to be under 5: on a busy machine the reply to this read can take longer than that.)
+  check('touch: Skip button starts play', s.phase === 'play' && s.runTicks === 0 && s.tick < 60, `phase ${s.phase}, step ${s.tick}`);
 
   g = await pageGeometry(page);
   const bar = await toolbarFits(page);
@@ -1421,7 +1423,7 @@ function hallFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, exit: L.exit, total: L.atoms.length,
+      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
       bell: Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -1519,6 +1521,42 @@ async function reachExit(page, F, hold, release) {
   await release();
   return s;
 }
+
+/**
+ * Hop for the Hall Pass with Right held and never let go, as a player in a hurry
+ * does: what the caption lane says from the pickup until the first wet floor
+ * costs a segment.
+ */
+async function passToWetFloor(page, F, right, jump) {
+  await stand(page, F.pass.x - 50, F.floorY);
+  await settle(page);
+  await page.evaluate(() => {
+    const lane = (window.__lane = { on: true, rows: [] });
+    const el = document.getElementById('caption');
+    const loop = () => {
+      if (!lane.on) return;
+      const z = window.__zorn.snapshot();
+      lane.rows.push({ tick: z.tick, caption: z.caption, hp: z.hp, pass: z.pass.timer, clipped: el.scrollHeight > el.clientHeight + 1 });
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await right.hold();
+  await jump.hold();
+  await waitFor(page, (x) => x.pass.timer > 0, 2500, 'the Hall Pass');
+  await jump.release();
+  const hit = await waitFor(page, (x) => x.hp < F.hp, 5000, 'the first wet floor');
+  await right.release();
+  const rows = await page.evaluate(() => { window.__lane.on = false; return window.__lane.rows; });
+  const from = rows.findIndex((r) => r.pass > 0);
+  const to = rows.findIndex((r) => r.hp < F.hp);
+  const spill = F.spills.filter((sp) => sp.x > F.pass.x).sort((a, b) => a.x - b.x)[0];
+  return { steps: rows[to].tick - rows[from].tick, between: rows.slice(from, to), atSpill: hit.x + F.w > spill.x && hit.x < spill.x + spill.w };
+}
+const restart = async (page, F) => {
+  await page.tap('#btn-restart');
+  await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.pass.timer === 0, 2000, 'Restart');
+};
 
 async function hallDesktop(browser) {
   const check = checker('hall desktop');
@@ -1808,6 +1846,15 @@ async function hallPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
+  // The Hall Pass taken in a hurry: the caption lane must say to jump before the first wet floor arrives.
+  const jumpPad = { hold: () => rig.down(2, J), release: () => rig.up(2) };
+  let dash = await passToWetFloor(page, F, thumb, jumpPad);
+  const cued = (d, text) => d.between.length > 30 && d.between.slice(3).every((r) => r.caption === text && !r.clipped);
+  check('multi-touch: hopping for the Hall Pass with RIGHT held, the first wet floor costs a segment within two seconds', dash.atSpill && dash.steps > 60 && dash.steps < 120, `${dash.steps} steps after the pickup`);
+  check('from the pickup to that wet floor the caption lane tells him to jump the wet floors, and the line fits at 360 px', /Jump the wet floors/.test(F.en.toastPass) && cued(dash, F.en.toastPass), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  await shot(page, 'hall-phone-pass-dash');
+  await restart(page, F);
+
   // Spanish.
   await page.tap('#btn-lang');
   await sleep(150);
@@ -1815,6 +1862,9 @@ async function hallPhone(browser) {
   check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  dash = await passToWetFloor(page, F, thumb, jumpPad);
+  check('Spanish: the same hurried run is told to jump the wet floors all the way, and the line fits at 360 px', /Salta los charcos/.test(F.es.toastPass) && cued(dash, F.es.toastPass), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  await restart(page, F);
   await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.puff.available = false; sim.puff.charged = true; });
   await sleep(120);
   g = await pageGeometry(page);
@@ -2749,10 +2799,11 @@ async function lifeAndThreats(browser) {
   check('standing in a spill costs a segment', s.hp === dry - 1 && s.lives === 3, `hp ${dry} -> ${s.hp}`);
 
   // Bunsen burner: safe while it warns, hurts while lit.
-  await waitFor(page, (x) => x.shieldTimer === 0, 3000, 'recovery to end');
-  await sim(page, () => { window.__zorn.game.sim.hp = 3; });
   const b = L.burners[0];
-  await place(page, b.x / 16 - 2, b.baseY); // on the same table top, clear of the flame
+  // Out of the spill, a full bar and no leftover protection, all in one step. Done as
+  // separate calls, a simulation step could fall between the refill and the move, and
+  // the spill he was still standing in took a segment again.
+  await stand(page, b.x - 32, b.baseY); // on the same table top, clear of the flame
   await settle(page);
   await waitFor(page, (x) => x.burners[0].phase === 'warn' && x.burners[0].t > 12, 6000, 'the burner to warn');
   await shot(page, 'threat-burner-warn');

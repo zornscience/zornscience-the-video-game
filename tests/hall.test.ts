@@ -994,6 +994,14 @@ describe('Level 2 captions and words', () => {
     expect(LEVEL.captions.some((c) => c.rush)).toBe(false);
   });
 
+  it('the Hall Pass message carries the jump cue: at pass speed the first wet floor comes before the message would give way to the hint', () => {
+    const spill = HALL.spills.filter((sp) => sp.x > HALL.pass!.x).sort((a, b) => a.x - b.x)[0]!;
+    const seconds = (spill.x - HALL.pass!.x) / TUNE.passSpeed;
+    expect(seconds).toBeLessThan(2); // far less than a message's time in the lane
+    expect(STRINGS.en.toastPass).toMatch(/Jump the wet floors/);
+    expect(STRINGS.es.toastPass).toMatch(/Salta los charcos/);
+  });
+
   it('the bell caption for a late player matches the plan’s cue in both languages', () => {
     expect(STRINGS.en.toastBellLate.startsWith(STRINGS.en.toastBell)).toBe(true);
     expect(STRINGS.es.toastBellLate.startsWith(STRINGS.es.toastBell)).toBe(true);

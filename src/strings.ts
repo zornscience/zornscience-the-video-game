@@ -166,7 +166,7 @@ const en = {
   hintHallSprint: 'Nearly there. Staticlings either side of a wet floor, then two lockers out of step.',
   hintGalleria: 'The galleria doors are the exit. A late arrival still counts.',
 
-  toastPass: 'AERODYNAMIC. PROBABLY. Hall Pass: 6 seconds of extra speed. It does not protect.',
+  toastPass: 'AERODYNAMIC. PROBABLY. Hall Pass: 6 seconds faster, no protection. Jump the wet floors.',
   toastPassEnd: 'Hall Pass used up. Back to normal speed.',
   toastPuffGet: 'SUBLIMATION. Dry-Ice Puff ready: one extra jump in midair, whenever you need it.',
   toastPuff: '[PUFF] Extra jump used.',
@@ -397,7 +397,7 @@ const es: Strings = {
   hintHallSprint: 'Ya casi. Staticlings a cada lado de un piso mojado y dos casilleros a destiempo.',
   hintGalleria: 'Las puertas de la galería son la salida. Llegar tarde también cuenta.',
 
-  toastPass: 'AERODINÁMICO. PROBABLEMENTE. Pase exprés: 6 segundos de velocidad extra. No protege.',
+  toastPass: 'AERODINÁMICO. PROBABLEMENTE. 6 segundos más rápido, sin protección. Salta los charcos.',
   toastPassEnd: 'Se acabó el pase. Velocidad normal otra vez.',
   toastPuffGet: 'SUBLIMACIÓN. Hielo seco listo: un salto extra en el aire, cuando lo necesites.',
   toastPuff: '[SOPLO] Salto extra usado.',
