@@ -20,7 +20,7 @@ export interface SimInput {
 export const NO_INPUT: SimInput = { dir: 0, jumpHeld: false, jumpPressed: false };
 
 export type VentPhase = 'safe' | 'warn' | 'active';
-export type ProjectorPhase = 'idle' | 'roll' | 'warn' | 'charge' | 'recover';
+export type ProjectorPhase = 'idle' | 'roll' | 'wait' | 'warn' | 'charge' | 'recover';
 export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover';
 export type SimEvent =
   | 'jump'
@@ -390,7 +390,10 @@ function stepVents(state: SimState, level: Level, tune: Tunables): void {
     if (level.projectors.some((def, j) => {
       if (!def.pairedVents?.includes(vent.id)) return false;
       const cart = state.projectors[j]!;
-      return cart.phase === 'warn' || cart.phase === 'charge' ||
+      // Finish any warning or plume already underway. Once safe, hold
+      // this grille until the cart finishes its turn.
+      return (cart.phase === 'wait' && state.vents[i]!.phase === 'safe') ||
+        cart.phase === 'warn' || cart.phase === 'charge' ||
         (cart.phase === 'recover' && cart.t < frames(tune.projectorVentDelay));
     })) continue;
     const entered = stepCycle(state.vents[i]!, len);
@@ -569,24 +572,37 @@ function stepProjectors(state: SimState, level: Level, tune: Tunables): void {
       case 'idle':
         if (centre >= def.wakeX) pr.phase = 'roll';
         break;
-      case 'roll': {
+      case 'roll':
+      case 'wait': {
         const dx = centre - (pr.x + tune.projectorWidth / 2);
         const dir = dx === 0 ? pr.dir : dx > 0 ? 1 : -1;
-        const range = dir === pr.dir ? tune.projectorRange : tune.projectorRearRange;
+        const range = pr.phase === 'wait' || dir === pr.dir ? tune.projectorRange : tune.projectorRearRange;
+        const inReach = Math.abs(dx) <= range && projectorInView(state, level, tune, pr.x);
+        const atHeight = rise >= -2 && rise <= tune.projectorRise;
         pr.t = Math.min(pr.t + 1, frames(tune.projectorRoll));
-        if (pr.t >= frames(tune.projectorRoll) && Math.abs(dx) <= range &&
-            rise >= -2 && rise <= tune.projectorRise && projectorInView(state, level, tune, pr.x) &&
-            level.vents.every((vent, j) => !def.pairedVents?.includes(vent.id) || state.vents[j]!.phase === 'safe')) {
+        if (pr.t >= frames(tune.projectorRoll) && inReach && (atHeight || pr.phase === 'wait')) {
           const target = projectorTravel(level, tune, def, pr.x, dir, tune.projectorChargeReach);
           if (Math.abs(target.x - pr.x) >= tune.projectorWidth) {
-            pr.dir = dir;
-            pr.targetX = target.x;
-            pr.stop = target.stop;
-            pr.phase = 'warn';
-            pr.t = 0;
-            state.events.push('projWarn');
-            break;
+            const grillesReady = level.vents.every((vent, j) =>
+              !def.pairedVents?.includes(vent.id) || state.vents[j]!.phase === 'safe');
+            if (!grillesReady) {
+              pr.phase = 'wait';
+              break;
+            }
+            if (atHeight) {
+              pr.dir = dir;
+              pr.targetX = target.x;
+              pr.stop = target.stop;
+              pr.phase = 'warn';
+              pr.t = 0;
+              state.events.push('projWarn');
+              break;
+            }
           }
+        }
+        if (pr.phase === 'wait') {
+          pr.phase = 'roll';
+          pr.t = 0;
         }
         const stride = tune.projectorRollSpeed * DT;
         const next = projectorTravel(level, tune, def, pr.x, pr.dir, stride).x;

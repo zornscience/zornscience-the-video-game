@@ -15,8 +15,8 @@ function feed(clock: FixedStepClock, startMs: number, frameMs: number, count: nu
 }
 
 describe('fixed 60 Hz clock', () => {
-  it('runs 60 steps per second on 60, 120, 144 and 30 Hz displays', () => {
-    for (const hz of [60, 120, 144, 30]) {
+  it('runs 60 steps per second across regular render rates from 20 to 144 Hz', () => {
+    for (const hz of [60, 120, 144, 30, 27, 25, 24, 21, 20]) {
       const clock = new FixedStepClock();
       clock.advance(0);
       const frames = hz * 10;

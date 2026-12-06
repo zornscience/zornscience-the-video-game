@@ -239,7 +239,7 @@ describe('Runaway Projector', () => {
     placePlayer(state, paired, TUNE, TABLE_L.x + 8, TABLE_L.y);
     run(state, paired, TUNE, ROLL + 1);
     expect(state.vents[0]!.phase).toBe('active');
-    expect(state.projectors[0]!.phase).toBe('roll');
+    expect(state.projectors[0]!.phase).toBe('wait');
     run(state, paired, TUNE, 240, () => ({}), (s) => s.events.includes('projWarn'));
     expect(state.projectors[0]!.phase).toBe('warn');
     expect(state.vents[0]!.phase).toBe('safe');
@@ -251,6 +251,44 @@ describe('Runaway Projector', () => {
     expect(state.vents[0]).toEqual(held);
     run(state, paired, TUNE, 1);
     expect(state.vents[0]!.t).toBeGreaterThan(held.t);
+  });
+
+  it('reserves a charge even when its paired grilles have no shared safe phase', () => {
+    const first = vent(500);
+    const second = vent(540, (LEN.safe + LEN.warn + LEN.active) / 120);
+    const paired = rig({
+      solids: [TABLE_L, TABLE_R],
+      projectors: [{ ...CART, pairedVents: [first.id, second.id] }],
+      vents: [first, second],
+    });
+    const state = createState(paired, TUNE);
+    placePlayer(state, paired, TUNE, TABLE_L.x + 8, TABLE_L.y);
+    run(state, paired, TUNE, ROLL + 1);
+    expect(state.projectors[0]!.phase).toBe('wait');
+    expect(state.vents.map((v) => v.phase)).toEqual(['safe', 'warn']);
+    const heldAt = state.vents[0]!.t;
+    run(state, paired, TUNE, LEN.warn + LEN.active + 1, () => ({}), (s) => s.events.includes('projWarn'));
+    expect(state.projectors[0]!.phase).toBe('warn');
+    expect(state.vents.map((v) => v.phase)).toEqual(['safe', 'safe']);
+    expect(state.vents[0]!.t).toBe(heldAt);
+
+    run(state, paired, TUNE, WARN);
+    expect(state.projectors[0]!.phase).toBe('charge');
+    expect(state.vents.map((v) => v.phase)).toEqual(['safe', 'safe']);
+  });
+
+  it('releases a reserved grille when the player leaves the encounter', () => {
+    const first = vent(500);
+    const second = vent(540, (LEN.safe + LEN.warn + LEN.active) / 120);
+    const paired = rig({ projectors: [{ ...CART, pairedVents: [first.id, second.id] }], vents: [first, second] });
+    const state = standAt(paired, 320);
+    run(state, paired, TUNE, ROLL + 1);
+    expect(state.projectors[0]!.phase).toBe('wait');
+    const heldAt = state.vents[0]!.t;
+    placePlayer(state, paired, TUNE, 3500, FLOOR);
+    run(state, paired, TUNE, 1);
+    expect(state.projectors[0]!.phase).toBe('roll');
+    expect(state.vents[0]!.t).toBe(heldAt + 1);
   });
 
   it('replays the same cart and paired vent steps after a checkpoint wipeout', () => {

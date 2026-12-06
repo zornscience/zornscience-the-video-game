@@ -31,7 +31,8 @@ export class FixedStepClock {
       this.acc -= DT;
       steps += 1;
     }
-    if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+    // Discard any whole-step backlog, keeping the fraction for the next frame.
+    if (this.acc >= DT) this.acc %= DT;
     return steps;
   }
 
