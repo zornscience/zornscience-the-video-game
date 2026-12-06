@@ -13,7 +13,7 @@
 
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
-import { blank, put1, sprite, type Sprite } from './pix';
+import { blank, outline, put1, sprite, type Sprite } from './pix';
 
 export type ZornPose = 'idle' | 'run' | 'sprint' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower';
 
@@ -72,18 +72,35 @@ const HEAD: Partial<Record<PackId, readonly [number, number, number, number]>> =
 
 /**
  * Draw Mr. Zorn. x, y are the top-left of his 20 x 58 collision box, in
- * logical pixels. `goggles` adds the safety goggles to his face.
+ * logical pixels. `goggles` adds safety goggles and `rim` traces his sprite.
  */
-export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: ZornPose, frame = 0, goggles = false): void {
+export function drawZorn(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  facing: -1 | 1,
+  pose: ZornPose,
+  frame = 0,
+  goggles = false,
+  rim?: string,
+): void {
   const id = frameId(pose, frame);
   // The tile is mirrored about its foot anchor, which is its own centre line.
   const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x;
   const ty = Math.round(y) + BOX.h - ANCHOR.y;
-  put1(ctx, pose === 'sprint' ? leaned(id) : pack(id), tx, ty, facing === -1);
+  const sprinting = pose === 'sprint';
+  const body = sprinting ? leaned(id) : pack(id);
+  const art = rim ? sprite(`zorn:rim:${id}:${sprinting}:${rim}`, () => {
+    const g = blank(body.width, body.height);
+    g.drawImage(body, 0, 0);
+    outline(g, rim);
+    return g;
+  }) : body;
+  put1(ctx, art, tx, ty, facing === -1);
   if (!goggles) return;
   const [lo, hi, , eye] = HEAD[id]!;
   // A lens over the eyes at the front of the head, a strap round the back.
-  const lean = pose === 'sprint' ? leanAt(eye) : 0;
+  const lean = sprinting ? leanAt(eye) : 0;
   const at = (col: number, w: number): number => (facing === 1 ? tx + col + lean : tx + TILE_W - col - lean - w);
   const strap = hi - 8 - lo;
   rect(ctx, C.outline, at(lo + 1, strap), ty + eye - 1, strap, 3);

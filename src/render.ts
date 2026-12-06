@@ -49,6 +49,7 @@ import {
   atom,
   burner as burnerSprite,
   cart,
+  chargeMark,
   chevron,
   door,
   doorMark,
@@ -302,18 +303,13 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
   }
   const s = staticlingSprite(Math.floor(tick / 8) % 2);
   if (cs.rider === 'gather') {
-    // Gathering: a faint shape that firms up, with a dashed frame where it will stand. It cannot hurt yet.
+    // The warning chevron rises as the rider's shape firms up.
     const k = Math.min(1, cs.riderT / frames(tune.riderGather));
     ctx.globalAlpha = 0.25 + 0.5 * k;
     put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
     ctx.globalAlpha = 1;
-    for (let i = 0; i < rr.w; i += 6) {
-      rect(ctx, C.warnEdge, rx + i, rr.y - 3, 3, 1);
-    }
-    for (let i = 0; i < rr.h; i += 6) {
-      rect(ctx, C.warnEdge, rx - 3, rr.y + i, 1, 3);
-      rect(ctx, C.warnEdge, rx + rr.w + 2, rr.y + i, 1, 3);
-    }
+    const mark = chevron();
+    put1(ctx, mark, rx + (rr.w - mark.width) / 2, r.y - s.height - mark.height - Math.round(k * 5));
     return;
   }
   put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
@@ -458,41 +454,19 @@ export function drawProjector(
   }
 }
 
-/** The lane the cart is about to take. Dashed edges and arrowheads, so it reads without colour. */
-function drawBeam(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
+/** Mark the cart's remaining charge path with directional chevrons. */
+function drawChargePath(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
   if (pr.phase !== 'warn' && pr.phase !== 'charge') return;
-  const floorY = level.floorY;
-  const top = floorY - tune.projectorHeight;
   const from = pr.dir === 1 ? pr.x + tune.projectorWidth : pr.x;
   const to = pr.targetX + (pr.dir === 1 ? tune.projectorWidth : 0);
   const length = Math.abs(to - from);
-  if (length < 2) return;
-  const x0 = Math.round(Math.min(from, to) - camX);
-  const warning = pr.phase === 'warn';
-  const edge = warning ? C.warnEdge : C.redLo;
-  ctx.globalAlpha = 0.22;
-  rect(ctx, warning ? C.warn : C.beam, x0, top + 2, length, tune.projectorHeight - 2);
-  ctx.globalAlpha = 1;
-  for (let dx = 0; dx < length; dx += 12) {
-    const seg = Math.min(6, length - dx);
-    edged(ctx, warning ? C.warn : C.red, x0 + dx, top + 1, seg, 1, edge);
-    rect(ctx, edge, x0 + dx, floorY - 1, seg, 1);
-  }
-  // Arrowheads along the lane, pointing the way it will go.
-  for (let dx = 20; dx < length - 8; dx += 40) {
-    const ax = pr.dir === 1 ? x0 + dx : x0 + length - dx;
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < 8; i++) {
-        const sx = ax - pr.dir * i;
-        if (pass === 0) {
-          rect(ctx, edge, sx - H, top + 12 - i - H, 4, 4);
-          rect(ctx, edge, sx - H, top + 13 + i - H, 4, 4);
-        } else {
-          rect(ctx, C.white, sx, top + 12 - i, 2, 2);
-          rect(ctx, C.white, sx, top + 13 + i, 2, 2);
-        }
-      }
-    }
+  const mark = chargeMark(pr.phase === 'warn');
+  if (length < mark.width) return;
+  const y = level.floorY - (tune.projectorHeight + mark.height) / 2;
+  // Anchor the arrows to the stopping point so they stay put as the cart passes them.
+  for (let distance = 0; distance + mark.width <= length; distance += 32) {
+    const x = to - pr.dir * (distance + mark.width / 2) - camX - mark.width / 2;
+    put1(ctx, mark, x, y, pr.dir === -1);
   }
 }
 
@@ -529,32 +503,6 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
 function drawStart(ctx: Ctx, level: Level, camX: number): void {
   const m = level.startMat;
   edged(ctx, C.exitSign, m.x - camX, m.y, m.w, 3);
-}
-
-/** Hollow frame around the figure: steady, never flashing. x, y, bw, bh are his collision box. */
-function outlineFrame(ctx: Ctx, x: number, y: number, bw: number, bh: number, color: string, dashed: boolean, viewTop = 0): void {
-  const x0 = x - 6;
-  const y0 = Math.max(viewTop + 1, y - 6);
-  const w = bw + 12;
-  const h = y + bh + 3 - y0;
-  const bar = (bx: number, by: number, bw: number, bh: number): void => edged(ctx, color, bx, by, bw, bh);
-  if (!dashed) {
-    bar(x0, y0, w, 2);
-    bar(x0, y0 + h - 2, w, 2);
-    bar(x0, y0, 2, h);
-    bar(x0 + w - 2, y0, 2, h);
-    rect(ctx, color, x0, y0, w, 2);
-    rect(ctx, color, x0, y0 + h - 2, w, 2);
-    return;
-  }
-  for (let i = 0; i < w; i += 6) {
-    bar(x0 + i, y0, 3, 2);
-    bar(x0 + i, y0 + h - 2, 3, 2);
-  }
-  for (let i = 0; i < h; i += 6) {
-    bar(x0, y0 + i, 2, 3);
-    bar(x0 + w - 2, y0 + i, 2, 3);
-  }
 }
 
 /** A four-point glint, growing then shrinking. k runs 0 to 1. */
@@ -635,8 +583,8 @@ export function render(
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
 
-  // Beams go under the carts and the player; carts go under the pickups.
-  for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, state.projectors[i]!, level, tune, camX);
+  // Charge arrows go under the carts and the player; carts go under the pickups.
+  for (let i = 0; i < level.projectors.length; i++) drawChargePath(ctx, state.projectors[i]!, level, tune, camX);
   for (let i = 0; i < level.projectors.length; i++) {
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
@@ -721,25 +669,21 @@ export function render(
         edged(ctx, C.signYellow, lx, y + 10 + i * 11, len, 1, C.goldLo);
       }
     }
-    drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn);
+    const rim = state.coffee.timer > 0 ? C.warm : state.shieldTimer > 0 ? C.shield : undefined;
+    drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn, rim);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
       const h = zornHead(p.facing, pose, frame);
       sparkle(ctx, Math.round(x + h.x) - 2, Math.round(y + h.y) - 1, gags.scalpT / frames(GAG.shineTime));
     }
     if (state.coffee.timer > 0) {
-      // Warm frame for the whole effect; it turns dashed for the last two
-      // seconds and is gone on the exact step protection ends.
       const total = frames(tune.coffeeTime);
-      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.warm, state.coffee.timer <= 120, camY);
       // Move the mug and pips below his feet on jumps that reach the top of the view.
       const mid = x + tune.playerWidth / 2;
       const mugY = y - camY >= 33 ? y - 24 : y + tune.playerHeight + 14;
       drawMug(ctx, mid, mugY);
       const left = Math.ceil((state.coffee.timer / total) * 4);
       for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, mugY + 12, 4, 2);
-    } else if (state.shieldTimer > 0) {
-      outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.shield, false, camY);
     }
     // After a clean hop from one lift to the other: a thought about pendulums.
     if (gags.bubble > 0) drawPendulum(ctx, x + tune.playerWidth, y, state.tick);

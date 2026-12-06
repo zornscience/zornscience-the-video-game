@@ -1,0 +1,626 @@
+{
+  "version": 1,
+  "level": 2,
+  "title": "Three-Minute Passing Period",
+  "coordinates": "Zero-based pixels. Subtract frame anchor from world placement point.",
+  "logicalCanvas": {
+    "width": 480,
+    "height": 270
+  },
+  "assets": {
+    "cart-roll-0": {
+      "file": "sprites/hazards/cart-roll-0.png",
+      "width": 64,
+      "height": 48,
+      "anchor": {
+        "x": 31,
+        "y": 43
+      },
+      "role": "hazard",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 2,
+        "y": 2,
+        "width": 64,
+        "height": 48
+      }
+    },
+    "cart-roll-1": {
+      "file": "sprites/hazards/cart-roll-1.png",
+      "width": 64,
+      "height": 48,
+      "anchor": {
+        "x": 31,
+        "y": 43
+      },
+      "role": "hazard",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 70,
+        "y": 2,
+        "width": 64,
+        "height": 48
+      }
+    },
+    "cart-panic": {
+      "file": "sprites/hazards/cart-panic.png",
+      "width": 64,
+      "height": 48,
+      "anchor": {
+        "x": 31,
+        "y": 43
+      },
+      "role": "hazard",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 138,
+        "y": 2,
+        "width": 64,
+        "height": 48
+      }
+    },
+    "locker-closed": {
+      "file": "sprites/hazards/locker-closed.png",
+      "width": 55,
+      "height": 49,
+      "anchor": {
+        "x": 11,
+        "y": 46
+      },
+      "role": "stateful-solid",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 206,
+        "y": 2,
+        "width": 55,
+        "height": 49
+      }
+    },
+    "locker-rattle": {
+      "file": "sprites/hazards/locker-rattle.png",
+      "width": 55,
+      "height": 49,
+      "anchor": {
+        "x": 11,
+        "y": 46
+      },
+      "role": "stateful-solid",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 2,
+        "y": 55,
+        "width": 55,
+        "height": 49
+      }
+    },
+    "locker-opening": {
+      "file": "sprites/hazards/locker-opening.png",
+      "width": 55,
+      "height": 49,
+      "anchor": {
+        "x": 11,
+        "y": 46
+      },
+      "role": "stateful-solid",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 70,
+        "y": 55,
+        "width": 55,
+        "height": 49
+      }
+    },
+    "locker-open": {
+      "file": "sprites/hazards/locker-open.png",
+      "width": 55,
+      "height": 49,
+      "anchor": {
+        "x": 11,
+        "y": 46
+      },
+      "role": "stateful-solid",
+      "visibleTopEdge": {
+        "x": 32,
+        "y": 10,
+        "width": 15
+      },
+      "atlas": {
+        "sheet": "hazards",
+        "x": 138,
+        "y": 55,
+        "width": 55,
+        "height": 49
+      }
+    },
+    "dry-ice-pickup": {
+      "file": "sprites/hazards/dry-ice-pickup.png",
+      "width": 14,
+      "height": 25,
+      "anchor": {
+        "x": 7,
+        "y": 12
+      },
+      "role": "pickup",
+      "atlas": {
+        "sheet": "hazards",
+        "x": 206,
+        "y": 55,
+        "width": 14,
+        "height": 25
+      }
+    },
+    "dry-ice-burst-0": {
+      "file": "sprites/fx/dry-ice-burst-0.png",
+      "width": 45,
+      "height": 43,
+      "anchor": {
+        "x": 29,
+        "y": 9
+      },
+      "role": "effect",
+      "atlas": {
+        "sheet": "fx",
+        "x": 2,
+        "y": 2,
+        "width": 45,
+        "height": 43
+      }
+    },
+    "dry-ice-burst-1": {
+      "file": "sprites/fx/dry-ice-burst-1.png",
+      "width": 45,
+      "height": 43,
+      "anchor": {
+        "x": 29,
+        "y": 9
+      },
+      "role": "effect",
+      "atlas": {
+        "sheet": "fx",
+        "x": 51,
+        "y": 2,
+        "width": 45,
+        "height": 43
+      }
+    },
+    "dry-ice-burst-2": {
+      "file": "sprites/fx/dry-ice-burst-2.png",
+      "width": 45,
+      "height": 43,
+      "anchor": {
+        "x": 29,
+        "y": 9
+      },
+      "role": "effect",
+      "atlas": {
+        "sheet": "fx",
+        "x": 100,
+        "y": 2,
+        "width": 45,
+        "height": 43
+      }
+    },
+    "hall-bench": {
+      "file": "sprites/hall/hall-bench.png",
+      "width": 46,
+      "height": 20,
+      "anchor": {
+        "x": 23,
+        "y": 20
+      },
+      "role": "solid",
+      "visibleTopEdge": {
+        "x": 2,
+        "y": 1,
+        "width": 42
+      },
+      "atlas": {
+        "sheet": "hall",
+        "x": 2,
+        "y": 2,
+        "width": 46,
+        "height": 20
+      }
+    },
+    "locker-bank": {
+      "file": "sprites/hall/locker-bank.png",
+      "width": 68,
+      "height": 63,
+      "anchor": {
+        "x": 34,
+        "y": 63
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 74,
+        "y": 2,
+        "width": 68,
+        "height": 63
+      }
+    },
+    "gothic-window": {
+      "file": "sprites/hall/gothic-window.png",
+      "width": 30,
+      "height": 59,
+      "anchor": {
+        "x": 15,
+        "y": 29
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 146,
+        "y": 2,
+        "width": 30,
+        "height": 59
+      }
+    },
+    "champion-poster": {
+      "file": "sprites/hall/champion-poster.png",
+      "width": 32,
+      "height": 36,
+      "anchor": {
+        "x": 16,
+        "y": 18
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 218,
+        "y": 2,
+        "width": 32,
+        "height": 36
+      }
+    },
+    "speaker": {
+      "file": "sprites/hall/speaker.png",
+      "width": 23,
+      "height": 17,
+      "anchor": {
+        "x": 11,
+        "y": 8
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 2,
+        "y": 71,
+        "width": 23,
+        "height": 17
+      }
+    },
+    "pennant-0": {
+      "file": "sprites/hall/pennant-0.png",
+      "width": 40,
+      "height": 35,
+      "anchor": {
+        "x": 5,
+        "y": 9
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 74,
+        "y": 71,
+        "width": 40,
+        "height": 35
+      }
+    },
+    "pennant-1": {
+      "file": "sprites/hall/pennant-1.png",
+      "width": 40,
+      "height": 35,
+      "anchor": {
+        "x": 5,
+        "y": 9
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 146,
+        "y": 71,
+        "width": 40,
+        "height": 35
+      }
+    },
+    "wall-clock": {
+      "file": "sprites/hall/wall-clock.png",
+      "width": 19,
+      "height": 19,
+      "anchor": {
+        "x": 9,
+        "y": 9
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 218,
+        "y": 71,
+        "width": 19,
+        "height": 19
+      }
+    },
+    "safety-sign": {
+      "file": "sprites/hall/safety-sign.png",
+      "width": 32,
+      "height": 23,
+      "anchor": {
+        "x": 16,
+        "y": 11
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "hall",
+        "x": 2,
+        "y": 140,
+        "width": 32,
+        "height": 23
+      }
+    },
+    "checkpoint-idle": {
+      "file": "sprites/hall/checkpoint-idle.png",
+      "width": 28,
+      "height": 32,
+      "anchor": {
+        "x": 14,
+        "y": 32
+      },
+      "role": "interaction",
+      "atlas": {
+        "sheet": "hall",
+        "x": 74,
+        "y": 140,
+        "width": 28,
+        "height": 32
+      }
+    },
+    "checkpoint-active": {
+      "file": "sprites/hall/checkpoint-active.png",
+      "width": 28,
+      "height": 32,
+      "anchor": {
+        "x": 14,
+        "y": 32
+      },
+      "role": "interaction",
+      "atlas": {
+        "sheet": "hall",
+        "x": 146,
+        "y": 140,
+        "width": 28,
+        "height": 32
+      }
+    },
+    "exit-closed": {
+      "file": "sprites/hall/exit-closed.png",
+      "width": 54,
+      "height": 65,
+      "anchor": {
+        "x": 27,
+        "y": 65
+      },
+      "role": "interaction",
+      "atlas": {
+        "sheet": "hall",
+        "x": 218,
+        "y": 140,
+        "width": 54,
+        "height": 65
+      }
+    },
+    "exit-open": {
+      "file": "sprites/hall/exit-open.png",
+      "width": 54,
+      "height": 65,
+      "anchor": {
+        "x": 27,
+        "y": 65
+      },
+      "role": "interaction",
+      "atlas": {
+        "sheet": "hall",
+        "x": 2,
+        "y": 209,
+        "width": 54,
+        "height": 65
+      }
+    },
+    "note-single": {
+      "file": "sprites/fx/note-single.png",
+      "width": 8,
+      "height": 8,
+      "anchor": {
+        "x": 4,
+        "y": 4
+      },
+      "role": "effect",
+      "atlas": {
+        "sheet": "fx",
+        "x": 149,
+        "y": 2,
+        "width": 8,
+        "height": 8
+      }
+    },
+    "note-pair": {
+      "file": "sprites/fx/note-pair.png",
+      "width": 10,
+      "height": 8,
+      "anchor": {
+        "x": 5,
+        "y": 4
+      },
+      "role": "effect",
+      "atlas": {
+        "sheet": "fx",
+        "x": 2,
+        "y": 49,
+        "width": 10,
+        "height": 8
+      }
+    },
+    "locker-cue": {
+      "file": "sprites/fx/locker-cue.png",
+      "width": 10,
+      "height": 5,
+      "anchor": {
+        "x": 5,
+        "y": 2
+      },
+      "role": "effect",
+      "atlas": {
+        "sheet": "fx",
+        "x": 51,
+        "y": 49,
+        "width": 10,
+        "height": 5
+      }
+    },
+    "wall-stone": {
+      "file": "sprites/tiles/wall-stone.png",
+      "width": 16,
+      "height": 16,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "tiles",
+        "x": 2,
+        "y": 2,
+        "width": 16,
+        "height": 16
+      }
+    },
+    "wall-wainscot": {
+      "file": "sprites/tiles/wall-wainscot.png",
+      "width": 16,
+      "height": 16,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "tiles",
+        "x": 22,
+        "y": 2,
+        "width": 16,
+        "height": 16
+      }
+    },
+    "floor-edge": {
+      "file": "sprites/tiles/floor-edge.png",
+      "width": 16,
+      "height": 16,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "solid",
+      "visibleTopEdge": {
+        "x": 0,
+        "y": 0,
+        "width": 16
+      },
+      "atlas": {
+        "sheet": "tiles",
+        "x": 42,
+        "y": 2,
+        "width": 16,
+        "height": 16
+      }
+    },
+    "floor-fill": {
+      "file": "sprites/tiles/floor-fill.png",
+      "width": 16,
+      "height": 16,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "role": "scenery",
+      "atlas": {
+        "sheet": "tiles",
+        "x": 62,
+        "y": 2,
+        "width": 16,
+        "height": 16
+      }
+    }
+  },
+  "sheets": {
+    "hazards": {
+      "file": "sprites/hazards-sheet.png",
+      "width": 272,
+      "height": 106
+    },
+    "fx": {
+      "file": "sprites/fx-sheet.png",
+      "width": 196,
+      "height": 94
+    },
+    "hall": {
+      "file": "sprites/hall-sheet.png",
+      "width": 288,
+      "height": 276
+    },
+    "tiles": {
+      "file": "sprites/tiles-sheet.png",
+      "width": 80,
+      "height": 20
+    }
+  },
+  "animations": {
+    "cartRoll": {
+      "frames": [
+        "cart-roll-0",
+        "cart-roll-1"
+      ],
+      "frameMs": 110
+    },
+    "cartPanic": {
+      "frames": [
+        "cart-roll-1",
+        "cart-panic"
+      ],
+      "frameMs": 80
+    },
+    "locker": {
+      "frames": [
+        "locker-closed",
+        "locker-rattle",
+        "locker-opening",
+        "locker-open"
+      ]
+    },
+    "dryIceBurst": {
+      "frames": [
+        "dry-ice-burst-0",
+        "dry-ice-burst-1",
+        "dry-ice-burst-2"
+      ],
+      "frameMs": 70
+    },
+    "pennant": {
+      "frames": [
+        "pennant-0",
+        "pennant-1"
+      ]
+    },
+    "checkpoint": {
+      "frames": [
+        "checkpoint-idle",
+        "checkpoint-active"
+      ]
+    },
+    "exit": {
+      "frames": [
+        "exit-closed",
+        "exit-open"
+      ]
+    }
+  }
+}
