@@ -33,7 +33,7 @@ Three disagreements between the sources, and the ruling for this build:
 
 | Disagreement | Ruling |
 | --- | --- |
-| The campaign PDF has nine stages (Gymnasium is 6). The game plan has seven levels (Auditorium is 6). | Both make Level 5 the Staff Office, so build it. Its exit hands off to the **auditorium** as the game plan says. Only the outro's words depend on this. |
+| The campaign PDF has nine stages (Gymnasium is 6, Auditorium 7, a Field House 8, the basement 9). The game plan has eight levels (Auditorium is 6, Gymnasium 7, the basement and the Brassman 8). | Both make Level 5 the Staff Office, so build it. Its exit hands off to the **auditorium** as the game plan says. Only the outro's words depend on this. |
 | The game plan's Level 5 is "paper critters" and three latches on a jammed copier. The campaign PDF's Stage 5 is paper bursts and stop-start file carts, with no latches. The enemy PDF calls copier ideas "potentially obsolete". | Combine them. The **goal** is the game plan's (three latches, Coffee, the archive card). The **encounters** are the campaign PDF's (teach each hazard alone, then together, then a finale). Paper critters are what a paper burst **looks like**, not a third enemy. |
 | The game plan adds a Magnetic Stir Bar power-up here. | **Deferred.** It is a new player ability, and nothing else in this level needs it. Leave a line in the notes. |
 
@@ -208,4 +208,4 @@ The build can proceed on the rulings above. These are the ones worth a second lo
 2. The exit hands off to the auditorium (game plan), not the gymnasium (campaign PDF).
 3. The Magnetic Stir Bar is deferred.
 4. Placeholder art until a Level 5 sprite pack exists.
-5. `ZornScience-Revised-Game-Plan.md` still describes seven levels. `CLAUDE.md` tells every session to read it, so if the nine-stage campaign is now the plan, that file needs updating before Level 6.
+5. `ZornScience-Revised-Game-Plan.md` describes eight levels; the campaign PDF describes nine stages in a different order. `CLAUDE.md` tells every session to read the game plan, so if the nine-stage campaign is now the plan, that file needs updating before Level 6. `LEVEL-6-OUTLINE.md`, `LEVEL-7-OUTLINE.md` and `LEVEL-8-OUTLINE.md` follow the game plan; `LEVEL-OPTION-FIELD-HOUSE.md` covers the extra stage.
