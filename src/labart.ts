@@ -14,13 +14,14 @@ import { pack, type PackId } from './pack';
 import { ART, blank, ell, outline, poly, put, put1, px, refit, ring, sprite, wash, type Sprite } from './pix';
 import { VIEW, frames } from './tunables';
 
-/** Words shown on equipment screens, already in the player's language. */
+/** Words shown on lab signs and equipment, already in the player's language. */
 export interface ScreenWords {
   noSignal: string;
   autofocus: string;
   scalp: string;
   input: string;
   ok: string;
+  brainBreak: readonly [string, string];
 }
 
 /** Logical heights: the ceiling band, and how far the floor's tiles start above the line he stands on. */
@@ -158,6 +159,15 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
   // plants on the counter. Skipped where a joke prop hangs.
   const reserved = [d.jokeBoard, d.eyePosters[0], d.eyePosters[1], d.screen, d.brainBreak, d.blackBelt, { x: d.pennant.x - 14, y: 0, w: 28, h: 0 }];
   const free = (x: number, w: number): boolean => !reserved.some((r) => overlaps(x, w, r));
+  const windowY = 48;
+  const win = back('window', 0.12);
+  const behindPickup = (x: number): boolean => {
+    const withinWindow = (p: { x: number; y: number }): boolean =>
+      p.x + 10 > x && p.x - 10 < x + win.width &&
+      p.y + 10 > windowY && p.y - 10 < windowY + win.height;
+    return (level.coffee !== null && withinWindow(level.coffee)) ||
+      level.atoms.some((a) => a.kind === 'bonus' && withinWindow(a));
+  };
   const counterTop = floorY - BACK_COUNTER_TOP;
   const plant = back('potted-plant', 0.18);
   const spacing = 176;
@@ -166,7 +176,7 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
     const kind = ((i % 3) + 3) % 3;
     if (kind === 2) {
       if (free(wx, 64)) put1(ctx, back('periodic-table', 0.12), wx - camX, 62);
-    } else if (free(wx, 68)) drawWindow(ctx, wx - camX, 48);
+    } else if (free(wx, win.width) && !behindPickup(wx)) put1(ctx, win, wx - camX, windowY);
     // A wall cabinet in every other bay, but never behind a detour atom: gold on honey oak is hard to see.
     const cx = wx + 90;
     const behindAtom = level.atoms.some((a) => a.kind === 'bonus' && a.x > cx - 12 && a.x < cx + 76 && a.y > 38 - 12 && a.y < 38 + 54 + 12);
@@ -320,8 +330,8 @@ export function drawDecor(ctx: Ctx, level: Level, gags: GagState, words: ScreenW
       rect(ctx, C.white, x, b.y, b.w, 1);
       rect(ctx, C.winFrame, x + 6, b.y + 5, 5, 12);
       rect(ctx, C.winFrame, x + 15, b.y + 5, 5, 12);
-      drawText(ctx, 'BRAIN', x + 26, b.y + 4, C.winFrame);
-      drawText(ctx, 'BREAK', x + 26, b.y + 15, C.winFrame);
+      drawText(ctx, words.brainBreak[0], x + 26, b.y + 4, C.winFrame);
+      drawText(ctx, words.brainBreak[1], x + 26, b.y + 15, C.winFrame);
     }
   }
 

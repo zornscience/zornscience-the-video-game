@@ -37,6 +37,7 @@ ctx.imageSmoothingEnabled = false;
 
 const play = el('play');
 const stage = el('stage');
+const frameEl = el('frame');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -49,6 +50,7 @@ const btnPause = el<HTMLButtonElement>('btn-pause');
 const btnMute = el<HTMLButtonElement>('btn-mute');
 const btnLang = el<HTMLButtonElement>('btn-lang');
 const btnSkip = el<HTMLButtonElement>('btn-skip');
+const sceneControls = el('scene-controls');
 const sceneHint = el('scene-hint');
 const zoneMove = el('zone-move');
 const zoneJump = el('zone-jump');
@@ -93,7 +95,7 @@ const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card
 const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS[lang][key];
-let screenWords: ScreenWords = { noSignal: '', autofocus: '', scalp: '', input: '', ok: '' }; // filled by applyLang()
+let screenWords: ScreenWords; // filled by applyLang()
 
 // ---- Language ---------------------------------------------------------------
 
@@ -120,7 +122,14 @@ function applyLang(): void {
   syncPauseButton();
   syncMuteButton();
   if (card) fillCard(card);
-  screenWords = { noSignal: t('osdNoSignal'), autofocus: t('osdAutofocus'), scalp: t('osdScalp'), input: t('osdInput'), ok: t('osdOk') };
+  screenWords = {
+    noSignal: t('osdNoSignal'),
+    autofocus: t('osdAutofocus'),
+    scalp: t('osdScalp'),
+    input: t('osdInput'),
+    ok: t('osdOk'),
+    brainBreak: [t('ventSignTop'), t('ventSignBottom')],
+  };
   lastCaption = '';
   lastChips = '';
   lastHealth = '';
@@ -296,10 +305,10 @@ function syncMuteButton(): void {
 /** Show or hide the Skip control to match the game, and keep focus somewhere useful. */
 function syncScene(): void {
   const inScene = game.scene !== null;
-  if (inScene === !btnSkip.hidden) return;
-  btnSkip.hidden = !inScene;
-  sceneHint.hidden = !inScene;
+  if (inScene === !sceneControls.hidden) return;
+  sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);
+  layout();
   const active = document.activeElement;
   if (inScene) {
     if (!active || active === document.body || active === canvas) btnSkip.focus({ preventScroll: true });
@@ -519,8 +528,10 @@ function layout(): void {
   const portrait = window.matchMedia('(orientation: portrait)').matches;
   const availW = portrait ? play.clientWidth : stage.clientWidth;
   const availH = portrait ? play.clientHeight - PORTRAIT_DECK_MIN : stage.clientHeight;
-  const scale = fitScale(availW, availH, window.devicePixelRatio || 1, VIEW.width, VIEW.height);
-  canvas.style.width = `${VIEW.width * scale}px`;
+  const scale = fitScale(availW, availH - sceneControls.offsetHeight, window.devicePixelRatio || 1, VIEW.width, VIEW.height);
+  const width = `${VIEW.width * scale}px`;
+  frameEl.style.width = width;
+  canvas.style.width = width;
   canvas.style.height = `${VIEW.height * scale}px`;
   // The sprite art is one pixel per logical pixel and is shown with hard
   // pixel edges. Only on a very small screen, where a logical pixel is under

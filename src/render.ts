@@ -148,9 +148,6 @@ function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX:
 function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void {
   const x = sp.x - camX;
   if (x > VIEW.width + 16 || x + sp.w < -16) return;
-  // The same floor stripes that flank a vent.
-  hazardStripe(ctx, x - 8, level.floorY, 8, 3);
-  hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
   const s = spillSprite(sp.w, Math.floor(tick / 24) % SPILL_FRAMES);
   put1(ctx, s, x, level.floorY - 3);
 }
@@ -352,9 +349,9 @@ function drawStart(ctx: Ctx, level: Level, camX: number): void {
 /** Hollow frame around the figure: steady, never flashing. x, y, bw, bh are his collision box. */
 function outlineFrame(ctx: Ctx, x: number, y: number, bw: number, bh: number, color: string, dashed: boolean): void {
   const x0 = x - 6;
-  const y0 = y - 6;
+  const y0 = Math.max(1, y - 6);
   const w = bw + 12;
-  const h = bh + 9;
+  const h = y + bh + 3 - y0;
   const bar = (bx: number, by: number, bw: number, bh: number): void => edged(ctx, color, bx, by, bw, bh);
   if (!dashed) {
     bar(x0, y0, w, 2);
@@ -411,6 +408,13 @@ export function render(
   drawCheckpoints(ctx, level, state.checkpointAt, camX);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick);
   for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
+  // Floor warning stripes sit above furniture shadows, even in narrow gaps.
+  for (const sp of level.spills) {
+    const x = sp.x - camX;
+    if (x > VIEW.width + 8 || x + sp.w < -8) continue;
+    hazardStripe(ctx, x - 8, level.floorY, 8, 3);
+    hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
+  }
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
@@ -482,11 +486,12 @@ export function render(
       // seconds and is gone on the exact step protection ends.
       const total = frames(tune.coffeeTime);
       outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.warm, state.coffee.timer <= 120);
-      // The mug rides above his head; a pip goes out for each quarter of the time used.
+      // Move the mug and pips below his feet on jumps that reach the top of the view.
       const mid = x + tune.playerWidth / 2;
-      drawMug(ctx, mid, y - 24);
+      const mugY = y >= 33 ? y - 24 : y + tune.playerHeight + 14;
+      drawMug(ctx, mid, mugY);
       const left = Math.ceil((state.coffee.timer / total) * 4);
-      for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, y - 12, 4, 2);
+      for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, mugY + 12, 4, 2);
     } else if (state.shieldTimer > 0) {
       outlineFrame(ctx, x, y, tune.playerWidth, tune.playerHeight, C.shield, false);
     }

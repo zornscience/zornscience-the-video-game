@@ -264,37 +264,35 @@ button[aria-pressed='true'] {
 }
 
 #frame {
-  position: relative;
   line-height: 0;
 }
 
-#btn-skip {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  min-width: 72px;
-  line-height: normal;
-  background: rgba(12, 18, 24, 0.86);
-  border-color: var(--accent);
+#scene-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 64px;
+  padding: 0 10px;
+  background: #0c1218;
 }
 
-#btn-skip[hidden],
-#scene-hint[hidden] {
+#scene-controls[hidden] {
   display: none;
 }
 
+#btn-skip {
+  flex: none;
+  min-width: 72px;
+  line-height: normal;
+  border-color: var(--accent);
+}
+
 #scene-hint {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
   margin: 0;
-  padding: 3px 8px;
   font-size: 12px;
   line-height: 1.3;
-  text-align: center;
   color: var(--dim);
-  background: rgba(12, 18, 24, 0.8);
 }
 
 /* Pause, results and Game Over cover the whole page, touch deck included. */
