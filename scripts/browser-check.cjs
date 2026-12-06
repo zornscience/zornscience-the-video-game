@@ -1195,16 +1195,17 @@ async function jokesAndArt(browser) {
   // The still wants the stop at the near end of the lane, where the cart is in view.
   await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x < x.x + 120, 16000, 'the racks cart to stop at the near end');
   await shot(page, 'cart-input');
-  await freshStop(1, 'the racks cart');
   await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  // Bait a fresh charge from the far table. Standing back on the first
+  // counter does not guarantee another charge once the cart patrols away.
+  await place(page, 199, F.floorY - 32);
+  await waitFor(page, (x) => x.projectors[1].phase === 'warn' && x.projectors[1].dir === 1, 18000, 'the racks cart to face the far table');
+  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].dir === 1 && x.projectors[1].t > 10, 6000, 'the racks cart to stop after the rightward charge');
   seen = await capStop(page);
   check('the INPUT? line shows once, and the physics line is not said again', count(seen, F.en.toastInput) === 1 && !seen.includes(F.en.toastPhysics), JSON.stringify(seen));
 
-  // A still of the same cart stopped at the far table, in Spanish (the wider word), to see the table's edge left clear.
+  // The wider Spanish label also keeps the table edge clear.
   await page.click('#btn-lang');
-  await place(page, 199, F.floorY - 32);
-  await settle(page);
-  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x > x.x - 120, 16000, 'the racks cart to stop at the far table');
   await shot(page, 'cart-input-right-es');
   await page.click('#btn-lang');
 

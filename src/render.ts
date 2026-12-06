@@ -27,7 +27,6 @@ import {
   type Level,
   type LockerDoorDef,
   type Point,
-  type ProjectorDef,
   type Solid,
   type SpillDef,
   type StaticlingDef,
@@ -460,22 +459,24 @@ export function drawProjector(
 }
 
 /** The lane the cart is about to take. Dashed edges and arrowheads, so it reads without colour. */
-function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
+function drawBeam(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
   if (pr.phase !== 'warn' && pr.phase !== 'charge') return;
   const floorY = level.floorY;
   const top = floorY - tune.projectorHeight;
   const from = pr.dir === 1 ? pr.x + tune.projectorWidth : pr.x;
-  const to = pr.dir === 1 ? def.xMax : def.xMin;
+  const to = pr.targetX + (pr.dir === 1 ? tune.projectorWidth : 0);
   const length = Math.abs(to - from);
   if (length < 2) return;
   const x0 = Math.round(Math.min(from, to) - camX);
+  const warning = pr.phase === 'warn';
+  const edge = warning ? C.warnEdge : C.redLo;
   ctx.globalAlpha = 0.22;
-  rect(ctx, C.beam, x0, top + 2, length, tune.projectorHeight - 2);
+  rect(ctx, warning ? C.warn : C.beam, x0, top + 2, length, tune.projectorHeight - 2);
   ctx.globalAlpha = 1;
   for (let dx = 0; dx < length; dx += 12) {
     const seg = Math.min(6, length - dx);
-    edged(ctx, C.red, x0 + dx, top + 1, seg, 1, C.redLo);
-    rect(ctx, C.redLo, x0 + dx, floorY - 1, seg, 1);
+    edged(ctx, warning ? C.warn : C.red, x0 + dx, top + 1, seg, 1, edge);
+    rect(ctx, edge, x0 + dx, floorY - 1, seg, 1);
   }
   // Arrowheads along the lane, pointing the way it will go.
   for (let dx = 20; dx < length - 8; dx += 40) {
@@ -484,8 +485,8 @@ function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level,
       for (let i = 0; i < 8; i++) {
         const sx = ax - pr.dir * i;
         if (pass === 0) {
-          rect(ctx, C.redLo, sx - H, top + 12 - i - H, 4, 4);
-          rect(ctx, C.redLo, sx - H, top + 13 + i - H, 4, 4);
+          rect(ctx, edge, sx - H, top + 12 - i - H, 4, 4);
+          rect(ctx, edge, sx - H, top + 13 + i - H, 4, 4);
         } else {
           rect(ctx, C.white, sx, top + 12 - i, 2, 2);
           rect(ctx, C.white, sx, top + 13 + i, 2, 2);
@@ -635,13 +636,13 @@ export function render(
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
 
   // Beams go under the carts and the player; carts go under the pickups.
-  for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, level.projectors[i]!, state.projectors[i]!, level, tune, camX);
+  for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, state.projectors[i]!, level, tune, camX);
   for (let i = 0; i < level.projectors.length; i++) {
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
-    // From the racks on, a stopped cart's screen asks for its input. It keeps off the furniture beside the cart.
-    const word = i >= 1 ? options.words.input : null;
+    // The stopped screen keeps clear of the furniture beside the cart.
+    const word = pr.phase !== 'recover' ? null : i === 0 ? options.words.noSignal : options.words.input;
     const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - pr.x + x : null;
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }

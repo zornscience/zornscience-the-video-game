@@ -63,11 +63,16 @@ export interface Tunables {
   spillDepth: number; // px of the damaging strip above the floor
 
   // Runaway Projector
-  projectorRoll: number; // s of slow rolling before each warning
+  projectorRoll: number; // s of patrol before it can cue again
   projectorWarn: number; // s leaning back with the focus cone showing
   projectorRecover: number; // s stopped after a charge
   projectorRollSpeed: number; // px/s
   projectorChargeSpeed: number; // px/s
+  projectorRange: number; // forward sight range in px
+  projectorRearRange: number; // shorter range for turning to face the player
+  projectorRise: number; // highest perch from which a player can bait a charge
+  projectorChargeReach: number; // maximum distance the body can travel in one charge
+  projectorVentDelay: number; // s after a charge before paired grilles can resume
   projectorWidth: number;
   projectorHeight: number;
 
@@ -171,11 +176,16 @@ export const TUNE: Tunables = {
 
   spillDepth: 3,
 
-  projectorRoll: 0.8,
-  projectorWarn: 0.6,
-  projectorRecover: 0.9,
+  projectorRoll: 0.3,
+  projectorWarn: 0.55,
+  projectorRecover: 1.35,
   projectorRollSpeed: 40,
-  projectorChargeSpeed: 240,
+  projectorChargeSpeed: 260,
+  projectorRange: 152,
+  projectorRearRange: 96,
+  projectorRise: 48,
+  projectorChargeReach: 160,
+  projectorVentDelay: 0.6,
   projectorWidth: 28,
   projectorHeight: 26,
 
