@@ -107,7 +107,7 @@ English and Spanish, 90 characters or fewer. Canvas words (1958, HOME) must pass
 
 - `basementIntro` (skippable): the ladder down from the Field House's maintenance hatch.
 - `brassAwake` (skippable, once per level start, never on respawn), from the game plan: he slides the box into the station; the Brassman plants its feet in front of the arch with the capsule in its chest; a Staticling peers from behind a pipe and points at the homeward arrow.
-- `ending` (skippable): the capsule goes back in the box, the portal reverses, the Staticlings go home, and the school settles. Nine panels, specified in `ENDING-SCENE-OUTLINE.md`. Build it from that file.
+- `ending` (skippable): the capsule goes back in the box, the portal reverses, the Staticlings go home, and the school settles. `ENDING-SCENE-OUTLINE.md` is the one source for its panels, count and timing. Build it from that file.
 - After `ending`, the results card shows the campaign total and offers what it offers today minus Next level. There is no level-select screen in the game; do not add one here.
 
 ## 8. Art
