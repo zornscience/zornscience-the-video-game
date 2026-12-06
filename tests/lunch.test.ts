@@ -388,7 +388,7 @@ describe('Level 4 layout', () => {
 
   it('every piece of furniture stands on the floor, and no two overlap', () => {
     for (const s of furniture) expect(s.y + s.h, s.id).toBe(L.floorY);
-    for (const t of tops) expect(t, t.id).toMatchObject({ y: L.floorY - TABLE.high, h: TABLE.thick, w: TABLE[t.kind].w - 2 * TABLE[t.kind].inset });
+    for (const t of tops) expect(t, t.id).toMatchObject({ y: L.floorY - TABLE.high, h: TABLE.thick, w: TABLE[t.kind as 'round' | 'long'].w - 2 * TABLE[t.kind as 'round' | 'long'].inset });
     const all = [...furniture, ...tops].sort((a, b) => a.x - b.x);
     for (let i = 1; i < all.length; i++) expect(all[i]!.x, `${all[i - 1]!.id} ${all[i]!.id}`).toBeGreaterThanOrEqual(all[i - 1]!.x + all[i - 1]!.w);
     expect(furniture.filter((s) => s.kind === 'bench').map((s) => [s.w, s.h])).toEqual(Array(4).fill([LUNCH_BENCH.w, LUNCH_BENCH.h]));
@@ -788,7 +788,8 @@ describe('Level 4 captions and words', () => {
     for (const other of LEVELS.slice(0, 3)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
     expect(STRINGS.en.resultsNextGalleria).toMatch(/cafeteria/i);
     expect(STRINGS.en.resultsNextGalleria).not.toMatch(/not built/i);
-    expect(STRINGS.en.resultsNextLunch).toMatch(/not built yet/i);
+    expect(STRINGS.en.resultsNextLunch).toMatch(/office/i);
+    expect(STRINGS.en.resultsNextLunch).not.toMatch(/not built/i);
   });
 
   it('two scenes: three panels on the way in, two on the way out', () => {
@@ -916,15 +917,15 @@ function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
   expect(game.phase).toBe('results');
 }
 
-describe('the campaign, four levels long', () => {
-  it('lab, hall, galleria, cafeteria, each with its own records', () => {
-    expect(LEVELS.map((e) => e.level.id)).toEqual(['lab', 'hall', 'galleria', 'lunch']);
-    expect(LEVELS.map((e) => e.bestKey)).toEqual([BEST_KEY, HALL_BEST_KEY, GALLERIA_BEST_KEY, LUNCH_BEST_KEY]);
-    expect(new Set(LEVELS.map((e) => e.bestKey)).size).toBe(4);
+describe('the campaign up to the cafeteria', () => {
+  it('lab, hall, galleria, cafeteria, each with its own records (the office follows; see office.test.ts)', () => {
+    expect(LEVELS.slice(0, 4).map((e) => e.level.id)).toEqual(['lab', 'hall', 'galleria', 'lunch']);
+    expect(LEVELS.slice(0, 4).map((e) => e.bestKey)).toEqual([BEST_KEY, HALL_BEST_KEY, GALLERIA_BEST_KEY, LUNCH_BEST_KEY]);
+    expect(new Set(LEVELS.map((e) => e.bestKey)).size).toBe(LEVELS.length);
     expect(Object.keys(ROUTES)).toEqual(expect.arrayContaining(['lab', 'hall', 'galleria', 'lunch']));
   });
 
-  it('Next level carries the extra lives and the score from the galleria into the cafeteria, which is the last', () => {
+  it('Next level carries the extra lives and the score from the galleria into the cafeteria, and on to the office', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 2 });
     botClear(game, 'all');
@@ -936,11 +937,10 @@ describe('the campaign, four levels long', () => {
     expect(game.phase).toBe('play'); // scenes are off in this run
     expect(game.sim).toEqual(createState(LUNCH, TUNE, 7));
     expect(game.shownScore).toBe(4100);
-    expect(game.hasNext).toBe(false);
+    expect(game.hasNext).toBe(true);
 
     botClear(game, 'all');
     expect(game.result).toMatchObject({ score: 4600, atoms: 46, total: 46, gold: true, livesLeft: 11, onTime: null, spareTicks: null, campaignScore: 8700 });
-    expect(game.nextLevel()).toBe(false);
     expect(JSON.parse(storage.data.get(LUNCH_BEST_KEY)!)).toMatchObject({ score: 4600, atoms: 46 });
     expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
   });

@@ -7,6 +7,7 @@ import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop } from './
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
+import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
 import { put1 } from './pix';
 import { furniture, groundMark, staticlingGrounded } from './props';
@@ -392,6 +393,98 @@ const LUNCH_OUTRO: PanelArt[] = [
   },
 ];
 
+/** The shared copier in a scene: its cabinet `w` px wide with its left side at x. */
+function sharedCopier(ctx: Ctx, x: number, pose: 'idle' | 'warning' | 'firing', tick: number): void {
+  drawCopier(ctx, x, FLOOR, true, pose, tick);
+}
+
+/** A numbered latch plate on the shared copier's side, 14 px square: dark, lit (amber) or closed. */
+function latchCard(ctx: Ctx, n: number, x: number, y: number, look: 'dark' | 'lit' | 'closed'): void {
+  rect(ctx, C.outline, x - 1, y - 1, 16, 16);
+  rect(ctx, look === 'lit' ? OFFICE_K.amber : look === 'closed' ? OFFICE_K.spent : '#4b4a52', x, y, 14, 14);
+  label(ctx, look === 'closed' ? '✓' : String(n), x + 7, y + 7.5, 10, look === 'lit' ? C.outline : '#e8e2d0');
+}
+
+const OFFICE_INTRO: PanelArt[] = [
+  // The door behind the cafeteria, and what it says.
+  (ctx, k, _tick, words) => {
+    drawOfficeBackdrop(ctx, FLOOR);
+    big(ctx, 'service-exit', 300, FLOOR - 96 * 1.4, 1.4);
+    card(ctx, words.office.staffOnly, 337, 28, 9);
+    // He reads it, and goes in.
+    zorn(ctx, 60 + Math.max(0, k - 0.55) * 300, FLOOR, 3, 1);
+  },
+  // The shared copier, jammed: paper critters hop out, and its latches light 1, 2, 3.
+  (ctx, k, tick, words) => {
+    drawOfficeBackdrop(ctx, FLOOR);
+    const x = 200;
+    const firing = Math.floor(tick / 20) % 2 === 0;
+    sharedCopier(ctx, x, firing ? 'firing' : 'warning', tick);
+    card(ctx, words.office.jam, x + 44, 10, 9);
+    // Paper critters hop out of both trays and away across the carpet.
+    for (let i = 0; i < 4; i++) {
+      const t = ((tick + i * 23) % 92) / 92;
+      const dir = i % 2 === 0 ? -1 : 1;
+      const hop = Math.abs(Math.sin(t * Math.PI * 3)) * 12;
+      const cx = (dir < 0 ? x - 6 : x + 94) + dir * t * 90;
+      const cy = FLOOR - 56 + t * 48 - hop;
+      rect(ctx, C.outline, cx - 1, cy - 1, 12, 9);
+      rect(ctx, '#f6f0e0', cx, cy, 10, 7);
+      rect(ctx, C.outline, cx + 2, cy + 2, 2, 2);
+      rect(ctx, C.outline, cx + 6, cy + 2, 2, 2);
+    }
+    for (let n = 0; n < 3; n++) latchCard(ctx, n + 1, x - 40 + n * 20, 60 + n * 12, k >= 0.2 + n * 0.22 ? 'lit' : 'dark');
+    zorn(ctx, 56, FLOOR, 3, 1);
+  },
+];
+
+const OFFICE_OUTRO: PanelArt[] = [
+  // The copier prints one last page: the archived equipment card.
+  (ctx, k, tick, words) => {
+    drawOfficeBackdrop(ctx, FLOOR);
+    const x = 250;
+    sharedCopier(ctx, x, 'idle', tick);
+    for (let n = 0; n < 3; n++) latchCard(ctx, n + 1, x - 40 + n * 20, 60 + n * 12, 'closed');
+    // The card slides up out of the output tray and grows into view.
+    const out = Math.min(1, k / 0.4);
+    const cw = 150;
+    const ch = 98;
+    const cx = 60;
+    const cy = 20 + (1 - out) * 60;
+    ctx.globalAlpha = out;
+    rect(ctx, C.outline, cx - 1, cy - 1, cw + 2, ch + 2);
+    rect(ctx, '#f4ead2', cx, cy, cw, ch);
+    rect(ctx, '#c9b98f', cx + 4, cy + 18, cw - 8, 1);
+    label(ctx, words.office.card, cx + cw / 2, cy + 10, 8, C.outline);
+    put1(ctx, pack('intro-capsule'), cx + 14, cy + 26, false, 1);
+    label(ctx, words.office.capsule, cx + 32, cy + 88, 7, C.outline);
+    label(ctx, words.office.station, cx + 100, cy + 40, 7, C.outline);
+    // The station's floor label is torn off: a ragged edge where it was.
+    for (let i = 0; i < 9; i++) rect(ctx, '#10151c', cx + 66 + i * 8, cy + 52 + (i % 2) * 3, 8, ch - 52 - (i % 2) * 3);
+    ctx.globalAlpha = 1;
+    zorn(ctx, 400, FLOOR, 3, -1);
+  },
+  // Through the door's window: across the gym, the Brassman walks past.
+  (ctx, k, tick) => {
+    drawOfficeBackdrop(ctx, FLOOR);
+    // The door, close: its window is the gymnasium.
+    rect(ctx, C.outline, 150, 8, 190, FLOOR - 8);
+    rect(ctx, '#596066', 152, 10, 186, FLOOR - 10);
+    rect(ctx, C.outline, 190, 24, 110, 84);
+    rect(ctx, '#2c3b47', 192, 26, 106, 80);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(192, 26, 106, 80);
+    ctx.clip();
+    rect(ctx, '#c58c4b', 192, 86, 106, 20); // the gym's wooden floor
+    rect(ctx, '#e8d2a0', 192, 92, 106, 1);
+    brassman(ctx, 130 + k * 170, 106 - (Math.floor(tick / 9) % 2), 70, true);
+    ctx.restore();
+    rect(ctx, '#d9dde2', 166, FLOOR - 70, 158, 8); // the push bar
+    zorn(ctx, 40, FLOOR, 3, 1);
+  },
+];
+
 const PANELS: Record<SceneId, PanelArt[]> = {
   intro: INTRO,
   outro: OUTRO,
@@ -399,6 +492,8 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   galleriaOutro: GALLERIA_OUTRO,
   lunchIntro: LUNCH_INTRO,
   lunchOutro: LUNCH_OUTRO,
+  officeIntro: OFFICE_INTRO,
+  officeOutro: OFFICE_OUTRO,
 };
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {

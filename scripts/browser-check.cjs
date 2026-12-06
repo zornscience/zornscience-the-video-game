@@ -9,7 +9,8 @@
 //        the Level 2 sections are
 //        hallDesktop, campaign, hallPhone and hallArtFails, the Level 3 ones
 //        galleriaDesktop, galleriaPhone and galleriaArtFails, and the Level 4 ones
-//        lunchDesktop, lunchPhone and lunchArtFails)
+//        lunchDesktop, lunchPhone and lunchArtFails, and the Level 5 ones
+//        officeDesktop, officePhone and officeArtFails)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -42,6 +43,7 @@ const BEST_KEY = 'zornscience.level1.best.v3';
 const HALL_BEST_KEY = 'zornscience.level2.best.v3';
 const GALLERIA_BEST_KEY = 'zornscience.level3.best.v2';
 const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
+const OFFICE_BEST_KEY = 'zornscience.level5.best.v1';
 const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 
 const results = [];
@@ -1912,8 +1914,25 @@ async function campaign(browser) {
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const body4 = await page.textContent('#card-body');
-  check('Level 4 results add to the campaign score and offer the way back to Level 1', body4.includes(C.en.resultsCampaign) && s.result.campaignScore === banked3 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === C.en.backToLab, `${s.cardButtons.join()}; ${banked3} + ${s.result.score} = ${s.result.campaignScore}`);
+  check('Level 4 results add to the campaign score and offer Next level first, focused', body4.includes(C.en.resultsCampaign) && s.result.campaignScore === banked3 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked3} + ${s.result.score} = ${s.result.campaignScore}`);
+  const carried4 = s.result.livesLeft;
+  const banked4 = s.result.campaignScore;
   await shot(page, 'campaign-results-4');
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (x) => x.levelIndex === 4 && x.card === null, 4000, 'the staff office');
+  await sleep(150);
+  s = await snap(page);
+  const O = await officeFacts(page);
+  check('Enter on Next level starts the staff office with the extra lives and the score carried over', s.levelId === O.id && s.lives === carried4 && s.shownScore === banked4 && s.title === O.en.titleOffice && s.phase === 'play', `${s.lives} of ${carried4} extra lives, ${s.title}, ${s.phase}`);
+  const officeScene = await reachOfficeDoor(page, O, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the office door has its story over the picture', officeScene.caption.includes(O.en.officeOutro1), officeScene.caption);
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  const body5 = await page.textContent('#card-body');
+  check('Level 5 results add to the campaign score and offer the way back to Level 1', body5.includes(O.en.resultsCampaign) && s.result.campaignScore === banked4 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === O.en.backToLab, `${s.cardButtons.join()}; ${banked4} + ${s.result.score} = ${s.result.campaignScore}`);
+  await shot(page, 'campaign-results-5');
   await sleep(600);
   await page.click('#card-back');
   s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
@@ -2932,7 +2951,7 @@ async function lunchDesktop(browser) {
   check('?level=4 opens the cafeteria, in play, with its own page title', s.levelId === F.id && s.levelIndex === 3 && s.phase === 'play' && s.title === F.en.titleLunch, `${s.levelId}, ${s.title}`);
   check('no bell here: the clock counts up under the plain Time label, with sound muted', s.muted && s.hud.timeLabel === F.en.hudTime && !s.bellRung, `${s.hud.timeLabel} ${s.hud.time}`);
   check('the first caption says where he is', s.caption === F.en.hintLunchStart, s.caption);
-  check('the level is the last: no Next level beyond it', !s.hasNext);
+  check('the staff office follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'lunch-desktop-opening');
 
@@ -3120,7 +3139,7 @@ async function lunchDesktop(browser) {
   s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
   const body = await page.textContent('#card-body');
   const stamps = await page.$$('#card-body .stamp.ontime, #card-body .stamp.late');
-  check('results card: Cafeteria cleared, no bell stamp, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleLunch && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextLunch) && body.includes(F.en.resultsGoldHintLunch) && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === F.en.backToLab, s.cardButtons.join());
+  check('results card: Cafeteria cleared, no bell stamp, Next level to the office first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleLunch && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextLunch) && body.includes(F.en.resultsGoldHintLunch) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   const tabs = await tabBothWays(page);
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'lunch-desktop-results');
@@ -3801,6 +3820,227 @@ async function lifeAndThreats(browser) {
   await small.ctx.close();
 }
 
+// ---- Level 5: The Staff Office --------------------------------------------------------
+
+function officeFacts(page) {
+  return page.evaluate(() => {
+    const Z = window.__zorn;
+    const L = Z.level;
+    return {
+      id: L.id, floorY: L.floorY, jets: L.jets, latches: L.latches, tops: L.tops, carts: L.bookCarts, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
+      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
+      en: Z.strings.en, es: Z.strings.es,
+    };
+  });
+}
+
+/** The jam cleared by hand, then Right held from just before the door. */
+async function reachOfficeDoor(page, F, hold, release) {
+  await page.evaluate((n) => { window.__zorn.game.sim.latch = n; }, F.latches.length);
+  await stand(page, F.exit.x - 40, F.floorY);
+  await hold();
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the office door');
+  await release();
+  return s;
+}
+
+const latchChip = (page) => page.evaluate(() => { const c = document.getElementById('chip-latch'); return c.hidden ? '' : c.textContent; });
+const jetPhase = (page, id) => page.evaluate((j) => { const Z = window.__zorn; return Z.game.sim.jets[Z.level.jets.findIndex((d) => d.id === j)].phase; }, id);
+/** Keep him safe from everything for a while (the Coffee's invincibility), so a check can watch without being knocked about. */
+const safeFor = (page, s) => page.evaluate((n) => { window.__zorn.game.sim.coffee.timer = Math.round(n * 60); }, s);
+
+async function officeDesktop(browser) {
+  const check = checker('office desktop');
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=5' });
+  const F = await officeFacts(page);
+  let s = await snap(page);
+  check('?level=5 opens the staff office, in play, with its own page title', s.levelId === F.id && s.levelIndex === 4 && s.phase === 'play' && s.title === F.en.titleOffice, `${s.levelId}, ${s.title}`);
+  check('the first caption says where he is', s.caption === F.en.hintOfficeStart, s.caption);
+  check('the level is the last: no Next level beyond it', !s.hasNext);
+  const chip0 = await latchChip(page);
+  check('no latch chip at the start: the latches are not met yet', chip0 === '', chip0);
+  await settle(page);
+  await shot(page, 'office-desktop-opening');
+
+  // The first copier, watched from safe floor: warning, then the burst. Its line is said once.
+  const C1 = F.solids.C1;
+  const C1L = F.jets.find((j) => j.id === 'C1L');
+  await stand(page, C1L.x - 70, F.floorY);
+  await settle(page);
+  await capStart(page);
+  await waitFor(page, (x) => x.mode === 'play', 1000, 'play');
+  for (let i = 0; i < 40 && (await jetPhase(page, 'C1L')) !== 'safe'; i++) await sleep(50);
+  for (let i = 0; i < 80 && (await jetPhase(page, 'C1L')) !== 'warn'; i++) await sleep(50);
+  await sleep(300);
+  await shot(page, 'office-desktop-burst-warning');
+  for (let i = 0; i < 40 && (await jetPhase(page, 'C1L')) !== 'active'; i++) await sleep(50);
+  await sleep(250);
+  await shot(page, 'office-desktop-burst');
+  const said = await capStop(page);
+  check('the first burst warning gets its line in the caption lane', said.includes(F.en.toastBurst), said.join(' | '));
+  s = await snap(page);
+  check('standing back from the band, the burst never touches him', s.hp === F.hp, `hp ${s.hp}`);
+
+  // On the copier's lid through two whole cycles: always safe.
+  await stand(page, C1.x + C1.w / 2 - F.w / 2, C1.y);
+  await sleep(6600);
+  s = await snap(page);
+  check('the copier lid is safe through two whole burst cycles', s.hp === F.hp && s.y + F.h === C1.y, `hp ${s.hp}, feet ${s.y + F.h} vs lid ${C1.y}`);
+  await shot(page, 'office-desktop-lid');
+
+  // The first file cart: it stands, its lamp lights, it rolls.
+  const K1 = F.carts.find((c) => c.id === 'K1');
+  await stand(page, K1.xMin - 60, F.floorY);
+  await settle(page);
+  await capStart(page);
+  const cued = await waitFor(page, (x) => x.carts[0].stopped && x.carts[0].t >= 12 && !x.carts[0].parked, 8000, 'the first cart’s lamp');
+  await shot(page, 'office-desktop-cart-cue');
+  await sleep(1200);
+  const heard = await capStop(page);
+  check('a stopped cart lights its lamp before it goes, and its line is said', cued.carts[0].stopped && heard.includes(F.en.toastCart), heard.join(' | '));
+
+  // The row of desks over the second cart, the filing cabinets, copy alley.
+  for (const [name, x, y] of [['desks', F.tops.find((t) => t.id === 'D7').x + 10, F.tops.find((t) => t.id === 'D7').y], ['filers', F.solids.F2.x, F.solids.F2.y], ['alley', F.solids.C3.x + 4, F.solids.C3.y]]) {
+    await stand(page, x, y);
+    await safeFor(page, 3);
+    await settle(page);
+    await shot(page, `office-desktop-${name}`);
+  }
+
+  // The latches: out of order does nothing; in order they close and the jam clears.
+  const L = F.latches.map((l) => l.top);
+  await stand(page, L[0].x - 60, F.floorY);
+  await settle(page);
+  await shot(page, 'office-desktop-latches');
+  const chip1 = await latchChip(page);
+  check('in the shared copier’s room the HUD says which latch is next', chip1 === F.en.hudLatch.replace('{n}', '1'), chip1);
+  await capStart(page);
+  await safeFor(page, 30);
+  await stand(page, L[1].x + 3, L[1].y - 1);
+  await sleep(400);
+  s = await snap(page);
+  check('landing on latch 2 before latch 1 does nothing', s.latch === 0, `latch ${s.latch}`);
+  for (let i = 0; i < 3; i++) {
+    await stand(page, L[i].x + 3, L[i].y - 1);
+    await safeFor(page, 30);
+    await sleep(500);
+  }
+  s = await snap(page);
+  const seen = await capStop(page);
+  const chip3 = await latchChip(page);
+  check('landing on them in order closes all three and clears the jam', s.latch === 3 && seen.includes(F.en.toastLatch) && seen.includes(F.en.toastJam), `latch ${s.latch}; ${seen.join(' | ')}`);
+  check('once the jam is cleared the latch chip goes away', chip3 === '', chip3);
+  await sleep(1500);
+  const bigL = await jetPhase(page, 'BIGL');
+  const bigR = await jetPhase(page, 'BIGR');
+  check('the shared copier’s bursts stop', bigL === 'safe' && bigR === 'safe', `${bigL} ${bigR}`);
+  await shot(page, 'office-desktop-jam-cleared');
+
+  // The door: through it, two panels, and the results.
+  s = await reachOfficeDoor(page, F, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the door ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.officeOutro1), s.caption);
+  await sleep(600);
+  await shot(page, 'office-desktop-outro-1');
+  s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.officeOutro2), 8000, 'the second panel');
+  await sleep(600);
+  await shot(page, 'office-desktop-outro-2');
+  await pastLockout(page).catch(() => null);
+  if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
+  const body = await page.textContent('#card-body');
+  check('results card: Staff office cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleOffice && body.includes(F.en.resultsNextOffice) && body.includes(F.en.resultsGoldHintOffice) && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  await shot(page, 'office-desktop-results');
+
+  // A fresh attempt: the door is locked while the jam is not cleared.
+  await go();
+  const G = await officeFacts(page);
+  await stand(page, G.exit.x - 40, G.floorY);
+  await safeFor(page, 30);
+  await page.keyboard.down('ArrowRight');
+  await sleep(1500);
+  await page.keyboard.up('ArrowRight');
+  s = await waitFor(page, (x) => !x.toast, 9000, 'the check-in lines to clear'); // placing him here passed both check-ins
+  check('with the jam not cleared, the door is locked and the caption says why', s.phase === 'play' && s.caption === G.en.hintJamLocked, `${s.phase}; ${s.caption}`);
+  await shot(page, 'office-desktop-locked');
+
+  // The scripted player, by keys, all 49 atoms.
+  await go();
+  const run = await botToExit(page, 'all', 'keys');
+  check('bot, keys: all atoms, the latches in order, out the door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === G.total && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${G.total}, latch ${run.atExit.latch}, ${run.atExit.wipeouts} wipeouts`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Without nointro: the arrival scene, two panels, then Skip.
+  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=5' });
+  s = await snap(arrive.page);
+  check('without nointro the office opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'officeIntro' && s.caption.includes(F.en.officeIntro1), `${s.phase}; ${s.caption}`);
+  await sleep(800);
+  await shot(arrive.page, 'office-desktop-intro-1');
+  s = await waitFor(arrive.page, (x) => x.caption.includes(F.en.officeIntro2), 8000, 'the second panel');
+  await sleep(800);
+  await shot(arrive.page, 'office-desktop-intro-2');
+  await arrive.page.click('#btn-skip');
+  await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
+  await sleep(150); // one frame for the caption lane to follow
+  s = await snap(arrive.page);
+  check('Skip starts the level at its door', s.levelIndex === 4 && s.scene === null && s.caption === F.en.hintOfficeStart, s.caption);
+  await arrive.ctx.close();
+}
+
+async function officePhone(browser) {
+  const check = checker('office phone 360x740');
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=5' });
+  const F = await officeFacts(page);
+  const g = await pageGeometry(page);
+  check('the office fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  await settle(page);
+  await shot(page, 'office-phone-opening');
+
+  // A desk by thumb: Right held, Jump tapped, he lands on it.
+  const rig = await touchRig(page);
+  const R = await rig.centre('pad-right');
+  const J = await rig.centre('pad-jump');
+  const D1 = F.tops.find((t) => t.id === 'D1');
+  await stand(page, D1.x - 30, F.floorY);
+  await settle(page);
+  await rig.down(1, R);
+  await sleep(100);
+  await rig.down(2, J);
+  await sleep(250);
+  await rig.up(1); // let go of Right in the air, so he stops on the desk
+  await sleep(100);
+  await rig.up(2);
+  await sleep(700);
+  const s0 = await snap(page);
+  check('two thumbs: Right held and Jump pressed puts him up on a desk', s0.grounded && s0.y + F.h === D1.y, `feet ${s0.y + F.h}, desk ${D1.y}`);
+  await shot(page, 'office-phone-desk');
+
+  // The scripted player by touch, main route.
+  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=5' });
+  const run = await botToExit(fresh.page, 'main', 'touch');
+  const mains = await fresh.page.evaluate(() => window.__zorn.level.atoms.filter((a) => a.kind === 'main').length);
+  check('bot, touch: the main route to the door, the latches closed, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === mains && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${mains}, latch ${run.atExit.latch}`);
+  await shot(fresh.page, 'office-phone-door');
+  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
+  await fresh.ctx.close();
+  await ctx.close();
+}
+
+async function officeArtFails(browser) {
+  const check = checker('office art fails');
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=5', sheet: 'office-play' });
+  let c = await cardText(direct.page);
+  check('?level=5 with the office sheet blocked: the artwork card opens instead of the office', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
+  await shot(direct.page, 'office-art-fails');
+  await direct.unblock();
+  await direct.page.click('#card-button');
+  await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  const s = await snap(direct.page);
+  check('Try again starts the office once the sheet loads', s.card === null && s.levelIndex === 4 && s.phase === 'play');
+  await direct.ctx.close();
+}
+
 // ---- A record saved by the first published build -------------------------------------
 
 async function publishedRecord(browser) {
@@ -3840,7 +4080,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

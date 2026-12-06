@@ -53,10 +53,18 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'lunchOutro1', seconds: 3.6 },
     { caption: 'lunchOutro2', seconds: 5.0 },
   ],
+  officeIntro: [
+    { caption: 'officeIntro1', seconds: 4.2 },
+    { caption: 'officeIntro2', seconds: 4.8 },
+  ],
+  officeOutro: [
+    { caption: 'officeOutro1', seconds: 5.0 },
+    { caption: 'officeOutro2', seconds: 4.8 },
+  ],
 };
 
 /** Scenes that play before a level. Every other scene is an exit scene and ends on the results card. */
-const ARRIVALS: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'lunchIntro']);
+const ARRIVALS: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'lunchIntro', 'officeIntro']);
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;

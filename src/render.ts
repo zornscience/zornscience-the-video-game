@@ -32,11 +32,12 @@ import {
   type StaticlingDef,
   type VentDef,
 } from './level';
-import { burnerFrames, doorFrames, projectorRect, staticlingRect, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { burnerFrames, doorFrames, exitLocked, projectorRect, staticlingRect, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts, drawPendulum } from './galleriaart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor, steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
+import { drawFileCart, drawJet, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { pack } from './pack';
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, drawDecor, drawFloorTiles, drawWall, type ScreenWords } from './labart';
@@ -374,6 +375,10 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number):
       drawGalleriaCheckpoint(ctx, x, surface, stamped);
       continue;
     }
+    if (level.id === 'office') {
+      drawOfficeCheckpoint(ctx, x, floorY, stamped);
+      continue;
+    }
     if (level.id === 'hall') {
       // The pack's hall check-in: a wooden stand whose lamp turns green once it is set.
       put1(ctx, pack(stamped ? 'checkpoint-active' : 'checkpoint-idle'), x - ANCHOR.checkpoint.x, floorY - ANCHOR.checkpoint.y);
@@ -473,7 +478,7 @@ function drawChargePath(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunabl
 /** How near the galleria doors he has to be, in px, for them to stand open. */
 const EXIT_OPENS = 112;
 
-function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: boolean): void {
+function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: boolean, locked = false): void {
   const e = level.exit;
   const x = e.x - camX;
   if (x > VIEW.width + 16 || x + e.w < -16) return;
@@ -485,6 +490,8 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
     drawCafeteriaBoard(ctx, x + e.w / 2, e.y + e.h - BOARD_UP);
   } else if (level.id === 'lunch') {
     drawServiceDoor(ctx, x + e.w / 2, level.floorY);
+  } else if (level.id === 'office') {
+    drawOfficeDoor(ctx, x + e.w / 2, level.floorY, locked, tick);
   } else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
@@ -546,13 +553,16 @@ export function render(
   } else if (level.id === 'lunch') {
     drawLunchWall(ctx, level, tune, camX, state.tick);
     drawLunchFloor(ctx, level, camX);
+  } else if (level.id === 'office') {
+    drawOfficeWall(ctx, level, camX, state.tick);
+    drawOfficeFloor(ctx, level, camX);
   } else {
     drawWall(ctx, level, camX);
     drawDecor(ctx, level, gags, options.words, camX);
     drawFloorTiles(ctx, level.floorY, camX);
   }
   const centreX = p.x + tune.playerWidth / 2;
-  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS);
+  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level));
   drawStart(ctx, level, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick);
@@ -570,6 +580,9 @@ export function render(
       hazardStripe(ctx, cart.xMin - camX, level.floorY, 16, 3);
       hazardStripe(ctx, cart.xMax - camX - 16, level.floorY, 16, 3);
     }
+  } else if (level.id === 'office') {
+    for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
+    drawOfficeTops(ctx, level, state, camX);
   } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {
@@ -594,7 +607,14 @@ export function render(
     const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - pr.x + x : null;
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }
-  for (const cs of state.carts) drawBookCart(ctx, cs, level, tune, alpha, camX, state.tick, state.rush);
+  for (let i = 0; i < state.carts.length; i++) {
+    const cs = state.carts[i]!;
+    const def = level.bookCarts[i]!;
+    if (def.stops) drawFileCart(ctx, cs, def, level, tune, alpha, camX, state.tick);
+    else drawBookCart(ctx, cs, level, tune, alpha, camX, state.tick, state.rush);
+  }
+  // Paper goes in front of the desks and carts it flies past.
+  for (let i = 0; i < (level.jets ?? []).length; i++) drawJet(ctx, level.jets![i]!, state.jets[i]!, tune, camX, state.tick, level.floorY);
 
   for (let i = 0; i < level.atoms.length; i++) {
     if (state.atoms[i]) continue;
@@ -715,6 +735,7 @@ export function render(
       ...level.spills.map((sp) => spillRect(level, tune, sp)),
       ...level.staticlings.map((def, i) => staticlingRect(def, tune, state.staticlings[i]!.x)),
       ...level.doors.filter((_, i) => state.doors[i]!.phase === 'active').map((d) => doorRect(level, tune, d)),
+      ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
       ...state.carts.map((c) => bookCartRect(level, tune, c.x)),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
       ...(level.trays ?? []).flatMap((def) => {

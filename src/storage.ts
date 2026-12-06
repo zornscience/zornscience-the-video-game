@@ -40,6 +40,7 @@ const PRIOR_SCORE_KEYS = new Map<string, string>([
   [GALLERIA_BEST_KEY, 'zornscience.level3.best.v1'],
 ]);
 export const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
+export const OFFICE_BEST_KEY = 'zornscience.level5.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 

@@ -195,6 +195,11 @@ button[aria-pressed='true'] {
   color: var(--cyan, #7fd8f0);
 }
 
+#chip-latch {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+
 /* The last minute before the bell: the countdown takes the warm colour and stays that way. No flashing. */
 #stat-time.rush b {
   color: var(--warm);

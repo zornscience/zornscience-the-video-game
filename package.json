@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ZornScience: The Video Game. Level 1, The Demo Went Fine; Level 2, Three-Minute Passing Period; Level 3, The Galleria Has a Second Floor?; Level 4, Lunch Rush",
+  "description": "ZornScience: The Video Game. Level 1, The Demo Went Fine; Level 2, Three-Minute Passing Period; Level 3, The Galleria Has a Second Floor?; Level 4, Lunch Rush; Level 5, The Staff Office",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },

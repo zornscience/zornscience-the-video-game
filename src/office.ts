@@ -1,0 +1,341 @@
+// Level 5, "The Staff Office": the office behind the cafeteria's service
+// door, laid out on the 16 px tile grid like the other levels. Edit the
+// numbers in PLAN to move or resize things. Horizontal positions are in
+// tiles; "on" is how far the surface under a thing is above the floor, in px.
+//
+// Three things are new here.
+//   Copiers are solid machines he climbs over. Their lids are always safe.
+//   Out of a copier's side tray comes a paper burst: a low band of flying
+//   paper on a safe-warn-active cycle, like a vent's plume turned on its side.
+//   It reaches the floor and the desks beside the copier, never its lid.
+//   File carts stop at each end of their patrol, and show a lamp and rattle
+//   before they set off again.
+//   The shared copier at the end has three numbered latches. He lands on them
+//   in the order they light, and that clears the jam and unlocks the exit.
+//
+// Desks, copiers, carts, cabinets and the door take their sizes from the
+// Level 5 sprite pack as cut for the game (see scripts/cut-level5.py and
+// pack.ts), so what is drawn is what can be stood on or what hurts.
+
+import { ATOM_HOVER, roomSolids, type AtomKind, type Caption, type Level, type LatchDef, type PaperJetDef, type Solid, type TopDef } from './level';
+import { VIEW } from './tunables';
+
+const T = VIEW.tile;
+
+/** A desk: the picture's width, how far the top he stands on is in from each side, and how high that top is. */
+export const DESK = { w: 62, inset: 2, high: 34, thick: 6 } as const;
+/** A copier: solid, and its lid is always safe. Its side trays stick out `tray` px each side of the box, at the height of the burst. */
+export const COPIER = { w: 38, h: 48, tray: 11 } as const;
+/** The shared copier at the end of the level, and its three latches. */
+export const BIG = { w: 88, h: 110 } as const;
+export const LATCH = { w: 26, thick: 6, high: [24, 56, 96] } as const;
+/** A filing cabinet: solid, too tall to jump onto from the floor. A desk is the step up. */
+export const FILER = { w: 35, h: 62 } as const;
+/** A paper burst's band: how far out of the side of its copier it reaches, and from how high to how high above the copier's base. */
+export const JET = { len: 96, low: 18, high: 42 } as const;
+export const BIG_JET = { len: 96, low: 50, high: 74 } as const;
+
+/** Centre of an atom that only a full jump from the cabinet under it reaches, in px above that cabinet's top. */
+export const HIGH_ATOM = 110;
+/** Centre of a gold atom over a desk, in px above the desk's top: a full jump from the desk reaches it, and no jump from the floor does. */
+export const DESK_ATOM = 100;
+
+/** Surfaces, in px above the floor. */
+export const ON = { floor: 0, desk: DESK.high, filer: FILER.h, copier: COPIER.h, big: BIG.h } as const;
+
+/** The words on the office's walls. A test keeps them inside what the pixel font can draw. */
+export const OFFICE_WORDS = {
+  office: ['STAFF OFFICE', 'OFICINA DEL PERSONAL'],
+  jam: ['PAPER JAM', 'ATASCO'],
+  school: ['FAIR VERONA HIGH SCHOOL', 'FAIR VERONA HIGH SCHOOL'],
+} as const;
+
+type JetPlan = { dir: -1 | 1; offset: number };
+
+const PLAN = {
+  name: 'The Staff Office',
+  widthTiles: 384,
+  floorRow: 14,
+  spawnTile: 3,
+  beatStarts: [0, 40, 88, 140, 196, 250, 312, 372],
+
+  desks: [
+    { id: 'D1', x: 12 }, // beat 1: a desk to practise on
+    { id: 'D2', x: 30 },
+    { id: 'D3', x: 44 }, // beat 2: the mail room
+    { id: 'D4', x: 49 },
+    { id: 'D5', x: 64.5 }, // in the first burst's reach: its gold atom is timed
+    { id: 'D6', x: 110 }, // beat 3: three desks over the second cart
+    { id: 'D7', x: 114.25 },
+    { id: 'D8', x: 118.5 },
+    { id: 'D9', x: 142 }, // beat 4: the Coffee desk
+    { id: 'D10', x: 159.5 }, // a desk each side of the first copier room's copier
+    { id: 'D11', x: 173 },
+    { id: 'D12', x: 199 }, // beat 5: steps between the filing cabinets
+    { id: 'D13', x: 206.5 },
+    { id: 'D14', x: 214 },
+    { id: 'D15', x: 266.5 }, // beat 6: copy alley, copier top to copier top
+    { id: 'D16', x: 274.75 },
+    { id: 'D17', x: 359.75 }, // past the shared copier: with F4, the way back up to its lid
+  ],
+
+  filers: [
+    { id: 'F1', x: 203.25 },
+    { id: 'F2', x: 210.75 },
+    { id: 'F3', x: 218.25 },
+    { id: 'F4', x: 357.5 }, // flush with the shared copier's right side, so nobody is stranded past it
+  ],
+
+  // Copiers stand on the floor. Each burst comes out of one side.
+  copiers: [
+    { id: 'C1', x: 70, jets: [{ dir: -1, offset: 0.4 }] as JetPlan[] }, // the burst alone, seen from safe floor
+    { id: 'C2', x: 168, jets: [{ dir: -1, offset: 2.9 }, { dir: 1, offset: 1.3 }] as JetPlan[] }, // the first copier room
+    { id: 'C3', x: 262, jets: [{ dir: -1, offset: 2.2 }, { dir: 1, offset: 0 }] as JetPlan[] }, // copy alley: half a period apart
+    { id: 'C4', x: 284, jets: [{ dir: -1, offset: 1.6 }, { dir: 1, offset: 0.4 }] as JetPlan[] },
+  ],
+
+  // The shared copier, and its latches up its left side in the order they light.
+  big: { id: 'BIG', x: 352, jets: [{ dir: -1, offset: 0.6 }, { dir: 1, offset: 2.2 }] as JetPlan[] },
+
+  // Stop-start file carts. Each travels 144 px (11 tiles of lane, less its own width),
+  // so its loop is 6.4 s: two burst cycles. `start` is the end it stands at first,
+  // `dir` the way it will leave, `offset` how far into its loop it is.
+  carts: [
+    { id: 'K1', from: 92, start: 'left', offset: 0 }, // beat 3: alone, in an open aisle
+    { id: 'K2', from: 109.5, start: 'right', offset: 1.2 }, // under the row of desks
+    { id: 'K3', from: 147, start: 'left', offset: 2.4 }, // beat 4: the aisle before the copier room
+    { id: 'K4', from: 179, start: 'right', offset: 0.6 }, // and after it
+    { id: 'K5', from: 270.75, start: 'left', offset: 2.9 }, // copy alley: between the copiers
+    { id: 'K6', from: 293.5, start: 'right', offset: 4.2 },
+    { id: 'K7', from: 318, start: 'left', offset: 1.0 }, // on the approach to the shared copier
+  ] as { id: string; from: number; start: 'left' | 'right'; offset: number }[],
+
+  // A Staticling walks between tiles `from` and `to` on the surface `on` px up.
+  staticlings: [
+    { id: 'Z1', on: ON.floor, from: 22, to: 29, start: 26, dir: -1 },
+    { id: 'Z2', on: ON.floor, from: 205.5, to: 210.75, start: 207.5, dir: 1 }, // in the gap under a desk between two cabinets
+    { id: 'Z3', on: ON.floor, from: 213, to: 218.25, start: 216, dir: -1 },
+    { id: 'Z4', on: ON.floor, from: 230, to: 236, start: 233, dir: -1 },
+    { id: 'Z5', on: ON.floor, from: 240, to: 246, start: 242, dir: 1 },
+    { id: 'Z6', on: ON.floor, from: 332, to: 338, start: 335, dir: -1 },
+  ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
+
+  // Check-ins: after the carts, and after copy alley.
+  checkpoints: [134, 308],
+
+  // x is the atom's centre in tiles; `on` is the surface under it, in px above the floor.
+  atoms: [
+    { kind: 'main', beat: 1, x: 8, on: ON.floor },
+    { kind: 'main', beat: 1, x: 10.5, on: ON.floor },
+    { kind: 'main', beat: 1, x: 14, on: ON.desk },
+    { kind: 'main', beat: 1, x: 19, on: ON.floor },
+    { kind: 'main', beat: 1, x: 32, on: ON.desk },
+    { kind: 'main', beat: 1, x: 37, on: ON.floor },
+
+    { kind: 'main', beat: 2, x: 46, on: ON.desk },
+    { kind: 'main', beat: 2, x: 51, on: ON.desk },
+    { kind: 'main', beat: 2, x: 56, on: ON.floor },
+    { kind: 'main', beat: 2, x: 61, on: ON.floor },
+    { kind: 'bonus', beat: 2, x: 66.5, on: ON.desk, height: DESK_ATOM }, // over the desk in the burst's reach
+    { kind: 'main', beat: 2, x: 71.8, on: ON.copier },
+    { kind: 'bonus', beat: 2, x: 70.6, on: ON.copier, height: HIGH_ATOM },
+    { kind: 'main', beat: 2, x: 78, on: ON.floor },
+    { kind: 'main', beat: 2, x: 83, on: ON.floor },
+
+    { kind: 'main', beat: 2, x: 87.5, on: ON.floor },
+    { kind: 'bonus', beat: 3, x: 97.5, on: 32, height: 104 }, // over the first cart's lane: from the cart's top
+    { kind: 'main', beat: 3, x: 108.5, on: ON.floor },
+    { kind: 'main', beat: 3, x: 125, on: ON.floor },
+    { kind: 'main', beat: 3, x: 129, on: ON.floor },
+
+    { kind: 'main', beat: 3, x: 139, on: ON.floor },
+    { kind: 'main', beat: 4, x: 145.5, on: ON.floor },
+    { kind: 'bonus', beat: 4, x: 161.5, on: ON.desk, height: DESK_ATOM },
+    { kind: 'main', beat: 4, x: 169.2, on: ON.copier },
+    { kind: 'bonus', beat: 4, x: 169.9, on: ON.copier, height: HIGH_ATOM },
+    { kind: 'bonus', beat: 4, x: 175, on: ON.desk, height: DESK_ATOM },
+    { kind: 'main', beat: 4, x: 192.5, on: ON.floor },
+    { kind: 'main', beat: 4, x: 194.5, on: ON.floor },
+
+    { kind: 'bonus', beat: 5, x: 200.9, on: ON.desk, height: DESK_ATOM },
+    { kind: 'bonus', beat: 5, x: 204.4, on: ON.filer, height: HIGH_ATOM },
+    { kind: 'bonus', beat: 5, x: 211.9, on: ON.filer, height: HIGH_ATOM },
+    { kind: 'bonus', beat: 5, x: 219.4, on: ON.filer, height: HIGH_ATOM },
+    { kind: 'main', beat: 5, x: 229, on: ON.floor },
+    { kind: 'main', beat: 5, x: 238.25, on: ON.floor },
+    { kind: 'main', beat: 5, x: 248, on: ON.floor },
+
+    { kind: 'main', beat: 6, x: 254, on: ON.floor },
+    { kind: 'main', beat: 6, x: 263.8, on: ON.copier },
+    { kind: 'bonus', beat: 6, x: 268.5, on: ON.desk, height: DESK_ATOM },
+    { kind: 'bonus', beat: 6, x: 277.6, on: ON.desk, height: DESK_ATOM },
+    { kind: 'main', beat: 6, x: 285.8, on: ON.copier },
+    { kind: 'main', beat: 6, x: 306, on: ON.floor },
+
+    { kind: 'main', beat: 7, x: 314, on: ON.floor },
+    { kind: 'main', beat: 7, x: 330.5, on: ON.floor },
+    { kind: 'main', beat: 7, x: 342, on: ON.floor },
+    { kind: 'bonus', beat: 7, x: 354.75, on: ON.big },
+    { kind: 'main', beat: 7, x: 367, on: ON.floor },
+    { kind: 'main', beat: 7, x: 370, on: ON.floor },
+
+    { kind: 'main', beat: 8, x: 374, on: ON.floor },
+    { kind: 'main', beat: 8, x: 376, on: ON.floor },
+  ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
+
+  // Coffee floats over the desk before the first copier room: `x` is its tile.
+  coffee: { x: 144, on: ON.desk },
+
+  // The service door out to the gymnasium corridor.
+  exit: { x: 378, wide: 3, high: 5 },
+
+  decor: {
+    entry: 2,
+    signs: [
+      { x: 6, words: 'office' },
+      { x: 342, words: 'jam' },
+      { x: 300, words: 'school' },
+    ] as { x: number; words: 'office' | 'jam' | 'school' }[],
+    boards: [36, 101, 186, 244, 313],
+    keys: [23, 152, 228],
+    slots: [
+      { x: 40, w: 12 },
+      { x: 84, w: 6 },
+    ],
+    windows: [126, 254, 382],
+  },
+};
+
+export function buildOffice(plan: typeof PLAN = PLAN): Level {
+  const width = plan.widthTiles * T;
+  const floorY = plan.floorRow * T;
+  const px = (tile: number): number => tile * T;
+  /** y of the surface `on` px above the floor. */
+  const at = (on: number): number => floorY - on;
+
+  const plain = (from: number, to: number, key: Caption['keys']): Caption => ({ from: px(from), to: px(to), keys: key, touch: key });
+  const captions: Caption[] = [
+    { ...plain(0, 16, 'hintOfficeStart'), from: -Infinity },
+    plain(16, 40, 'hintOfficeDesk'),
+    plain(40, 55, 'hintOfficeMail'),
+    plain(55, 72.5, 'hintBurst'),
+    plain(72.5, 86, 'hintBurstPast'),
+    plain(86, 107, 'hintFileCart'),
+    plain(107, 124, 'hintCartDesks'),
+    plain(124, 136, 'hintOfficeCheckpoint'),
+    plain(136, 146.5, 'hintOfficeCoffee'),
+    plain(146.5, 159.5, 'hintCartBeforeCopier'),
+    plain(159.5, 172.5, 'hintCopierRoom'),
+    plain(172.5, 196, 'hintCopierRoomPast'),
+    plain(196, 222, 'hintFilers'),
+    plain(222, 250, 'hintOfficeStatic'),
+    plain(250, 260, 'hintAlley'),
+    plain(260, 290, 'hintAlleyOffbeat'),
+    plain(290, 306, 'hintAlleyCart'),
+    plain(306, 316, 'hintOfficeCheckpoint2'),
+    plain(316, 330, 'hintSharedApproach'),
+    plain(330, 341, 'hintSharedCopier'),
+    plain(341, 352, 'hintLatches'),
+    { ...plain(352, 372, 'hintJamPast'), locked: 'hintJamLocked' },
+    { ...plain(372, 384, 'hintOfficeExit'), to: Infinity, locked: 'hintJamLocked' },
+  ];
+
+  const solids: Solid[] = [];
+  const jets: PaperJetDef[] = [];
+  const addCopier = (id: string, x: number, w: number, h: number, band: { len: number; low: number; high: number }, plans: JetPlan[]): void => {
+    solids.push({ id, kind: 'copier', x, y: at(h), w, h });
+    for (const j of plans) {
+      jets.push({
+        id: `${id}${j.dir < 0 ? 'L' : 'R'}`,
+        copier: id,
+        dir: j.dir,
+        offset: j.offset,
+        x: j.dir < 0 ? x - band.len : x + w,
+        y: at(band.high),
+        w: band.len,
+        h: band.high - band.low,
+      });
+    }
+  };
+  for (const c of plan.copiers) addCopier(c.id, px(c.x), COPIER.w, COPIER.h, JET, c.jets);
+  addCopier(plan.big.id, px(plan.big.x), BIG.w, BIG.h, BIG_JET, plan.big.jets);
+  for (const f of plan.filers) solids.push({ id: f.id, kind: 'filer', x: px(f.x), y: at(FILER.h), w: FILER.w, h: FILER.h });
+
+  const tops: TopDef[] = plan.desks.map((d) => ({ id: d.id, kind: 'desk', x: px(d.x) + DESK.inset, y: at(DESK.high), w: DESK.w - 2 * DESK.inset, h: DESK.thick }));
+  // Latches up the shared copier's left side: the last one flush with its side, so a step right from it meets the machine.
+  const bigX = px(plan.big.x);
+  const latchLeft = [bigX - 100, bigX - 66, bigX - LATCH.w];
+  const latches: LatchDef[] = LATCH.high.map((h, i) => ({
+    id: `L${i + 1}`,
+    top: { x: latchLeft[i]!, y: at(h), w: LATCH.w, h: LATCH.thick },
+  }));
+  for (const l of latches) tops.push({ id: l.id, kind: 'latch', ...l.top });
+
+  const bookCarts = plan.carts.map((c) => {
+    const xMin = px(c.from);
+    const xMax = xMin + 176;
+    const left = c.start === 'left';
+    return { id: c.id, xMin, xMax, startX: left ? xMin : xMax - 32, dir: (left ? 1 : -1) as -1 | 1, rider: false, stops: { offset: c.offset } };
+  });
+
+  const d = plan.decor;
+  return {
+    id: 'office',
+    name: plan.name,
+    width,
+    height: VIEW.height,
+    top: 0,
+    floorY,
+    solids: [...roomSolids(width, floorY), ...solids],
+    spawn: { x: px(plan.spawnTile), y: floorY },
+    startMat: { x: px(plan.spawnTile - 1), y: floorY, w: 3 * T, h: 4 },
+    checkpoint: { x: px(plan.checkpoints[0]!), spawnX: px(plan.checkpoints[0]! + 1) },
+    checkpoints: plan.checkpoints.map((tile) => ({ x: px(tile), spawnX: px(tile + 1) })),
+    vents: [],
+    projectors: [],
+    burners: [],
+    staticlings: plan.staticlings.map((z) => ({ id: z.id, y: at(z.on), xMin: px(z.from), xMax: px(z.to), startX: px(z.start), dir: z.dir })),
+    spills: [],
+    doors: [],
+    bookCarts,
+    lifts: [],
+    ledges: [],
+    atoms: plan.atoms.map((a, i) => ({
+      id: `${a.kind === 'main' ? 'a' : 'b'}${plan.atoms.slice(0, i + 1).filter((o) => o.kind === a.kind).length}`,
+      kind: a.kind,
+      beat: a.beat,
+      x: px(a.x),
+      y: at(a.on) - (a.height ?? ATOM_HOVER),
+    })),
+    goggles: null,
+    coffee: { x: px(plan.coffee.x), y: at(plan.coffee.on) - ATOM_HOVER },
+    pass: null,
+    puff: null,
+    countdown: false,
+    bell: false,
+    exit: { x: px(plan.exit.x), y: floorY - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
+    beats: [...plan.beatStarts.map(px), width],
+    captions,
+    decor: null,
+    hall: null,
+    galleria: null,
+    tops,
+    jets,
+    latches,
+    jam: {
+      jets: jets.filter((j) => j.copier === plan.big.id).map((j) => j.id),
+      carts: ['K7'],
+      room: { from: px(316), to: width },
+    },
+    office: {
+      entry: px(d.entry),
+      signs: d.signs.map((s) => ({ x: px(s.x), words: s.words })),
+      boards: d.boards.map(px),
+      keys: d.keys.map(px),
+      slots: d.slots.map((s) => ({ x: px(s.x), w: px(s.w) })),
+      windows: d.windows.map(px),
+    },
+  };
+}
+
+export const OFFICE: Level = buildOffice();
