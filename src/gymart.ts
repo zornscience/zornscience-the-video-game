@@ -227,7 +227,7 @@ function drawTier(ctx: Ctx, t: TopDef, x: number, floorY: number, art: Sprite): 
 const SEAT_STAND = 8; // px the mount box is wide
 
 /** Pull-out seats: a mount on a stand, and the seat sliding out of it. A lamp on the mount lights while one is about to come out. */
-export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState[], camX: number, tick: number): void {
+export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState[], camX: number): void {
   const bench = pack('bench');
   for (let i = 0; i < level.ledges.length; i++) {
     const def = level.ledges[i]!;
@@ -238,8 +238,8 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
     post(ctx, x - SEAT_STAND / 2, def.y + 10, level.floorY);
     rect(ctx, K.ink, x - SEAT_STAND - 1, def.y - 3, SEAT_STAND + 2, 18);
     rect(ctx, K.teal, x - SEAT_STAND, def.y - 2, SEAT_STAND, 16);
-    // Its lamp: amber in the cue (blinking), green while the seat is out, dark while it is in.
-    const lamp = ls.phase === 1 ? (Math.floor(tick / 6) % 2 ? K.amberHi : K.amber) : ls.phase >= 2 ? K.lit : '#3a3f48';
+    // Its lamp: steady amber in the cue (no flashing), green while the seat is out, dark while it is in.
+    const lamp = ls.phase === 1 ? K.amber : ls.phase >= 2 ? K.lit : '#3a3f48';
     rect(ctx, K.ink, x - SEAT_STAND, def.y - 10, SEAT_STAND, 7);
     rect(ctx, lamp, x - SEAT_STAND + 1, def.y - 9, SEAT_STAND - 2, 5);
     const r = ledgeRect(def, ls.phase);
@@ -288,9 +288,9 @@ export function drawCourtMarks(ctx: Ctx, level: Level, tune: Tunables, camX: num
       put(ctx, ring, Math.round(cx - RETICLE / 2), floorY - ring.height / 4);
       ctx.restore();
       if (lit) {
-        // Lit: an amber rim around the ring, pulsing.
-        const k = Math.floor(tick / 5) % 2;
-        rect(ctx, k ? K.amberHi : K.amber, Math.round(cx - RETICLE / 2) - 2, floorY - 4, RETICLE + 4, 2);
+        // Lit: a steady amber rim around the ring, for the whole warning (no flashing).
+        rect(ctx, K.ink, Math.round(cx - RETICLE / 2) - 3, floorY - 5, RETICLE + 6, 4);
+        rect(ctx, K.amber, Math.round(cx - RETICLE / 2) - 2, floorY - 4, RETICLE + 4, 2);
       }
     });
   }

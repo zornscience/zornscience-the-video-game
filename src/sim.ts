@@ -1112,7 +1112,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   for (let k = state.checkpointAt + 1; k < level.checkpoints.length; k++) {
     const stop = level.checkpoints[k]!;
     if (centre < stop.x) break;
-    if (stop.surfaceY !== undefined && p.y + tune.playerHeight > stop.surfaceY + 1) continue;
+    if (stop.surfaceY !== undefined && (p.y + tune.playerHeight > stop.surfaceY + 1 || (stop.surfaceTo !== undefined && centre > stop.surfaceTo))) continue;
     state.checkpointAt = k;
     state.checkpoint = true;
     state.hp = tune.health;

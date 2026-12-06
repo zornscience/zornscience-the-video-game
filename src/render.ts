@@ -598,7 +598,7 @@ export function render(
   } else if (level.id === 'gym') {
     drawNets(ctx, level, tune, camX);
     drawGymTops(ctx, level, camX);
-    drawGymPulls(ctx, level, state.ledges, camX, state.tick);
+    drawGymPulls(ctx, level, state.ledges, camX);
     drawLaunchers(ctx, level, tune, camX, state.tick);
   } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.

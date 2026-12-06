@@ -256,7 +256,12 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
     spawn: { x: px(plan.spawnTile), y: floorY },
     startMat: { x: px(plan.spawnTile - 1), y: floorY, w: 3 * T, h: 4 },
     checkpoint: { x: px(plan.checkpoints[0]!.x), spawnX: px(plan.checkpoints[0]!.x + 0.5), surfaceY: at(plan.checkpoints[0]!.on) },
-    checkpoints: plan.checkpoints.map((c) => ({ x: px(c.x), spawnX: px(c.x + (c.on ? 0.5 : 1)), ...(c.on ? { surfaceY: at(c.on) } : {}) })),
+    // The balcony's check-in is stamped only over the balcony itself.
+    checkpoints: plan.checkpoints.map((c) => ({
+      x: px(c.x),
+      spawnX: px(c.x + (c.on ? 0.5 : 1)),
+      ...(c.on ? { surfaceY: at(c.on), surfaceTo: px(plan.balcony.x) + BALCONY.w } : {}),
+    })),
     vents: [],
     projectors: [],
     burners: [],

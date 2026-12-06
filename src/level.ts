@@ -259,6 +259,8 @@ export interface CheckpointDef {
   spawnX: number;
   /** The surface it stands on, when that is not the level's floor: it is stamped only from there or above, and he comes back there. */
   surfaceY?: number;
+  /** With surfaceY: the right edge of that surface. Past it, he is no longer on it, so it is not stamped from there. */
+  surfaceTo?: number;
 }
 
 /**

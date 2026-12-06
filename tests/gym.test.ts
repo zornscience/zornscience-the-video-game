@@ -127,6 +127,52 @@ describe('the ball launcher', () => {
   });
 });
 
+/** Cross every span box to box from every start time. `overhead`: leave each box as a ball passes over it. `landed`: as a ball lands on the ring behind. Returns the hits. */
+function crossings(cue: 'overhead' | 'landed'): string[] {
+const hits: string[] = [];
+  for (const span of spans) {
+    const first = span[0]!;
+    const net = first.x - ballSpan(TUNE);
+    const stops = [net - 3 * T, ...boxCentres(first).reverse(), first.x + 3 * T];
+    for (let start = 0; start < PERIOD; start += 7) {
+      const level = bare({ launchers: true });
+      const state = createState(level, TUNE);
+      state.tick = start;
+      put(state, stops[0]! - W / 2, FLOOR);
+      let leg = 0;
+      let walking = false;
+      for (let i = 0; i < 20 * SIM_HZ && leg < stops.length - 1; i++) {
+        const centre = state.player.x + W / 2;
+        if (!walking) {
+          // Go when a ball is overhead.
+          const go = span.some((def) => {
+            const r = ballRect(def, TUNE, FLOOR, state.tick);
+            const bx = r.x + r.w / 2;
+            // Before the span, he goes as a ball bounces on the ring nearest him: it rises over him on its way to the net.
+            const last = ballLandings(TUNE)[2]!.t;
+            if (leg === 0) return Math.abs(ballAge(def, TUNE, state.tick) - last) < 0.5 / SIM_HZ;
+            if (cue === 'overhead') return Math.abs(bx - centre) <= 4;
+            // The ring behind this box: lands at that step.
+            const behind = ballLandings(TUNE).find((l) => Math.abs(def.x + def.dir * l.at - (centre - 64)) < 8);
+            return behind !== undefined && Math.abs(ballAge(def, TUNE, state.tick) - behind.t) < 0.5 / SIM_HZ;
+          });
+          if (go) walking = true;
+        } else if (centre >= stops[leg + 1]! - 2) {
+          walking = false;
+          leg += 1;
+        }
+        step(state, { dir: walking ? 1 : 0, jumpHeld: false, jumpPressed: false }, level, TUNE);
+        if (state.events.includes('hurt')) {
+          hits.push(`${first.id} from ${start}, leg ${leg}`);
+          break;
+        }
+      }
+      if (leg !== stops.length - 1 && !hits.some((h) => h.startsWith(`${first.id} from ${start},`))) hits.push(`${first.id} from ${start}: stuck at leg ${leg}`);
+    }
+  }
+  return hits;
+}
+
 // ---- Layout rules (the outline's section 6) ------------------------------------------
 
 describe('the outline’s layout rules', () => {
@@ -154,43 +200,21 @@ describe('the outline’s layout rules', () => {
     }
   });
 
-  it('rule 2: crossing each span box to box, leaving each spot as a ball passes, is never hit', () => {
-    for (const span of spans) {
-      const first = span[0]!;
-      const net = first.x - ballSpan(TUNE);
-      const stops = [net - 3 * T, ...boxCentres(first).reverse(), first.x + 3 * T];
-      for (let start = 0; start < PERIOD; start += 7) {
-        const level = bare({ launchers: true });
-        const state = createState(level, TUNE);
-        state.tick = start;
-        put(state, stops[0]! - W / 2, FLOOR);
-        let leg = 0;
-        let walking = false;
-        for (let i = 0; i < 20 * SIM_HZ && leg < stops.length - 1; i++) {
-          const centre = state.player.x + W / 2;
-          if (!walking) {
-            // Go when a ball is overhead.
-            const go = span.some((def) => {
-              const r = ballRect(def, TUNE, FLOOR, state.tick);
-              const bx = r.x + r.w / 2;
-              // Before the span, he goes as a ball bounces on the ring nearest him: it rises over him on its way to the net.
-              const last = ballLandings(TUNE)[2]!.t;
-              return leg === 0 ? Math.abs(ballAge(def, TUNE, state.tick) - last) < 0.5 / SIM_HZ : Math.abs(bx - centre) <= 4;
-            });
-            if (go) walking = true;
-          } else if (centre >= stops[leg + 1]! - 2) {
-            walking = false;
-            leg += 1;
-          }
-          step(state, { dir: walking ? 1 : 0, jumpHeld: false, jumpPressed: false }, level, TUNE);
-          if (state.events.includes('hurt')) {
-            const r = span.map((d) => ballRect(d, TUNE, FLOOR, state.tick));
-            throw new Error(`${first.id} from ${start}, leg ${leg}: hurt at ${((state.player.x + W / 2 - first.x) ).toFixed(1)} from barrel, balls ${r.map((q) => `${(q.x + 8 - first.x).toFixed(0)}/${(FLOOR - q.y - 16).toFixed(0)}`).join(' ')} ages ${span.map((d) => ballAge(d, TUNE, state.tick).toFixed(2)).join(' ')}`);
-          }
-        }
-        expect(leg, `${first.id} from ${start}`).toBe(stops.length - 1);
-      }
+  it('rule 2: crossing each span box to box, leaving each box as a ball passes overhead (the cue the captions teach), is never hit', () => {
+    expect(crossings('overhead')).toEqual([]);
+  });
+
+  it('the captions teach the overhead cue, in both languages, at the first span and again at the twins', () => {
+    for (const key of ['hintBallBoxes', 'hintTwins'] as const) {
+      expect(STRINGS.en[key]).toMatch(/passes over your head/);
+      expect(STRINGS.es[key]).toMatch(/pase sobre tu cabeza/);
+      expect(STRINGS.en[key]).not.toMatch(/lands behind/);
     }
+  });
+
+  it('the old cue, leaving a box as the ball lands behind you, is not safe at the twins', () => {
+    const hurt = crossings('landed');
+    expect(hurt.some((h) => h.startsWith('B4'))).toBe(true);
   });
 
   it('rule 4: no Staticling patrol overlaps a ring, a safe box or a check-in', () => {
@@ -340,6 +364,26 @@ describe('check-ins', () => {
     }
     expect(events.filter((e) => e === 'checkpoint')).toHaveLength(1);
     expect(state.checkpointAt).toBe(1);
+  });
+
+  it('a jump from the floor just past the balcony’s right edge does not stamp it', () => {
+    const level = bare();
+    const bal = tops.find((t) => t.id === 'BAL')!;
+    const state = createState(level, TUNE);
+    put(state, bal.x + bal.w + 32 - W / 2, FLOOR);
+    const events: SimEvent[] = [];
+    step(state, { dir: 0, jumpHeld: true, jumpPressed: true }, level, TUNE);
+    for (let i = 0; i < 60; i++) {
+      step(state, { dir: 0, jumpHeld: true, jumpPressed: false }, level, TUNE);
+      events.push(...state.events);
+    }
+    expect(events).not.toContain('checkpoint');
+    expect(state.checkpointAt).toBe(-1);
+    // Standing on the balcony still stamps it.
+    put(state, GYM.checkpoints[0]!.x, bal.y);
+    step(state, NO_INPUT, level, TUNE);
+    expect(state.events).toContain('checkpoint');
+    expect(state.checkpointAt).toBe(0);
   });
 });
 
