@@ -861,17 +861,17 @@ describe('scripted clears of the galleria', () => {
     expect(only(zero, 'coffee')).toHaveLength(1);
   });
 
-  it('main route, no Coffee: 31 atoms, 3,100 points, no earned lives', () => {
-    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 31, score: 3100, lives: 3, wipeouts: 0 });
+  it('main route, no Coffee: 31 atoms, 3,100 points, three extra lives', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 31, score: 3100, lives: 6, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true);
-    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([]);
+    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30]);
     expect(GALLERIA.atoms.filter((_, i) => main.state.atoms[i]).every((a) => a.kind === 'main')).toBe(true);
   });
 
-  it('all 41: the shelf, the pedestal, both bleachers and landings, and the Champion: 4,100 points, one extra life', () => {
-    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 41, score: 4100, lives: 4, wipeouts: 0 });
+  it('all 41: the shelf, the pedestal, both bleachers and landings, and the Champion: 4,100 points, four extra lives', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 41, score: 4100, lives: 7, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
-    expect(only(all, 'extraLife')).toHaveLength(1);
+    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30, 40]);
     expect([...all.stoodOn].sort()).toEqual([0, 1, 2]); // both bleachers and the Champion's wings
   });
 
@@ -949,25 +949,25 @@ describe('the campaign as far as the galleria', () => {
     botClear(game, 'all');
     expect(game.nextLevel()).toBe(true);
     botClear(game, 'main');
-    expect(game.campaign).toEqual({ banked: 6700, carry: 4 });
+    expect(game.campaign).toEqual({ banked: 6700, carry: 9 });
     expect(game.hasNext).toBe(true);
 
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('galleria');
     expect(game.phase).toBe('play'); // no opening scene
     expect(game.scene).toBeNull();
-    expect(game.sim).toEqual(createState(GALLERIA, TUNE, 4));
+    expect(game.sim).toEqual(createState(GALLERIA, TUNE, 9));
     expect(game.shownScore).toBe(6700);
     expect(game.hasNext).toBe(true); // the cafeteria is next: tests/lunch.test.ts takes it from here
 
     botClear(game, 'all');
-    expect(game.result).toMatchObject({ score: 4100, atoms: 41, total: 41, gold: true, livesLeft: 5, onTime: null, spareTicks: null, campaignScore: 10800 });
+    expect(game.result).toMatchObject({ score: 4100, atoms: 41, total: 41, gold: true, livesLeft: 13, onTime: null, spareTicks: null, campaignScore: 10800 });
     expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
     expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ score: 2700, atoms: 27 });
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('lunch');
     expect(game.shownScore).toBe(10800);
-    expect(game.sim.lives).toBe(5);
+    expect(game.sim.lives).toBe(13);
   });
 
   it('starting at the galleria directly: no scene, three extra lives, an empty campaign', () => {

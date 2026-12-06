@@ -653,6 +653,8 @@ export function staticlingRect(def: StaticlingDef, tune: Tunables, x: number): R
 
 const STATIC_THROW_COOLDOWN = 2.25;
 const STATIC_THROW_TAUNT = 0.28;
+/** A player this close (centre to centre) when the windup ends has rushed in: the throw is dropped. */
+const STATIC_THROW_CANCEL = 64;
 const STATIC_THROW = {
   stopper: { w: 10, h: 8, vx: 152, vy: -86, gravity: 250 },
   'paper-plane': { w: 16, h: 8, vx: 164, vy: -18, gravity: 88 },
@@ -692,17 +694,20 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
           const x = st.dir === 1 ? st.x + tune.staticWidth : st.x - w;
           const y = def.y - tune.staticHeight - 2;
           const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(0.9) };
-          // A player who closes in or crosses behind during the windup can
-          // interrupt the throw. Nothing spawns inside the player's body.
-          if (dx * st.dir >= 36 && !level.solids.some((solid) => overlaps(shot, solid))) st.shot = shot;
+          // A player who rushes in during the windup interrupts the throw: at
+          // full speed from the edge of the range he is always inside this
+          // distance when it ends. Crossing behind it interrupts it too.
+          if (dx * st.dir >= STATIC_THROW_CANCEL && !level.solids.some((solid) => overlaps(shot, solid))) st.shot = shot;
           st.cooldown = frames(STATIC_THROW_COOLDOWN);
         }
         continue;
       }
       st.cooldown = Math.max(0, st.cooldown - 1);
       const dy = state.player.y + tune.playerHeight - def.y;
-      if (state.mode === 'play' && st.cooldown === 0 && Math.abs(dx) >= 88 && Math.abs(dx) <= 148 && dy >= -48 && dy <= 84) {
-        st.dir = dx < 0 ? -1 : 1;
+      // Only at a player still to come, on its left: once he is past it, it
+      // never turns round to throw at his back while he waits for the next thing.
+      if (state.mode === 'play' && st.cooldown === 0 && dx <= -88 && dx >= -148 && dy >= -48 && dy <= 84) {
+        st.dir = -1;
         st.windup = frames(0.55);
         continue;
       }

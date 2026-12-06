@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flameRect, plumeRect, spillRect, type BurnerDef, type SpillDef, type StaticlingDef } from '../src/level';
 import { burnerFrames, createState, placePlayer, staticlingRect, type SimState } from '../src/sim';
+import { LEVELS } from '../src/levels';
 import { TUNE, frames } from '../src/tunables';
 import { FLOOR, atBody, feet, record, rig, run, tuned, vent } from './helpers';
 
@@ -19,9 +20,9 @@ describe('life bar', () => {
     return { dir: c < mid - 2 ? (1 as const) : c > mid + 2 ? (-1 as const) : (0 as const) };
   };
 
-  it('starts full with two segments', () => {
-    expect(TUNE.health).toBe(2);
-    expect(createState(level, TUNE).hp).toBe(TUNE.health);
+  it('starts full with three segments', () => {
+    expect(TUNE.health).toBe(3);
+    expect(createState(level, TUNE).hp).toBe(3);
   });
 
   it('a hit costs one segment and play goes on: no wipeout, no life spent', () => {
@@ -29,7 +30,7 @@ describe('life bar', () => {
     const log = record(state, level, tune, 600, intoPlume, (s) => s.events.includes('hurt'));
     expect(count(log, 'hurt')).toBe(1);
     expect(count(log, 'wipeout')).toBe(0);
-    expect(state).toMatchObject({ mode: 'play', hp: 1, lives: 3, wipeouts: 0 });
+    expect(state).toMatchObject({ mode: 'play', hp: 2, lives: 3, wipeouts: 0 });
   });
 
   it('the hit knocks him up and away from what hit him', () => {
@@ -44,18 +45,18 @@ describe('life bar', () => {
 
   it('then he is protected for the recovery window, and the next hit lands on the step after it', () => {
     const state = createState(level, tune);
-    const log = record(state, level, tune, 900, intoPlume, (s) => s.events.includes('wipeout'));
-    const hits = log.filter((e) => e.event === 'hurt' || e.event === 'wipeout');
+    const log = record(state, level, tune, 900, intoPlume, (s) => count([...s.events.map((event) => ({ event }))], 'hurt') > 0 && s.hp === 1);
+    const hits = log.filter((e) => e.event === 'hurt');
     expect(hits).toHaveLength(2);
     expect(hits[1]!.tick - hits[0]!.tick).toBeGreaterThanOrEqual(frames(tune.hurtRecovery) + 1);
     // The hit pose is short and ends well inside the window.
     expect(frames(tune.hurtFlinch)).toBeLessThan(frames(tune.hurtRecovery) / 2);
   });
 
-  it('the second hit empties the bar: one wipeout, one extra life spent', () => {
+  it('the third hit empties the bar: one wipeout, one extra life spent', () => {
     const state = createState(level, tune);
     const log = record(state, level, tune, 1200, intoPlume, (s) => s.mode === 'hit');
-    expect(count(log, 'hurt')).toBe(1);
+    expect(count(log, 'hurt')).toBe(2);
     expect(count(log, 'wipeout')).toBe(1);
     expect(state).toMatchObject({ hp: 0, lives: 2, wipeouts: 1 });
   });
@@ -63,13 +64,13 @@ describe('life bar', () => {
   it('a respawn comes back with a full bar', () => {
     const state = createState(level, tune);
     run(state, level, tune, 1500, intoPlume, (s) => s.events.includes('respawn'));
-    expect(state).toMatchObject({ mode: 'play', hp: TUNE.health, shieldTimer: 0, flinch: 0 });
+    expect(state).toMatchObject({ mode: 'play', hp: 3, shieldTimer: 0, flinch: 0 });
   });
 
-  it('four bars to Game Over: three respawns and eight hits total', () => {
+  it('four bars to Game Over: nine hits respawn three times, the twelfth ends the attempt', () => {
     const state = createState(level, tune);
     const log = record(state, level, tune, 60 * 120, intoPlume, (s) => s.mode === 'gameover');
-    expect(count(log, 'hurt')).toBe(4);
+    expect(count(log, 'hurt')).toBe(8);
     expect(count(log, 'wipeout')).toBe(4);
     expect(count(log, 'respawn')).toBe(3);
     expect(state.mode).toBe('gameover');
@@ -81,7 +82,7 @@ describe('life bar', () => {
     const log = record(state, both, tune, 900, intoPlume, (s) => s.events.includes('hurt'));
     expect(log.findIndex((e) => e.event === 'shield')).toBeLessThan(log.findIndex((e) => e.event === 'hurt'));
     expect(count(log, 'shield')).toBe(1);
-    expect(state.hp).toBe(TUNE.health - 1);
+    expect(state.hp).toBe(2);
   });
 
   it('Coffee protects the bar as well', () => {
@@ -89,7 +90,7 @@ describe('life bar', () => {
     const state = createState(both, tune);
     run(state, both, tune, 900, intoPlume, (s) => s.events.includes('coffee'));
     run(state, both, tune, frames(tune.coffeeTime) - 2, intoPlume);
-    expect(state).toMatchObject({ hp: TUNE.health, mode: 'play' });
+    expect(state).toMatchObject({ hp: 3, mode: 'play' });
   });
 
   it('a checkpoint refills the bar when it is stamped, once', () => {
@@ -98,10 +99,10 @@ describe('life bar', () => {
     const p0 = plumeRect(withStop, withStop.vents[0]!);
     // Stand in the plume for one hit, then walk on to the checkpoint.
     run(state, withStop, tune, 600, (_, s) => ({ dir: s.player.x < p0.x + 4 ? 1 : 0 }), (s) => s.events.includes('hurt'));
-    expect(state.hp).toBe(TUNE.health - 1);
+    expect(state.hp).toBe(2);
     const log = record(state, withStop, tune, 600, () => ({ dir: 1 }), (s) => s.events.includes('checkpoint'));
     expect(count(log, 'checkpoint')).toBe(1);
-    expect(state.hp).toBe(TUNE.health);
+    expect(state.hp).toBe(3);
   });
 });
 
@@ -203,7 +204,7 @@ describe('Staticling', () => {
     placePlayer(state, level, still, 300, FLOOR);
     const log = record(state, level, still, 60, () => ({ dir: 1 }), (s) => s.events.includes('hurt'));
     expect(count(log, 'hurt')).toBe(1);
-    expect(state.hp).toBe(TUNE.health - 1);
+    expect(state.hp).toBe(2);
     expect(state.staticlings[0]!.grounded).toBe(false);
   });
 
@@ -230,7 +231,7 @@ describe('Staticling', () => {
     const after = record(state, level, still, 240);
     expect(count(after, 'hurt') + count(after, 'stomp')).toBe(0);
     expect(feet(state, still)).toBe(FLOOR);
-    expect(state.hp).toBe(TUNE.health);
+    expect(state.hp).toBe(3);
   });
 
   it('a grounded one does not walk; a respawn puts it back on its beat', () => {
@@ -307,6 +308,86 @@ describe('Staticling throws', () => {
     expect(state.staticlings[0]).toMatchObject({ grounded: true, windup: 0, shot: null });
     expect(state.hp).toBe(tune.health);
   });
+
+  it.each(['stopper', 'paper-plane'] as const)('never turns to throw a %s at a player who is past it', (kind) => {
+    const level = rig();
+    level.staticlings = [thrower(kind)];
+    const state = createState(level, tune);
+    // Right of it, in throwing range, standing still as if waiting for the next hazard.
+    placePlayer(state, level, tune, 420, FLOOR);
+    run(state, level, tune, 600, () => ({}), (s) => s.staticlings[0]!.windup > 0 || s.staticlings[0]!.shot !== null);
+    expect(state.staticlings[0]).toMatchObject({ windup: 0, shot: null });
+    expect(state.hp).toBe(tune.health);
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('a full-speed rush from the edge of its range always drops the %s', (kind) => {
+    const walking = TUNE; // the real patrol, so the gap at the windup varies
+    for (let start = 0; start < 160; start += 4) {
+      const level = rig();
+      level.staticlings = [{ id: 'z', y: FLOOR, xMin: 380, xMax: 480, startX: 420, dir: -1 as const, throws: kind }];
+      const state = createState(level, walking);
+      placePlayer(state, level, walking, 100 + start, FLOOR);
+      let shot = false;
+      run(state, level, walking, 240, () => ({ dir: 1 }), (s) => {
+        shot ||= s.staticlings[0]!.shot !== null;
+        return s.events.includes('hurt');
+      });
+      expect(shot, `start ${100 + start}`).toBe(false);
+    }
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('a %s can be jumped by a player who waits for it to fly', (kind) => {
+    for (const x of [160, 176, 192, 208]) {
+      const level = rig();
+      level.staticlings = [thrower(kind)];
+      const state = createState(level, tune);
+      placePlayer(state, level, tune, x, FLOOR);
+      // Jump once the prop is in the air and about 40 px short of him.
+      let jumped = -1;
+      const hurt = run(
+        state,
+        level,
+        tune,
+        180,
+        (i, s) => {
+          const shot = s.staticlings[0]!.shot;
+          if (jumped < 0 && shot && shot.x - (s.player.x + W) < 40) jumped = i;
+          return jumped >= 0 && i - jumped < 20 ? { jumpPressed: i === jumped, jumpHeld: true } : {};
+        },
+        (s) => s.events.includes('hurt'),
+      );
+      expect(jumped, `x ${x}`).toBeGreaterThan(0);
+      expect(hurt, `x ${x}`).toBe(-1);
+    }
+  });
+
+  it('a respawn clears a prop that is still in the air', () => {
+    const level = rig();
+    level.staticlings = [thrower('stopper')];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 120, () => ({}), (s) => s.staticlings[0]!.shot !== null);
+    expect(state.staticlings[0]!.shot).not.toBeNull();
+    state.hp = 1;
+    run(state, level, tune, 600, () => ({}), (s) => s.events.includes('respawn'));
+    expect(state.staticlings[0]!.shot).toBeNull();
+  });
+});
+
+describe('throwers in the real levels', () => {
+  it.each(LEVELS.slice(0, 2).map((e) => [e.level.id, e.level] as const))('%s: a player waiting anywhere past a thrower is never thrown at', (_, level) => {
+    const throwers = level.staticlings.map((z, i) => ({ z, i })).filter(({ z }) => z.throws);
+    expect(throwers.length).toBeGreaterThan(0);
+    for (const { z, i } of throwers) {
+      for (let x = z.xMax; x <= z.xMax + 170; x += 8) {
+        const state = createState(level, TUNE);
+        placePlayer(state, level, TUNE, x, level.floorY);
+        if (feet(state, TUNE) !== level.floorY) continue;
+        run(state, level, TUNE, 300, () => ({}), (s) => s.staticlings[i]!.windup > 0 || s.staticlings[i]!.shot !== null);
+        expect(state.staticlings[i]!.windup + (state.staticlings[i]!.shot ? 1 : 0), `${level.id} ${z.id} at ${x}`).toBe(0);
+      }
+    }
+  });
 });
 
 describe('spill', () => {
@@ -320,7 +401,7 @@ describe('spill', () => {
     placePlayer(state, level, TUNE, 240, FLOOR);
     const log = record(state, level, TUNE, 40, () => ({ dir: 1 }));
     expect(count(log, 'hurt')).toBe(1);
-    expect(state.hp).toBe(TUNE.health - 1);
+    expect(state.hp).toBe(2);
   });
 
   it('a running held jump clears a three-tile spill; a tap clears a two-tile one', () => {
