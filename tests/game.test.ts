@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { Game, OUTRO_LOCKOUT, SCENES, formatTime } from '../src/game';
+import { Game, OUTRO_LOCKOUT, SCENES, STAGE_CARD_SECONDS, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { LEVELS, soloEntry } from '../src/levels';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
@@ -31,6 +31,51 @@ function clearWith(route: BotRoute, game = newGame()): Game {
 function passLockout(game: Game): void {
   for (let i = 0; i <= frames(OUTRO_LOCKOUT); i++) game.step(NO_INPUT);
 }
+
+describe('stage cards', () => {
+  const showFor = frames(STAGE_CARD_SECONDS);
+
+  it('freezes the whole level and ignores controls for the full card duration', () => {
+    const game = new Game(LEVELS, TUNE, null, { intro: false, start: 1, stageCards: true });
+    const before = structuredClone(game.sim);
+    const move: SimInput = { ...PRESS, dir: 1 };
+    for (let i = 0; i < showFor - 1; i++) game.step(move);
+    expect(game.phase).toBe('stage');
+    expect(game.skipScene()).toBe(false);
+    expect(game.sim).toEqual(before);
+    game.step(move);
+    expect(game.phase).toBe('play');
+    expect(game.sim).toEqual(before);
+    game.step(move);
+    expect(game.sim.player.x).toBeGreaterThan(before.player.x);
+  });
+
+  it('shows after arrival scenes and between stages, while a replay starts straight away', () => {
+    const game = new Game(LEVELS, TUNE, null, { intro: true, stageCards: true });
+    for (const entry of LEVELS) {
+      expect(game.entry).toBe(entry);
+      if (entry.intro) {
+        expect(game.scene?.id).toBe(entry.intro);
+        expect(game.skipScene()).toBe(true);
+      }
+      expect(game.phase).toBe('stage');
+      for (let i = 0; i < showFor; i++) game.step(NO_INPUT);
+      expect(game.phase).toBe('play');
+      const { x, y, w, h } = game.level.exit;
+      Object.assign(game.sim.player, { x: x + w / 2, y: y + h - TUNE.playerHeight });
+      game.step(NO_INPUT);
+      expect(game.phase).toBe('outro');
+      passLockout(game);
+      expect(game.skipScene()).toBe(true);
+      if (game.hasNext) expect(game.nextLevel()).toBe(true);
+    }
+    game.newAttempt();
+    expect(game.phase).toBe('play');
+    game.restartCampaign();
+    expect(game.levelIndex).toBe(0);
+    expect(game.phase).toBe('stage');
+  });
+});
 
 describe('opening scene', () => {
   it('gives the five story beats about 20 to 25 seconds and then hands over control', () => {

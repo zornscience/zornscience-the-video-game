@@ -261,14 +261,15 @@ describe('wall art placement', () => {
     }
   });
 
-  it('the marks drawn over a stopped cart (arrow, pips, INPUT?) clear every table, counter, ledge and plume', () => {
+  it('the marks drawn over a stopped cart (arrow, pips, screen) clear every table, counter, ledge and plume', () => {
     const top = LEVEL.floorY - TUNE.projectorHeight;
     LEVEL.projectors.forEach((p, i) => {
       for (const stopX of [p.xMin, p.xMax - TUNE.projectorWidth]) {
-        // Pips and the arrow sit over the cart, 1 px in from each side; the arrow is 8 px higher on a cart with a screen.
-        const marks: [string, Rect][] = [['arrow and pips', { x: stopX + 1, y: top - (i >= 1 ? 35 : 27), w: TUNE.projectorWidth - 2, h: i >= 1 ? 35 : 27 }]];
-        // Later carts add the INPUT? screen, in whichever language is longer.
-        if (i >= 1) for (const lang of ['en', 'es'] as const) marks.push([`${lang} screen`, cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, STRINGS[lang].osdInput)]);
+        const marks: [string, Rect][] = [['arrow', { x: stopX + 1, y: top - 35, w: TUNE.projectorWidth - 2, h: 35 }]];
+        for (const lang of ['en', 'es'] as const) {
+          const text = i === 0 ? STRINGS[lang].osdNoSignal : STRINGS[lang].osdInput;
+          marks.push([`${lang} screen`, cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, text)]);
+        }
         for (const [name, r] of marks) {
           for (const s of LEVEL.solids) {
             // A ledge's brackets hang 7 px under it; every other piece is solid to the floor.

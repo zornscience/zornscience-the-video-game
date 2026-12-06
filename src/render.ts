@@ -15,6 +15,8 @@ import {
   gogglesRect,
   ledgeRect,
   liftRect,
+  trayRect,
+  trayRiderRect,
   passRect,
   plumeRect,
   puffRect,
@@ -25,7 +27,6 @@ import {
   type Level,
   type LockerDoorDef,
   type Point,
-  type ProjectorDef,
   type Solid,
   type SpillDef,
   type StaticlingDef,
@@ -34,6 +35,7 @@ import {
 import { burnerFrames, doorFrames, projectorRect, staticlingRect, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts, drawPendulum } from './galleriaart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
+import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor, steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
 import { pack } from './pack';
 import { GAG, thumbsUp, type GagState } from './gags';
@@ -148,11 +150,13 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
     const mark = chevron();
     const cx = px + plume.w / 2;
     // Wisps of gas curl up from the grate, behind the chevrons.
-    const gas = wisps();
+    const gas = level.id === 'lunch' ? steamed(wisps(), 'wisps') : wisps();
     put1(ctx, gas, cx - gas.width / 2, floorY - 4 - gas.height - (Math.floor(t / 10) % 2), Math.floor(t / 20) % 2 === 1);
     for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, floorY - 14 - i * spacing - rise);
   } else if (phase === 'active') {
-    put1(ctx, plumeSprite(plume.w, plume.h, Math.floor(t / 12) % PLUME_FRAMES), px, plume.y);
+    const frame = Math.floor(t / 12) % PLUME_FRAMES;
+    const cloud = plumeSprite(plume.w, plume.h, frame);
+    put1(ctx, level.id === 'lunch' ? steamed(cloud, `plume:${plume.w}:${plume.h}:${frame}`) : cloud, px, plume.y);
   }
 }
 
@@ -185,6 +189,10 @@ function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX:
 function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void {
   const x = sp.x - camX;
   if (x > VIEW.width + 16 || x + sp.w < -16) return;
+  if (level.id === 'lunch') {
+    drawMilk(ctx, sp, level, camX, tick);
+    return;
+  }
   const s = spillSprite(sp.w, Math.floor(tick / 24) % SPILL_FRAMES);
   put1(ctx, s, x, level.floorY - 3);
 }
@@ -451,22 +459,24 @@ export function drawProjector(
 }
 
 /** The lane the cart is about to take. Dashed edges and arrowheads, so it reads without colour. */
-function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
+function drawBeam(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
   if (pr.phase !== 'warn' && pr.phase !== 'charge') return;
   const floorY = level.floorY;
   const top = floorY - tune.projectorHeight;
   const from = pr.dir === 1 ? pr.x + tune.projectorWidth : pr.x;
-  const to = pr.dir === 1 ? def.xMax : def.xMin;
+  const to = pr.targetX + (pr.dir === 1 ? tune.projectorWidth : 0);
   const length = Math.abs(to - from);
   if (length < 2) return;
   const x0 = Math.round(Math.min(from, to) - camX);
+  const warning = pr.phase === 'warn';
+  const edge = warning ? C.warnEdge : C.redLo;
   ctx.globalAlpha = 0.22;
-  rect(ctx, C.beam, x0, top + 2, length, tune.projectorHeight - 2);
+  rect(ctx, warning ? C.warn : C.beam, x0, top + 2, length, tune.projectorHeight - 2);
   ctx.globalAlpha = 1;
   for (let dx = 0; dx < length; dx += 12) {
     const seg = Math.min(6, length - dx);
-    edged(ctx, C.red, x0 + dx, top + 1, seg, 1, C.redLo);
-    rect(ctx, C.redLo, x0 + dx, floorY - 1, seg, 1);
+    edged(ctx, warning ? C.warn : C.red, x0 + dx, top + 1, seg, 1, edge);
+    rect(ctx, edge, x0 + dx, floorY - 1, seg, 1);
   }
   // Arrowheads along the lane, pointing the way it will go.
   for (let dx = 20; dx < length - 8; dx += 40) {
@@ -475,8 +485,8 @@ function drawBeam(ctx: Ctx, def: ProjectorDef, pr: ProjectorState, level: Level,
       for (let i = 0; i < 8; i++) {
         const sx = ax - pr.dir * i;
         if (pass === 0) {
-          rect(ctx, C.redLo, sx - H, top + 12 - i - H, 4, 4);
-          rect(ctx, C.redLo, sx - H, top + 13 + i - H, 4, 4);
+          rect(ctx, edge, sx - H, top + 12 - i - H, 4, 4);
+          rect(ctx, edge, sx - H, top + 13 + i - H, 4, 4);
         } else {
           rect(ctx, C.white, sx, top + 12 - i, 2, 2);
           rect(ctx, C.white, sx, top + 13 + i, 2, 2);
@@ -499,6 +509,8 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   } else if (level.id === 'galleria') {
     drawCafeteriaDoors(ctx, x + e.w / 2, e.y + e.h, open);
     drawCafeteriaBoard(ctx, x + e.w / 2, e.y + e.h - BOARD_UP);
+  } else if (level.id === 'lunch') {
+    drawServiceDoor(ctx, x + e.w / 2, level.floorY);
   } else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
@@ -583,6 +595,9 @@ export function render(
   } else if (level.id === 'hall') {
     drawHallWall(ctx, level, camX, state.tick, state.rush, options.words);
     drawHallFloor(ctx, level.floorY, camX);
+  } else if (level.id === 'lunch') {
+    drawLunchWall(ctx, level, tune, camX, state.tick);
+    drawLunchFloor(ctx, level, camX);
   } else {
     drawWall(ctx, level, camX);
     drawDecor(ctx, level, gags, options.words, camX);
@@ -597,6 +612,16 @@ export function render(
     for (const s of level.solids) drawGalleriaSolid(ctx, s, level, camX, camY);
     drawLedges(ctx, level, state.ledges, tune, camX);
     drawLifts(ctx, level, state.lifts, alpha, camX, camY, state.tick);
+  } else if (level.id === 'lunch') {
+    for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
+    drawLunchTops(ctx, level, camX);
+    drawLunchBelts(ctx, level, tune, state.tick, camX);
+    // Mark the edges of each cart patrol before the player commits to the aisle.
+    for (const cart of level.bookCarts) {
+      if (cart.xMax < camX || cart.xMin > camX + VIEW.width) continue;
+      hazardStripe(ctx, cart.xMin - camX, level.floorY, 16, 3);
+      hazardStripe(ctx, cart.xMax - camX - 16, level.floorY, 16, 3);
+    }
   } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {
@@ -611,13 +636,13 @@ export function render(
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
 
   // Beams go under the carts and the player; carts go under the pickups.
-  for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, level.projectors[i]!, state.projectors[i]!, level, tune, camX);
+  for (let i = 0; i < level.projectors.length; i++) drawBeam(ctx, state.projectors[i]!, level, tune, camX);
   for (let i = 0; i < level.projectors.length; i++) {
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
-    // From the racks on, a stopped cart's screen asks for its input. It keeps off the furniture beside the cart.
-    const word = i >= 1 ? options.words.input : null;
+    // The stopped screen keeps clear of the furniture beside the cart.
+    const word = pr.phase !== 'recover' ? null : i === 0 ? options.words.noSignal : options.words.input;
     const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - pr.x + x : null;
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }
@@ -748,6 +773,11 @@ export function render(
       ...level.doors.filter((_, i) => state.doors[i]!.phase === 'active').map((d) => doorRect(level, tune, d)),
       ...state.carts.map((c) => bookCartRect(level, tune, c.x)),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
+      ...(level.trays ?? []).flatMap((def) => {
+        const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
+        const rider = tray && def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
+        return [tray, rider].filter((r) => r !== null);
+      }),
     ];
     for (const r of hurts) ctx.strokeRect(Math.round(r.x - camX) + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     ctx.strokeStyle = '#3bff8a';
@@ -768,6 +798,7 @@ export function render(
     const stands = [
       ...level.lifts.map((def, i) => liftRect(def, state.lifts[i]!.y)),
       ...level.ledges.map((def, i) => ledgeRect(def, state.ledges[i]!.phase)).filter((r) => r !== null),
+      ...(level.tops ?? []),
     ];
     for (const r of stands) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }

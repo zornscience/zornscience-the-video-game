@@ -106,6 +106,10 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
     case 'pedestal':
     case 'deck':
     case 'barrier':
+    case 'belt': // the cafeteria's machines and furniture are drawn by lunchart.ts
+    case 'steel':
+    case 'cabinet':
+    case 'stack':
       return blank(1, 1);
   }
 }

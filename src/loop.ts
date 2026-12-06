@@ -4,8 +4,8 @@
 
 import { DT } from './tunables';
 
-export const MAX_FRAME_SECONDS = 0.1;
-export const MAX_STEPS_PER_FRAME = 6;
+export const MAX_FRAME_SECONDS = 0.05;
+export const MAX_STEPS_PER_FRAME = 3;
 
 export class FixedStepClock {
   private last: number | null = null;
@@ -31,7 +31,8 @@ export class FixedStepClock {
       this.acc -= DT;
       steps += 1;
     }
-    if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+    // Discard any whole-step backlog, keeping the fraction for the next frame.
+    if (this.acc >= DT) this.acc %= DT;
     return steps;
   }
 

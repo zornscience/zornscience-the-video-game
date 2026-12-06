@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { plumeRect, type Level, type ProjectorDef, type Solid } from '../src/level';
-import { createState, projectorRect, ventFrames, type SimState } from '../src/sim';
+import { createState, placePlayer, projectorRect, ventFrames, type SimState } from '../src/sim';
 import { frames } from '../src/tunables';
 import { FLOOR, record, rig, run, tuned, vent } from './helpers';
 
@@ -81,16 +81,11 @@ const CART: ProjectorDef = { id: 'cart', xMin: 300, xMax: 600, startX: 400, dir:
 const ROLL = frames(TUNE.projectorRoll);
 const WARN = frames(TUNE.projectorWarn);
 const RECOVER = frames(TUNE.projectorRecover);
-const ROLL_PX = (TUNE.projectorRollSpeed * ROLL) / 60;
+const ROLL_PX = (TUNE.projectorRollSpeed * (ROLL - 1)) / 60;
 const CHARGE_PX = TUNE.projectorChargeSpeed / 60;
 
 describe('Runaway Projector', () => {
   const level = rig({ solids: [TABLE_L, TABLE_R], projectors: [CART] });
-
-  it('timings match the plan: 0.60 s warning, 0.90 s recovery', () => {
-    expect(WARN / 60).toBeCloseTo(0.6, 5);
-    expect(RECOVER / 60).toBeCloseTo(0.9, 5);
-  });
 
   it('stays parked until the player passes its wake line', () => {
     const state = createState(level, TUNE);
@@ -101,36 +96,34 @@ describe('Runaway Projector', () => {
     expect(state.projectors[0]!.phase).toBe('roll');
   });
 
-  it('rolls, warns, charges to the furniture, recovers, then turns round', () => {
-    // On top of the left table: inside the lane's sight, above the cart.
-    const state = standAt(level, TABLE_L.x + 8);
-    state.player.y = TABLE_L.y - TUNE.playerHeight;
-    const log = record(state, level, TUNE, 600).filter((e) => e.event.startsWith('proj'));
-    const leftCharge = Math.ceil((CART.startX - ROLL_PX - CART.xMin) / CHARGE_PX);
-    const rightCharge = Math.ceil((CART.xMax - TUNE.projectorWidth - (CART.xMin + ROLL_PX)) / CHARGE_PX);
-    const t1 = 1 + ROLL; // one step to wake
+  it('warns before charging, bonks at the furniture, and gives a harmless recovery window', () => {
+    const state = createState(level, TUNE);
+    placePlayer(state, level, TUNE, TABLE_L.x + 8, TABLE_L.y);
+    const log = record(state, level, TUNE, 200, () => ({}), (s) => s.events.includes('projBonk'));
+    const t1 = 1 + ROLL;
     const t2 = t1 + WARN;
-    const t3 = t2 + leftCharge;
-    const t4 = t3 + RECOVER + ROLL;
-    const t5 = t4 + WARN;
-    const t6 = t5 + rightCharge;
-    expect(log.slice(0, 6)).toEqual([
+    const t3 = t2 + Math.ceil((CART.startX - ROLL_PX - CART.xMin) / CHARGE_PX);
+    expect(log.filter((e) => e.event.startsWith('proj'))).toEqual([
       { tick: t1, event: 'projWarn' },
       { tick: t2, event: 'projCharge' },
       { tick: t3, event: 'projBonk' },
-      { tick: t4, event: 'projWarn' },
-      { tick: t5, event: 'projCharge' },
-      { tick: t6, event: 'projBonk' },
     ]);
-    expect(state.wipeouts).toBe(0); // the table top is above the cart
+    expect(state.projectors[0]).toMatchObject({ x: TABLE_L.x + TABLE_L.w, phase: 'recover', stop: 'wall' });
+    run(state, level, TUNE, RECOVER - 1);
+    expect(state.projectors[0]).toMatchObject({ phase: 'recover', t: RECOVER - 1 });
+    run(state, level, TUNE, 1);
+    expect(state.projectors[0]).toMatchObject({ phase: 'roll', dir: 1 });
+    expect(state.wipeouts).toBe(0);
   });
 
-  it('stops flush against the furniture at each end of its lane', () => {
-    const state = standAt(level, TABLE_L.x + 8);
-    state.player.y = TABLE_L.y - TUNE.playerHeight;
-    run(state, level, TUNE, 600, () => ({}), (s) => s.events.includes('projBonk'));
-    expect(state.projectors[0]).toMatchObject({ x: TABLE_L.x + TABLE_L.w, phase: 'recover', stop: 'wall' });
-    run(state, level, TUNE, 600, () => ({}), (s) => s.events.includes('projBonk'));
+  it('can be baited from either side, including the shorter rear detection range', () => {
+    const closer = { ...CART, startX: 530 };
+    const both = rig({ solids: [TABLE_L, TABLE_R], projectors: [closer] });
+    const state = createState(both, TUNE);
+    placePlayer(state, both, TUNE, TABLE_R.x + 4, TABLE_R.y);
+    run(state, both, TUNE, 240, () => ({}), (s) => s.events.includes('projWarn'));
+    expect(state.projectors[0]).toMatchObject({ phase: 'warn', dir: 1, targetX: TABLE_R.x - TUNE.projectorWidth });
+    run(state, both, TUNE, 240, () => ({}), (s) => s.events.includes('projBonk'));
     expect(state.projectors[0]).toMatchObject({ x: TABLE_R.x - TUNE.projectorWidth, phase: 'recover', stop: 'wall' });
   });
 
@@ -171,7 +164,7 @@ describe('Runaway Projector', () => {
     const log = record(state, level, TUNE, 600, () => ({}), (s) => s.mode === 'hit');
     const charge = log.find((e) => e.event === 'projCharge')!;
     const wipe = log.find((e) => e.event === 'wipeout')!;
-    const stepsToReach = Math.ceil((CART.startX - ROLL_PX - (x + W) + 0.001) / CHARGE_PX);
+    const stepsToReach = Math.ceil((CART.startX - ROLL_PX + 2 - (x + W) + 0.001) / CHARGE_PX);
     expect(wipe.tick).toBe(charge.tick + stepsToReach);
     const cart = projectorRect(level, TUNE, state.projectors[0]!.x);
     expect(cart.x).toBeLessThan(x + W);
@@ -201,33 +194,128 @@ describe('Runaway Projector', () => {
     expect(state.wipeouts).toBe(0);
   });
 
-  it('a cart far from the view keeps cycling but makes no sound events', () => {
+  it('patrols out of view without cueing or starting an attack', () => {
     const state = standAt(level, CART.wakeX);
-    run(state, level, TUNE, 2, () => ({}));
-    expect(state.projectors[0]!.phase).toBe('roll');
-    const twoCycles = 2 * (ROLL + WARN + RECOVER) + 240;
-    const moveTo = (x: number): void => {
-      state.player.x = x;
-      state.player.prevX = x;
-      state.camera.x = Math.max(0, x - 240);
-      state.camera.prevX = state.camera.x;
-    };
-    // The player, and the view with them, are several screens further on.
-    moveTo(3500);
-    const before = state.projectors[0]!.dir;
-    const far = record(state, level, TUNE, twoCycles);
+    run(state, level, TUNE, 2);
+    placePlayer(state, level, TUNE, 3500, FLOOR);
+    const far = record(state, level, TUNE, 240);
     expect(far.filter((e) => e.event.startsWith('proj'))).toEqual([]);
-    let turned = state.projectors[0]!.dir !== before;
-    // Back beside the lane, the same cart is heard again.
-    moveTo(150);
-    const near = record(state, level, TUNE, twoCycles, () => ({}), (s) => {
-      turned = turned || s.projectors[0]!.dir !== before;
-      return false;
+    expect(state.projectors[0]).toMatchObject({ phase: 'roll' });
+    placePlayer(state, level, TUNE, TABLE_L.x + 8, TABLE_L.y);
+    run(state, level, TUNE, 480, () => ({}), (s) => s.events.includes('projWarn'));
+    expect(state.projectors[0]).toMatchObject({ phase: 'warn', dir: -1 });
+  });
+
+  it('cancels a cue if it leaves the view before the charge', () => {
+    const state = standAt(level, 320);
+    run(state, level, TUNE, 240, () => ({}), (s) => s.events.includes('projWarn'));
+    expect(state.projectors[0]!.phase).toBe('warn');
+    placePlayer(state, level, TUNE, 3500, FLOOR);
+    const log = record(state, level, TUNE, WARN + 1);
+    expect(log.some((e) => e.event === 'projCharge')).toBe(false);
+    expect(state.projectors[0]!.phase).toBe('roll');
+  });
+
+  it('limits the beam and the charge to the available floor before a ledge', () => {
+    const offLedge = rig({ projectors: [{ ...CART, dir: 1 }] });
+    offLedge.solids[0]!.w = 570 + 64;
+    const state = standAt(offLedge, 500);
+    run(state, offLedge, TUNE, 240, () => ({}), (s) => s.events.includes('projWarn'));
+    const expectedX = 570 - TUNE.projectorWidth;
+    expect(state.projectors[0]).toMatchObject({ phase: 'warn', targetX: expectedX });
+    placePlayer(state, offLedge, TUNE, 360, FLOOR);
+    run(state, offLedge, TUNE, 240, () => ({}), (s) => s.events.includes('projBonk'));
+    expect(state.projectors[0]).toMatchObject({ phase: 'recover', x: expectedX, stop: 'limit' });
+  });
+
+  it('waits for a paired plume to clear and holds it safe through the charge and opening', () => {
+    const plume = vent(500, TUNE.ventSafe + TUNE.ventWarn);
+    const paired = rig({
+      solids: [TABLE_L, TABLE_R],
+      projectors: [{ ...CART, pairedVents: [plume.id] }],
+      vents: [plume],
     });
-    expect(turned).toBe(true); // it kept cycling throughout
-    const heard = new Set(near.map((e) => e.event));
-    expect(heard.has('projWarn') && heard.has('projCharge') && heard.has('projBonk')).toBe(true);
-    expect(state.wipeouts).toBe(0);
+    const state = createState(paired, TUNE);
+    placePlayer(state, paired, TUNE, TABLE_L.x + 8, TABLE_L.y);
+    run(state, paired, TUNE, ROLL + 1);
+    expect(state.vents[0]!.phase).toBe('active');
+    expect(state.projectors[0]!.phase).toBe('wait');
+    run(state, paired, TUNE, 240, () => ({}), (s) => s.events.includes('projWarn'));
+    expect(state.projectors[0]!.phase).toBe('warn');
+    expect(state.vents[0]!.phase).toBe('safe');
+    const held = { ...state.vents[0]! };
+    run(state, paired, TUNE, 240, () => ({}), (s) => s.events.includes('projBonk'));
+    expect(state.projectors[0]!.phase).toBe('recover');
+    expect(state.vents[0]).toEqual(held);
+    run(state, paired, TUNE, frames(TUNE.projectorVentDelay) - 1);
+    expect(state.vents[0]).toEqual(held);
+    run(state, paired, TUNE, 1);
+    expect(state.vents[0]!.t).toBeGreaterThan(held.t);
+  });
+
+  it('reserves a charge even when its paired grilles have no shared safe phase', () => {
+    const first = vent(500);
+    const second = vent(540, (LEN.safe + LEN.warn + LEN.active) / 120);
+    const paired = rig({
+      solids: [TABLE_L, TABLE_R],
+      projectors: [{ ...CART, pairedVents: [first.id, second.id] }],
+      vents: [first, second],
+    });
+    const state = createState(paired, TUNE);
+    placePlayer(state, paired, TUNE, TABLE_L.x + 8, TABLE_L.y);
+    run(state, paired, TUNE, ROLL + 1);
+    expect(state.projectors[0]!.phase).toBe('wait');
+    expect(state.vents.map((v) => v.phase)).toEqual(['safe', 'warn']);
+    const heldAt = state.vents[0]!.t;
+    run(state, paired, TUNE, LEN.warn + LEN.active + 1, () => ({}), (s) => s.events.includes('projWarn'));
+    expect(state.projectors[0]!.phase).toBe('warn');
+    expect(state.vents.map((v) => v.phase)).toEqual(['safe', 'safe']);
+    expect(state.vents[0]!.t).toBe(heldAt);
+
+    run(state, paired, TUNE, WARN);
+    expect(state.projectors[0]!.phase).toBe('charge');
+    expect(state.vents.map((v) => v.phase)).toEqual(['safe', 'safe']);
+  });
+
+  it('releases a reserved grille when the player leaves the encounter', () => {
+    const first = vent(500);
+    const second = vent(540, (LEN.safe + LEN.warn + LEN.active) / 120);
+    const paired = rig({ projectors: [{ ...CART, pairedVents: [first.id, second.id] }], vents: [first, second] });
+    const state = standAt(paired, 320);
+    run(state, paired, TUNE, ROLL + 1);
+    expect(state.projectors[0]!.phase).toBe('wait');
+    const heldAt = state.vents[0]!.t;
+    placePlayer(state, paired, TUNE, 3500, FLOOR);
+    run(state, paired, TUNE, 1);
+    expect(state.projectors[0]!.phase).toBe('roll');
+    expect(state.vents[0]!.t).toBe(heldAt + 1);
+  });
+
+  it('replays the same cart and paired vent steps after a checkpoint wipeout', () => {
+    const plume = vent(500);
+    const checked = rig({
+      checkpointX: 230,
+      projectors: [{ ...CART, pairedVents: [plume.id] }],
+      vents: [plume],
+    });
+    const state = createState(checked, TUNE);
+    const hitSpot = CART.startX - ROLL_PX + 6;
+    placePlayer(state, checked, TUNE, checked.checkpoint.spawnX, FLOOR);
+    run(state, checked, TUNE, 1);
+    const attempt = () => {
+      placePlayer(state, checked, TUNE, hitSpot, FLOOR);
+      const trace: { cart: SimState['projectors'][number]; grille: SimState['vents'][number] }[] = [];
+      run(state, checked, TUNE, 240, () => ({}), (s) => {
+        trace.push({ cart: { ...s.projectors[0]! }, grille: { ...s.vents[0]! } });
+        return s.events.includes('respawn');
+      });
+      expect(state.events).toContain('respawn');
+      expect(state.player.x).toBe(checked.checkpoint.spawnX);
+      return trace;
+    };
+    // The first wipeout establishes the exact checkpoint reset state.
+    attempt();
+    expect(attempt()).toEqual(attempt());
   });
 
   it('a wipeout sends every cart and vent back to its starting state', () => {

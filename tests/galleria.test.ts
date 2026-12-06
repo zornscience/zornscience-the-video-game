@@ -468,6 +468,23 @@ describe('Level 3 layout', () => {
     expect(ml.x + ml.w).toBe(GALLERIA.lifts[5]!.x);
   });
 
+  it('a missed first-well jump can land on the recovery deck and catch the right lift', () => {
+    const deck = solid('RW');
+    const index = GALLERIA.lifts.findIndex((lift) => lift.id === 'D');
+    const lift = GALLERIA.lifts[index]!;
+    const state = createState(GALLERIA, TUNE);
+
+    put(state, deck.x + (deck.w - W) / 2, G);
+    expect(run(state, GALLERIA, TUNE, 120, undefined, (s) => s.player.grounded && feet(s, TUNE) === deck.y)).toBeGreaterThan(0);
+    // The flat deck lets him wait with his leading foot over the lift shaft.
+    const log = record(state, GALLERIA, TUNE, 600, (_, s) => ({
+      dir: s.player.x < lift.x - W / 2 ? 1 : 0,
+    }), (s) => s.lift === index && feet(s, TUNE) === G);
+    expect(state.lift).toBe(index);
+    expect(feet(state, TUNE)).toBe(G);
+    expect(log.map((e) => e.event)).not.toContain('hurt');
+  });
+
   it('steam grilles are set in a floor, each with its plume clear of every waiting spot, check-in and pickup', () => {
     for (const v of GALLERIA.vents) {
       const base = v.baseY ?? GALLERIA.floorY;
@@ -585,8 +602,8 @@ describe('Level 3 layout', () => {
     const three = GALLERIA.vents.slice(i, i + 3);
     expect(three.every((v) => v.baseY === G)).toBe(true);
     expect(three[2]!.x - three[0]!.x).toBeLessThanOrEqual(12 * T);
-    // Each is a second behind the one before, so they can be crossed one at a time.
-    expect(three.map((v) => v.offset)).toEqual([0, 1, 2]);
+    // At least two distinct intervals keep this from becoming a repeated beat.
+    expect(new Set(three.slice(1).map((v, k) => Math.round((v.offset - three[k]!.offset) * 60))).size).toBe(2);
     // Between them there is room to stand clear of both.
     for (let k = 1; k < 3; k++) expect(three[k]!.x - (three[k - 1]!.x + three[k - 1]!.w)).toBeGreaterThanOrEqual(3 * T);
     const lift = GALLERIA.lifts.find((l) => l.x > three[2]!.x)!;
@@ -906,7 +923,7 @@ describe('scripted clears of the galleria', () => {
   });
 });
 
-// ---- The run across three levels ----------------------------------------------------------------
+// ---- The run across the first three levels ----------------------------------------------------------------
 
 function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
   const mem = newBotMemory();
@@ -918,15 +935,15 @@ function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
   expect(game.phase).toBe('results');
 }
 
-describe('the campaign, three levels long', () => {
+describe('the campaign as far as the galleria', () => {
   it('lab, hall, galleria, each with its own records', () => {
-    expect(LEVELS.map((e) => e.level.id)).toEqual(['lab', 'hall', 'galleria']);
-    expect(LEVELS.map((e) => e.bestKey)).toEqual([BEST_KEY, HALL_BEST_KEY, GALLERIA_BEST_KEY]);
-    expect(new Set(LEVELS.map((e) => e.bestKey)).size).toBe(3);
+    expect(LEVELS.slice(0, 3).map((e) => e.level.id)).toEqual(['lab', 'hall', 'galleria']);
+    expect(LEVELS.slice(0, 3).map((e) => e.bestKey)).toEqual([BEST_KEY, HALL_BEST_KEY, GALLERIA_BEST_KEY]);
+    expect(new Set(LEVELS.map((e) => e.bestKey)).size).toBe(LEVELS.length);
     expect(SCENES.galleriaOutro.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('Next level carries the extra lives and the score from the hall into the galleria, which is the last', () => {
+  it('Next level carries the extra lives and the score from the hall into the galleria, and on to the cafeteria', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false });
     botClear(game, 'all');
@@ -941,13 +958,16 @@ describe('the campaign, three levels long', () => {
     expect(game.scene).toBeNull();
     expect(game.sim).toEqual(createState(GALLERIA, TUNE, 9));
     expect(game.shownScore).toBe(6700);
-    expect(game.hasNext).toBe(false);
+    expect(game.hasNext).toBe(true); // the cafeteria is next: tests/lunch.test.ts takes it from here
 
     botClear(game, 'all');
     expect(game.result).toMatchObject({ score: 4100, atoms: 41, total: 41, gold: true, livesLeft: 13, onTime: null, spareTicks: null, campaignScore: 10800 });
-    expect(game.nextLevel()).toBe(false);
     expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
     expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ score: 2700, atoms: 27 });
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level.id).toBe('lunch');
+    expect(game.shownScore).toBe(10800);
+    expect(game.sim.lives).toBe(13);
   });
 
   it('starting at the galleria directly: no scene, three extra lives, an empty campaign', () => {

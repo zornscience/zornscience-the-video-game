@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
-import { bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
+import { trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -20,7 +20,7 @@ export interface SimInput {
 export const NO_INPUT: SimInput = { dir: 0, jumpHeld: false, jumpPressed: false };
 
 export type VentPhase = 'safe' | 'warn' | 'active';
-export type ProjectorPhase = 'idle' | 'roll' | 'warn' | 'charge' | 'recover';
+export type ProjectorPhase = 'idle' | 'roll' | 'wait' | 'warn' | 'charge' | 'recover';
 export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover';
 export type SimEvent =
   | 'jump'
@@ -82,7 +82,8 @@ export interface ProjectorState {
   dir: -1 | 1; // direction of the current or next charge
   phase: ProjectorPhase;
   t: number; // frames into the phase
-  stop: 'wall' | 'limit' | null; // what ended the last charge
+  targetX: number; // locked stopping point during the warning and charge
+  stop: 'wall' | 'limit' | null; // planned stop and its recovery effect
 }
 
 export interface StaticlingState {
@@ -135,6 +136,7 @@ export interface SimState {
   lift: number; // index of the lift under his feet, -1 when not on one
   ledges: LedgeState[];
   ledge: number; // index of the timed ledge under his feet, -1 when not on one
+  belt: number; // index of the tray belt under his feet, -1 when not on one
   rush: boolean; // the late rush has started
   pass: { available: boolean; timer: number }; // timer = frames of extra speed left
   puff: { available: boolean; charged: boolean }; // charged = he carries the one extra jump
@@ -212,6 +214,7 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.lift = -1;
   state.ledges = level.ledges.map((d) => ledgeStart(d, tune));
   state.ledge = -1;
+  state.belt = -1;
 }
 
 /** Frames in each phase of a timed ledge's cycle. */
@@ -251,7 +254,7 @@ function cartStart(def: BookCartDef, rush: boolean): BookCartState {
 }
 
 function projectorStart(def: ProjectorDef): ProjectorState {
-  return { x: def.startX, prevX: def.startX, dir: def.dir, phase: 'idle', t: 0, stop: null };
+  return { x: def.startX, prevX: def.startX, dir: def.dir, phase: 'idle', t: 0, targetX: def.startX, stop: null };
 }
 
 export function createState(level: Level, tune: Tunables, lives: number = tune.startLives): SimState {
@@ -283,6 +286,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     lift: -1,
     ledges: [],
     ledge: -1,
+    belt: -1,
     rush: false,
     pass: { available: level.pass !== null, timer: 0 },
     puff: { available: level.puff !== null, charged: false },
@@ -365,7 +369,7 @@ function inEarshot(state: SimState, x: number): boolean {
   return x > state.camera.x - 64 && x < state.camera.x + VIEW.width + 64;
 }
 
-/** A cart keeps cycling once woken; its sounds are only for a cart near the view. */
+/** Skip the stopping sound when the cart is too far from the view. */
 function cartInEarshot(state: SimState, tune: Tunables, pr: ProjectorState): boolean {
   return inEarshot(state, pr.x + tune.projectorWidth / 2);
 }
@@ -382,6 +386,16 @@ function stepCycle(v: VentState, len: Record<VentPhase, number>): VentPhase | nu
 function stepVents(state: SimState, level: Level, tune: Tunables): void {
   const len = ventFrames(tune);
   for (let i = 0; i < state.vents.length; i++) {
+    const vent = level.vents[i]!;
+    if (level.projectors.some((def, j) => {
+      if (!def.pairedVents?.includes(vent.id)) return false;
+      const cart = state.projectors[j]!;
+      // Finish any warning or plume already underway. Once safe, hold
+      // this grille until the cart finishes its turn.
+      return (cart.phase === 'wait' && state.vents[i]!.phase === 'safe') ||
+        cart.phase === 'warn' || cart.phase === 'charge' ||
+        (cart.phase === 'recover' && cart.t < frames(tune.projectorVentDelay));
+    })) continue;
     const entered = stepCycle(state.vents[i]!, len);
     if (!entered || entered === 'safe' || !inEarshot(state, level.vents[i]!.x)) continue;
     state.events.push(entered === 'warn' ? 'ventWarn' : 'ventActive');
@@ -503,81 +517,126 @@ export function projectorRect(level: Level, tune: Tunables, x: number): Rect {
   return { x, y: level.floorY - tune.projectorHeight, w: tune.projectorWidth, h: tune.projectorHeight };
 }
 
-// A cart parks until the player first comes near, then repeats one cycle:
-// roll slowly, stop and lean back (the warning), charge to the end of its
-// lane, sit still to recover, turn round. The direction is fixed from the
-// moment the warning starts, and never depends on where the player is.
+/** Limit a horizontal move to the lane, the first wall, or the end of supporting floor. */
+function projectorTravel(level: Level, tune: Tunables, def: ProjectorDef, x: number, dir: -1 | 1, distance: number) {
+  const body = projectorRect(level, tune, x);
+  const front = x + (dir === 1 ? body.w : 0);
+  let edge = dir === 1 ? Math.min(front + distance, def.xMax) : Math.max(front - distance, def.xMin);
+  let stop: 'wall' | 'limit' = 'limit';
+  for (const solid of level.solids) {
+    if (solid.y >= level.floorY || solid.y + solid.h <= body.y) continue;
+    const face = dir === 1 ? solid.x : solid.x + solid.w;
+    if ((face - front) * dir >= 0 && (edge - face) * dir >= 0) {
+      edge = face;
+      stop = 'wall';
+    }
+  }
+
+  // Extend from the leading wheel through every adjoining floor segment,
+  // stopping if there is a gap between the cart and its intended destination.
+  let supported = front;
+  while ((edge - supported) * dir > 0) {
+    let farthest = supported;
+    for (const solid of level.solids) {
+      if (solid.y !== level.floorY) continue;
+      const left = solid.x;
+      const right = solid.x + solid.w;
+      if (left <= supported && right >= supported) {
+        farthest = dir === 1 ? Math.max(farthest, right) : Math.min(farthest, left);
+      }
+    }
+    if (farthest === supported) return { x: supported - (front - x), stop: 'limit' as const };
+    supported = farthest;
+  }
+  return { x: edge - (front - x), stop };
+}
+
+function projectorInView(state: SimState, level: Level, tune: Tunables, x: number): boolean {
+  const body = projectorRect(level, tune, x);
+  const cam = state.camera;
+  return body.x >= cam.x + 8 && body.x + body.w <= cam.x + VIEW.width - 8 &&
+    body.y >= cam.y && body.y + body.h <= cam.y + VIEW.height;
+}
+
+// The player can bait a charge from the aisle or a low perch. Lock the
+// direction and destination as the lamp comes on, so the cue stays true.
 function stepProjectors(state: SimState, level: Level, tune: Tunables): void {
-  const centre = state.player.x + tune.playerWidth / 2;
+  const p = state.player;
+  const centre = p.x + tune.playerWidth / 2;
+  const rise = level.floorY - (p.y + tune.playerHeight);
   for (let i = 0; i < state.projectors.length; i++) {
     const pr = state.projectors[i]!;
     const def = level.projectors[i]!;
-    const lo = def.xMin;
-    const hi = def.xMax - tune.projectorWidth;
     pr.prevX = pr.x;
     switch (pr.phase) {
       case 'idle':
-        if (centre >= def.wakeX) {
+        if (centre >= def.wakeX) pr.phase = 'roll';
+        break;
+      case 'roll':
+      case 'wait': {
+        const dx = centre - (pr.x + tune.projectorWidth / 2);
+        const dir = dx === 0 ? pr.dir : dx > 0 ? 1 : -1;
+        const range = pr.phase === 'wait' || dir === pr.dir ? tune.projectorRange : tune.projectorRearRange;
+        const inReach = Math.abs(dx) <= range && projectorInView(state, level, tune, pr.x);
+        const atHeight = rise >= -2 && rise <= tune.projectorRise;
+        pr.t = Math.min(pr.t + 1, frames(tune.projectorRoll));
+        if (pr.t >= frames(tune.projectorRoll) && inReach && (atHeight || pr.phase === 'wait')) {
+          const target = projectorTravel(level, tune, def, pr.x, dir, tune.projectorChargeReach);
+          if (Math.abs(target.x - pr.x) >= tune.projectorWidth) {
+            const grillesReady = level.vents.every((vent, j) =>
+              !def.pairedVents?.includes(vent.id) || state.vents[j]!.phase === 'safe');
+            if (!grillesReady) {
+              pr.phase = 'wait';
+              break;
+            }
+            if (atHeight) {
+              pr.dir = dir;
+              pr.targetX = target.x;
+              pr.stop = target.stop;
+              pr.phase = 'warn';
+              pr.t = 0;
+              state.events.push('projWarn');
+              break;
+            }
+          }
+        }
+        if (pr.phase === 'wait') {
           pr.phase = 'roll';
           pr.t = 0;
         }
+        const stride = tune.projectorRollSpeed * DT;
+        const next = projectorTravel(level, tune, def, pr.x, pr.dir, stride).x;
+        if (Math.abs(next - pr.x) < stride - 1e-6) pr.dir = pr.dir === 1 ? -1 : 1;
+        pr.x = next;
         break;
-      case 'roll':
-        pr.x = Math.max(lo, Math.min(hi, pr.x + pr.dir * tune.projectorRollSpeed * DT));
-        pr.t += 1;
-        if (pr.t >= frames(tune.projectorRoll)) {
-          pr.phase = 'warn';
+      }
+      case 'warn':
+        if (!projectorInView(state, level, tune, pr.x)) {
+          pr.phase = 'roll';
           pr.t = 0;
           pr.stop = null;
-          if (cartInEarshot(state, tune, pr)) state.events.push('projWarn');
+          break;
         }
-        break;
-      case 'warn':
-        pr.t += 1;
-        if (pr.t >= frames(tune.projectorWarn)) {
+        if (++pr.t >= frames(tune.projectorWarn)) {
           pr.phase = 'charge';
           pr.t = 0;
-          if (cartInEarshot(state, tune, pr)) state.events.push('projCharge');
+          state.events.push('projCharge');
         }
         break;
-      case 'charge': {
-        pr.t += 1;
-        let next = pr.x + pr.dir * tune.projectorChargeSpeed * DT;
-        let stop: 'wall' | 'limit' | null = null;
-        if (next <= lo) {
-          next = lo;
-          stop = 'limit';
-        } else if (next >= hi) {
-          next = hi;
-          stop = 'limit';
-        }
-        const body = projectorRect(level, tune, next);
-        for (const s of level.solids) {
-          if (s.kind === 'floor' || !overlaps(body, s)) continue;
-          next = pr.dir > 0 ? s.x - tune.projectorWidth : s.x + s.w;
-          body.x = next;
-          stop = 'wall';
-        }
-        if (stop === 'limit') {
-          // Stopping flush against furniture counts as a bonk, not a brake.
-          const probe = projectorRect(level, tune, next + pr.dir);
-          if (level.solids.some((s) => s.kind !== 'floor' && overlaps(probe, s))) stop = 'wall';
-        }
-        pr.x = next;
-        if (stop) {
+      case 'charge':
+        pr.x = approach(pr.x, pr.targetX, tune.projectorChargeSpeed * DT);
+        if (pr.x === pr.targetX) {
           pr.phase = 'recover';
           pr.t = 0;
-          pr.stop = stop;
           if (cartInEarshot(state, tune, pr)) state.events.push('projBonk');
         }
         break;
-      }
       case 'recover':
-        pr.t += 1;
-        if (pr.t >= frames(tune.projectorRecover)) {
+        if (++pr.t >= frames(tune.projectorRecover)) {
           pr.phase = 'roll';
           pr.t = 0;
           pr.dir = pr.dir === 1 ? -1 : 1;
+          pr.stop = null;
         }
         break;
     }
@@ -632,8 +691,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.events.push('bell');
   }
 
-  stepVents(state, level, tune);
   stepProjectors(state, level, tune);
+  stepVents(state, level, tune);
   stepBurners(state, level, tune);
   stepStaticlings(state, level, tune);
   stepDoors(state, level, tune);
@@ -659,6 +718,17 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     for (const s of level.solids) {
       if (!overlaps(carried, s)) continue;
       carried.x = dx > 0 ? s.x - carried.w : s.x + s.w; // furniture in the way: he is pushed along the cart's top
+    }
+    p.x = carried.x;
+  }
+
+  // A tray belt carries whoever stood on it at the end of the last step, and only then.
+  if (state.belt >= 0) {
+    const dx = level.belts![state.belt]!.dir * tune.beltSpeed * DT;
+    const carried: Rect = { x: p.x + dx, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
+    for (const s of level.solids) {
+      if (!overlaps(carried, s)) continue;
+      carried.x = dx > 0 ? s.x - carried.w : s.x + s.w;
     }
     p.x = carried.x;
   }
@@ -782,6 +852,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     for (let i = 0; i < state.doors.length && !p.grounded; i++) {
       if (state.doors[i]!.phase === 'active') lands(doorRect(level, tune, level.doors[i]!));
     }
+    // A table top holds him from above and lets him walk past in front of it.
+    for (const top of level.tops ?? []) {
+      if (p.grounded) break;
+      lands(top);
+    }
   }
   // A lift is a floor from above only. Its surface holds him when it is at
   // his feet, or up to a small step above them: so a platform flush with the
@@ -824,6 +899,12 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
   } else state.ledge = -1;
   p.y = box.y;
+  // Standing on a tray belt: more of him over the belt than off it.
+  state.belt = -1;
+  if (p.grounded && level.belts) {
+    const mid = box.x + box.w / 2;
+    state.belt = level.belts.findIndex((b) => Math.abs(box.y + box.h - b.y) < 0.01 && mid >= b.x && mid < b.x + b.w);
+  }
   if (p.jumping) p.jumpSteps += 1;
   if (p.vy >= 0) p.jumping = false;
   if (p.grounded) {
@@ -1018,7 +1099,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   }
   for (const pr of state.projectors) {
     const r = projectorRect(level, tune, pr.x);
-    if (pr.phase === 'charge' && overlaps(body, r)) return r;
+    if (pr.phase === 'charge' && overlaps(body, { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 2 })) return r;
   }
   for (let i = 0; i < state.burners.length; i++) {
     const r = flameRect(tune, level.burners[i]!);
@@ -1035,6 +1116,13 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   for (let i = 0; i < state.doors.length; i++) {
     const r = doorRect(level, tune, level.doors[i]!);
     if (state.doors[i]!.phase === 'active' && overlaps(body, r)) return r;
+  }
+  for (const def of level.trays ?? []) {
+    const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
+    if (!tray) continue;
+    const rider = def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
+    if (rider && overlaps(body, rider)) return rider;
+    if (overlaps(body, tray)) return tray;
   }
   for (const c of state.carts) {
     if (c.rider === 'live') {
@@ -1081,6 +1169,7 @@ function launch(state: SimState, v0: number): void {
   p.buffer = 0;
   p.coyote = 0;
   state.lift = -1; // he has left whatever lift he stood on
+  state.belt = -1; // and whatever belt: it carries him only while he stands on it
   state.events.push('jump');
 }
 

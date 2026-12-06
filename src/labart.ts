@@ -23,6 +23,7 @@ export interface ScreenWords {
   ok: string;
   brainBreak: readonly [string, string];
   champion: readonly [string, string]; // under the Cardboard Champion poster in the hall
+  lunch: { special: string; bread: string; tag: string; please: string; archive: string }; // in the cafeteria's scenes
 }
 
 /** Logical heights: the ceiling band, and how far the floor's tiles start above the line he stands on. */

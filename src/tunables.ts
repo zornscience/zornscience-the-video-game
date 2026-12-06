@@ -63,11 +63,16 @@ export interface Tunables {
   spillDepth: number; // px of the damaging strip above the floor
 
   // Runaway Projector
-  projectorRoll: number; // s of slow rolling before each warning
+  projectorRoll: number; // s of patrol before it can cue again
   projectorWarn: number; // s leaning back with the focus cone showing
   projectorRecover: number; // s stopped after a charge
   projectorRollSpeed: number; // px/s
   projectorChargeSpeed: number; // px/s
+  projectorRange: number; // forward sight range in px
+  projectorRearRange: number; // shorter range for turning to face the player
+  projectorRise: number; // highest perch from which a player can bait a charge
+  projectorChargeReach: number; // maximum distance the body can travel in one charge
+  projectorVentDelay: number; // s after a charge before paired grilles can resume
   projectorWidth: number;
   projectorHeight: number;
 
@@ -92,6 +97,12 @@ export interface Tunables {
   liftDwell: number; // s at each stop
   bleacherCycle: readonly number[]; // s in each phase: retracted, cue, half out, fully out, half out again
   championCycle: readonly number[]; // s in each phase: dry, damp, flop, folded, drying
+
+  // Tray belts (Level 4)
+  beltSpeed: number; // px/s a tray belt carries him, and a tray
+  trayWidth: number;
+  trayHeight: number;
+  trayAway: number; // s a tray is out of sight between two trips along its belt
 
   // Express Hall Pass
   passTime: number; // s of extra speed
@@ -165,11 +176,16 @@ export const TUNE: Tunables = {
 
   spillDepth: 3,
 
-  projectorRoll: 0.8,
-  projectorWarn: 0.6,
-  projectorRecover: 0.9,
+  projectorRoll: 0.3,
+  projectorWarn: 0.55,
+  projectorRecover: 1.35,
   projectorRollSpeed: 40,
-  projectorChargeSpeed: 240,
+  projectorChargeSpeed: 260,
+  projectorRange: 152,
+  projectorRearRange: 96,
+  projectorRise: 48,
+  projectorChargeReach: 160,
+  projectorVentDelay: 0.6,
   projectorWidth: 28,
   projectorHeight: 26,
 
@@ -188,6 +204,11 @@ export const TUNE: Tunables = {
   liftDwell: 1.3,
   bleacherCycle: [1.6, 0.7, 0.25, 2.2, 0.25],
   championCycle: [2.3, 0.7, 0.5, 1.2, 0.8],
+
+  beltSpeed: 60,
+  trayWidth: 28,
+  trayHeight: 6,
+  trayAway: 1.6,
 
   passTime: 6,
   passSpeed: 210,

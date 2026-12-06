@@ -1126,7 +1126,12 @@ describe('scripted clears of the hall', () => {
 
     it('a rider is in the way of the cart he needs, and gets landed on', () => {
       for (const c of Object.values(late)) expect(only(c, 'stomp').length).toBeGreaterThanOrEqual(1);
-      expect(only(late.zero, 'stomp').length).toBe(4); // every cart is ridden on the ground route, and every one has a rider
+      // The first wide puddle needs its cart. Coffee can bypass the last rider,
+      // so verify that crossing with the route that leaves the mug alone.
+      for (const [id, clear] of [['K2', late.zero], ['K4', late.main]] as const) {
+        const index = HALL.bookCarts.findIndex((cart) => cart.id === id);
+        expect(clear.state.carts[index]!.rider, id).toBe('grounded');
+      }
     });
 
     it('they finish inside the last minute: the rush was really in play, and the bell had not rung', () => {

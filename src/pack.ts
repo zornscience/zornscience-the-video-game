@@ -30,6 +30,9 @@ import hallHazardsUrl from './assets/hall-hazards-sheet.png';
 import hallSceneryUrl from './assets/hall-scenery-sheet.png';
 import introUrl from './assets/intro-sheet.png';
 import labUrl from './assets/lab-sheet.png';
+import lunchRoomUrl from './assets/lunch-cafeteria-sheet.png';
+import lunchSceneUrl from './assets/lunch-cutscene-sheet.png';
+import lunchPlayUrl from './assets/lunch-gameplay-sheet.png';
 import propsUrl from './assets/prop-sheet.png';
 import transitionUrl from './assets/transition-sheet.png';
 import zornUrl from './assets/zorn-sheet-60.png';
@@ -55,6 +58,10 @@ const SHEETS = {
   galArch: galArchUrl,
   galFixtures: galFixturesUrl,
   galUpper: galUpperUrl,
+  // The Level 4 pack: its three painted sheets, cut and scaled to twice logical density (see LEVEL-4-NOTES.md).
+  lunchPlay: lunchPlayUrl,
+  lunchRoom: lunchRoomUrl,
+  lunchScene: lunchSceneUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -172,6 +179,40 @@ const FRAMES = {
   'upper-exit-closed': ['galFixtures', 144, 2, 63, 75],
   'upper-exit-open': ['galFixtures', 211, 2, 63, 75],
   'galleria-upper': ['galUpper', 0, 0, 720, 240],
+  // Level 4. These frames are at art density, two sprite pixels per logical pixel: stamp them with put, not put1.
+  'table-round': ['lunchPlay', 0, 0, 144, 80],
+  'table-long': ['lunchPlay', 146, 0, 184, 80],
+  'lunch-bench': ['lunchPlay', 332, 0, 136, 40],
+  'serve-cabinet': ['lunchPlay', 470, 0, 240, 96],
+  'belt-left': ['lunchPlay', 0, 98, 134, 64],
+  'belt-mid': ['lunchPlay', 136, 98, 152, 64],
+  'belt-right': ['lunchPlay', 290, 98, 140, 64],
+  'steel-counter': ['lunchPlay', 432, 98, 160, 56],
+  'tray': ['lunchPlay', 594, 98, 60, 12],
+  'tray-tip': ['lunchPlay', 656, 98, 60, 18],
+  'arrow-right': ['lunchPlay', 0, 164, 60, 28],
+  'arrow-left': ['lunchPlay', 62, 164, 60, 28],
+  'caf-window': ['lunchRoom', 0, 0, 320, 260],
+  'caf-pier': ['lunchRoom', 322, 0, 112, 256],
+  'caf-light': ['lunchRoom', 436, 0, 192, 104],
+  'caf-mural': ['lunchRoom', 0, 262, 296, 132],
+  'chair-stack': ['lunchRoom', 298, 262, 64, 90],
+  'chair-wood': ['lunchRoom', 364, 262, 64, 80],
+  'far-tables': ['lunchRoom', 430, 262, 192, 88],
+  'caf-floor': ['lunchRoom', 0, 396, 300, 94],
+  'caf-doors': ['lunchRoom', 302, 396, 192, 168],
+  'service-door': ['lunchRoom', 496, 396, 132, 168],
+  'serve-shutter': ['lunchRoom', 0, 566, 226, 180],
+  'caf-speaker': ['lunchRoom', 228, 566, 36, 34],
+  'caf-grille': ['lunchRoom', 266, 566, 48, 16],
+  'menu-board': ['lunchScene', 0, 0, 256, 188],
+  'lunchbox': ['lunchScene', 258, 0, 192, 162],
+  'lunchbox-open': ['lunchScene', 452, 0, 192, 202],
+  'lunch-bag': ['lunchScene', 0, 204, 192, 178],
+  'scene-tray': ['lunchScene', 194, 204, 240, 72],
+  'scene-tray-tag': ['lunchScene', 436, 204, 240, 100],
+  'scene-tag': ['lunchScene', 0, 384, 208, 142],
+  'return-hatch': ['lunchScene', 210, 384, 240, 164],
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;
@@ -179,17 +220,20 @@ export type PackId = keyof typeof FRAMES;
 /**
  * What a level draws from. 'lab' is Level 1 and everything shared: Mr. Zorn,
  * the pickups, the classroom and the scenes. 'hall' is all of that plus the
- * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack. A later
+ * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack; 'lunch' is
+ * all of 'lab' plus the Level 4 pack and the rolling cart sheet. A later
  * level's sheet that fails to load must not stop an earlier level.
  */
-export type ArtSet = 'lab' | 'hall' | 'galleria';
+export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
+const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
-    (set === 'hall' || !HALL_ONLY.has(id)) &&
-    (set === 'galleria' || !GALLERIA_ONLY.has(id)),
+    (set === 'hall' || !HALL_ONLY.has(id) || (set === 'lunch' && id === 'hallHazards')) &&
+    (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
+    (set === 'lunch' || !LUNCH_ONLY.has(id)),
   );
 }
 
@@ -271,6 +315,12 @@ export function lockerBlue(r: number, g: number, b: number): [number, number, nu
   const m = v2 - c;
   const [r1, g1, b1] = k < 4 ? [0, x, c] : [x, 0, c];
   return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
+}
+
+/** The size of a frame as it is cut from its sheet, in sheet px. The Level 4 sheets are drawn at twice the logical size. */
+export function frameSize(id: PackId): { w: number; h: number } {
+  const [, , , w, h] = FRAMES[id];
+  return { w, h };
 }
 
 /** One frame of the pack, at logical density. Stamp it with put1. */

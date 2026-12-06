@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEST_KEY, BestStore, OLD_BEST_KEYS, readSetting, writeSetting } from '../src/storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, BestStore, OLD_BEST_KEYS, readSetting, writeSetting } from '../src/storage';
 import { STRINGS, chooseLang, type StringKey } from '../src/strings';
 import { LEVEL } from '../src/level';
 import { SCENES } from '../src/game';
@@ -45,6 +45,25 @@ describe('local bests', () => {
       expect(storage.data.get(oldKey)).toBe(published);
       expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 0, atoms: 0, timeTicks: 3255 });
     }
+  });
+
+  it.each([
+    ['zornscience.level1.best.v2', BEST_KEY],
+    ['zornscience.level2.best.v2', HALL_BEST_KEY],
+    ['zornscience.level3.best.v1', GALLERIA_BEST_KEY],
+  ])('keeps scores and atoms from %s and starts a fresh time in %s', (priorKey, key) => {
+    const storage = memoryStorage();
+    const prior = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1800 });
+    storage.data.set(priorKey, prior);
+    const first = new BestStore(storage, key).record({ score: 1500, atoms: 15, timeTicks: 3500 });
+    expect(first).toEqual({
+      bests: { score: 2500, atoms: 25, timeTicks: 3500 },
+      isNew: { score: false, atoms: false, time: true },
+      persistent: true,
+    });
+    const second = new BestStore(storage, key).record({ score: 2000, atoms: 20, timeTicks: 3300 });
+    expect(second.bests).toEqual({ score: 2500, atoms: 25, timeTicks: 3300 });
+    expect(storage.data.get(priorKey)).toBe(prior);
   });
 
   it('damaged saved data is ignored rather than trusted', () => {

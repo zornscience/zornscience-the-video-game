@@ -8,7 +8,7 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { captionAt, ledgeRect } from './level';
+import { captionAt, ledgeRect, trayRect, trayRiderRect } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
@@ -44,6 +44,9 @@ const play = el('play');
 const stage = el('stage');
 const frameEl = el('frame');
 const picture = el('picture');
+const stageCard = el('stage-card');
+const stageNumber = el('stage-number');
+const stageName = el('stage-name');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -88,7 +91,11 @@ const clock = new FixedStepClock();
 const sfx = new Sfx();
 // ?level=2 starts in the locker hall. There is no level select yet; this is how a tester gets there directly.
 const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('level')) || 1) - 1));
-const game = new Game(LEVELS, TUNE, storage, { intro: !params.has('nointro'), start: startLevel });
+const game = new Game(LEVELS, TUNE, storage, {
+  intro: !params.has('nointro'),
+  start: startLevel,
+  stageCards: !(params.has('debug') && params.has('nostagecard')),
+});
 
 let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
 let paused = false;
@@ -129,6 +136,8 @@ function applyLang(): void {
   document.title = app.hidden ? `ZornScience · ${t('menuSubtitle')}` : t(game.entry.text.title);
   titleMenu.refresh();
   canvas.setAttribute('aria-label', t(game.entry.text.canvas));
+  stageNumber.textContent = t('stageNumber').replace('{n}', String(game.levelIndex + 1));
+  stageName.textContent = t(game.entry.text.title).replace(/^ZornScience: /, '');
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
   btnRestart.textContent = t('restart');
   btnRestart.setAttribute('aria-label', t('restartLabel'));
@@ -155,6 +164,7 @@ function applyLang(): void {
     ok: t('osdOk'),
     brainBreak: [t('ventSignTop'), t('ventSignBottom')],
     champion: [t('championTop'), t('championBottom')],
+    lunch: { special: t('wordSpecial'), bread: t('wordBread'), tag: t('wordLunchTag'), please: t('wordTrayPlease'), archive: t('wordArchive') },
   };
   lastCaption = '';
   lastChips = '';
@@ -314,6 +324,7 @@ function sceneTarget(): HTMLElement {
 
 /** Restart, Retry Level and Replay: a fresh attempt from the entrance. */
 function newAttempt(): void {
+  if (game.phase === 'stage') return;
   game.newAttempt();
   freshStart();
 }
@@ -351,11 +362,12 @@ function freshStart(): void {
   toasts.clear();
   hideCard();
   syncScene();
+  syncStageCard();
   syncPauseButton();
 }
 
 function canPause(): boolean {
-  return game.phase === 'intro' || game.phase === 'play' || game.phase === 'outro';
+  return game.phase === 'stage' || game.phase === 'intro' || game.phase === 'play' || game.phase === 'outro';
 }
 
 function setPaused(next: boolean): void {
@@ -400,6 +412,14 @@ function syncScene(): void {
   } else if (!active || active === document.body || active === btnSkip) {
     canvas.focus({ preventScroll: true });
   }
+}
+
+function syncStageCard(): void {
+  const showing = game.phase === 'stage';
+  if (stageCard.hidden === !showing) return;
+  stageCard.hidden = !showing;
+  app.classList.toggle('stage-card-showing', showing);
+  input.clearAll(); // a direction or jump held during the card needs a fresh press
 }
 
 function skipScene(): void {
@@ -447,6 +467,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagRide: { key: 'toastRide', rank: 3 },
   gagLift: { key: 'toastLift', rank: 3 },
   gagBrass: { key: 'toastBrass', rank: 5 },
+  gagBelt: { key: 'toastBelt', rank: 3 },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
@@ -485,6 +506,7 @@ function onEvents(events: GameEvent[], nowMs: number): void {
 function afterStep(nowMs: number): void {
   onEvents(game.events, nowMs);
   syncScene();
+  syncStageCard();
   if (game.phase === 'results' && card !== 'results') showCard('results');
 }
 
@@ -881,6 +903,7 @@ function startGame(): void {
   input.clearAll();
   applyLang();
   syncScene();
+  syncStageCard();
   sceneTarget().focus({ preventScroll: true });
   layout();
   loadArt();
@@ -1003,6 +1026,14 @@ if (params.has('debug')) {
         rush: game.sim.rush,
         riding: game.sim.riding,
         lift: game.sim.lift,
+        belt: game.sim.belt,
+        trays: (game.level.trays ?? []).map((def) => trayRect(game.level.belts![def.belt]!, TUNE, def, game.sim.tick)),
+        // The body of each tray's rider that is over the belt: null for a tray without one, or with none of it out.
+        riders: (game.level.trays ?? []).map((def) => {
+          const belt = game.level.belts![def.belt]!;
+          const tray = def.rider ? trayRect(belt, TUNE, def, game.sim.tick) : null;
+          return tray ? trayRiderRect(belt, tray, TUNE) : null;
+        }),
         lifts: game.sim.lifts.map((l) => ({ ...l })),
         ledge: game.sim.ledge,
         ledges: game.sim.ledges.map((l) => ({ ...l })),

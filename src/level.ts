@@ -5,12 +5,12 @@
 // sizes are in tiles; "high" and "above" are tiles above the floor.
 
 import type { StringKey } from './strings';
-import { VIEW } from './tunables';
+import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier';
-export type LevelId = 'lab' | 'hall' | 'galleria';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack';
+export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch';
 
 export interface Rect {
   x: number;
@@ -64,7 +64,8 @@ export interface ProjectorDef {
   xMax: number;
   startX: number; // left edge of the parked cart
   dir: -1 | 1; // direction of its first charge
-  wakeX: number; // the cart starts its cycle once the player's centre passes this
+  wakeX: number; // the cart begins patrolling once the player enters the encounter
+  pairedVents?: readonly string[]; // grilles that alternate with the cart
 }
 
 /** A Bunsen burner standing on a table or counter. Its flame comes and goes on a fixed cycle. */
@@ -202,6 +203,57 @@ export interface GalleriaDecor {
   wells: { x: number; w: number }[]; // the open wells in the gallery floor, pier to pier: their floors are the concourse
 }
 
+/**
+ * A tray belt: a solid machine whose top carries whoever stands on it, at the
+ * belt's speed, towards `dir`. `y` is the surface he stands on; the machine's
+ * body is one of the level's solids.
+ */
+export interface BeltDef {
+  id: string;
+  x: number;
+  w: number;
+  y: number;
+  dir: -1 | 1;
+}
+
+/**
+ * A tray going round and round on a belt. It slides out of the hatch at the
+ * belt's upstream end, rides the belt to the other end, tips out of sight, and
+ * is away for a moment before it comes round again. `offset` is how far into
+ * that loop it starts, in seconds. With a rider, a Staticling is sitting on it.
+ */
+export interface TrayDef {
+  id: string;
+  belt: number; // index into the level's belts
+  offset: number;
+  rider: boolean;
+}
+
+/** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
+export interface TopDef extends Rect {
+  id: string;
+  kind: 'round' | 'long';
+}
+
+/** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
+export interface LunchDecor {
+  /** Roller shutters of the closed serving line, by their left edge. */
+  shutters: number[];
+  /** Menu boards over the serving line, by their centre. */
+  menus: number[];
+  /** The mural, by its left edge. */
+  murals: number[];
+  /** Chairs standing in the room behind the aisle: never in the way. */
+  chairs: { x: number; kind: 'stack' | 'wood' }[];
+  /** Tray-return belts up on the wall, out of reach, where the one tray is first seen going round. */
+  wallBelts: { x: number; w: number; up: number; dir: -1 | 1 }[];
+  /** Arrows painted on the floor before a belt, pointing the way it runs. */
+  arrows: { x: number; dir: -1 | 1 }[];
+  speakers: number[];
+  /** The double doors he came in by, by their centre. */
+  entry: number;
+}
+
 export type AtomKind = 'main' | 'bonus';
 
 export interface AtomDef {
@@ -256,6 +308,11 @@ export interface Level {
   decor: Decor | null; // the lab's joke props
   hall: HallDecor | null; // the locker hall's scenery
   galleria: GalleriaDecor | null; // the galleria's scenery
+  /** Tray belts, the trays on them, and table tops (Level 4). */
+  belts?: BeltDef[];
+  trays?: TrayDef[];
+  tops?: TopDef[];
+  lunch?: LunchDecor; // the cafeteria's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------
@@ -298,7 +355,7 @@ const LAB = {
     // Beat 4: reagent racks. Lower lane with a vent and a cart, or three upper ledges.
     { id: 'C1', kind: 'counter', x: 165, wide: 6, high: 3 },
     { id: 'SH3', kind: 'ledge', x: 174, wide: 5, high: 6 },
-    { id: 'SH4', kind: 'ledge', x: 181, wide: 5, high: 6 },
+    { id: 'SH4', kind: 'ledge', x: 182, wide: 4, high: 6 },
     { id: 'SH5', kind: 'ledge', x: 188, wide: 5, high: 6 },
     { id: 'T7', kind: 'table', x: 197, wide: 5, high: 2 },
     // Beat 5: Staticlings. One alone on open floor, one after an optional shelf, one on a table top.
@@ -331,7 +388,10 @@ const LAB = {
   vents: [
     { id: 'V1', x: 66, wide: 2, plume: 72, offset: 0, wait: { x: 61, wide: 3 } },
     { id: 'V2', x: 84, wide: 2, plume: 112, offset: 0.5, wait: null },
+    // The projector crosses both grilles. The shelves clear the plumes,
+    // but the longer first shelf gap makes that route a deliberate jump.
     { id: 'V3', x: 182, wide: 2, plume: 72, offset: 1.0, wait: null },
+    { id: 'VR', x: 191, wide: 1.5, plume: 72, offset: 2.35, wait: null },
     { id: 'V4', x: 205, wide: 2, plume: 72, offset: 0, wait: null },
     { id: 'V6', x: 365, wide: 2, plume: 72, offset: 0.4, wait: null },
     { id: 'V7', x: 376, wide: 2, plume: 112, offset: 1.2, wait: null },
@@ -343,7 +403,7 @@ const LAB = {
   // tile `to`. It parks at `start` until the player passes `wake`.
   projectors: [
     { id: 'P1', from: 133, to: 154, start: 138, wake: 122 },
-    { id: 'P2', from: 171, to: 197, start: 176, wake: 160 },
+    { id: 'P2', from: 171, to: 197, start: 176, wake: 160, pairedVents: ['V3', 'VR'] },
     { id: 'P4', from: 331, to: 355, start: 336, wake: 320 },
     { id: 'P3', from: 467, to: 486, start: 472, wake: 456 },
   ],
@@ -578,6 +638,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       startX: px(p.start),
       dir: -1,
       wakeX: px(p.wake),
+      pairedVents: p.pairedVents,
     })),
     atoms: lab.atoms.map((a) => ({
       id: a.id,
@@ -677,6 +738,60 @@ export function riderRect(
 /** A lift's platform with its surface at y. */
 export function liftRect(lift: LiftDef, y: number): Rect {
   return { x: lift.x, y, w: lift.w, h: LIFT_THICKNESS };
+}
+
+/** How many steps a tray's loop takes, and how many of them it is on the belt. */
+export function trayLoop(belt: BeltDef, tune: { beltSpeed: number; trayWidth: number; trayAway: number }): { ride: number; period: number } {
+  const ride = Math.round(((belt.w + tune.trayWidth) / tune.beltSpeed) * SIM_HZ);
+  return { ride, period: ride + Math.max(1, Math.round(tune.trayAway * SIM_HZ)) };
+}
+
+/**
+ * Where a tray is at `tick`: the part of it that is on the belt, or null while
+ * it is away. It is a function of the clock alone, so it never needs resetting.
+ */
+export function trayRect(
+  belt: BeltDef,
+  tune: { beltSpeed: number; trayWidth: number; trayHeight: number; trayAway: number },
+  def: TrayDef,
+  tick: number,
+): Rect | null {
+  const { ride, period } = trayLoop(belt, tune);
+  const t = (((tick + Math.round(def.offset * SIM_HZ)) % period) + period) % period;
+  if (t >= ride) return null;
+  const gone = (tune.beltSpeed * t) / SIM_HZ;
+  const left = belt.dir < 0 ? belt.x + belt.w - gone : belt.x - tune.trayWidth + gone;
+  const x0 = Math.max(belt.x, left);
+  const x1 = Math.min(belt.x + belt.w, left + tune.trayWidth);
+  if (x1 - x0 < 1) return null;
+  return { x: x0, y: belt.y - tune.trayHeight, w: x1 - x0, h: tune.trayHeight };
+}
+
+/** How far a tray's rider sits down into its tray, in px. */
+export const TRAY_RIDER_SINK = 2;
+
+/**
+ * The Staticling sitting on the middle of a tray: the part of its body that is
+ * over the belt, or null while none of it is. `tray` is the tray's own part on
+ * the belt, from trayRect. The rider comes out of the hatch and goes back in
+ * with its tray, a sliver at a time, and it is drawn from this same box: what
+ * can be seen of it is what can be touched.
+ */
+export function trayRiderRect(belt: BeltDef, tray: Rect, tune: { trayWidth: number; staticWidth: number; staticHeight: number }): Rect | null {
+  // Where the whole tray is, of which `tray` is the part on the belt.
+  const left = tray.x > belt.x + 0.01 ? tray.x : tray.x + tray.w - tune.trayWidth;
+  const body = left + (tune.trayWidth - tune.staticWidth) / 2;
+  const x0 = Math.max(belt.x, body);
+  const x1 = Math.min(belt.x + belt.w, body + tune.staticWidth);
+  if (x1 - x0 < 1) return null;
+  return { x: x0, y: tray.y + TRAY_RIDER_SINK - tune.staticHeight, w: x1 - x0, h: tune.staticHeight - TRAY_RIDER_SINK };
+}
+
+/** Steps until a tray next starts out of its hatch (0 while it is on the belt). */
+export function trayDue(belt: BeltDef, tune: { beltSpeed: number; trayWidth: number; trayAway: number }, def: TrayDef, tick: number): number {
+  const { ride, period } = trayLoop(belt, tune);
+  const t = (((tick + Math.round(def.offset * SIM_HZ)) % period) + period) % period;
+  return t < ride ? 0 : period - t;
 }
 
 /** The hint for where he is: a low caption if he is down where one applies, otherwise the route's hint for this stretch. */

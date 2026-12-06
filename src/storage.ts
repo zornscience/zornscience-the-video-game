@@ -25,16 +25,21 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-// Records belong to one course. When the course changes so that an old time,
-// score or atom count could not be earned on it, the key gets a new number and
-// the old record stays where it is, unread and unchanged.
+// Records belong to one course. Changing a layout starts a fresh time record.
+// Earlier scores and atom counts carry forward only when the scoring is comparable.
 //   level1 v1  the 276-tile lab with 25 atoms (first published build)
 //   level1 v2  the 503-tile lab with 40 atoms
 //   level2 v1  the 446-tile hall with 35 atoms, as first published: 9 lockers, 2 Staticlings, 3 wet floors
 //   level2 v2  the same hall after the first playtest: 13 lockers, 8 Staticlings, 8 wet floors
-export const BEST_KEY = 'zornscience.level1.best.v2';
-export const HALL_BEST_KEY = 'zornscience.level2.best.v2';
-export const GALLERIA_BEST_KEY = 'zornscience.level3.best.v1';
+export const BEST_KEY = 'zornscience.level1.best.v3';
+export const HALL_BEST_KEY = 'zornscience.level2.best.v3';
+export const GALLERIA_BEST_KEY = 'zornscience.level3.best.v2';
+const PRIOR_SCORE_KEYS = new Map<string, string>([
+  [BEST_KEY, 'zornscience.level1.best.v2'],
+  [HALL_BEST_KEY, 'zornscience.level2.best.v2'],
+  [GALLERIA_BEST_KEY, 'zornscience.level3.best.v1'],
+]);
+export const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 
@@ -81,34 +86,37 @@ export class BestStore {
     private readonly key: string = BEST_KEY,
   ) {}
 
+  private read(key: string): Bests | null {
+    try {
+      return parseBests(this.storage?.getItem(key) ?? null);
+    } catch {
+      // Unreadable: this visit's copy is all there is.
+      return null;
+    }
+  }
+
   /**
    * The saved bests combined with this visit's. When a save fails, the device
    * still holds an older record while this visit's copy holds the better one,
    * so neither is allowed to hide the other.
    */
   load(): Bests | null {
-    let saved: Bests | null = null;
-    if (this.storage) {
-      try {
-        saved = parseBests(this.storage.getItem(this.key));
-      } catch {
-        // Unreadable: this visit's copy is all there is.
-      }
-    }
-    return mergeBests(saved, this.memory);
+    return mergeBests(this.read(this.key), this.memory);
   }
 
   /** Count one cleared run. Each of the three bests is kept on its own. */
   record(run: RunNumbers): RecordOutcome {
     const old = this.load();
+    const priorKey = PRIOR_SCORE_KEYS.get(this.key);
+    const scores = old ?? (priorKey ? this.read(priorKey) : null);
     const bests: Bests = {
-      score: old ? Math.max(old.score, run.score) : run.score,
-      atoms: old ? Math.max(old.atoms, run.atoms) : run.atoms,
+      score: scores ? Math.max(scores.score, run.score) : run.score,
+      atoms: scores ? Math.max(scores.atoms, run.atoms) : run.atoms,
       timeTicks: old ? Math.min(old.timeTicks, run.timeTicks) : run.timeTicks,
     };
     const isNew = {
-      score: !old || run.score > old.score,
-      atoms: !old || run.atoms > old.atoms,
+      score: !scores || run.score > scores.score,
+      atoms: !scores || run.atoms > scores.atoms,
       time: !old || run.timeTicks < old.timeTicks,
     };
     this.memory = bests;

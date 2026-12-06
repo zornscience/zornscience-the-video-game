@@ -287,6 +287,48 @@ button[aria-pressed='true'] {
   position: relative;
 }
 
+/* Keep the playfield in place while the arcade card covers its opening frame. */
+.stage-card-showing :is(#buttons, #status, #caption, .zone) {
+  visibility: hidden;
+}
+
+#stage-card:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 5%;
+  background: rgb(5 10 19 / 86%);
+}
+
+.stage-card-label {
+  width: min(92%, 38rem);
+  padding: clamp(12px, 4%, 28px) 5%;
+  border-block: 2px solid var(--accent);
+  background: #101c2b;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.2;
+  font-family: ui-monospace, 'Courier New', monospace;
+  text-transform: uppercase;
+}
+
+#stage-number {
+  display: block;
+  margin-bottom: 0.6em;
+  color: var(--accent);
+  font-size: clamp(13px, 2.7vw, 23px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+#stage-name {
+  display: block;
+  font-size: clamp(16px, 4.2vw, 36px);
+  letter-spacing: 0.04em;
+  text-wrap: balance;
+}
+
 #picture #caption {
   position: absolute;
   inset: auto 0 0;
