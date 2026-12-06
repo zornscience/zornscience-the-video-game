@@ -28,6 +28,7 @@ import galUpperUrl from './assets/galleria-upper.png';
 import hallFxUrl from './assets/hall-fx-sheet.png';
 import hallHazardsUrl from './assets/hall-hazards-sheet.png';
 import hallSceneryUrl from './assets/hall-scenery-sheet.png';
+import introUrl from './assets/intro-sheet.png';
 import labUrl from './assets/lab-sheet.png';
 import propsUrl from './assets/prop-sheet.png';
 import zornUrl from './assets/zorn-sheet-60.png';
@@ -40,6 +41,7 @@ const SHEETS = {
   'cutscene-idle': cutIdleUrl,
   'cutscene-selfie': cutSelfieUrl,
   'cutscene-selfie-lower': cutSelfieLowerUrl,
+  intro: introUrl,
   // Three of the Level 2 pack's atlases, as shipped. (Its wall and floor tiles are not used: hallart.ts draws the building.)
   hallHazards: hallHazardsUrl,
   hallScenery: hallSceneryUrl,
@@ -72,6 +74,14 @@ const FRAMES = {
   'cutscene-idle': ['cutscene-idle', 0, 0, 120, 112],
   'cutscene-selfie': ['cutscene-selfie', 0, 0, 120, 112],
   'cutscene-selfie-lower': ['cutscene-selfie-lower', 0, 0, 120, 112],
+  'intro-lunch': ['intro', 0, 0, 110, 100],
+  'intro-demonstrator': ['intro', 160, 0, 156, 122],
+  'intro-portal-creature': ['intro', 320, 0, 134, 145],
+  'intro-brass-running': ['intro', 480, 0, 130, 145],
+  'intro-dial': ['intro', 0, 148, 40, 49],
+  'intro-demonstrator-empty': ['intro', 160, 148, 156, 122],
+  'intro-portal': ['intro', 320, 148, 101, 148],
+  'intro-brass-dormant': ['intro', 480, 148, 103, 145],
   'atom-main': ['props', 0, 0, 14, 14],
   'atom-bonus': ['props', 36, 0, 18, 18],
   goggles: ['props', 72, 0, 18, 10],
@@ -171,7 +181,11 @@ const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallSc
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
-  return (Object.keys(SHEETS) as SheetId[]).filter((id) => (set === 'hall' || !HALL_ONLY.has(id)) && (set === 'galleria' || !GALLERIA_ONLY.has(id)));
+  return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
+    (id !== 'intro' || set === 'lab') &&
+    (set === 'hall' || !HALL_ONLY.has(id)) &&
+    (set === 'galleria' || !GALLERIA_ONLY.has(id)),
+  );
 }
 
 const images = new Map<SheetId, HTMLImageElement>();

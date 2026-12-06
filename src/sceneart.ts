@@ -1,7 +1,5 @@
-// Placeholder cutscene panels, drawn with the same shapes as the game.
-// The story is carried by the captions in the page (English or Spanish); the
-// few words drawn here are labels on objects in the fictional school.
-// Art stays in the upper two thirds: the caption bar covers the rest.
+// Cutscene panels mix scene-specific sprites with the game's rooms and characters.
+// The opening keeps its key art above the on-screen story captions.
 
 import type { SceneId, SceneState } from './game';
 import { SCENES } from './game';
@@ -23,21 +21,8 @@ const X = {
   dark: '#10151c',
   closet: '#1b212b',
   shelf: '#3b3226',
-  brass: '#c9a04a',
   brassLight: '#ecd08a',
-  brassDark: '#8a6a2c',
-  patina: '#4f9a86',
-  yellow: '#d9c36a',
-  magenta: '#c0338f',
-  foam: '#f4f7fa',
-  foamShade: '#cbd6df',
-  portalA: '#7a3cc4',
-  portalB: '#c35ad6',
-  portalC: '#f0b6ff',
   hall: '#16263f', // the hall glimpsed through the lab's doorway
-  bag: '#9b7a4d',
-  bagDark: '#7a5d37',
-  green: '#3ecf7c',
   red: '#d8574b',
 } as const;
 
@@ -80,35 +65,6 @@ function bench(ctx: Ctx, x: number, cabinets: number): void {
   for (let i = 0; i < cabinets; i++) put1(ctx, furniture('counter', 80, 48), x + i * 80, FLOOR - 48);
 }
 
-/** The 1958 demonstrator: brass face, big dial, faded yellow label with a magenta trefoil. */
-function demonstrator(ctx: Ctx, x: number, y: number, s: number, pointer: 'rest' | 'out', hasDial: boolean): void {
-  const u = (n: number): number => n * s;
-  rect(ctx, C.outline, x - u(1), y - u(1), u(30), u(20));
-  rect(ctx, X.shelf, x, y, u(28), u(18));
-  rect(ctx, X.brass, x + u(2), y + u(2), u(24), u(14));
-  rect(ctx, X.brassLight, x + u(2), y + u(2), u(24), u(1));
-  // Dial, or the empty socket once it has been torn off.
-  const dx = x + u(9);
-  const dy = y + u(9);
-  rect(ctx, C.outline, dx - u(6), dy - u(6), u(12), u(12));
-  if (hasDial) {
-    rect(ctx, C.paper, dx - u(5), dy - u(5), u(10), u(10));
-    ctx.fillStyle = C.outline;
-    if (pointer === 'out') for (let i = 0; i < 4; i++) ctx.fillRect(dx + u(i), dy - u(i) - u(1), u(1), u(1));
-    else for (let i = 0; i < 4; i++) ctx.fillRect(dx - u(i) - u(1), dy - u(i) - u(1), u(1), u(1));
-    rect(ctx, X.red, dx - u(1), dy - u(1), u(2), u(2));
-  } else {
-    rect(ctx, X.dark, dx - u(4), dy - u(4), u(8), u(8));
-  }
-  // Label.
-  rect(ctx, X.yellow, x + u(17), y + u(4), u(8), u(8));
-  rect(ctx, X.magenta, x + u(20), y + u(7), u(2), u(2));
-  rect(ctx, X.magenta, x + u(20), y + u(5), u(2), u(1));
-  rect(ctx, X.magenta, x + u(18), y + u(9), u(2), u(1));
-  rect(ctx, X.magenta, x + u(22), y + u(9), u(2), u(1));
-  rect(ctx, C.paper, x + u(17), y + u(13), u(8), u(2));
-}
-
 function chevrons(ctx: Ctx, x: number, y: number, color: string, count: number, tick: number): void {
   const slide = Math.floor(tick / 12) % 3;
   ctx.fillStyle = color;
@@ -121,17 +77,35 @@ function chevrons(ctx: Ctx, x: number, y: number, color: string, count: number, 
   }
 }
 
-function portal(ctx: Ctx, cx: number, cy: number, tick: number): void {
-  // Slow pulse: one size step every half second. No flashing.
-  const pulse = Math.floor(tick / 30) % 2;
-  const rings: [string, number][] = [[X.portalA, 34], [X.portalB, 24], [X.portalC, 13], [X.dark, 6]];
-  for (const [color, r0] of rings) {
-    const r = r0 + pulse * 2;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, r * 0.7, r, 0, 0, Math.PI * 2);
-    ctx.fill();
+/** Power cord at the wall outlet. The unplugged position leaves a visible gap. */
+function wallPower(ctx: Ctx, x: number, y: number, plugged: boolean): void {
+  rect(ctx, C.outline, x - 1, y - 1, 19, 25);
+  rect(ctx, C.paper, x, y, 17, 23);
+  for (const top of [y + 4, y + 14]) {
+    rect(ctx, C.outline, x + 5, top, 2, 4);
+    rect(ctx, C.outline, x + 10, top, 2, 4);
   }
+  const plug = plugged ? x + 3 : x + 32;
+  const plugY = plugged ? y + 11 : y + 19;
+  ctx.strokeStyle = C.outline;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(plug + 12, plugY + 4);
+  ctx.bezierCurveTo(plug + 30, plugY + 5, x + 30, y + 39, x + 80, y + 35);
+  ctx.stroke();
+  if (!plugged) {
+    rect(ctx, C.steel, plug - 6, plugY + 1, 7, 2);
+    rect(ctx, C.steel, plug - 6, plugY + 5, 7, 2);
+  }
+  rect(ctx, C.outline, plug, plugY, 14, 9);
+  rect(ctx, C.steelDark, plug + 2, plugY + 1, 10, 3);
+}
+
+/** The portal grows in place with a slow change in size and steady light. */
+function introPortal(ctx: Ctx, x: number, y: number, progress: number, creature = false): void {
+  const art = pack(creature ? 'intro-portal-creature' : 'intro-portal');
+  const scale = 0.88 * progress;
+  put1(ctx, art, x - art.width * scale / 2, y - art.height * scale / 2, false, scale);
 }
 
 // ---- Panels -------------------------------------------------------------------
@@ -139,88 +113,79 @@ function portal(ctx: Ctx, cx: number, cy: number, tick: number): void {
 type PanelArt = (ctx: Ctx, k: number, tick: number, tune: Tunables, words: ScreenWords) => void; // k = 0..1 through the panel
 
 const INTRO: PanelArt[] = [
-  // Mr. Zorn packs his lunch.
-  (ctx, k) => {
+  // A familiar lab and an unmistakable packed lunch.
+  (ctx) => {
     room(ctx);
     windowAt(ctx, 40);
     windowAt(ctx, 330);
-    bench(ctx, 150, 2);
-    // Satchel on the bench, lunch bag sliding into it.
-    rect(ctx, C.outline, 229, FLOOR - 84, 54, 40);
-    rect(ctx, C.pants, 230, FLOOR - 83, 52, 38);
-    rect(ctx, C.steel, 252, FLOOR - 70, 8, 5);
-    const drop = Math.min(1, k * 1.6);
-    const bx = 196 + drop * 44;
-    const by = FLOOR - 110 + drop * 24;
-    if (drop < 1) {
-      rect(ctx, C.outline, bx - 1, by - 1, 22, 28);
-      rect(ctx, X.bag, bx, by, 20, 26);
-      rect(ctx, X.bagDark, bx, by, 20, 5);
-      rect(ctx, X.green, bx + 6, by + 11, 8, 8);
-    }
-    rect(ctx, C.pants, 230, FLOOR - 62, 52, 17);
-    zorn(ctx, 110, FLOOR, 3, 1);
+    bench(ctx, 179, 2);
+    put1(ctx, pack('intro-lunch'), 210, 23, false, 0.8);
+    zorn(ctx, 112, FLOOR, 3, 1);
   },
-  // The 1958 demonstrator in the science closet.
-  (ctx, _k, tick) => {
+  // A close look at the demonstrator before it is plugged in.
+  (ctx) => {
     rect(ctx, X.closet, 0, 0, W, VIEW.height);
-    rect(ctx, X.dark, 0, FLOOR, W, VIEW.height - FLOOR);
-    // Bulb with a soft, slow glow.
-    ctx.globalAlpha = 0.16 + (Math.floor(tick / 40) % 2) * 0.04;
-    ctx.fillStyle = C.beam;
-    ctx.beginPath();
-    ctx.ellipse(250, 34, 150, 96, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    rect(ctx, C.steelDark, 249, 0, 2, 20);
-    rect(ctx, C.beam, 245, 20, 10, 10);
-    // Shelves, cases and an old balance.
-    for (const y of [70, 128]) rect(ctx, X.shelf, 150, y, 310, 5);
-    rect(ctx, C.woodDark, 160, 42, 44, 28);
-    rect(ctx, C.woodDark, 400, 46, 50, 24);
-    rect(ctx, C.steel, 372, 108, 2, 20);
-    rect(ctx, C.steel, 356, 108, 34, 2);
-    rect(ctx, C.steelDark, 352, 110, 12, 3);
-    rect(ctx, C.steelDark, 382, 110, 12, 3);
-    demonstrator(ctx, 220, 74, 3, 'rest', true);
-    label(ctx, '1958', 283, 120, 9, C.outline);
-    zorn(ctx, 70, FLOOR, 3, 1);
+    rect(ctx, '#272d35', 112, 4, 330, 142);
+    rect(ctx, X.shelf, 140, 146, 290, 9);
+    rect(ctx, X.shelf, 365, 85, 69, 5);
+    rect(ctx, C.woodDark, 383, 47, 42, 38);
+    rect(ctx, C.steelDark, 268, 0, 2, 14);
+    rect(ctx, C.beam, 263, 13, 12, 8);
+    put1(ctx, pack('intro-demonstrator'), 194, 26);
+    zorn(ctx, 72, FLOOR, 3, 1);
   },
-  // Plugged in: pointer to OUT, foam to the ceiling, the portal opens.
-  (ctx, k, tick) => {
+  // Power goes in. The portal opens and the first Staticling comes out.
+  (ctx, k) => {
     room(ctx);
-    bench(ctx, 50, 2);
-    demonstrator(ctx, 96, FLOOR - 82, 2, 'out', true);
-    label(ctx, 'OUT', 124, FLOOR - 92, 11, C.warn);
-    // Cord to the wall socket.
-    rect(ctx, C.outline, 152, FLOOR - 60, 30, 2);
-    rect(ctx, C.paper, 182, FLOOR - 66, 8, 12);
-    // Foam column, rising to the ceiling and spreading. Kept left of the portal.
-    const rise = Math.min(1, k * 2.2);
-    const top = FLOOR - 82 - rise * (FLOOR - 82);
-    rect(ctx, X.foamShade, 100, top, 34, FLOOR - 82 - top);
-    rect(ctx, X.foam, 104, top, 26, FLOOR - 82 - top);
-    if (rise >= 1) {
-      const spread = Math.min(1, (k - 0.45) * 3) * 70;
-      rect(ctx, X.foamShade, 117 - spread, 0, spread * 2, 12);
-      rect(ctx, X.foam, 117 - spread + 4, 0, spread * 2 - 8, 8);
+    wallPower(ctx, 90, 62, true);
+    bench(ctx, 148, 2);
+    put1(ctx, pack('intro-demonstrator'), 146, 14, false, 0.73);
+    introPortal(ctx, k >= 0.34 ? 377 : 362, 79, Math.min(1, k * 4), k >= 0.34);
+    zorn(ctx, 33, FLOOR, 3, 1);
+  },
+  // Match-cut from the mascot on its pedestal to its theft in the lab.
+  (ctx, k, tick) => {
+    if (k < 0.31) {
+      rect(ctx, '#29343e', 0, 0, W, FLOOR);
+      windowAt(ctx, 44);
+      windowAt(ctx, 346);
+      drawFloorTiles(ctx, FLOOR, 0, 4);
+      rect(ctx, C.steelDark, 182, 124, 116, 26);
+      rect(ctx, C.steel, 177, 120, 126, 6);
+      rect(ctx, X.brassLight, 213, 130, 54, 13);
+      put1(ctx, pack('intro-brass-dormant'), 189, 3, false, 0.76);
+      introPortal(ctx, 345, 75, Math.min(0.65, k * 3));
+      return;
     }
-    if (k > 0.3) portal(ctx, 360, 84, tick);
-    zorn(ctx, 214, FLOOR, 3, 1);
+    room(ctx);
+    bench(ctx, 69, 2);
+    const stolen = k >= 0.42;
+    const mounted = k >= 0.66;
+    put1(ctx, pack(stolen ? 'intro-demonstrator-empty' : 'intro-demonstrator'), 74, 14, false, 0.73);
+    introPortal(ctx, 263, 76, 0.9);
+    if (mounted) {
+      put1(ctx, pack('intro-brass-running'), 324 + (k - 0.66) * 46, 16, false, 0.92);
+      chevrons(ctx, 269, 40, X.brassLight, 2, tick);
+    } else {
+      put1(ctx, pack('intro-brass-dormant'), 333, 16, false, 0.92);
+      if (stolen) {
+        const travel = (k - 0.42) / 0.24;
+        put1(ctx, pack('intro-dial'), 158 + travel * 220, 62 - travel * 13 - Math.sin(travel * Math.PI) * 32, false, 0.68);
+      }
+    }
   },
-  // The Brassman takes the Return Dial and leaves.
+  // The box is disconnected, but the portal is still open and the Brassman escapes.
   (ctx, k, tick) => {
     room(ctx);
-    bench(ctx, 36, 1);
-    demonstrator(ctx, 52, FLOOR - 82, 2, 'out', false);
-    portal(ctx, 210, 70, tick);
-    // Doorway to the hall on the right.
-    rect(ctx, C.exitFrame, 420, FLOOR - 98, 60, 98);
-    rect(ctx, X.hall, 426, FLOOR - 92, 54, 92);
-    const bx = 250 + k * 150;
-    brassman(ctx, bx, FLOOR, 2, true, Math.floor(tick / 10) % 2 === 0 ? 2 : -2);
-    zorn(ctx, 160, FLOOR, 2, 1);
-    chevrons(ctx, 250, 28, C.exitSign, 4, tick);
+    wallPower(ctx, 107, 62, false);
+    bench(ctx, 166, 1);
+    put1(ctx, pack('intro-demonstrator-empty'), 166, 22, false, 0.65);
+    introPortal(ctx, 319, 77, 0.88);
+    rect(ctx, C.exitFrame, 415, 31, 65, 119);
+    rect(ctx, X.hall, 423, 40, 57, 110);
+    zorn(ctx, 32, FLOOR, 3, 1);
+    put1(ctx, pack('intro-brass-running'), 347 + Math.min(1, k * 1.75) * 139, 37, false, 0.78);
+    chevrons(ctx, 363, 19, C.exitSign, 3, tick);
   },
 ];
 

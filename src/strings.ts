@@ -96,10 +96,11 @@ const en = {
   skip: 'Skip',
   skipHint: 'Jump skips. Right shows the next panel.',
 
-  intro1: 'Friday at Fair Verona High School. Mr. Zorn packs his lunch and finishes setting up the lab.',
-  intro2: 'In the science closet he finds a brass box: ATOMIC SCIENCE DEMONSTRATOR, 1958. Training unit. No radioactive source.',
-  intro3: 'He plugs it in. The pointer jumps to OUT, foam hits the ceiling, and a portal opens.',
-  intro4: 'The Brassman statue wakes, snatches the Return Dial, and runs. Follow the Brassman.',
+  intro1: 'Friday at Fair Verona High. Mr. Zorn packs his lunch and gets the lab ready.',
+  intro2: 'In the supply closet, he finds a 1958 Atomic Science Demonstrator. No radioactive source inside.',
+  intro3: 'He plugs it in. A portal opens, and a Staticling jumps into the lab.',
+  intro4: 'The portal wakes the school mascot. The Brassman steals the Return Dial.',
+  intro5: 'Mr. Zorn unplugs the box. The portal stays open. Chase the Brassman and get the dial back.',
 
   outro1: 'Mr. Zorn calmly flips the wall panel to HDMI 2.',
   outro2: 'The cart skids to a stop just short of his shoes. SIGNAL OK. “Let’s go!”',
@@ -327,10 +328,11 @@ const es: Strings = {
   skip: 'Saltar escena',
   skipHint: 'Saltar omite la escena. Derecha pasa al siguiente panel.',
 
-  intro1: 'Viernes en la preparatoria Fair Verona. El Sr. Zorn guarda su almuerzo y termina de preparar el laboratorio.',
-  intro2: 'En el armario de ciencias encuentra una caja de latón: DEMOSTRADOR DE CIENCIA ATÓMICA, 1958. Unidad de práctica. Sin fuente radiactiva.',
-  intro3: 'La enchufa. La aguja salta a OUT (FUERA), la espuma llega al techo y se abre un portal.',
-  intro4: 'La estatua del Brassman despierta, arranca el Dial de Retorno y huye. Sigue al Brassman.',
+  intro1: 'Es viernes en la preparatoria Fair Verona. El Sr. Zorn guarda su almuerzo y prepara el laboratorio.',
+  intro2: 'En el almacén encuentra un demostrador de ciencia atómica de 1958. No contiene una fuente radiactiva.',
+  intro3: 'Lo enchufa. Se abre un portal y un Staticling salta al laboratorio.',
+  intro4: 'El portal despierta a la mascota de la escuela. El Brassman roba el Dial de Retorno.',
+  intro5: 'El Sr. Zorn desenchufa la caja. El portal sigue abierto. Persigue al Brassman y recupera el dial.',
 
   outro1: 'El Sr. Zorn, tranquilo, cambia el panel de la pared a HDMI 2.',
   outro2: 'El carrito frena justo antes de sus zapatos. SIGNAL OK (SEÑAL OK). “¡Vamos!”',

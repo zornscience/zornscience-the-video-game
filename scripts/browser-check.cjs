@@ -343,7 +343,7 @@ async function desktopIntro(browser) {
   let s = await snap(page);
   check('starts on the opening scene, muted, with nothing simulated', s.phase === 'intro' && s.muted && s.tick === 0 && s.runTicks === 0);
   check('Skip is visible and focused', (await page.isVisible('#btn-skip')) && s.focus === 'btn-skip', s.focus);
-  check('caption lane shows the first story caption', s.caption === F.en.intro1, s.caption);
+  check('the first story caption overlays the artwork', s.caption === F.en.intro1 && await page.locator('#picture > #caption').count() === 1, s.caption);
   check('touch deck is hidden on a keyboard-and-mouse desktop', !(await page.isVisible('#pad-left')));
   await shot(page, 'desktop-intro');
 
@@ -359,8 +359,9 @@ async function desktopIntro(browser) {
   check('resuming gives focus back to Skip', !s.paused && s.focus === 'btn-skip', s.focus);
 
   const seen = new Set([0, 1]);
-  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 16000, 'the opening scene to finish by itself');
-  check('watched to the end: four panels, then play starts by itself', seen.size === 4 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 24000, 'the opening scene to finish by itself');
+  check('watched to the end: five panels, then play starts by itself', seen.size === 5 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  check('in play, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   check('the level clock did not run during the scene', natural.runTicks === 0 && natural.tick < 20, `tick ${natural.tick}, run clock ${natural.runTicks}`);
   check('after the scene, Skip is gone and focus is on the playfield', !(await page.isVisible('#btn-skip')) && natural.focus === 'game', natural.focus);
   const start = (x) => ({ lives: x.lives, score: x.score, atomCount: x.atomCount, checkpoint: x.checkpoint, goggles: x.goggles.worn, coffee: x.coffee.timer, at: Math.round(x.x) });

@@ -39,6 +39,7 @@ ctx.imageSmoothingEnabled = false;
 const play = el('play');
 const stage = el('stage');
 const frameEl = el('frame');
+const picture = el('picture');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -372,6 +373,9 @@ function syncMuteButton(): void {
 /** Show or hide the Skip control to match the game, and keep focus somewhere useful. */
 function syncScene(): void {
   const inScene = game.scene !== null;
+  const opening = game.scene?.id === 'intro';
+  if (opening && captionEl.parentElement !== picture) picture.append(captionEl);
+  if (!opening && captionEl.parentElement === picture) play.before(captionEl);
   if (inScene === !sceneControls.hidden) return;
   sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);

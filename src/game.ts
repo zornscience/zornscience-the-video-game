@@ -25,10 +25,11 @@ export interface Panel {
 // asks for the next one.
 export const SCENES: Record<SceneId, Panel[]> = {
   intro: [
-    { caption: 'intro1', seconds: 3.2 },
-    { caption: 'intro2', seconds: 3.4 },
-    { caption: 'intro3', seconds: 3.2 },
-    { caption: 'intro4', seconds: 3.4 },
+    { caption: 'intro1', seconds: 3.6 },
+    { caption: 'intro2', seconds: 4.6 },
+    { caption: 'intro3', seconds: 4.5 },
+    { caption: 'intro4', seconds: 4.7 },
+    { caption: 'intro5', seconds: 5.1 },
   ],
   outro: [
     { caption: 'outro1', seconds: 2.4 },
