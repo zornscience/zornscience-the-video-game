@@ -1,0 +1,777 @@
+{
+  "version": 1,
+  "coordinates": "Pixels from the top left. Anchors may be on the bottom or right edge.",
+  "assets": {
+    "idle-0": {
+      "file": "sprites/zorn/idle-0.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          0,
+          0,
+          48,
+          40
+        ]
+      }
+    },
+    "cutscene-idle": {
+      "file": "sprites/zorn/cutscene-idle.png",
+      "size": [
+        120,
+        112
+      ],
+      "anchor": [
+        60,
+        103
+      ]
+    },
+    "idle-1": {
+      "file": "sprites/zorn/idle-1.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          48,
+          0,
+          48,
+          40
+        ]
+      }
+    },
+    "run-0": {
+      "file": "sprites/zorn/run-0.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          96,
+          0,
+          48,
+          40
+        ]
+      }
+    },
+    "run-1": {
+      "file": "sprites/zorn/run-1.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          144,
+          0,
+          48,
+          40
+        ]
+      }
+    },
+    "run-2": {
+      "file": "sprites/zorn/run-2.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          0,
+          40,
+          48,
+          40
+        ]
+      }
+    },
+    "run-3": {
+      "file": "sprites/zorn/run-3.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          48,
+          40,
+          48,
+          40
+        ]
+      }
+    },
+    "rise": {
+      "file": "sprites/zorn/rise.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          96,
+          40,
+          48,
+          40
+        ]
+      }
+    },
+    "cutscene-rise": {
+      "file": "sprites/zorn/cutscene-rise.png",
+      "size": [
+        120,
+        112
+      ],
+      "anchor": [
+        60,
+        103
+      ]
+    },
+    "fall": {
+      "file": "sprites/zorn/fall.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          144,
+          40,
+          48,
+          40
+        ]
+      }
+    },
+    "hit": {
+      "file": "sprites/zorn/hit.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          0,
+          80,
+          48,
+          40
+        ]
+      }
+    },
+    "thumb": {
+      "file": "sprites/zorn/thumb.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          48,
+          80,
+          48,
+          40
+        ]
+      }
+    },
+    "selfie": {
+      "file": "sprites/zorn/selfie.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          96,
+          80,
+          48,
+          40
+        ]
+      }
+    },
+    "cutscene-selfie": {
+      "file": "sprites/zorn/cutscene-selfie.png",
+      "size": [
+        120,
+        112
+      ],
+      "anchor": [
+        60,
+        103
+      ]
+    },
+    "selfie-lower": {
+      "file": "sprites/zorn/selfie-lower.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": [
+        24,
+        35
+      ],
+      "sheet": {
+        "name": "zorn-sheet",
+        "rect": [
+          144,
+          80,
+          48,
+          40
+        ]
+      }
+    },
+    "cutscene-selfie-lower": {
+      "file": "sprites/zorn/cutscene-selfie-lower.png",
+      "size": [
+        120,
+        112
+      ],
+      "anchor": [
+        60,
+        103
+      ]
+    },
+    "atom-main": {
+      "file": "sprites/props/atom-main.png",
+      "size": [
+        14,
+        14
+      ],
+      "anchor": [
+        7,
+        7
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          0,
+          0,
+          14,
+          14
+        ]
+      }
+    },
+    "atom-bonus": {
+      "file": "sprites/props/atom-bonus.png",
+      "size": [
+        18,
+        18
+      ],
+      "anchor": [
+        9,
+        9
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          36,
+          0,
+          18,
+          18
+        ]
+      }
+    },
+    "goggles": {
+      "file": "sprites/props/goggles.png",
+      "size": [
+        18,
+        10
+      ],
+      "anchor": [
+        9,
+        5
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          72,
+          0,
+          18,
+          10
+        ]
+      }
+    },
+    "coffee": {
+      "file": "sprites/props/coffee.png",
+      "size": [
+        17,
+        19
+      ],
+      "anchor": [
+        8,
+        9
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          108,
+          0,
+          17,
+          19
+        ]
+      }
+    },
+    "projector-roll": {
+      "file": "sprites/props/projector-roll.png",
+      "size": [
+        28,
+        26
+      ],
+      "anchor": [
+        14,
+        26
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          0,
+          74,
+          28,
+          26
+        ]
+      }
+    },
+    "projector-warn": {
+      "file": "sprites/props/projector-warn.png",
+      "size": [
+        31,
+        28
+      ],
+      "anchor": [
+        15,
+        28
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          36,
+          74,
+          31,
+          28
+        ]
+      }
+    },
+    "projector-charge": {
+      "file": "sprites/props/projector-charge.png",
+      "size": [
+        31,
+        27
+      ],
+      "anchor": [
+        15,
+        27
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          72,
+          74,
+          31,
+          27
+        ]
+      }
+    },
+    "projector-recover": {
+      "file": "sprites/props/projector-recover.png",
+      "size": [
+        28,
+        26
+      ],
+      "anchor": [
+        14,
+        26
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          108,
+          74,
+          28,
+          26
+        ]
+      }
+    },
+    "vent-grate": {
+      "file": "sprites/props/vent-grate.png",
+      "size": [
+        32,
+        8
+      ],
+      "anchor": [
+        16,
+        8
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          0,
+          148,
+          32,
+          8
+        ]
+      }
+    },
+    "vent-warning-wisps": {
+      "file": "sprites/props/vent-warning-wisps.png",
+      "size": [
+        28,
+        40
+      ],
+      "anchor": [
+        14,
+        40
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          36,
+          148,
+          28,
+          40
+        ]
+      }
+    },
+    "vent-active-plume": {
+      "file": "sprites/props/vent-active-plume.png",
+      "size": [
+        32,
+        72
+      ],
+      "anchor": [
+        16,
+        72
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          72,
+          148,
+          32,
+          72
+        ]
+      }
+    },
+    "vapor-puff": {
+      "file": "sprites/props/vapor-puff.png",
+      "size": [
+        18,
+        16
+      ],
+      "anchor": [
+        9,
+        8
+      ],
+      "sheet": {
+        "name": "prop-sheet",
+        "rect": [
+          108,
+          148,
+          18,
+          16
+        ]
+      }
+    },
+    "window": {
+      "file": "sprites/lab/window.png",
+      "size": [
+        68,
+        88
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          0,
+          0,
+          68,
+          88
+        ]
+      }
+    },
+    "cabinet-upper": {
+      "file": "sprites/lab/cabinet-upper.png",
+      "size": [
+        64,
+        54
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          100,
+          0,
+          64,
+          54
+        ]
+      }
+    },
+    "cabinet-lower": {
+      "file": "sprites/lab/cabinet-lower.png",
+      "size": [
+        80,
+        52
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          200,
+          0,
+          80,
+          52
+        ]
+      }
+    },
+    "lab-table": {
+      "file": "sprites/lab/lab-table.png",
+      "size": [
+        92,
+        32
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          0,
+          90,
+          92,
+          32
+        ]
+      }
+    },
+    "stool": {
+      "file": "sprites/lab/stool.png",
+      "size": [
+        24,
+        22
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          100,
+          90,
+          24,
+          22
+        ]
+      }
+    },
+    "periodic-table": {
+      "file": "sprites/lab/periodic-table.png",
+      "size": [
+        64,
+        48
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          200,
+          90,
+          64,
+          48
+        ]
+      }
+    },
+    "fluorescent-light": {
+      "file": "sprites/lab/fluorescent-light.png",
+      "size": [
+        62,
+        14
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          0,
+          180,
+          62,
+          14
+        ]
+      }
+    },
+    "beige-floor": {
+      "file": "sprites/lab/beige-floor.png",
+      "size": [
+        96,
+        32
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          100,
+          180,
+          96,
+          32
+        ]
+      }
+    },
+    "potted-plant": {
+      "file": "sprites/lab/potted-plant.png",
+      "size": [
+        25,
+        31
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "sheet": {
+        "name": "lab-sheet",
+        "rect": [
+          200,
+          180,
+          25,
+          31
+        ]
+      }
+    }
+  },
+  "sheets": {
+    "zorn-sheet": {
+      "file": "sprites/zorn-sheet.png",
+      "cell": [
+        48,
+        40
+      ],
+      "columns": 4,
+      "rows": 3
+    },
+    "prop-sheet": {
+      "file": "sprites/prop-sheet.png",
+      "cell": [
+        36,
+        74
+      ],
+      "columns": 4,
+      "rows": 3
+    },
+    "lab-sheet": {
+      "file": "sprites/lab-sheet.png",
+      "cell": [
+        100,
+        90
+      ],
+      "columns": 3,
+      "rows": 3
+    }
+  },
+  "zornGameplay": {
+    "collisionBaseline": [
+      14,
+      30
+    ],
+    "origin": "round(player.x-cameraX)+playerWidth/2, round(player.y)+playerHeight",
+    "faces": "Right. Reflect around x=anchor[0] for left.",
+    "poses": {
+      "idle": [
+        "idle-0",
+        "idle-1"
+      ],
+      "run": [
+        "run-0",
+        "run-1",
+        "run-2",
+        "run-3"
+      ],
+      "rise": [
+        "rise"
+      ],
+      "fall": [
+        "fall"
+      ],
+      "hit": [
+        "hit"
+      ],
+      "thumb": [
+        "thumb"
+      ],
+      "selfie": [
+        "selfie"
+      ],
+      "selfieLower": [
+        "selfie-lower"
+      ]
+    }
+  }
+}
