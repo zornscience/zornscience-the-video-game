@@ -44,6 +44,9 @@ const play = el('play');
 const stage = el('stage');
 const frameEl = el('frame');
 const picture = el('picture');
+const stageCard = el('stage-card');
+const stageNumber = el('stage-number');
+const stageName = el('stage-name');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -88,7 +91,11 @@ const clock = new FixedStepClock();
 const sfx = new Sfx();
 // ?level=2 starts in the locker hall. There is no level select yet; this is how a tester gets there directly.
 const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('level')) || 1) - 1));
-const game = new Game(LEVELS, TUNE, storage, { intro: !params.has('nointro'), start: startLevel });
+const game = new Game(LEVELS, TUNE, storage, {
+  intro: !params.has('nointro'),
+  start: startLevel,
+  stageCards: !(params.has('debug') && params.has('nostagecard')),
+});
 
 let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
 let paused = false;
@@ -129,6 +136,8 @@ function applyLang(): void {
   document.title = app.hidden ? `ZornScience · ${t('menuSubtitle')}` : t(game.entry.text.title);
   titleMenu.refresh();
   canvas.setAttribute('aria-label', t(game.entry.text.canvas));
+  stageNumber.textContent = t('stageNumber').replace('{n}', String(game.levelIndex + 1));
+  stageName.textContent = t(game.entry.text.title).replace(/^ZornScience: /, '');
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
   btnRestart.textContent = t('restart');
   btnRestart.setAttribute('aria-label', t('restartLabel'));
@@ -315,6 +324,7 @@ function sceneTarget(): HTMLElement {
 
 /** Restart, Retry Level and Replay: a fresh attempt from the entrance. */
 function newAttempt(): void {
+  if (game.phase === 'stage') return;
   game.newAttempt();
   freshStart();
 }
@@ -352,11 +362,12 @@ function freshStart(): void {
   toasts.clear();
   hideCard();
   syncScene();
+  syncStageCard();
   syncPauseButton();
 }
 
 function canPause(): boolean {
-  return game.phase === 'intro' || game.phase === 'play' || game.phase === 'outro';
+  return game.phase === 'stage' || game.phase === 'intro' || game.phase === 'play' || game.phase === 'outro';
 }
 
 function setPaused(next: boolean): void {
@@ -401,6 +412,14 @@ function syncScene(): void {
   } else if (!active || active === document.body || active === btnSkip) {
     canvas.focus({ preventScroll: true });
   }
+}
+
+function syncStageCard(): void {
+  const showing = game.phase === 'stage';
+  if (stageCard.hidden === !showing) return;
+  stageCard.hidden = !showing;
+  app.classList.toggle('stage-card-showing', showing);
+  input.clearAll(); // a direction or jump held during the card needs a fresh press
 }
 
 function skipScene(): void {
@@ -487,6 +506,7 @@ function onEvents(events: GameEvent[], nowMs: number): void {
 function afterStep(nowMs: number): void {
   onEvents(game.events, nowMs);
   syncScene();
+  syncStageCard();
   if (game.phase === 'results' && card !== 'results') showCard('results');
 }
 
@@ -883,6 +903,7 @@ function startGame(): void {
   input.clearAll();
   applyLang();
   syncScene();
+  syncStageCard();
   sceneTarget().focus({ preventScroll: true });
   layout();
   loadArt();

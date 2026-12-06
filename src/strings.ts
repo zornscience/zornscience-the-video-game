@@ -3,6 +3,7 @@
 
 const en = {
   title: 'ZornScience: The Demo Went Fine',
+  stageNumber: 'Stage {n}',
   menuSubtitle: 'The Video Game',
   menuJoke: 'Make smart choices. The projector didn’t.',
   menuStart: 'Start Game',
@@ -297,6 +298,7 @@ export type Strings = Record<StringKey, string>;
 
 const es: Strings = {
   title: 'ZornScience: La demostración salió bien',
+  stageNumber: 'Nivel {n}',
   menuSubtitle: 'El videojuego',
   menuJoke: 'Toma buenas decisiones. El proyector no lo hizo.',
   menuStart: 'Iniciar juego',

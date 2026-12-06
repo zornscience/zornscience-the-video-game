@@ -14,7 +14,7 @@ import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
 export type { SceneId } from './levels';
-export type Phase = 'intro' | 'play' | 'outro' | 'results' | 'gameover';
+export type Phase = 'intro' | 'stage' | 'play' | 'outro' | 'results' | 'gameover';
 
 export interface Panel {
   caption: StringKey;
@@ -60,6 +60,7 @@ const ARRIVALS: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'lunchIntro'])
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
+export const STAGE_CARD_SECONDS = 2.5;
 
 export interface SceneState {
   id: SceneId;
@@ -89,6 +90,7 @@ export type GameEvent = SimEvent | GagEvent | 'sceneStart' | 'panel' | 'sceneEnd
 export interface GameOptions {
   intro: boolean; // play a level's arrival scene: before the first attempt of the visit, and on Next level
   start?: number; // index of the level to begin on
+  stageCards?: boolean; // present a timed title before each new stage visit
 }
 
 export class Game {
@@ -122,6 +124,8 @@ export class Game {
   private prevDir: -1 | 0 | 1 = 0;
   /** Whether arrival scenes are played at all. */
   private readonly intros: boolean;
+  private readonly stageCards: boolean;
+  private stageCardSteps = 0;
   private readonly stores: BestStore[];
 
   constructor(
@@ -138,8 +142,8 @@ export class Game {
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
     this.intros = options.intro;
-    const intro = this.entry.intro;
-    if (options.intro && intro) this.startScene(intro);
+    this.stageCards = options.stageCards ?? false;
+    this.arrive();
   }
 
   get entry(): LevelEntry {
@@ -170,6 +174,9 @@ export class Game {
     this.events = [];
     if (this.phase === 'intro' || this.phase === 'outro') {
       this.stepScene(input);
+    } else if (this.phase === 'stage') {
+      this.stageCardSteps -= 1;
+      if (this.stageCardSteps === 0) this.phase = 'play';
     } else if (this.phase === 'play') {
       stepSim(this.sim, input, this.level, this.tune);
       this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
@@ -240,9 +247,7 @@ export class Game {
     this.entryLives = this.campaign.carry;
     this.bankedAtEntry = this.campaign.banked;
     this.begin();
-    // Arriving somewhere new gets its scene, where the level has one and scenes are wanted.
-    const intro = this.entry.intro;
-    if (this.intros && intro) this.startScene(intro);
+    this.arrive();
     return true;
   }
 
@@ -254,6 +259,19 @@ export class Game {
     this.entryLives = this.tune.startLives;
     this.bankedAtEntry = 0;
     this.begin();
+    this.startStageCard();
+  }
+
+  private arrive(): void {
+    const intro = this.entry.intro;
+    if (this.intros && intro) this.startScene(intro);
+    else this.startStageCard();
+  }
+
+  private startStageCard(): void {
+    if (!this.stageCards) return;
+    this.stageCardSteps = frames(STAGE_CARD_SECONDS);
+    this.phase = 'stage';
   }
 
   private begin(): void {
@@ -307,6 +325,7 @@ export class Game {
     const wasOutro = this.phase === 'outro';
     this.scene = null;
     this.phase = wasOutro ? 'results' : 'play';
+    if (!wasOutro) this.startStageCard();
     this.events.push('sceneEnd');
   }
 
