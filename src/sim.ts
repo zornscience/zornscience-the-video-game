@@ -246,7 +246,12 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.staticlings = level.staticlings.map(staticlingStart);
   state.doors = level.doors.map((d) => cycleStart(d.offset, doorFrames(tune)));
   // Once the rush has started, the riders are already aboard after a respawn.
-  state.carts = level.bookCarts.map((c) => cartStart(c, state.rush, tune, state, level));
+  // A cart parked by the cleared jam stays where it parked, through any number of wipeouts.
+  const before = state.carts as BookCartState[] | undefined;
+  state.carts = level.bookCarts.map((c, i) => {
+    const old = before?.[i];
+    return old?.parked ? { ...old, prevX: old.x, t: 0 } : cartStart(c, state.rush, tune, state, level);
+  });
   state.riding = -1;
   state.jets = (level.jets ?? []).map((j) => (jetHeld(state, level, j) ? { phase: 'safe', t: 0, fired: false } : { ...cycleStart(j.offset, jetFrames(tune)), fired: false }));
   state.lifts = level.lifts.map(liftStart);
@@ -1267,6 +1272,8 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
       const rider = riderRect(level, tune, c.x);
       if (overlaps(body, rider)) return rider;
     }
+    // A cart the cleared jam has parked is switched off: its lamp is blue-grey and it hurts nobody.
+    if (c.parked) continue;
     const r = bookCartRect(level, tune, c.x);
     if (overlaps(body, r)) return r;
   }

@@ -290,6 +290,32 @@ describe('the shared copier’s latches', () => {
     }
   });
 
+  it('a parked cart stays at the end it parked at through a wipeout, whichever end that is', () => {
+    const k7 = OFFICE.bookCarts.findIndex((c) => c.id === 'K7');
+    const def = OFFICE.bookCarts[k7]!;
+    const ends = new Set<number>();
+    for (let wait = 0; wait < 2 * PERIOD; wait += 24) {
+      const state = createState(OFFICE, TUNE);
+      for (let i = 0; i < wait; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      state.latch = 3;
+      for (let i = 0; i < PERIOD; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      const parkedAt = state.carts[k7]!.x;
+      expect(state.carts[k7]!.parked).toBe(true);
+      ends.add(parkedAt);
+      // A wipeout on the first burst, far from the cart.
+      state.hp = 1;
+      const d = jets.find((j) => j.id === 'C1L')!;
+      for (let i = 0; i < 60 * 10 && state.wipeouts === 0; i++) {
+        if (state.mode === 'play') put(state, d.x + 20, FLOOR);
+        step(state, NO_INPUT, OFFICE, TUNE);
+      }
+      expect(state.wipeouts).toBe(1);
+      for (let i = 0; i < 60 * 5 && state.mode !== 'play'; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      expect(state.carts[k7]).toMatchObject({ x: parkedAt, parked: true });
+    }
+    expect([...ends].sort((a, b) => a - b)).toEqual([def.xMin, def.xMax - TUNE.bookCartWidth]); // both ends were tried
+  });
+
   it('clearing the jam stops its bursts at once, and parks the cart on the approach', () => {
     for (let wait = 0; wait < PERIOD; wait += 16) {
       const state = createState(OFFICE, TUNE);
@@ -307,6 +333,9 @@ describe('the shared copier’s latches', () => {
       for (let i = 0; i < PERIOD; i++) step(state, NO_INPUT, OFFICE, TUNE);
       expect(state.carts[k7]!.x).toBe(x);
       expect(state.carts[k7]!.parked).toBe(true);
+      // Parked, it is switched off: touching it costs nothing.
+      const r = bookCartRect(OFFICE, TUNE, state.carts[k7]!.x);
+      expect(hazardTouched(state, OFFICE, TUNE, { x: r.x - W + 4, y: FLOOR - H, w: W, h: H })).toBeNull();
       // The other copiers keep going.
       expect(state.jets.some((j, i) => !held.includes(i) && j.phase !== 'safe') || state.jets.some((j, i) => !held.includes(i) && j.t > 0)).toBe(true);
     }

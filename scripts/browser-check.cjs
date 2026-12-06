@@ -3859,7 +3859,7 @@ async function officeDesktop(browser) {
   check('the first caption says where he is', s.caption === F.en.hintOfficeStart, s.caption);
   check('the level is the last: no Next level beyond it', !s.hasNext);
   const chip0 = await latchChip(page);
-  check('the HUD says which latch is next', chip0 === F.en.hudLatch.replace('{n}', '1'), chip0);
+  check('no latch chip at the start: the latches are not met yet', chip0 === '', chip0);
   await settle(page);
   await shot(page, 'office-desktop-opening');
 
@@ -3913,6 +3913,8 @@ async function officeDesktop(browser) {
   await stand(page, L[0].x - 60, F.floorY);
   await settle(page);
   await shot(page, 'office-desktop-latches');
+  const chip1 = await latchChip(page);
+  check('in the shared copier’s room the HUD says which latch is next', chip1 === F.en.hudLatch.replace('{n}', '1'), chip1);
   await capStart(page);
   await safeFor(page, 30);
   await stand(page, L[1].x + 3, L[1].y - 1);

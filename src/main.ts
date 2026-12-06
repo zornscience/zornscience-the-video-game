@@ -757,8 +757,10 @@ function updatePage(nowMs: number): void {
   const passLeft = s.pass.timer / 60;
   const passText = s.pass.timer > 0 ? `${t('hudPass')} ${passLeft < 2 ? passLeft.toFixed(1) : Math.ceil(passLeft)} s` : '';
   const puffText = s.puff.charged ? t('hudPuff') : '';
-  // The jam: which latch is next, until all three are closed.
-  const latchText = level.latches && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : '';
+  // The jam: in the shared copier's room, which latch is next, until all three are closed.
+  const middle = s.player.x + TUNE.playerWidth / 2;
+  const inJamRoom = !!level.jam && middle >= level.jam.room.from && middle < level.jam.room.to;
+  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : '';
   const chips = `${gogglesText}|${coffeeText}|${passText}|${puffText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
