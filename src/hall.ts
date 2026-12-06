@@ -16,6 +16,7 @@ import {
   type Caption,
   type Level,
   type Solid,
+  type StaticlingThrow,
   LOCKER,
 } from './level';
 import { VIEW } from './tunables';
@@ -126,14 +127,16 @@ const HALL_PLAN = {
   // Left to right. Two walk the gold-atom shelves; the rest are on open floor.
   staticlings: [
     { id: 'Z3', on: 'floor', from: 30, to: 37, start: 33, dir: -1 },
+    { id: 'Z9', on: 'floor', from: 48.5, to: 53.5, start: 51, dir: -1, throws: 'paper-plane' },
+    { id: 'Z10', on: 'floor', from: 62, to: 67, start: 64, dir: -1, throws: 'paper-plane' },
     { id: 'Z4', on: 'SH1', from: 100, to: 108, start: 104, dir: 1 },
     { id: 'Z5', on: 'floor', from: 114, to: 119, start: 116, dir: -1 },
     { id: 'Z6', on: 'floor', from: 209, to: 215, start: 212, dir: -1 },
     { id: 'Z1', on: 'floor', from: 285, to: 292, start: 288, dir: -1 },
     { id: 'Z7', on: 'SH4', from: 340, to: 346, start: 343, dir: -1 },
-    { id: 'Z8', on: 'floor', from: 397, to: 404, start: 400, dir: 1 },
+    { id: 'Z8', on: 'floor', from: 397, to: 404, start: 400, dir: 1, throws: 'paper-plane' },
     { id: 'Z2', on: 'floor', from: 408, to: 414, start: 411, dir: 1 },
-  ] as { id: string; on: string; from: number; to: number; start: number; dir: -1 | 1 }[],
+  ] as { id: string; on: string; from: number; to: number; start: number; dir: -1 | 1; throws?: StaticlingThrow }[],
 
   // One check-in, after the long clear hall.
   checkpointTile: 242,
@@ -151,8 +154,8 @@ const HALL_PLAN = {
     { id: 'a3', kind: 'main', beat: 1, x: 44.5, above: 0 },
     { id: 'a4', kind: 'main', beat: 1, x: 47, above: 0 },
 
-    { id: 'a5', kind: 'main', beat: 2, x: 66.5, above: 0 },
-    { id: 'a6', kind: 'main', beat: 2, x: 70.5, above: 0 },
+    { id: 'a5', kind: 'main', beat: 2, x: 70, above: 0 },
+    { id: 'a6', kind: 'main', beat: 2, x: 71.75, above: 0 },
     { id: 'b1', kind: 'bonus', beat: 2, x: 103.5, above: 5 },
     { id: 'b2', kind: 'bonus', beat: 2, x: 106, above: 5 },
 
@@ -233,7 +236,8 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
   const captions: Caption[] = [
     { ...plain(0, 8, 'hintHallStart'), from: -Infinity },
     plain(8, 22, 'hintHallJump'),
-    plain(22, 48, 'hintHallStatic'),
+    plain(22, 41, 'hintHallStatic'),
+    plain(41, 48, 'hintPaperPlane'),
     plain(48, 67, 'hintDoor'),
     plain(67, 93, 'hintDoorWave'),
     plain(93, 107, 'hintHallDetour'),
@@ -289,6 +293,7 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
       xMax: px(z.to),
       startX: px(z.start),
       dir: z.dir,
+      throws: z.throws,
     })),
     spills: plan.spills.map((sp) => ({ id: sp.id, x: px(sp.x), w: px(sp.wide) })),
     doors: plan.doors.map((door) => ({

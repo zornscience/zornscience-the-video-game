@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flameRect, plumeRect, spillRect, type BurnerDef, type SpillDef, type StaticlingDef } from '../src/level';
 import { burnerFrames, createState, placePlayer, staticlingRect, type SimState } from '../src/sim';
+import { LEVELS } from '../src/levels';
 import { TUNE, frames } from '../src/tunables';
 import { FLOOR, atBody, feet, record, rig, run, tuned, vent } from './helpers';
 
@@ -257,6 +258,135 @@ describe('Staticling', () => {
 
   it('its body is the tuned box standing on its surface', () => {
     expect(staticlingRect(def, TUNE, 340)).toEqual({ x: 340, y: FLOOR - TUNE.staticHeight, w: TUNE.staticWidth, h: TUNE.staticHeight });
+  });
+});
+
+describe('Staticling throws', () => {
+  const tune = tuned({ staticSpeed: 0 });
+  const thrower = (throws: NonNullable<StaticlingDef['throws']>) => ({
+    id: 'thrower', y: FLOOR, xMin: 290, xMax: 385, startX: 300, dir: 1 as const, throws,
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('shows a windup before a %s can hit', (kind) => {
+    const level = rig();
+    level.staticlings = [thrower(kind)];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 1);
+    const st = state.staticlings[0]!;
+    expect(st.windup).toBeGreaterThanOrEqual(frames(0.5));
+    expect(st.dir).toBe(-1);
+    run(state, level, tune, st.windup - 1);
+    expect(st.shot).toBeNull();
+    expect(state.hp).toBe(tune.health);
+    run(state, level, tune, 1);
+    expect(st.shot).toMatchObject({ kind, dir: -1 });
+    run(state, level, tune, 60, () => ({}), (s) => s.events.includes('hurt'));
+    expect(state.hp).toBe(tune.health - 1);
+  });
+
+  it('a wall stops the throw, even with the player in range', () => {
+    const level = rig({ solids: [{ id: 'divider', kind: 'wall', x: 224, y: FLOOR - 80, w: 8, h: 80 }] });
+    level.staticlings = [thrower('paper-plane')];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 45);
+    expect(state.staticlings[0]!.shot).not.toBeNull();
+    run(state, level, tune, 24);
+    expect(state.staticlings[0]!.shot).toBeNull();
+    expect(state.hp).toBe(tune.health);
+  });
+
+  it('stomping a thrower mid-windup cancels the shot', () => {
+    const level = rig();
+    level.staticlings = [thrower('stopper')];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 1);
+    placePlayer(state, level, tune, 299, FLOOR - tune.staticHeight - 2);
+    run(state, level, tune, 40);
+    expect(state.staticlings[0]).toMatchObject({ grounded: true, windup: 0, shot: null });
+    expect(state.hp).toBe(tune.health);
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('never turns to throw a %s at a player who is past it', (kind) => {
+    const level = rig();
+    level.staticlings = [thrower(kind)];
+    const state = createState(level, tune);
+    // Right of it, in throwing range, standing still as if waiting for the next hazard.
+    placePlayer(state, level, tune, 420, FLOOR);
+    run(state, level, tune, 600, () => ({}), (s) => s.staticlings[0]!.windup > 0 || s.staticlings[0]!.shot !== null);
+    expect(state.staticlings[0]).toMatchObject({ windup: 0, shot: null });
+    expect(state.hp).toBe(tune.health);
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('a full-speed rush from the edge of its range always drops the %s', (kind) => {
+    const walking = TUNE; // the real patrol, so the gap at the windup varies
+    for (let start = 0; start < 160; start += 4) {
+      const level = rig();
+      level.staticlings = [{ id: 'z', y: FLOOR, xMin: 380, xMax: 480, startX: 420, dir: -1 as const, throws: kind }];
+      const state = createState(level, walking);
+      placePlayer(state, level, walking, 100 + start, FLOOR);
+      let shot = false;
+      run(state, level, walking, 240, () => ({ dir: 1 }), (s) => {
+        shot ||= s.staticlings[0]!.shot !== null;
+        return s.events.includes('hurt');
+      });
+      expect(shot, `start ${100 + start}`).toBe(false);
+    }
+  });
+
+  it.each(['stopper', 'paper-plane'] as const)('a %s can be jumped by a player who waits for it to fly', (kind) => {
+    for (const x of [160, 176, 192, 208]) {
+      const level = rig();
+      level.staticlings = [thrower(kind)];
+      const state = createState(level, tune);
+      placePlayer(state, level, tune, x, FLOOR);
+      // Jump once the prop is in the air and about 40 px short of him.
+      let jumped = -1;
+      const hurt = run(
+        state,
+        level,
+        tune,
+        180,
+        (i, s) => {
+          const shot = s.staticlings[0]!.shot;
+          if (jumped < 0 && shot && shot.x - (s.player.x + W) < 40) jumped = i;
+          return jumped >= 0 && i - jumped < 20 ? { jumpPressed: i === jumped, jumpHeld: true } : {};
+        },
+        (s) => s.events.includes('hurt'),
+      );
+      expect(jumped, `x ${x}`).toBeGreaterThan(0);
+      expect(hurt, `x ${x}`).toBe(-1);
+    }
+  });
+
+  it('a respawn clears a prop that is still in the air', () => {
+    const level = rig();
+    level.staticlings = [thrower('stopper')];
+    const state = createState(level, tune);
+    placePlayer(state, level, tune, 184, FLOOR);
+    run(state, level, tune, 120, () => ({}), (s) => s.staticlings[0]!.shot !== null);
+    expect(state.staticlings[0]!.shot).not.toBeNull();
+    state.hp = 1;
+    run(state, level, tune, 600, () => ({}), (s) => s.events.includes('respawn'));
+    expect(state.staticlings[0]!.shot).toBeNull();
+  });
+});
+
+describe('throwers in the real levels', () => {
+  it.each(LEVELS.slice(0, 2).map((e) => [e.level.id, e.level] as const))('%s: a player waiting anywhere past a thrower is never thrown at', (_, level) => {
+    const throwers = level.staticlings.map((z, i) => ({ z, i })).filter(({ z }) => z.throws);
+    expect(throwers.length).toBeGreaterThan(0);
+    for (const { z, i } of throwers) {
+      for (let x = z.xMax; x <= z.xMax + 170; x += 8) {
+        const state = createState(level, TUNE);
+        placePlayer(state, level, TUNE, x, level.floorY);
+        if (feet(state, TUNE) !== level.floorY) continue;
+        run(state, level, TUNE, 300, () => ({}), (s) => s.staticlings[i]!.windup > 0 || s.staticlings[i]!.shot !== null);
+        expect(state.staticlings[i]!.windup + (state.staticlings[i]!.shot ? 1 : 0), `${level.id} ${z.id} at ${x}`).toBe(0);
+      }
+    }
   });
 });
 

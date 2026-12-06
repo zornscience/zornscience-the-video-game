@@ -743,11 +743,11 @@ describe('Level 2 layout', () => {
     });
   });
 
-  it('eight Staticlings: six on open floor, never under a shelf, so they can always be jumped; two on the gold-atom shelves', () => {
-    expect(HALL.staticlings).toHaveLength(8);
+  it('ten Staticlings: eight on open floor, never under a shelf, so they can always be jumped; two on the gold-atom shelves', () => {
+    expect(HALL.staticlings).toHaveLength(10);
     for (let i = 1; i < HALL.staticlings.length; i++) expect(HALL.staticlings[i]!.xMin).toBeGreaterThan(HALL.staticlings[i - 1]!.xMin);
     const onFloor = HALL.staticlings.filter((z) => z.y === HALL.floorY);
-    expect(onFloor).toHaveLength(6);
+    expect(onFloor).toHaveLength(8);
     for (const z of onFloor) {
       const beat: Rect = { x: z.xMin, y: 0, w: z.xMax - z.xMin, h: HALL.floorY };
       for (const s of furniture) expect(overlaps(beat, s), `${z.id} ${s.id}`).toBe(false);

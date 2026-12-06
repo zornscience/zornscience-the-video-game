@@ -7,7 +7,7 @@
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, TimedLedgeDef, VentDef } from './level';
+import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -94,12 +94,24 @@ export interface ProjectorState {
   stop: 'wall' | 'limit' | null; // planned stop and its recovery effect
 }
 
+export interface StaticlingShot extends Rect {
+  kind: StaticlingThrow;
+  dir: -1 | 1;
+  prevX: number;
+  prevY: number;
+  vy: number;
+  ticks: number;
+}
+
 export interface StaticlingState {
   x: number; // left edge
   prevX: number;
   dir: -1 | 1;
   grounded: boolean; // landed on: discharged and harmless until the next respawn
   t: number; // frames since it was grounded
+  windup: number;
+  cooldown: number;
+  shot: StaticlingShot | null;
 }
 
 /** The Staticling on a cart: not there, gathering (a harmless warning), live, or landed on. */
@@ -238,7 +250,7 @@ function ventStart(def: VentDef, tune: Tunables): VentState {
 }
 
 function staticlingStart(def: StaticlingDef): StaticlingState {
-  return { x: def.startX, prevX: def.startX, dir: def.dir, grounded: false, t: 0 };
+  return { x: def.startX, prevX: def.startX, dir: def.dir, grounded: false, t: 0, windup: 0, cooldown: 0, shot: null };
 }
 
 /** Vents, carts, burners and Staticlings as they are at the start of an attempt and after every respawn. */
@@ -639,17 +651,68 @@ export function staticlingRect(def: StaticlingDef, tune: Tunables, x: number): R
   return { x, y: def.y - tune.staticHeight, w: tune.staticWidth, h: tune.staticHeight };
 }
 
-// A Staticling walks its beat at a steady pace and turns at each end. It never
-// reacts to the player, so its position at any moment is the same on every
-// attempt. Once grounded it stays where it is.
+const STATIC_THROW_COOLDOWN = 2.25;
+const STATIC_THROW_TAUNT = 0.28;
+/** A player this close (centre to centre) when the windup ends has rushed in: the throw is dropped. */
+const STATIC_THROW_CANCEL = 64;
+const STATIC_THROW = {
+  stopper: { w: 10, h: 8, vx: 152, vy: -86, gravity: 250 },
+  'paper-plane': { w: 16, h: 8, vx: 164, vy: -18, gravity: 88 },
+} as const;
+
+function stepStaticlingShot(st: StaticlingState, level: Level): void {
+  const shot = st.shot;
+  if (!shot) return;
+  const motion = STATIC_THROW[shot.kind];
+  shot.prevX = shot.x;
+  shot.prevY = shot.y;
+  shot.x += shot.dir * motion.vx * DT;
+  shot.vy += motion.gravity * DT;
+  shot.y += shot.vy * DT;
+  shot.ticks -= 1;
+  if (shot.ticks <= 0 || level.solids.some((solid) => overlaps(shot, solid))) st.shot = null;
+}
+
+// Throwers pause, show the prop and lock direction before releasing it. Bare
+// patrols and already airborne props continue on their fixed paths.
 function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
   for (let i = 0; i < state.staticlings.length; i++) {
     const st = state.staticlings[i]!;
     const def = level.staticlings[i]!;
     st.prevX = st.x;
+    stepStaticlingShot(st, level);
     if (st.grounded) {
       st.t += 1;
       continue;
+    }
+    if (def.throws) {
+      const dx = state.player.x + tune.playerWidth / 2 - (st.x + tune.staticWidth / 2);
+      if (st.windup > 0) {
+        st.windup -= 1;
+        if (st.windup === 0) {
+          const { w, h, vy } = STATIC_THROW[def.throws];
+          const x = st.dir === 1 ? st.x + tune.staticWidth : st.x - w;
+          const y = def.y - tune.staticHeight - 2;
+          const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(0.9) };
+          // A player who rushes in during the windup interrupts the throw: at
+          // full speed from the edge of the range he is always inside this
+          // distance when it ends. Crossing behind it interrupts it too.
+          if (dx * st.dir >= STATIC_THROW_CANCEL && !level.solids.some((solid) => overlaps(shot, solid))) st.shot = shot;
+          st.cooldown = frames(STATIC_THROW_COOLDOWN);
+        }
+        continue;
+      }
+      st.cooldown = Math.max(0, st.cooldown - 1);
+      const dy = state.player.y + tune.playerHeight - def.y;
+      // Only at a player still to come, on its left: once he is past it, it
+      // never turns round to throw at his back while he waits for the next thing.
+      if (state.mode === 'play' && st.cooldown === 0 && dx <= -88 && dx >= -148 && dy >= -48 && dy <= 84) {
+        st.dir = -1;
+        st.windup = frames(0.55);
+        continue;
+      }
+      // Give the throw a short follow-through before the patrol resumes.
+      if (staticlingTaunting(st)) continue;
     }
     const hi = def.xMax - tune.staticWidth;
     let next = st.x + st.dir * tune.staticSpeed * DT;
@@ -662,6 +725,10 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
     }
     st.x = next;
   }
+}
+
+export function staticlingTaunting(st: StaticlingState): boolean {
+  return st.cooldown > frames(STATIC_THROW_COOLDOWN - STATIC_THROW_TAUNT);
 }
 
 /** Body of a cart. Only this rectangle, and only during a charge, does damage. */
@@ -1228,6 +1295,7 @@ function stompStaticlings(state: SimState, level: Level, tune: Tunables, body: R
     const r = staticlingRect(level.staticlings[i]!, tune, st.x);
     if (!overlaps(body, r) || prevFeet > r.y + 4) continue;
     st.grounded = true;
+    st.windup = 0;
     st.t = 0;
     p.vy = -tune.stompBounce;
     p.jumping = false;
@@ -1272,8 +1340,10 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (state.burners[i]!.phase === 'active' && overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.staticlings.length; i++) {
-    const r = staticlingRect(level.staticlings[i]!, tune, state.staticlings[i]!.x);
-    if (!state.staticlings[i]!.grounded && overlaps(body, r)) return r;
+    const st = state.staticlings[i]!;
+    const r = staticlingRect(level.staticlings[i]!, tune, st.x);
+    if (!st.grounded && overlaps(body, r)) return r;
+    if (st.shot && overlaps(body, st.shot)) return st.shot;
   }
   for (const spill of level.spills) {
     const r = spillRect(level, tune, spill);

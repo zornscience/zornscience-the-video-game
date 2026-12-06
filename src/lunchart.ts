@@ -31,8 +31,8 @@ export const K = {
   grout: '#78948d',
   rail: '#f3dcb0',
   railLo: '#a8926c',
-  soffit: '#3f5961',
-  soffitLo: '#304852',
+  soffit: '#e7dcca',
+  soffitLo: '#c8b89e',
   steel: '#a6adb6',
   steelHi: '#f0f0f0',
   steelLo: '#3f4557',
@@ -109,7 +109,7 @@ function far(id: PackId): Sprite {
     const src = pack(id);
     const g = blank(src.width, src.height);
     g.drawImage(src, 0, 0);
-    wash(g, K.far, 0.62);
+    wash(g, id === 'far-tables' ? K.far : '#54769d', id === 'far-tables' ? 0.58 : 0.72);
     return g;
   });
 }

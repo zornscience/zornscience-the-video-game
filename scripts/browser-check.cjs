@@ -1719,6 +1719,15 @@ async function hallDesktop(browser) {
   const d = F.doors[0];
   // Standing where the door swings.
   await waitFor(page, (x) => x.doors[0].phase === 'safe' && x.doors[0].t < 30, 6000, 'the locker to shut again');
+  // The throwers on this stretch are grounded first, so only the door can cost the segment.
+  await page.evaluate(() => {
+    const Z = window.__zorn;
+    Z.game.level.staticlings.forEach((def, i) => {
+      if (!def.throws) return;
+      Z.game.sim.staticlings[i].grounded = true;
+      Z.game.sim.staticlings[i].shot = null;
+    });
+  });
   await stand(page, d.x + LOCKER.w + F.w / 2 + 1, F.floorY); // clear of the body, inside the door's swing
   const stoodAt = (await snap(page)).tick;
   s = await waitFor(page, (x) => x.hp < F.hp || x.tick > stoodAt + 260, 8000, 'the door to swing out');

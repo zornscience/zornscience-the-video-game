@@ -37,9 +37,6 @@ const B = {
   wood: '#e8c88f',
   woodHi: '#f2dcae',
   woodLo: '#d0a96a',
-  top: '#8d92ad',
-  topHi: '#b3b8cf',
-  topLo: '#70759a',
   handle: '#9a8f7c',
   candy: ['#f0503c', '#ffc533', '#3fc4ff', '#5fae38'],
   pennant: '#c8463c',
@@ -92,7 +89,10 @@ function counterBay(): Sprite {
   return sprite('back:counter', () => {
     const src = pack('cabinet-lower');
     const g = refit(src, Array.from({ length: COUNTER_BAY }, (_, i) => i + 4), COUNTER_ROWS);
-    wash(g, C.wall, 0.42);
+    wash(g, C.wall, 0.38);
+    px(g, '#777a8a', 0, 0, COUNTER_BAY, 1);
+    px(g, '#41434e', 0, 1, COUNTER_BAY, 4);
+    px(g, '#33343e', 0, 5, COUNTER_BAY, 1);
     return g;
   });
 }
@@ -121,6 +121,10 @@ export function drawRoom(ctx: Ctx, floorY: number, camX: number, counter: boolea
   rect(ctx, C.wall, 0, CEIL_H, VIEW.width, floorY - FLOOR_BACK - CEIL_H);
   rect(ctx, C.wallLo, 0, CEIL_H, VIEW.width, 3);
   rect(ctx, C.ceil, 0, 0, VIEW.width, CEIL_H);
+  if (counter) {
+    rect(ctx, C.wallLo, 0, 16, VIEW.width, 1);
+    for (let x = -(camX % 48); x < VIEW.width; x += 48) rect(ctx, C.wallLo, x, 0, 1, CEIL_H);
+  }
   rect(ctx, C.ceilEdge, 0, CEIL_H - 2, VIEW.width, 2);
   const light = pack('fluorescent-light');
   for (let x = 41 - (((camX % LIGHT_SPACING) + LIGHT_SPACING) % LIGHT_SPACING); x < VIEW.width; x += LIGHT_SPACING) put1(ctx, light, x, 7);
@@ -164,7 +168,7 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
   // plants on the counter. Skipped where a joke prop hangs.
   const reserved = [d.jokeBoard, d.eyePosters[0], d.eyePosters[1], d.screen, d.brainBreak, d.blackBelt, { x: d.pennant.x - 14, y: 0, w: 28, h: 0 }];
   const free = (x: number, w: number): boolean => !reserved.some((r) => overlaps(x, w, r));
-  const windowY = 48;
+  const windowY = 61;
   const win = back('window', 0.12);
   const behindPickup = (x: number): boolean => {
     const withinWindow = (p: { x: number; y: number }): boolean =>
@@ -181,11 +185,16 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
     const kind = ((i % 3) + 3) % 3;
     if (kind === 2) {
       if (free(wx, 64)) put1(ctx, back('periodic-table', 0.12), wx - camX, 62);
-    } else if (free(wx, win.width) && !behindPickup(wx)) put1(ctx, win, wx - camX, windowY);
+    } else {
+      // Two adjacent sashes and a short mullion make the lab's bank of windows.
+      for (const x of [wx - 20, wx + 52]) {
+        if (free(x, win.width) && !behindPickup(x)) put1(ctx, win, x - camX, windowY);
+      }
+    }
     // A wall cabinet in every other bay, but never behind a detour atom: gold on honey oak is hard to see.
     const cx = wx + 90;
     const behindAtom = level.atoms.some((a) => a.kind === 'bonus' && a.x > cx - 12 && a.x < cx + 76 && a.y > 38 - 12 && a.y < 38 + 54 + 12);
-    if (((i % 2) + 2) % 2 === 0 && free(cx, 64) && !behindAtom) put1(ctx, back('cabinet-upper', 0.3), cx - camX, 38);
+    if (kind === 2 && free(cx, 64) && !behindAtom) put1(ctx, back('cabinet-upper', 0.3), cx - camX, 38);
     // A plant on the counter beside the window. None by the candy jar, and none
     // behind a wall shelf, a table or a counter, where it would look as if it stood on them.
     const sx = wx - 36;

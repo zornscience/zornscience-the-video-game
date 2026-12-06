@@ -77,6 +77,8 @@ export interface BurnerDef {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
 }
 
+export type StaticlingThrow = 'stopper' | 'paper-plane';
+
 /** A Staticling walking back and forth along one surface. */
 export interface StaticlingDef {
   id: string;
@@ -85,6 +87,7 @@ export interface StaticlingDef {
   xMax: number;
   startX: number; // left edge at the start of an attempt
   dir: -1 | 1;
+  throws?: StaticlingThrow;
 }
 
 /** A puddle on the floor. */
@@ -564,8 +567,11 @@ const LAB = {
     { id: 'Z4', on: 'floor', from: 391, to: 398, start: 393, dir: 1 },
     { id: 'Z5', on: 'floor', from: 397, to: 402, start: 400, dir: -1 },
     { id: 'Z6', on: 'SH10', from: 419, to: 424, start: 422, dir: -1 },
-    { id: 'Z7', on: 'floor', from: 446, to: 452, start: 449, dir: 1 },
-  ] as { id: string; on: string; from: number; to: number; start: number; dir: -1 | 1 }[],
+    { id: 'Z7', on: 'floor', from: 446, to: 452, start: 449, dir: 1, throws: 'stopper' },
+    // Keep the first stool and table safe, then introduce the toss in an open aisle.
+    { id: 'Z8', on: 'floor', from: 33, to: 39, start: 36, dir: -1, throws: 'stopper' },
+    { id: 'Z9', on: 'floor', from: 233, to: 238, start: 236, dir: 1, throws: 'stopper' },
+  ] as { id: string; on: string; from: number; to: number; start: number; dir: -1 | 1; throws?: StaticlingThrow }[],
 
   // Spills lie on the floor. Two tiles is a tap jump, three needs the jump held.
   spills: [
@@ -584,7 +590,7 @@ const LAB = {
   atoms: [
     { id: 'a1', kind: 'main', beat: 1, x: 9.5, above: 0 },
     { id: 'a2', kind: 'main', beat: 1, x: 22.5, above: 0 },
-    { id: 'a3', kind: 'main', beat: 1, x: 37.5, above: 0 },
+    { id: 'a3', kind: 'main', beat: 1, x: 53.5, above: 0 },
     { id: 'a4', kind: 'main', beat: 1, x: 55.5, above: 0 },
 
     { id: 'a5', kind: 'main', beat: 2, x: 72.5, above: 0 },
@@ -696,8 +702,9 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
   const captions: Caption[] = [
     { from: -Infinity, to: px(lab.decor.jokeFrom), keys: 'hintMoveKeys', touch: 'hintMoveTouch' },
     { from: px(lab.decor.jokeFrom), to: px(11), keys: 'jokeLabel', touch: 'jokeLabel', joke: true },
-    { from: px(11), to: px(34), keys: 'hintHopKeys', touch: 'hintHopTouch' },
-    { from: px(34), to: px(58), keys: 'hintAtoms', touch: 'hintAtoms' },
+    { from: px(11), to: px(28), keys: 'hintHopKeys', touch: 'hintHopTouch' },
+    { from: px(28), to: px(40), keys: 'hintStopper', touch: 'hintStopper' },
+    { from: px(40), to: px(58), keys: 'hintAtoms', touch: 'hintAtoms' },
     { from: px(58), to: px(76), keys: 'hintVent', touch: 'hintVent' },
     { from: px(76), to: px(93), keys: 'hintVentTables', touch: 'hintVentTables' },
     { from: px(93), to: px(116), keys: 'hintDetour', touch: 'hintDetour' },
@@ -751,6 +758,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       xMax: px(z.to),
       startX: px(z.start),
       dir: z.dir,
+      throws: z.throws,
     })),
     spills: lab.spills.map((sp) => ({ id: sp.id, x: px(sp.x), w: px(sp.wide) })),
     doors: [],

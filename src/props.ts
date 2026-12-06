@@ -5,7 +5,7 @@
 //
 // Every sprite in this file is at logical density. Stamp it with put1.
 
-import type { AtomKind, SolidKind } from './level';
+import type { AtomKind, SolidKind, StaticlingThrow } from './level';
 import { C, type Ctx } from './palette';
 import { pack } from './pack';
 import { blank, ell, fitLines, limb, outline, poly, px, refit, sprite, type Sprite } from './pix';
@@ -294,6 +294,46 @@ export function staticling(frame: number): Sprite {
     px(g, C.goldLo, 6 + j, 18, 4, 1);
     px(g, C.goldLo, 14 - j, 18, 4, 1);
     outline(g, C.outline);
+    return g;
+  });
+}
+
+/** The prop is drawn at its actual flight size, with a transparent silhouette. */
+export function staticlingProp(kind: StaticlingThrow): Sprite {
+  return sprite(`staticling:prop:${kind}`, () => {
+    const g = blank(kind === 'stopper' ? 10 : 16, 8);
+    if (kind === 'stopper') {
+      poly(g, C.outline, [[2, 0], [8, 0], [10, 6], [8, 8], [1, 8], [0, 6]]);
+      px(g, C.steel, 2, 1, 6, 2);
+      px(g, C.steelDark, 2, 3, 7, 3);
+      px(g, C.steelHi, 3, 2, 2, 1);
+    } else {
+      poly(g, C.outline, [[0, 0], [16, 4], [7, 6], [4, 8], [4, 5]]);
+      poly(g, C.white, [[2, 1], [13, 4], [5, 5]]);
+      poly(g, C.sky, [[6, 5], [12, 4], [5, 7]]);
+      px(g, C.inkRed, 5, 3, 3, 1);
+    }
+    return g;
+  });
+}
+
+/** Holds the next throw above its head, then gives a smug wave. Faces right. */
+export function staticlingAct(kind: StaticlingThrow, windup: boolean): Sprite {
+  return sprite(`staticling:${kind}:${windup ? 'windup' : 'wave'}`, () => {
+    const g = blank(32, 32);
+    g.drawImage(staticling(0), 4, 12);
+    poly(g, C.outline, [[19, 25], [25, 18], [27, 15], [30, 17], [29, 22], [23, 26]]);
+    poly(g, C.goldHi, [[21, 24], [26, 18], [28, 17], [28, 21], [23, 24]]);
+    px(g, C.eye, 13, 26, 8, 2);
+    px(g, C.eye, 19, 25, 2, 1);
+    px(g, C.white, 14, 26, 5, 1);
+    if (windup) {
+      const prop = staticlingProp(kind);
+      g.drawImage(prop, Math.min(21, 31 - prop.width), 3);
+      px(g, C.outline, 8, 2, 3, 8);
+      px(g, C.white, 9, 3, 1, 4);
+      px(g, C.white, 9, 8, 1, 1);
+    }
     return g;
   });
 }

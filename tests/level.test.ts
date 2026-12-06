@@ -203,12 +203,13 @@ describe('Level 1 layout', () => {
     expect(LEVEL.projectors.every((p) => p.xMin > LEVEL.checkpoint.spawnX + 6 * T)).toBe(true);
   });
 
-  it('the new threats arrive one beat at a time: Staticlings in beat 5, spills and burners in beat 6', () => {
+  it('the first thrower arrives after the tutorial table, with spills and burners in beat 6', () => {
     const beat = (x: number): number => LEVEL.beats.findIndex((b, i) => x >= b && x < LEVEL.beats[i + 1]!) + 1;
-    expect(Math.min(...LEVEL.staticlings.map((z) => beat(z.xMin)))).toBe(5);
+    expect(Math.min(...LEVEL.staticlings.map((z) => beat(z.xMin)))).toBe(1);
+    expect(LEVEL.staticlings.find((z) => z.xMin === Math.min(...LEVEL.staticlings.map((enemy) => enemy.xMin)))!.throws).toBe('stopper');
     expect(Math.min(...LEVEL.spills.map((s) => beat(s.x)))).toBe(6);
     expect(Math.min(...LEVEL.burners.map((b) => beat(b.x)))).toBe(6);
-    // The first Staticling is alone on open floor with room to stand and watch on both sides.
+    // The first ordinary patrol in beat 5 is alone on open floor with room to stand and watch on both sides.
     const first = LEVEL.staticlings[0]!;
     expect(first.y).toBe(LEVEL.floorY);
     expect(furniture.some((s) => s.x < first.xMax + 4 * T && s.x + s.w > first.xMin - 4 * T)).toBe(false);

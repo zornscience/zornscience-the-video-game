@@ -1,4 +1,4 @@
-// The gymnasium (Level 6): a painted block wall over maroon wall padding,
+// The gymnasium (Level 6): a painted block wall over blue wall padding,
 // a hardwood court, bleacher tiers, pull-out seats, the scoreboard balcony,
 // ball launchers, their catch nets, rings and painted safe boxes. The
 // launchers, ball, rings, tiers, seats, balcony, scoreboard, hoops, padding,
@@ -27,7 +27,7 @@ import {
 } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put, put1, sprite, type Sprite } from './pix';
+import { blank, put, put1, sprite, wash, type Sprite } from './pix';
 import type { LedgeState } from './sim';
 import { VIEW, type Tunables } from './tunables';
 
@@ -45,8 +45,8 @@ export const K = {
   ink: '#0d0f1c',
   teal: '#1f4d55',
   tealHi: '#3f7a7c',
-  maroon: '#7c2a3a',
-  maroonHi: '#9a3c4d',
+  courtBlue: '#25497b',
+  courtGold: '#e8c461',
   wood: '#d79a52',
   amber: '#ffb637',
   amberHi: '#fff0b0',
@@ -107,6 +107,16 @@ function bank(w: number, h: number): Sprite {
   });
 }
 
+function bluePadding(): Sprite {
+  return sprite('gym:blue-padding', () => {
+    const src = pack('wall-padding');
+    const g = blank(src.width, src.height);
+    g.drawImage(src, 0, 0);
+    wash(g, '#164780', 0.82);
+    return g;
+  });
+}
+
 // ---- Room ---------------------------------------------------------------------------------
 
 export function drawGymWall(ctx: Ctx, level: Level, camX: number): void {
@@ -119,8 +129,9 @@ export function drawGymWall(ctx: Ctx, level: Level, camX: number): void {
   for (let y = ROOM.ceiling, row = 0; y < floorY; y += 12, row++) {
     for (let x = -wrap(camX + (row % 2) * 16, 32); x < W; x += 32) rect(ctx, K.mortar, x, y, 1, 12);
   }
-  // A maroon band at sign height, and the ceiling with its steel beams.
-  rect(ctx, K.maroon, 0, floorY - 214, W, 4);
+  // A blue and gold stripe, like the court markings, below the ceiling beams.
+  rect(ctx, K.courtBlue, 0, floorY - 214, W, 4);
+  rect(ctx, K.courtGold, 0, floorY - 210, W, 2);
   rect(ctx, K.ceiling, 0, 0, W, ROOM.ceiling);
   rect(ctx, K.ceilingLo, 0, ROOM.ceiling - 2, W, 2);
   for (let x = -wrap(camX, ROOM.beamEvery) + 40; x < W + 20; x += ROOM.beamEvery) {
@@ -129,9 +140,10 @@ export function drawGymWall(ctx: Ctx, level: Level, camX: number): void {
   }
 
   // Wall padding along the bottom of the wall, where the plan has it.
-  const pad = pack('wall-padding');
+  const pad = bluePadding();
   const step = pad.width / 2 - 1;
   for (const p of d.pads) {
+    rect(ctx, K.courtGold, p.x - camX, floorY - ROOM.padding - 3, p.w, 3);
     for (let x = p.x; x < p.x + p.w; x += step) {
       const sx = x - camX;
       if (on(sx, step)) put(ctx, pad, sx, floorY - ROOM.padding);
@@ -150,7 +162,7 @@ export function drawGymWall(ctx: Ctx, level: Level, camX: number): void {
   const score = pack('scoreboard');
   for (const x of d.scoreboards) if (on(x - camX - score.width / 4, score.width / 2)) put(ctx, score, x - camX - score.width / 4, floorY - ROOM.scoreboard);
   // Signs.
-  const gym = board(GYM_WORDS.gym, K.maroon);
+  const gym = board(GYM_WORDS.gym, K.courtBlue);
   const gx = Math.round(d.entry + 80 - gym.width / 2 - camX);
   if (on(gx, gym.width)) put1(ctx, gym, gx, floorY - ROOM.sign);
   const school = board(GYM_WORDS.school, K.teal);
@@ -187,7 +199,7 @@ export function drawGymFloor(ctx: Ctx, level: Level, camX: number): void {
 export function drawGymBackdrop(ctx: Ctx, floorY: number): void {
   rect(ctx, K.wall, 0, 0, W, floorY);
   for (let y = 12; y < floorY; y += 12) rect(ctx, K.mortar, 0, y, W, 1);
-  const pad = pack('wall-padding');
+  const pad = bluePadding();
   for (let x = 0; x < W; x += pad.width / 2 - 1) put(ctx, pad, x, floorY - ROOM.padding);
   const floor = pack('hardwood-floor');
   for (let x = 0; x < W; x += floor.width / 2 - 1) put(ctx, floor, x, floorY);
