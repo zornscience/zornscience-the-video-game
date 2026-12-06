@@ -8,7 +8,7 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { captionAt, ledgeRect, trayRect } from './level';
+import { captionAt, ledgeRect, trayRect, trayRiderRect } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
@@ -1007,6 +1007,12 @@ if (params.has('debug')) {
         lift: game.sim.lift,
         belt: game.sim.belt,
         trays: (game.level.trays ?? []).map((def) => trayRect(game.level.belts![def.belt]!, TUNE, def, game.sim.tick)),
+        // The body of each tray's rider that is over the belt: null for a tray without one, or with none of it out.
+        riders: (game.level.trays ?? []).map((def) => {
+          const belt = game.level.belts![def.belt]!;
+          const tray = def.rider ? trayRect(belt, TUNE, def, game.sim.tick) : null;
+          return tray ? trayRiderRect(belt, tray, TUNE) : null;
+        }),
         lifts: game.sim.lifts.map((l) => ({ ...l })),
         ledge: game.sim.ledge,
         ledges: game.sim.ledges.map((l) => ({ ...l })),

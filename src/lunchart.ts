@@ -10,7 +10,7 @@
 // fictional Fair Verona High School.
 
 import { drawTextCentred, textWidth } from './font';
-import { trayDue, trayRect, type BeltDef, type Level, type Rect, type Solid, type SpillDef } from './level';
+import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type SpillDef } from './level';
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
@@ -394,7 +394,11 @@ function drawSlats(ctx: Ctx, x: number, y: number, w: number, dir: -1 | 1, tune:
   }
 }
 
-/** A tray on its belt, and its rider. Only the part over the belt is there to see, exactly as it is there to touch. */
+/**
+ * A tray on its belt, and its rider. Only the part over the belt is there to
+ * see, exactly as it is there to touch: the rider is drawn while its body box
+ * (trayRiderRect) exists and not a step sooner or later, cut at the same edge.
+ */
 function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boolean, tick: number, camX: number): void {
   if (!on(r.x - camX - 4, r.w + 8)) return;
   // Where the whole tray is, of which r is the part on the belt.
@@ -404,9 +408,10 @@ function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boole
   ctx.rect(belt.x - camX, r.y - 40, belt.w, 40 + r.h + 2);
   ctx.clip();
   const x = Math.round(left) - camX;
-  if (rider) {
+  if (rider && trayRiderRect(belt, r, tune)) {
     const s = staticling(Math.floor(tick / 8) % 2);
-    put1(ctx, s, x + tune.trayWidth / 2 - s.width / 2, r.y - s.height + 2, belt.dir < 0);
+    // Its body box is 4 px down its sprite: the box's top is the rider's top.
+    put1(ctx, s, x + tune.trayWidth / 2 - s.width / 2, r.y + TRAY_RIDER_SINK - tune.staticHeight - 4, belt.dir < 0);
   }
   put(ctx, pack('tray'), x - 1, r.y);
   ctx.restore();
@@ -469,7 +474,9 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     const b = belts[i]!;
     const mine = (level.trays ?? []).filter((t) => t.belt === i);
     if (mine.length === 0) continue;
-    const x = (b.dir < 0 ? b.x + b.w - 2 : b.x - ROOM.hatch.w + 2) - camX;
+    // Flush with the belt's end and not over it: a tray and its rider are cut off at that end
+    // (trayRect, trayRiderRect), so nothing that can be touched is ever behind the box.
+    const x = (b.dir < 0 ? b.x + b.w : b.x - ROOM.hatch.w) - camX;
     if (!on(x, ROOM.hatch.w)) continue;
     const lit = mine.some((t) => {
       const due = trayDue(b, tune, t, tick);

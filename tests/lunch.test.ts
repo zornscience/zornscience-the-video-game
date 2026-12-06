@@ -5,14 +5,15 @@ import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { GALLERIA } from '../src/galleria';
 import { Game, SCENES } from '../src/game';
 import { HALL } from '../src/hall';
-import { ATOM_HOVER, LEVEL, coffeeRect, plumeRect, spillRect, trayDue, trayLoop, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type TopDef, type TrayDef } from '../src/level';
+import { ATOM_HOVER, LEVEL, TRAY_RIDER_SINK, captionAt, coffeeRect, plumeRect, spillRect, trayDue, trayLoop, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type TopDef, type TrayDef } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { BELT, CABINET, HIGH_ATOM, LUNCH, LUNCH_BENCH, LUNCH_WORDS, STACK, STEEL, TABLE } from '../src/lunch';
 import { measureJump } from '../src/measure';
 import { frameSize } from '../src/pack';
-import { NO_INPUT, createState, step, type SimEvent, type SimState } from '../src/sim';
+import { NO_INPUT, createState, hazardTouched, step, type SimEvent, type SimState } from '../src/sim';
 import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
+import { ToastLane } from '../src/toasts';
 import { SIM_HZ, TUNE, VIEW } from '../src/tunables';
 import { FLOOR, feet, memoryStorage, record, rig, run } from './helpers';
 
@@ -200,12 +201,69 @@ describe('trays', () => {
     expect(TUNE.trayAway).toBeGreaterThanOrEqual(1); // so the lamp is lit for its full second every time
   });
 
-  it('a Staticling rides only a tray that is all the way out, sitting on its middle', () => {
-    expect(trayRiderRect(trayRect(belt, TUNE, tray, 10)!, TUNE)).toBeNull();
+  /** The rider's box on `b` at step t, or null. */
+  const riderAt = (b: BeltDef, t: number): Rect | null => {
+    const r = trayRect(b, TUNE, tray, t);
+    return r ? trayRiderRect(b, r, TUNE) : null;
+  };
+
+  it('a Staticling rides the middle of its tray, sunk a little into it, and is whole once its tray is', () => {
     const whole = trayRect(belt, TUNE, tray, 60)!;
-    const rider = trayRiderRect(whole, TUNE)!;
-    expect(rider).toMatchObject({ w: TUNE.staticWidth, h: TUNE.staticHeight, y: whole.y - TUNE.staticHeight });
+    const rider = trayRiderRect(belt, whole, TUNE)!;
+    expect(rider).toMatchObject({ w: TUNE.staticWidth, h: TUNE.staticHeight - TRAY_RIDER_SINK, y: whole.y + TRAY_RIDER_SINK - TUNE.staticHeight });
     expect(rider.x + rider.w / 2).toBeCloseTo(whole.x + whole.w / 2);
+  });
+
+  it('the rider comes out and goes in with its tray: at every step its box is the part of its body over the belt', () => {
+    const inset = (TUNE.trayWidth - TUNE.staticWidth) / 2;
+    for (const dir of [-1, 1] as const) {
+      const b: BeltDef = { ...belt, dir };
+      let partly = 0;
+      for (let t = 0; t < period; t++) {
+        // Where its whole body is by the clock, on the belt or not.
+        const gone = PER_STEP * t;
+        const body = (dir < 0 ? b.x + b.w - gone : b.x - TUNE.trayWidth + gone) + inset;
+        const x0 = Math.max(b.x, body);
+        const x1 = Math.min(b.x + b.w, body + TUNE.staticWidth);
+        const rider = riderAt(b, t);
+        if (t >= ride || x1 - x0 < 1) {
+          expect(rider, `dir ${dir}, step ${t}`).toBeNull();
+          continue;
+        }
+        expect(rider!.x, `dir ${dir}, step ${t}`).toBeCloseTo(x0);
+        expect(rider!.w, `dir ${dir}, step ${t}`).toBeCloseTo(x1 - x0);
+        if (rider!.w < TUNE.staticWidth - 0.01) partly += 1;
+      }
+      // Coming out and going in, it is there in part for as long as its body takes to cross the belt's end.
+      expect(partly).toBeGreaterThanOrEqual(2 * (TUNE.staticWidth / PER_STEP - 2));
+    }
+  });
+
+  it('the first and the last step its rider is there to see are steps it hurts; the step before and the step after, nothing is there', () => {
+    const level: Level = { ...beltRig(-1, [], 300, 240), trays: [{ ...tray, rider: true }] };
+    const shown = Array.from({ length: period }, (_, t) => t).filter((t) => riderAt(belt, t) !== null);
+    const first = shown[0]!;
+    const last = shown[shown.length - 1]!;
+    expect(shown).toHaveLength(last - first + 1); // no step in between without it
+    // A body at the rider's height and well above the tray, across the end of the belt it is passing.
+    const probeAt = (endX: number): Rect => ({ x: endX - 14, y: belt.y - TUNE.trayHeight - TUNE.staticHeight + TRAY_RIDER_SINK, w: 28, h: 6 });
+    const touch = (t: number, endX: number): Rect | null => {
+      const state = createState(level, TUNE);
+      state.tick = t;
+      return hazardTouched(state, level, TUNE, probeAt(endX));
+    };
+    const hatch = belt.x + belt.w; // it runs against him: out at the far end, in at the near one
+    for (const [t, endX] of [[first, hatch], [last, belt.x]] as const) {
+      const sliver = riderAt(belt, t)!;
+      expect(sliver.w).toBeGreaterThanOrEqual(1);
+      expect(sliver.w).toBeLessThan(1 + PER_STEP);
+      expect(touch(t, endX), `step ${t}`).toEqual(sliver);
+    }
+    expect(touch(first - 1, hatch)).toBeNull();
+    expect(touch(last + 1, belt.x)).toBeNull();
+    // The tray itself was already out a few steps earlier, and stays a few later: lower down, it hurts for longer.
+    expect(trayRect(belt, TUNE, tray, first - 1)).not.toBeNull();
+    expect(trayRect(belt, TUNE, tray, last + 1)).not.toBeNull();
   });
 
   /** A belt against him with one tray, and him walking into it. */
@@ -602,12 +660,19 @@ describe('Level 4 captions and words', () => {
 
   it('the belt that runs against him and its tray are named while he is still on the steel counter before them', () => {
     const counter = solid('ST1');
-    expect(startOf('hintLunchCoffee')).toBeGreaterThanOrEqual(counter.x);
-    expect(startOf('hintLunchCoffee')).toBeLessThan(counter.x + T);
-    expect(STRINGS.en.hintLunchCoffee).toMatch(/runs against you/);
-    expect(STRINGS.en.hintLunchCoffee).toMatch(/tray/);
+    expect(startOf('hintTrayAhead')).toBeLessThanOrEqual(counter.x); // from the counter's first pixel
+    expect(startOf('hintTrayAhead')).toBeGreaterThan(counter.x - T);
+    // What to do about the tray, and what warns of it, are both said on the counter and again on the belt.
+    for (const key of ['hintTrayAhead', 'hintBeltAgainst'] as const) {
+      expect(STRINGS.en[key], key).toMatch(/tray/);
+      expect(STRINGS.en[key], key).toMatch(/jump/i);
+      expect(STRINGS.en[key], key).toMatch(/lamp/);
+      expect(STRINGS.es[key], key).toMatch(/charola/);
+      expect(STRINGS.es[key], key).toMatch(/s[aá]lta/i);
+      expect(STRINGS.es[key], key).toMatch(/luz/);
+    }
+    expect(STRINGS.en.hintTrayAhead).toMatch(/runs against you/);
     expect(startOf('hintBeltAgainst')).toBeLessThanOrEqual(belts[1]!.x + T);
-    expect(STRINGS.en.hintBeltAgainst).toMatch(/lamp/);
     // The long belt and the rider are each named from the floor or the counter before them.
     expect(startOf('hintRush')).toBeLessThan(belts[2]!.x);
     expect(startOf('hintTrayRider')).toBeLessThan(belts[4]!.x);
@@ -615,6 +680,60 @@ describe('Level 4 captions and words', () => {
     expect(startOf('hintTrayRider')).toBeLessThanOrEqual(belts[3]!.x + belts[3]!.w + W / 2);
     expect(startOf('hintTrayRider')).toBeGreaterThan(belts[3]!.x + belts[3]!.w - T);
     expect(STRINGS.en.hintTrayRider).toMatch(/Staticling/);
+  });
+
+  it('the first tray’s warning takes the caption lane from the first-ride line: on the counter, and on the belt from the Coffee’s too', () => {
+    const counter = solid('ST1');
+    const against = belts[1]!;
+    // Wherever his middle is over the counter, and then over the belt that runs against him.
+    for (let x = counter.x; x < counter.x + counter.w; x += 1) {
+      const c = captionAt(LUNCH, x, counter.y)!;
+      expect(c.keys, `x ${x}`).toBe('hintTrayAhead');
+      expect(c.takesOver, `x ${x}`).toContain('toastBelt');
+    }
+    for (let x = against.x + 2; x < against.x + against.w - 2; x += 1) {
+      const c = captionAt(LUNCH, x, against.y)!;
+      expect(c.keys, `x ${x}`).toBe('hintBeltAgainst');
+      expect(c.takesOver, `x ${x}`).toEqual(expect.arrayContaining(['toastBelt', 'toastCoffee']));
+    }
+    // The first belt keeps its own line: the first ride is confirmed while he is on it.
+    for (let x = belts[0]!.x; x < belts[0]!.x + belts[0]!.w - W / 2; x += 4) expect(captionAt(LUNCH, x, belts[0]!.y)!.takesOver, `x ${x}`).toBeUndefined();
+
+    // In the lane itself: the first-ride line is showing, he reaches the counter, and the lane is free for the hint.
+    const lane = new ToastLane<StringKey>(4000);
+    lane.push({ key: 'toastBelt', rank: 3 }, 0);
+    expect(lane.current(900)).toBe('toastBelt');
+    lane.giveWay(captionAt(LUNCH, counter.x, counter.y)!.takesOver!, 900);
+    expect(lane.current(900)).toBeNull();
+  });
+
+  it('held Right from the first belt, the warning is up before the first tray can reach him, whatever the tray’s clock', () => {
+    const counter = solid('ST1');
+    const against = belts[1]!;
+    const { period } = trayLoop(against, TUNE);
+    let least = Infinity;
+    for (let phase = 0; phase < period; phase += 7) {
+      const state = createState(LUNCH, TUNE);
+      state.tick = phase;
+      state.player.x = belts[0]!.x + 4;
+      state.player.y = belts[0]!.y - H;
+      let warnedAt = -1;
+      let hurtAt = -1;
+      for (let i = 0; i < 600 && hurtAt < 0 && state.player.x < against.x + against.w; i++) {
+        step(state, { ...NO_INPUT, dir: 1 }, LUNCH, TUNE);
+        const key = captionAt(LUNCH, state.player.x + W / 2, state.player.y + H)?.keys;
+        if (warnedAt < 0 && (key === 'hintTrayAhead' || key === 'hintBeltAgainst')) warnedAt = i;
+        if (state.events.includes('hurt')) hurtAt = i;
+      }
+      expect(warnedAt, `phase ${phase}`).toBeGreaterThanOrEqual(0);
+      expect(state.player.x + W / 2 - counter.x, `phase ${phase}`).toBeGreaterThan(0); // he got as far as the counter
+      if (hurtAt >= 0) least = Math.min(least, hurtAt - warnedAt);
+    }
+    // At worst, the run across the counter from the step his middle is over it: the tray never leaves its belt.
+    // That is under half a second. The hint is there to be read by a player who stops; the lamp and the tray
+    // in plain view are what a player who does not stop has to go on.
+    expect(least).toBeGreaterThanOrEqual(Math.floor(((counter.w - W / 2) / TUNE.maxSpeed) * SIM_HZ));
+    expect(least).toBeLessThan(SIM_HZ);
   });
 
   it('the hints say what is true of the level: belts carry only while he stands, steam keeps its warning, counters are still', () => {

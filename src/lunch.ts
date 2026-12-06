@@ -247,9 +247,12 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
     plain(104, 112, 'hintTrayLoop'),
     plain(112, 133, 'hintServe'),
     plain(133, 146, 'hintDishSteam'),
-    plain(146, 169.5, 'hintBeltWith'),
-    plain(169.5, 174.4, 'hintLunchCoffee'),
-    plain(174.4, 187.6, 'hintBeltAgainst'),
+    plain(146, 169.3, 'hintBeltWith'),
+    // The first tray is met within a second or two of the first ride. Its warning starts on the
+    // counter that does not move and ends the first-ride line there; on the belt itself it also
+    // ends the Coffee's line, picked up over the counter, so the jump is asked for before the tray.
+    { ...plain(169.3, 174.4, 'hintTrayAhead'), takesOver: ['toastBelt'] },
+    { ...plain(174.4, 187.6, 'hintBeltAgainst'), takesOver: ['toastBelt', 'toastCoffee'] },
     plain(187.6, 206, 'hintTrayPast'),
     plain(206, 211, 'hintLunchCheckpoint2'),
     plain(211, 246, 'hintIslands2'),

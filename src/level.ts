@@ -762,10 +762,24 @@ export function trayRect(
   return { x: x0, y: belt.y - tune.trayHeight, w: x1 - x0, h: tune.trayHeight };
 }
 
-/** The Staticling sitting on a tray, once all of the tray is out on the belt. */
-export function trayRiderRect(tray: Rect, tune: { trayWidth: number; staticWidth: number; staticHeight: number }): Rect | null {
-  if (tray.w < tune.trayWidth - 0.5) return null;
-  return { x: tray.x + (tray.w - tune.staticWidth) / 2, y: tray.y - tune.staticHeight, w: tune.staticWidth, h: tune.staticHeight };
+/** How far a tray's rider sits down into its tray, in px. */
+export const TRAY_RIDER_SINK = 2;
+
+/**
+ * The Staticling sitting on the middle of a tray: the part of its body that is
+ * over the belt, or null while none of it is. `tray` is the tray's own part on
+ * the belt, from trayRect. The rider comes out of the hatch and goes back in
+ * with its tray, a sliver at a time, and it is drawn from this same box: what
+ * can be seen of it is what can be touched.
+ */
+export function trayRiderRect(belt: BeltDef, tray: Rect, tune: { trayWidth: number; staticWidth: number; staticHeight: number }): Rect | null {
+  // Where the whole tray is, of which `tray` is the part on the belt.
+  const left = tray.x > belt.x + 0.01 ? tray.x : tray.x + tray.w - tune.trayWidth;
+  const body = left + (tune.trayWidth - tune.staticWidth) / 2;
+  const x0 = Math.max(belt.x, body);
+  const x1 = Math.min(belt.x + belt.w, body + tune.staticWidth);
+  if (x1 - x0 < 1) return null;
+  return { x: x0, y: tray.y + TRAY_RIDER_SINK - tune.staticHeight, w: x1 - x0, h: tune.staticHeight - TRAY_RIDER_SINK };
 }
 
 /** Steps until a tray next starts out of its hatch (0 while it is on the belt). */

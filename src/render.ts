@@ -768,7 +768,7 @@ export function render(
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
       ...(level.trays ?? []).flatMap((def) => {
         const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
-        const rider = tray && def.rider ? trayRiderRect(tray, tune) : null;
+        const rider = tray && def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
         return [tray, rider].filter((r) => r !== null);
       }),
     ];

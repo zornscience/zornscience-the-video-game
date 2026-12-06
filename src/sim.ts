@@ -1064,7 +1064,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   for (const def of level.trays ?? []) {
     const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
     if (!tray) continue;
-    const rider = def.rider ? trayRiderRect(tray, tune) : null;
+    const rider = def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
     if (rider && overlaps(body, rider)) return rider;
     if (overlaps(body, tray)) return tray;
   }

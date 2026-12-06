@@ -2123,10 +2123,10 @@ function galleriaFacts(page) {
     const L = Z.level;
     return {
       id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, brass: L.galleria.brass, upper: L.galleria.upper, tear: L.galleria.tear,
-      lifts: L.lifts, ledges: L.ledges, vents: L.vents, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      lifts: L.lifts, ledges: L.ledges, vents: L.vents, staticlings: L.staticlings, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
-      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, liftSpeed: Z.tune.liftSpeed,
+      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, liftSpeed: Z.tune.liftSpeed, staticWidth: Z.tune.staticWidth,
       en: Z.strings.en, es: Z.strings.es,
     };
   });
@@ -2301,7 +2301,12 @@ async function galleriaDesktop(browser) {
 
   // The tall room: the view follows him up and comes back down.
   const views = [];
-  for (const [name, x, y] of [['landing', F.lifts[1].x - 16, A.top], ['gallery', F.checkpoints[0].x - 40, F.gallery], ['maintenance landing', F.solids.K1.x + F.solids.K1.w / 2, F.solids.K1.y], ['concourse', A.x - 150, F.floorY]]) {
+  // On the maintenance landing he stands at its near end, short of where its Staticling turns round.
+  // In the middle the Staticling walked into him, and now and then the view was read with him knocked into the air.
+  const K1 = F.solids.K1;
+  const onK1 = K1.x + F.w / 2 + 1;
+  const outOfReach = F.staticlings.every((z) => z.y !== K1.y || onK1 + F.w / 2 < z.xMin || onK1 - F.w / 2 > z.xMax + F.staticWidth);
+  for (const [name, x, y] of [['landing', F.lifts[1].x - 16, A.top], ['gallery', F.checkpoints[0].x - 40, F.gallery], ['maintenance landing', onK1, K1.y], ['concourse', A.x - 150, F.floorY]]) {
     await stand(page, x, y);
     await settle(page);
     const z = await snap(page);
@@ -2310,7 +2315,7 @@ async function galleriaDesktop(browser) {
   }
   const say = views.map((v) => `${v.name} ${v.cameraY}`).join(', ');
   check('the view rises with him: higher on the gallery than on the landing, higher again on a maintenance landing, never past the ceiling', views[0].cameraY < 0 && views[1].cameraY < views[0].cameraY && views[2].cameraY < views[1].cameraY && views[2].cameraY >= F.top, say);
-  check('wherever he stands, all of him is on screen', views.every((v) => v.grounded && v.head >= 0 && v.feet <= 270), views.map((v) => `${v.name} head ${v.head.toFixed(0)} feet ${v.feet.toFixed(0)}`).join(', '));
+  check('wherever he stands, all of him is on screen', outOfReach && views.every((v) => v.grounded && v.head >= 0 && v.feet <= 270), views.map((v) => `${v.name} head ${v.head.toFixed(0)} feet ${v.feet.toFixed(0)}${v.grounded ? '' : ' (in the air)'}`).join(', '));
   check('back on the concourse the view is back at floor level', views[3].cameraY === 0, say);
 
   // A bleacher: watched through a whole cycle, then stood on.
@@ -2709,7 +2714,7 @@ function lunchFacts(page) {
       staticlings: L.staticlings, coffee: L.coffee,
       captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
-      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, beltSpeed: Z.tune.beltSpeed, trayWidth: Z.tune.trayWidth, trayHeight: Z.tune.trayHeight,
+      w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, beltSpeed: Z.tune.beltSpeed, trayWidth: Z.tune.trayWidth, trayHeight: Z.tune.trayHeight, staticWidth: Z.tune.staticWidth,
       en: Z.strings.en, es: Z.strings.es,
     };
   });
@@ -2745,6 +2750,117 @@ async function reachService(page, F, hold, release) {
   await release();
   return s;
 }
+
+/**
+ * The first tray, met the way a first-time player meets it: put down on the first belt,
+ * Right held from there across the steel counter and onto the belt that runs against him,
+ * with no stop. Every step is recorded with what the caption lane said during it. Ends at
+ * the first lost segment, or near the far end of the second belt.
+ */
+async function approachFirstTray(page, F, S, hold, release) {
+  const [B1, B2] = F.belts;
+  const ST1 = F.solids.ST1;
+  // Past the first check-in, as a player who walked here would be, with its stamp read and gone.
+  await stand(page, F.checkpoints[0].x + 40, F.floorY);
+  await sleep(300);
+  await waitFor(page, (x) => !x.toast, 9000, 'the caption lane to clear');
+  await stand(page, B1.x + 12, B1.y);
+  await waitFor(page, (x) => x.caption === S.toastBelt, 2000, 'the first-ride line');
+  await hold();
+  const rows = await page.evaluate(([end]) => new Promise((done) => {
+    const Z = window.__zorn;
+    const out = [];
+    const t0 = performance.now();
+    let last = -1;
+    const loop = () => {
+      const s = Z.game.sim;
+      const mid = s.player.x + Z.tune.playerWidth / 2;
+      if (s.tick !== last) {
+        last = s.tick;
+        const z = Z.snapshot();
+        out.push({ tick: s.tick, mid, hp: s.hp, belt: s.belt, caption: z.caption, toast: z.toast });
+      }
+      if (mid < end && s.hp === Z.tune.health && performance.now() - t0 < 12000) requestAnimationFrame(loop);
+      else done(out);
+    };
+    requestAnimationFrame(loop);
+  }), [B2.x + B2.w - 24]);
+  await release();
+  const whole = rows.filter((r) => r.hp === F.hp);
+  const onFirst = whole.filter((r) => r.belt === 0);
+  const onCounter = whole.filter((r) => r.mid >= ST1.x + 0.5 && r.mid < B2.x);
+  const onSecond = whole.filter((r) => r.belt === 1 && r.mid >= B2.x + 8);
+  const warned = whole.filter((r) => r.caption === S.hintTrayAhead || r.caption === S.hintBeltAgainst);
+  const end = rows[rows.length - 1];
+  return {
+    rode: onFirst.some((r) => r.caption === S.toastBelt),
+    counter: onCounter.length > 3 && onCounter.every((r) => r.caption === S.hintTrayAhead && !r.toast),
+    second: onSecond.length > 3 && onSecond.every((r) => r.caption === S.hintBeltAgainst && !r.toast),
+    lead: warned.length ? end.tick - warned[0].tick : 0,
+    hit: end.hp < F.hp,
+    said: [...new Set(rows.map((r) => r.caption))],
+  };
+}
+
+/** One period of a tray's clock from now, read without drawing: the first and last step its rider is there, and a step with the tray away. */
+const riderClock = (page, index) =>
+  page.evaluate((i) => {
+    const Z = window.__zorn;
+    const keep = Z.game.sim.tick;
+    const at = (t) => { Z.game.sim.tick = t; const z = Z.snapshot(); return { rider: z.riders[i], tray: z.trays[i] }; };
+    let t = keep;
+    while (at(t).tray && t < keep + 800) t += 1; // on to a step with the tray away
+    const empty = t + 2;
+    while (!at(t).rider && t < keep + 1600) t += 1;
+    const first = t;
+    while (at(t + 1).rider && t < keep + 2400) t += 1;
+    Z.game.sim.tick = keep;
+    return { empty, first, last: t };
+  }, index);
+
+/**
+ * The ridden tray at one end of its belt, a step at a time with the game paused. Trays are a
+ * function of the clock alone, so the clock is set, a frame is drawn, and the band above the
+ * tray is compared with the same band on an empty belt: is the Staticling in the picture, and
+ * is its box there to touch? `x0` and `w` are the band, in level px.
+ */
+const riderFrames = (page, belt, index, x0, w, ticks, emptyTick) =>
+  page.evaluate(async ([b, i, bx, bw, list, empty]) => {
+    const Z = window.__zorn;
+    const cv = document.getElementById('game');
+    const k = cv.width / 480;
+    const copy = document.createElement('canvas');
+    copy.width = cv.width;
+    copy.height = cv.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const cam = Z.snapshot();
+    const y0 = b.y - Z.tune.trayHeight - 18; // its spikes reach 18 px above the tray; the band stops at the tray's top
+    const grab = async (tick) => {
+      Z.game.sim.tick = tick;
+      await twoFrames();
+      g.drawImage(cv, 0, 0);
+      return g.getImageData(Math.round((bx - Math.round(cam.cameraX)) * k), Math.round((y0 - Math.round(cam.cameraY)) * k), bw * k, 18 * k).data;
+    };
+    const keep = Z.game.sim.tick;
+    const base = await grab(empty);
+    const rows = [];
+    for (const t of list) {
+      const now = await grab(t);
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let p = 0; p < now.length; p += 4) {
+        if (now[p] === base[p] && now[p + 1] === base[p + 1] && now[p + 2] === base[p + 2]) continue;
+        const col = (p / 4) % (bw * k);
+        lo = Math.min(lo, col);
+        hi = Math.max(hi, col);
+      }
+      rows.push({ tick: t, rider: Z.snapshot().riders[i], drawn: hi >= lo ? { x: bx + lo / k, w: (hi - lo + 1) / k } : null });
+    }
+    Z.game.sim.tick = keep;
+    await twoFrames();
+    return rows;
+  }, [belt, index, x0, w, ticks, emptyTick]);
 
 async function lunchDesktop(browser) {
   const check = checker('lunch desktop');
@@ -2880,6 +2996,32 @@ async function lunchDesktop(browser) {
   await waitFor(page, (x) => x.trays[riderTray] && Math.abs(x.trays[riderTray].w - F.trayWidth) < 0.01 && x.trays[riderTray].x < B5.x + 150 && x.trays[riderTray].x > B5.x + 60, 9000, 'the ridden tray out on the belt');
   await shot(page, 'lunch-desktop-rider');
 
+  // The rider as it comes out of the hatch and as it goes in: seen on exactly the steps it can be touched.
+  const clock = await riderClock(page, riderTray);
+  const span = (from, to) => Array.from({ length: to - from + 1 }, (_, n) => from + n);
+  const ST4 = F.solids.ST4;
+  const ends = [
+    { name: 'hatch', feet: [ST4.x + ST4.w / 2, ST4.y], x0: B5.x + B5.w - 34, ticks: span(clock.first - 6, clock.first + 26), sliver: clock.first },
+    { name: 'far end', feet: [B4.x + B4.w + 6, F.floorY], x0: B5.x, ticks: span(clock.last - 26, clock.last + 6), sliver: clock.last },
+  ];
+  for (const end of ends) {
+    await stand(page, end.feet[0], end.feet[1]);
+    await settle(page);
+    await page.keyboard.press('KeyP');
+    await waitFor(page, (x) => x.paused, 2000, 'the pause');
+    const frames = await riderFrames(page, B5, riderTray, end.x0, 34, end.ticks, clock.empty);
+    await page.keyboard.press('KeyP');
+    await waitFor(page, (x) => !x.paused, 2000, 'play again');
+    const wrong = frames.filter((r) => !!r.drawn !== !!r.rider);
+    const sliver = frames.find((r) => r.tick === end.sliver);
+    const whole = frames.filter((r) => r.rider && Math.abs(r.rider.w - F.staticWidth) < 0.01);
+    // Its spikes stand 3 px proud of its box on each side, as on every Staticling.
+    const inside = frames.filter((r) => r.rider && r.drawn).every((r) => r.drawn.x >= r.rider.x - 3.6 && r.drawn.x + r.drawn.w <= r.rider.x + r.rider.w + 3.6 && r.drawn.x >= B5.x - 0.6 && r.drawn.x + r.drawn.w <= B5.x + B5.w + 0.6);
+    check(`the tray's Staticling at the ${end.name}, a step at a time: it is in the picture on exactly the steps it can be touched, from a sliver 1 px wide to all of it`,
+      wrong.length === 0 && frames.some((r) => !r.rider) && sliver && sliver.rider && sliver.rider.w >= 1 && sliver.rider.w < 2 && !!sliver.drawn && whole.length > 3 && whole.every((r) => r.drawn && r.drawn.w >= F.staticWidth - 1) && inside,
+      wrong.length ? `steps ${wrong.map((r) => `${r.tick}: ${r.drawn ? 'drawn' : 'not drawn'}, ${r.rider ? 'touchable' : 'not touchable'}`).join('; ')}` : `${frames.length} steps; sliver ${sliver && sliver.rider ? sliver.rider.w.toFixed(1) : '?'} px, drawn ${sliver && sliver.drawn ? sliver.drawn.w.toFixed(1) : 0} px`);
+  }
+
   // Dish steam: the same hazard as every floor vent, drawn pale.
   const V = F.vents[0];
   await stand(page, V.x - 60, F.floorY);
@@ -2941,6 +3083,16 @@ async function lunchDesktop(browser) {
 
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
+
+  // The first tray, approached without a stop, on a page that has not ridden a belt yet.
+  const first = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=4' });
+  const met = await approachFirstTray(first.page, F, F.en, () => first.page.keyboard.down('ArrowRight'), () => first.page.keyboard.up('ArrowRight'));
+  check('keys, Right held from the first belt on: the first ride is confirmed on that belt', met.rode, met.said.join(' | '));
+  check('keys, Right held: on the steel counter the tray warning takes the lane from the first-ride line, and names the jump and the hatch lamp', met.counter && /jump/i.test(F.en.hintTrayAhead) && /lamp/.test(F.en.hintTrayAhead), met.said.join(' | '));
+  check('keys, Right held: on the belt that runs against him the lane still says to jump the tray, up to the step it reaches him', met.second && met.lead >= 26, `${met.lead} steps of warning before ${met.hit ? 'the tray touched him' : 'the end of the belt'}`);
+  await shot(first.page, 'lunch-desktop-first-tray');
+  check('first tray: no console errors or warnings', first.log.console.length === 0, first.log.console.join(' | '));
+  await first.ctx.close();
 
   // Arriving: the scene before the first step, at ?level=4 without nointro.
   const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=4' });
@@ -3088,6 +3240,19 @@ async function lunchPhone(browser) {
   await shot(page, 'lunch-phone-results-es');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
+
+  // The first tray on a phone, in Spanish, approached without a stop on a page that has not ridden a belt yet.
+  const first = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=4&lang=es' });
+  const rig1 = await touchRig(first.page);
+  const R1 = await rig1.centre('pad-right');
+  const met = await approachFirstTray(first.page, F, F.es, () => rig1.down(1, R1), () => rig1.up(1));
+  g = await pageGeometry(first.page);
+  check('multi-touch, Spanish, RIGHT held from the first belt on: the first ride is confirmed on that belt', met.rode, met.said.join(' | '));
+  check('multi-touch, Spanish, RIGHT held: on the steel counter the tray warning takes the lane from the first-ride line, and names the jump and the lamp', met.counter && /salta/i.test(F.es.hintTrayAhead) && /luz/.test(F.es.hintTrayAhead), met.said.join(' | '));
+  check('multi-touch, Spanish, RIGHT held: on the belt that runs against him the lane still says to jump the tray, up to the step it reaches him', met.second && met.lead >= 26 && !g.captionClipped, `${met.lead} steps of warning before ${met.hit ? 'the tray touched him' : 'the end of the belt'}`);
+  await shot(first.page, 'lunch-phone-first-tray-es');
+  check('first tray: no console errors or warnings', first.log.console.length === 0, first.log.console.join(' | '));
+  await first.ctx.close();
 
   // The arrival scene on a phone, in Spanish from the start.
   const scene = await openPage(browser, { width: 360, height: 740, touch: true, query: '&level=4&lang=es' });
