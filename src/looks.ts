@@ -11,7 +11,7 @@ import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
 import { drawCartRimsOverTables, drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor } from './challengeart';
-import { drawDoorwayFrames, drawDoorways, drawPrepArea } from './prepart';
+import { drawDoorwayWalls, drawDoorways, drawPrepArea } from './prepart';
 import { GALLERIA_WORDS } from './galleria';
 import { pack } from './pack';
 import { put1 } from './pix';
@@ -27,10 +27,10 @@ const LAB: LevelLook = {
     drawDecor(ctx, level, gags, words, camX);
     drawFloorTiles(ctx, level.floorY, camX);
   },
-  // He walks through the doorways between the rooms: their frames go in front of
-  // him. Atoms by a doorway are drawn again over its frame, so none is hidden.
+  // A wall stands between the rooms, with an open doorway he walks through: it is
+  // drawn in front of him. Atoms by a doorway are drawn again over it, so none is hidden.
   over: ({ ctx, level, state, camX }) => {
-    drawDoorwayFrames(ctx, level, camX);
+    drawDoorwayWalls(ctx, level, camX);
     const bob = Math.floor(state.tick / 20) % 2;
     for (let i = 0; i < level.atoms.length; i++) {
       const a = level.atoms[i]!;

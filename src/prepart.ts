@@ -68,29 +68,56 @@ const ROOMS = ['215', '216'];
  * with the partition carried on up to the ceiling above it. He walks straight
  * through; nothing here is collision.
  */
-// The doorway art's blue frame, in its own art px: the two posts and the head
-// over the opening. It is drawn again in front of Mr. Zorn, so he walks through
-// the doorway rather than past a picture of one. The posts are narrow, so he
-// and anything near him stay in sight.
-const FRAME = { left: [48, 68], right: [175, 196], top: [46, 64] } as const;
+// Where the doorway's opening is, in the art's own px: inside the blue frame.
+// Everything else in the art is wall, so it is drawn again in front of Mr.
+// Zorn and he walks through the opening in a wall between the rooms.
+const OPENING = { left: 67, right: 175, top: 64 } as const;
 
-/** The doorway frames again, over Mr. Zorn and everything in play. */
-export function drawDoorwayFrames(ctx: Ctx, level: Level, camX: number): void {
+/**
+ * The walls between the rooms, over Mr. Zorn and everything in play: from the
+ * top of the room down to the floor he stands on, with the open doorway in it.
+ */
+export function drawDoorwayWalls(ctx: Ctx, level: Level, camX: number): void {
   const d = level.decor;
   if (!d) return;
   const A = PREP_ANCHORS.doorway;
   const art = pack('prep-doorway');
   const top = level.floorY - FLOOR_BACK - A.openBottom;
+  const roof = Math.min(0, level.top) - 40; // past the top of the view, however high it scrolls
   for (const cx of d.doorways) {
     const left = cx - camX - (A.openL + A.openR) / 2;
     if (left + art.width / ART < 0 || left > VIEW.width) continue;
     const x0 = Math.round(left * ART) / ART;
     const y0 = Math.round(top * ART) / ART;
-    const part = (sx: number, sy: number, sw: number, sh: number): void =>
-      ctx.drawImage(art, sx, sy, sw, sh, x0 + sx / ART, y0 + sy / ART, sw / ART, sh / ART);
-    const [ty0, ty1] = FRAME.top;
-    for (const [a, b] of [FRAME.left, FRAME.right]) part(a, ty0, b - a, art.height - ty0);
-    part(FRAME.left[0], ty0, FRAME.right[1] - FRAME.left[0], ty1 - ty0);
+    const part = (sx: number, sy: number, sw: number, sh: number, dh = sh / ART): void =>
+      ctx.drawImage(art, sx, sy, sw, sh, x0 + sx / ART, y0 + sy / ART, sw / ART, dh);
+    // The wall above the doorway, up through the ceiling: a shade darker than
+    // the back wall, with a dark edge each side so the rooms read as separate.
+    const wl = Math.round(left + A.wallL);
+    const wr = Math.round(left + A.wallR);
+    rect(ctx, C.outline, wl - 1, roof, wr - wl + 2, y0 + 2 - roof);
+    rect(ctx, C.wallShade, wl, roof, wr - wl, y0 + 2 - roof);
+    rect(ctx, C.wallLo, wl + 3, roof, 1, y0 + 2 - roof);
+    rect(ctx, C.wallLo, wr - 4, roof, 1, y0 + 2 - roof);
+    // The doorway art itself, all but its opening: the two sides and the head.
+    const h = art.height;
+    part(0, 0, OPENING.left, h);
+    part(OPENING.right, 0, art.width - OPENING.right, h);
+    part(OPENING.left, 0, OPENING.right - OPENING.left, OPENING.top);
+    // The number of the room ahead, on the cap over the door.
+    const plate = pack('prep-plate');
+    const pw = plate.width / ART;
+    const ph = plate.height / ART;
+    const px0 = Math.round(cx - camX - pw / 2);
+    const py0 = Math.round(top + A.plateMid - ph / 2);
+    put(ctx, plate, px0, py0);
+    drawTextCentred(ctx, ROOMS[d.doorways.indexOf(cx)] ?? '', px0 + pw / 2, py0 + Math.round((ph - 7) / 2), '#e8edf2');
+    // The sides stand on the floor he walks on, not on the back wall's floor line.
+    const foot = level.floorY - (y0 + h / ART);
+    if (foot > 0) {
+      part(0, h - 1, OPENING.left, 1, foot);
+      part(OPENING.right, h - 1, art.width - OPENING.right, 1, foot);
+    }
   }
 }
 
