@@ -14,7 +14,8 @@ import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderRect, type BeltDef, type L
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, outline, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { ART, blank, outline, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
 import { drawStaticArt, staticWalk } from './staticart';
 import { SIM_HZ, VIEW, type Tunables } from './tunables';
 
@@ -195,6 +196,23 @@ function hatch(lit: boolean): Sprite {
   });
 }
 
+/** A student crouched under a table, knees hugged (art prompt 16): the largest frame's size. Faces right. */
+export const STUDENT = LUNCH_FIGHT_SIZES.student;
+
+/** One of the four students, peeking over their knees or ducking with arms over their head. */
+function student(look: number, cover: boolean): Sprite {
+  return pack(`student-${look % 4}-${cover ? 'cover' : 'peek'}` as PackId);
+}
+
+/**
+ * The strip curtain at a belt's far end that its trays go in through (art prompt 18): a steel arch, dark
+ * inside, hung with rubber strips. The arch's opening is the belt's last `w` px; its outer post stands just
+ * past the belt's end, where a tray and its rider are cut off, so they go in behind the post and nothing
+ * that can still be touched is ever hidden. It never moves: a swinging strip would show where no rider can
+ * be touched (see scripts/cut-lunch-fight.py).
+ */
+export const CURTAIN = LUNCH_FIGHT_SIZES.curtain;
+
 // ---- The room ------------------------------------------------------------------------
 
 /** Stretches of wall with something on them, where no window or pier goes. */
@@ -208,7 +226,7 @@ function fittings(level: Level): Rect[] {
   for (const x of d.shutters) add(x, pack('serve-shutter').width / 2);
   for (const x of d.menus) add(x - 64, 128);
   for (const x of d.murals) add(x, pack('caf-mural').width / 2);
-  for (const b of d.wallBelts) add(b.x - 16, b.w + 32);
+  for (const x of d.signs) add(x - 48, 96);
   add(d.entry - 48, 96);
   add(level.exit.x + level.exit.w / 2 - 40, 80);
   return out;
@@ -225,38 +243,15 @@ function clearOf(level: Level, x: number, w: number): boolean {
   return !list.some((f) => x < f.x + f.w && x + w > f.x);
 }
 
-/** The wall-mounted tray return: a belt on brackets, its sign, and the one tray going round on it. */
-function drawWallBelt(ctx: Ctx, b: { x: number; w: number; up: number; dir: -1 | 1 }, floorY: number, tune: Tunables, tick: number, camX: number): void {
-  const x = b.x - camX;
-  if (!on(x - 20, b.w + 40)) return;
-  const y = floorY - b.up;
-  // Brackets down to the dado rail.
-  for (const bx of [x + 22, x + b.w - 26]) {
-    rect(ctx, K.ink, bx - 1, y + BELT.high - 2, 6, floorY - ROOM.dado - y - BELT.high + 2);
-    rect(ctx, K.steel, bx, y + BELT.high - 2, 4, floorY - ROOM.dado - y - BELT.high + 2);
-    rect(ctx, K.steelHi, bx, y + BELT.high - 2, 1, floorY - ROOM.dado - y - BELT.high + 2);
-  }
-  drawBeltBody(ctx, x, y, b.w);
-  drawSlats(ctx, x, y, b.w, b.dir, tune, tick);
-  // The tray: the same loop as one on a belt in the aisle.
-  const belt: BeltDef = { id: 'wall', x: b.x, w: b.w, y, dir: b.dir };
-  const tray = trayRect(belt, tune, { id: 'wall', belt: 0, offset: 0, rider: false }, tick);
-  if (tray) drawTray(ctx, belt, tray, tune, false, tick, camX);
-  const upstream = b.dir < 0 ? x + b.w - ROOM.hatch.w - 4 : x + 4; // on the belt's own end, since nothing stands beside it up here
-  const due = trayDue(belt, tune, { id: 'wall', belt: 0, offset: 0, rider: false }, tick);
-  put1(ctx, hatch(due > 0 && due <= SIM_HZ), upstream, y - ROOM.hatch.h - 5, b.dir > 0);
-  const sign = board(LUNCH_WORDS.trayReturn);
-  put1(ctx, sign, x + b.w / 2 - sign.width / 2, y - 40);
-}
-
 /** True where no furniture he can stand on or bump into stands in front of this stretch of wall. */
 function openFloor(level: Level, x: number, w: number): boolean {
   const hit = (r: { x: number; w: number }): boolean => x < r.x + r.w + 8 && x + w > r.x - 8;
   const furniture = level.solids.filter((r) => r.y < level.floorY && r.y > level.floorY - 80);
-  return !furniture.some(hit) && !(level.tops ?? []).some(hit) && !(level.belts ?? []).some(hit);
+  const marks = [...level.spills, ...level.vents, ...level.checkpoints.map((c) => ({ x: c.x - 8, w: 32 }))];
+  return !furniture.some(hit) && !(level.tops ?? []).some(hit) && !(level.belts ?? []).some(hit) && !marks.some(hit);
 }
 
-export function drawLunchWall(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
+export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: number, _tick: number): void {
   const d = level.lunch;
   if (!d) return;
   const floorY = level.floorY;
@@ -322,8 +317,13 @@ export function drawLunchWall(ctx: Ctx, level: Level, tune: Tunables, camX: numb
     if (on(c.x - camX, 32)) put(ctx, s, c.x - camX, floorY - s.height / 2 - 4);
   }
 
-  // The tray return on the wall.
-  for (const b of d.wallBelts) drawWallBelt(ctx, b, floorY, tune, tick, camX);
+  // A TRAY RETURN sign over each line of belts.
+  for (const cx of d.signs) {
+    const sign = board(LUNCH_WORDS.trayReturn);
+    const x = Math.round(cx - sign.width / 2) - camX;
+    // High on the wall, clear of the atoms over the belts.
+    if (on(x, sign.width)) put1(ctx, sign, x, floorY - 176);
+  }
 }
 
 /** The menu board, with today's special on its dark panel, centred on cx with its top at y. */
@@ -442,8 +442,20 @@ export function drawLunchSolid(ctx: Ctx, s: Solid, level: Level, camX: number): 
   }
 }
 
-/** Table tops. He is drawn after them: walking the aisle he passes in front, and standing on one he is on it. */
-export function drawLunchTops(ctx: Ctx, level: Level, camX: number): void {
+/**
+ * Table tops, and the students hiding under them. He is drawn after them: walking the aisle he passes
+ * in front, and standing on one he is on it. The students are only scenery; each trembles, and covers
+ * its head while food is flying or a Staticling is close.
+ */
+export function drawLunchTops(ctx: Ctx, level: Level, camX: number, tick = 0, near: (x: number) => boolean = () => false): void {
+  for (const k of level.lunch?.hiding ?? []) {
+    const x = k.x - camX;
+    if (!on(x - STUDENT.w / 2, STUDENT.w)) continue;
+    const cover = near(k.x);
+    const shake = cover ? (Math.floor(tick / 3 + k.look) % 2) : Math.floor(tick / 40 + k.look) % 4 === 0 ? 1 : 0;
+    const art = student(k.look, cover);
+    put(ctx, art, Math.round(x - art.width / ART / 2) + shake, level.floorY - art.height / ART, k.dir < 0);
+  }
   for (const t of level.tops ?? []) {
     if (t.kind !== 'round' && t.kind !== 'long') continue;
     const size = TABLE[t.kind];
@@ -464,10 +476,21 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     const arrow = pack(b.dir > 0 ? 'arrow-right' : 'arrow-left');
     for (let ax = x + 22; ax + 30 <= x + b.w - 20; ax += 76) put(ctx, arrow, ax, b.y + 13);
   }
+  // The back of the strip curtain over the far end of each belt with trays: behind them, inside the belt.
+  const outlets = belts.filter((_, i) => (level.trays ?? []).some((t) => t.belt === i));
+  for (const b of outlets) {
+    const cx = (b.dir < 0 ? b.x : b.x + b.w - CURTAIN.w) - camX;
+    if (on(cx, CURTAIN.w)) put(ctx, pack('curtain-back'), cx, b.y - CURTAIN.h + 2, b.dir < 0);
+  }
   for (const def of level.trays ?? []) {
     const b = belts[def.belt]!;
     const tray = trayRect(b, tune, def, tick);
     if (tray) drawTray(ctx, b, tray, tune, def.rider, tick, camX);
+  }
+  // Its outer post, in front, just past the belt's end where a tray and its rider are cut off.
+  for (const b of outlets) {
+    const px0 = (b.dir < 0 ? b.x - CURTAIN.post : b.x + b.w) - camX;
+    if (on(px0, CURTAIN.post)) put(ctx, pack('curtain-post'), px0, b.y - CURTAIN.h + 2, b.dir < 0);
   }
   // One hatch per belt that has trays, at the end they come out of. Its lamp is lit for the second before one does.
   for (let i = 0; i < belts.length; i++) {

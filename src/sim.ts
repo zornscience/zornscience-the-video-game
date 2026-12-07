@@ -120,6 +120,15 @@ export interface StaticlingState {
   windup: number;
   cooldown: number;
   shot: StaticlingShot | null;
+  splat: StaticlingSplat | null; // where its last bit of food landed, for a moment: scenery only
+}
+
+/** Thrown food that has hit something: drawn squashed where it landed for a moment. It hurts nobody. */
+export interface StaticlingSplat {
+  x: number;
+  y: number;
+  kind: StaticlingThrow;
+  t: number; // frames left
 }
 
 /** The Staticling on a cart: not there, gathering (a harmless warning), live, or landed on. */
@@ -334,6 +343,7 @@ function staticlingStart(def: StaticlingDef): StaticlingState {
     windup: 0,
     cooldown: 0,
     shot: null,
+    splat: null,
   };
 }
 
@@ -544,7 +554,7 @@ export function placePlayer(
     state.camera.look = tune.cameraLookAhead;
     state.camera.x = clampCamera(p.x + tune.playerWidth / 2 + state.camera.look - VIEW.width / 2, level);
     state.camera.prevX = state.camera.x;
-    state.camera.aimY = clampCameraY(feetY - level.floorY, level);
+    state.camera.aimY = clampCameraY(Math.min(0, feetY - level.floorY + (level.cameraLift ?? 0)), level);
     state.camera.y = state.camera.aimY;
     state.camera.prevY = state.camera.y;
   }
@@ -749,9 +759,17 @@ const STATIC_THROW_CANCEL = 64;
 const STATIC_THROW = {
   stopper: { w: 10, h: 8, vx: 152, vy: -86, gravity: 250 },
   'paper-plane': { w: 16, h: 8, vx: 164, vy: -18, gravity: 88 },
+  // The cafeteria's food fight: a meatball lobbed high, a cube of jello flung flatter.
+  meatball: { w: 8, h: 8, vx: 138, vy: -120, gravity: 300 },
+  jello: { w: 10, h: 8, vx: 150, vy: -50, gravity: 200 },
 } as const;
+const SPLAT_FRAMES = 36;
 
 function stepStaticlingShot(st: StaticlingState, level: Level): void {
+  if (st.splat) {
+    st.splat.t -= 1;
+    if (st.splat.t <= 0) st.splat = null;
+  }
   const shot = st.shot;
   if (!shot) return;
   const motion = STATIC_THROW[shot.kind];
@@ -761,7 +779,13 @@ function stepStaticlingShot(st: StaticlingState, level: Level): void {
   shot.vy += motion.gravity * DT;
   shot.y += shot.vy * DT;
   shot.ticks -= 1;
-  if (shot.ticks <= 0 || level.solids.some((solid) => overlaps(shot, solid))) st.shot = null;
+  const hit = level.solids.find((solid) => overlaps(shot, solid));
+  if (hit && (shot.kind === 'meatball' || shot.kind === 'jello')) {
+    // Food lands with a splat on whatever it hit, flat on its top or against its side.
+    const top = shot.prevY + shot.h <= hit.y + 1;
+    st.splat = { x: shot.x + shot.w / 2, y: top ? hit.y : shot.y + shot.h / 2, kind: shot.kind, t: SPLAT_FRAMES };
+  }
+  if (shot.ticks <= 0 || hit) st.shot = null;
 }
 
 // Throwers pause, show the prop and lock direction before releasing it. Bare
@@ -790,7 +814,7 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
           const { w, h, vy } = STATIC_THROW[def.throws];
           const x = st.dir === 1 ? st.x + tune.staticWidth : st.x - w;
           const y = def.y - tune.staticHeight - 2;
-          const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(0.9) };
+          const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(def.throws === 'meatball' || def.throws === 'jello' ? 1.3 : 0.9) };
           // A player who rushes in during the windup interrupts the throw: at
           // full speed from the edge of the range he is always inside this
           // distance when it ends. Crossing behind it interrupts it too.
@@ -1003,8 +1027,10 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
   // whenever he stands on something. In the air it holds, unless he is about
   // to leave it: falling, it keeps his feet on the line; rising, it keeps
   // clear space over his head.
+  // A level with a camera lift keeps the floor line until his feet are that far up.
   const feet = p.y + tune.playerHeight;
-  if (p.grounded || feet - level.floorY > cam.aimY) cam.aimY = feet - level.floorY;
+  const settle = Math.min(0, feet - level.floorY + (level.cameraLift ?? 0));
+  if (p.grounded || settle > cam.aimY) cam.aimY = settle;
   else if (p.y - tune.cameraHeadroom < cam.aimY) cam.aimY = p.y - tune.cameraHeadroom;
   cam.aimY = clampCameraY(cam.aimY, level);
   // Going down it never lags behind a fall; going up it pans.
@@ -1382,8 +1408,8 @@ const CART_STEP_UP = 4;
 // The announcement and the late rush, counted back from the bell.
 function stepCountdown(state: SimState, level: Level, tune: Tunables): void {
   const left = bellTicks(level, tune) - state.run.ticks;
-  if (left === frames(tune.noticeTime)) state.events.push('notice');
-  if (!state.rush && left <= frames(tune.rushTime)) {
+  if (left === frames(level.noticeTime ?? tune.noticeTime)) state.events.push('notice');
+  if (!state.rush && left <= frames(level.rushTime ?? tune.rushTime)) {
     state.rush = true;
     state.events.push('rush');
     for (let i = 0; i < state.carts.length; i++) {

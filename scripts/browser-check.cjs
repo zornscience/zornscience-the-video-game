@@ -352,15 +352,36 @@ async function delivery(browser) {
   check('the plain URL opens the title screen before starting the game', await page.isVisible('#title-start') && !(await page.isVisible('#game')));
   await page.click('#title-start');
   await page.waitForSelector('#btn-skip:not([hidden])', { state: 'visible' });
+  check('opens on the opening scene with Skip showing', await page.isVisible('#btn-skip'));
+  await sleep(1500);
+  const sceneBytes = log.responses.reduce((n, r) => n + r.bytes, 0);
+  // On to the first moment the player can move: skip the scene, then start from the objective card.
+  await page.click('#btn-skip');
+  await page.waitForSelector('#stage-goal', { state: 'visible' });
+  await sleep(800); // the card ignores a press in its first moments
+  const cardBytes = log.responses.reduce((n, r) => n + r.bytes, 0);
+  await page.keyboard.press('Space');
+  await page.waitForSelector('#stage-card', { state: 'hidden' });
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
   const total = log.responses.reduce((n, r) => n + r.bytes, 0);
+  // The game plan's budget is what is transferred before first play. main.ts marks 'zorn-play' when the player can
+  // first move (after the scene and the objective card) and only then fetches the later levels' sheets behind play,
+  // so those are left out of the cold load (and reported beside it).
+  const late = new Set(await page.evaluate(() => {
+    const play = performance.getEntriesByName('zorn-play')[0];
+    return play ? performance.getEntriesByType('resource').filter((e) => e.startTime >= play.startTime).map((e) => e.name) : [];
+  }));
+  const playMarked = await page.evaluate(() => performance.getEntriesByName('zorn-play').length === 1);
+  const before = log.responses.filter((r) => !late.has(r.url));
+  const cold = before.reduce((n, r) => n + r.bytes, 0);
   check('all requests stay under the nested path', urls.every((u) => u.startsWith(PAGE)), urls.map((u) => u.replace(ORIGIN, '')).join(' '));
   check('every response is 200', log.responses.every((r) => r.status === 200), log.responses.map((r) => r.status).join(','));
   check('no failed requests', log.failed.length === 0, log.failed.join(' '));
-  check('cold load is under 3 MB', total < 3 * 1024 * 1024, `${log.responses.length} requests, ${total} bytes uncompressed`);
+  check('cold load before first play is under 3 MB', playMarked && cold < 3 * 1024 * 1024, `${before.length} requests, ${cold} bytes uncompressed; with the later levels fetched behind play: ${log.responses.length} requests, ${total} bytes`);
+  check('nothing more is fetched during the opening scene or on the objective card', sceneBytes === cardBytes && cardBytes <= cold, `${sceneBytes} at the scene, ${cardBytes} on the card, ${cold} at first play`);
+  check('the later levels are fetched once play starts', late.size > 0, `${late.size} requests after the mark`);
   check('the inspection hook is absent without ?debug=1', (await page.evaluate(() => typeof window.__zorn)) === 'undefined');
-  check('opens on the opening scene with Skip showing', await page.isVisible('#btn-skip'));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 }
@@ -369,6 +390,7 @@ async function delivery(browser) {
 
 async function stageCards(browser) {
   const check = checker('stage cards');
+  let S = null; // the game's strings, read through the inspection hook
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     const page = await desktop.newPage();
@@ -376,6 +398,7 @@ async function stageCards(browser) {
     await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'intro');
     await page.click('#btn-skip');
     const initial = await waitFor(page, (x) => x.phase === 'stage', 2000, 'the lab stage card');
+    S = await page.evaluate(() => window.__zorn.strings);
     check('the lab card follows the opening scene and hides the HUD', (await page.textContent('#stage-number')) === 'Stage 1' &&
       (await page.textContent('#stage-name')) === 'The Demo Went Fine' && !(await page.isVisible('#status')));
     await page.keyboard.down('ArrowRight');
@@ -385,14 +408,21 @@ async function stageCards(browser) {
     const held = await snap(page);
     check('movement, jump and the game clock are frozen on the card', held.phase === 'stage' &&
       held.x === initial.x && held.y === initial.y && held.runTicks === 0 && held.tick === 0);
+    check('the lab card states the objective and says how to start', (await page.isVisible('#stage-goal')) &&
+      (await page.textContent('#stage-goal-text')) === S.en.goalHdmi && (await page.textContent('#stage-goal-start')) === S.en.goalStartKeys,
+      await page.textContent('#stage-goal'));
     await shot(page, 'stage-card-desktop');
-    await waitFor(page, (x) => x.phase === 'play', 6000, 'the stage card to expire');
-    await sleep(150);
-    const ready = await snap(page);
-    check('the HUD returns and gameplay starts with neutral input', (await page.isVisible('#status')) &&
-      !(await page.isVisible('#stage-card')) && ready.x === initial.x && ready.y === initial.y);
+    await sleep(3500); // longer than a plain card stays up
+    check('the objective card waits; keys held since it appeared do not start the stage', (await snap(page)).phase === 'stage');
     await page.keyboard.up('ArrowRight');
     await page.keyboard.up('Space');
+    await sleep(100);
+    await page.keyboard.press('Space');
+    await waitFor(page, (x) => x.phase === 'play', 1000, 'a fresh Jump to start the stage');
+    await sleep(150);
+    const ready = await snap(page);
+    check('the HUD returns and gameplay starts with neutral input: the Jump that started it is used up', (await page.isVisible('#status')) &&
+      !(await page.isVisible('#stage-card')) && ready.x === initial.x && ready.y === initial.y);
     await page.keyboard.down('ArrowRight');
     await waitFor(page, (x) => x.x > ready.x, 1500, 'a fresh key press to move');
     await page.keyboard.up('ArrowRight');
@@ -413,11 +443,52 @@ async function stageCards(browser) {
     check('the full Spanish title fits on a small phone with HUD and pads hidden', fit &&
       (await page.textContent('#stage-number')) === 'Nivel 3' && (await page.textContent('#stage-name')) === '¿La galería tiene segundo piso?' &&
       !(await page.isVisible('#status')) && !(await page.isVisible('#pad-jump')));
+    const goalFit = await page.evaluate(() => {
+      const r = document.querySelector('.stage-card-label').getBoundingClientRect();
+      const g = document.querySelector('#stage-goal-start').getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight && g.bottom <= r.bottom && g.right <= innerWidth;
+    });
+    check('the Spanish objective and its tap prompt fit on a small phone', goalFit &&
+      (await page.textContent('#stage-goal-text')) === S.es.goalHoist && (await page.textContent('#stage-goal-start')) === S.es.goalStartTouch);
     await shot(page, 'stage-card-phone-es');
-    await page.waitForSelector('#stage-card', { state: 'hidden' });
-    check('the touchscreen controls appear after the card', await page.isVisible('#pad-jump'));
+    await sleep(3500);
+    check('the objective card waits for the player', await page.isVisible('#stage-card'));
+    const startButton = await page.getByRole('button', { name: S.es.goalStartTouch }).count();
+    check('the card has a real Start button with an accessible name', startButton === 1);
+    // Assistive input can activate a button with a click and no pointer press at all.
+    await page.$eval('#stage-goal-start', (b) => b.click());
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
+    check('a click on Start alone, with no pointer press, starts the stage, and the touchscreen controls appear', await page.isVisible('#pad-jump'));
+    await shot(page, 'touch-pads-phone-es');
   } finally {
     await phone.close();
+  }
+
+  const phone2 = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await phone2.newPage();
+    await page.goto(`${PAGE}?level=4&nointro`);
+    await page.waitForSelector('#stage-goal', { state: 'visible' });
+    await sleep(1000);
+    const box = await page.locator('#stage-card').boundingBox();
+    await page.touchscreen.tap(box.x + 12, box.y + 12); // a tap on the card, well away from the button
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
+    check('a tap anywhere on the card also starts the stage', await page.isVisible('#pad-jump'));
+  } finally {
+    await phone2.close();
+  }
+
+  // A stage that asks only for the door shows its title for a moment and starts on its own.
+  const gym = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const page = await gym.newPage();
+    await page.goto(`${PAGE}?level=6&nointro`);
+    await page.waitForSelector('#stage-card', { state: 'visible' });
+    check('the gym card has no objective', !(await page.isVisible('#stage-goal')));
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 6000 });
+    check('and it goes by itself', !(await page.isVisible('#stage-card')));
+  } finally {
+    await gym.close();
   }
 }
 
@@ -1609,7 +1680,7 @@ function hallFacts(page) {
     return {
       id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, coffee: L.coffee, proteins: L.proteins, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
-      bell: L.bellTime ?? Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
+      bell: L.bellTime ?? Z.tune.bellTime, rushTime: L.rushTime ?? Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
     };
   });
@@ -1746,7 +1817,8 @@ const restart = async (page, F) => {
 /**
  * With ten seconds left (the panic clock, at its biggest), hold him for a few frames with his
  * head at the very top of the view, in its middle: higher than any jump takes him. Returns
- * whether the clock's box and his collision box overlap on screen, and where the clock went.
+ * whether the clock's box and his collision box overlap on screen, how far the clock moved
+ * (it never should), and whether it let him show through.
  */
 async function clockOverHim(page) {
   await setClock(page, 9.5);
@@ -1757,7 +1829,12 @@ async function clockOverHim(page) {
     const canvas = document.getElementById('game');
     let worst = 0;
     let aside = '';
-    for (let i = 0; i < 20; i++) {
+    await frame();
+    const home = clock.getBoundingClientRect();
+    const homeX = (home.left + home.right) / 2;
+    const homeY = home.top;
+    let moved = 0;
+    for (let i = 0; i < 40; i++) {
       const cam = Z.game.sim.camera;
       Z.place((cam.x + 240) / 16, cam.y + 2 + Z.tune.playerHeight);
       Z.game.sim.hp = Z.tune.health;
@@ -1773,7 +1850,12 @@ async function clockOverHim(page) {
       const h = Math.max(0, Math.min(me.b, b.bottom) - Math.max(me.t, b.top));
       worst = Math.max(worst, (w * h) / ((me.r - me.l) * (me.b - me.t)));
       aside = clock.className;
-      if (i === 19) return { worst, aside, panic: clock.classList.contains('panic'), shown: !clock.hidden, below: b.top >= c.bottom - 1 };
+      moved = Math.max(moved, Math.abs((b.left + b.right) / 2 - homeX), Math.abs(b.top - homeY));
+      if (i === 39) {
+        // Held there for about two thirds of a second, so the fade has finished.
+        const faded = Number(getComputedStyle(clock).opacity) < 0.5;
+        return { worst, aside, moved, faded, panic: clock.classList.contains('panic'), shown: !clock.hidden, below: b.top >= c.bottom - 1 };
+      }
     }
   });
 }
@@ -1792,10 +1874,103 @@ async function hallClock(browser) {
     await settle(page);
     const over = await clockOverHim(page);
     const portrait = v.height > v.width;
-    check(`${v.name}: at ten seconds, with his head at the top of the view, the clock covers none of him`, over.shown && over.panic && over.worst === 0 && (portrait ? over.below : /aside-/.test(over.aside)), `${(over.worst * 100).toFixed(0)}% covered; ${over.aside}; below ${over.below}`);
+    check(
+      `${v.name}: at ten seconds, with his head at the top of the view, the clock stays put and ${portrait ? 'sits below the picture, covering none of him' : 'fades so he shows through'}`,
+      over.shown && over.panic && over.moved < 4 && (portrait ? over.below && over.worst === 0 : over.faded),
+      `moved ${over.moved.toFixed(1)} px; ${(over.worst * 100).toFixed(0)}% covered; ${over.aside}; faded ${over.faded}; below ${over.below}`,
+    );
     await shot(page, `hall-clock-${v.width}x${v.height}`);
     await ctx.close();
   }
+}
+
+/** The challenge art: needed only where it is drawn, and the lowered beam's deck spans the gap bank to bank. */
+async function challengeArt(browser) {
+  const check = checker('challenge art');
+  // A level without a challenge or a burner does not wait for the challenge atlas.
+  for (const [lv, name] of [['2', 'hall'], ['5', 'office'], ['6', 'gym']]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.route(/\/assets\/challenge-sheet-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&nointro&autostart&level=${lv}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, `the ${name} to start`);
+    check(`with the challenge atlas blocked, the ${name} still starts`, s.phase === 'play' && s.card === null, `phase ${s.phase}, card ${s.card}`);
+    await ctx.close();
+  }
+  // The lab's burner: every lit frame (the tall one, then the two that lean) reaches the top of the flame box.
+  {
+    const { ctx, page } = await openPage(browser, { width: 960, height: 540, query: '&nointro' });
+    const tips = await page.evaluate(async () => {
+      const Z = window.__zorn;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const b = Z.level.burners[0];
+      const box = { x: b.x - Z.tune.burnerFlameWidth / 2, y: b.baseY - Z.tune.burnerFlameHeight, w: Z.tune.burnerFlameWidth };
+      const out = {};
+      for (const [name, t] of [['tall', 2], ['left', 9], ['right', 14]]) {
+        let row = 99;
+        for (let i = 0; i < 40; i++) {
+          Z.place(b.x / 16 - 4, Z.level.floorY);
+          const c = Z.game.sim.camera;
+          c.x = c.prevX = b.x - 240;
+          Z.game.sim.burners[0].phase = 'active';
+          Z.game.sim.burners[0].t = t;
+          await frame();
+          if (i < 30) continue;
+          const canvas = document.getElementById('game');
+          const k = canvas.width / 480;
+          const g = canvas.getContext('2d');
+          // The first canvas row, down from the box's top, with flame in it.
+          const x0 = Math.round((box.x - 4 - c.x) * k);
+          const w = Math.round((box.w + 8) * k);
+          for (let dy = 0; dy < 12 * k; dy++) {
+            const d = g.getImageData(x0, Math.round((box.y - c.y) * k) + dy, w, 1).data;
+            let hit = false;
+            for (let j = 0; j < d.length; j += 4) if (d[j] > 200 && d[j + 1] > 80 && d[j + 2] < 60) hit = true; // flame orange and yellow, not the beige wall
+            if (hit) { row = Math.min(row, dy / k); break; }
+          }
+        }
+        out[name] = row;
+      }
+      return out;
+    });
+    check('each lit burner frame reaches the top of the flame box (within a px), so the flame is as tall as what hurts', Object.values(tips).every((r) => r <= 1), JSON.stringify(tips));
+    await ctx.close();
+  }
+  // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.
+  const { ctx, page } = await openPage(browser, { width: 960, height: 540, query: '&nointro&level=3' });
+  const deck = await page.evaluate(async () => {
+    const Z = window.__zorn;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const b = Z.level.task.bridge;
+    const T = Z.game.sim.task;
+    T.got = T.got.map(() => true);
+    T.n = T.got.length;
+    T.done = true;
+    T.t = 600;
+    let out = null;
+    for (let i = 0; i < 120; i++) {
+      Z.place((b.x + b.w / 2) / 16, b.y);
+      const c = Z.game.sim.camera;
+      c.x = c.prevX = b.x + b.w / 2 - 240;
+      Z.game.sim.hp = Z.tune.health;
+      Z.game.sim.shieldTimer = 600;
+      await frame();
+      const cam = Z.game.sim.camera;
+      if (i < 90) continue;
+      const canvas = document.getElementById('game');
+      const k = canvas.width / 480;
+      const g = canvas.getContext('2d');
+      const at = (x, y) => Array.from(g.getImageData(Math.round((x - cam.x) * k), Math.round((y - cam.y) * k), 1, 1).data);
+      // Just inside each bank, two px under the deck's top: painted beam, not the pit behind it.
+      out = { left: at(b.x + 2, b.y + 2), right: at(b.x + b.w - 3, b.y + 2) };
+    }
+    return out;
+  });
+  const beam = (p) => p[3] === 255 && p[0] > 120 && p[2] < 110 && p[0] - p[2] > 70; // the beam's orange and its brown shading, not the pit's black
+  check('the lowered beam is painted from bank to bank, where he can walk on it', beam(deck.left) && beam(deck.right), `left rgb ${deck.left.slice(0, 3)}, right rgb ${deck.right.slice(0, 3)}`);
+  await shot(page, 'galleria-beam-lowered');
+  await ctx.close();
 }
 
 async function hallDesktop(browser) {
@@ -1807,7 +1982,7 @@ async function hallDesktop(browser) {
   // The opening: straight into play, the countdown showing, sound off.
   let s = await snap(page);
   check('?level=2 opens the locker hall, in play, with its own page title', s.levelId === F.id && s.levelIndex === 1 && s.phase === 'play' && s.title === F.en.titleHall, `${s.levelId}, ${s.title}`);
-  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:30|1:2\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:00|0:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
   check('the first caption says what the clock means', s.caption === F.en.hintHallStart, s.caption);
   await settle(page);
   await shot(page, 'hall-desktop-opening');
@@ -1818,7 +1993,7 @@ async function hallDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(1300);
   const later = await snap(page);
-  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '1:30' && later.runTicks > 60 && later.hud.time !== '1:30', `${waiting.hud.time} then ${later.hud.time}`);
+  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '1:00' && later.runTicks > 60 && later.hud.time !== '1:00', `${waiting.hud.time} then ${later.hud.time}`);
 
   // A locker: shut, rattling, open.
   await lockerStates(page, F, check, 'hall-desktop');
@@ -1887,8 +2062,8 @@ async function hallDesktop(browser) {
   await sleep(700);
   const heard = await capStop(page);
   s = await snap(page);
-  check('twenty-five seconds left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
-  check('the countdown reads twenty-five seconds or less', /^0:2[0-5]/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
+  check('fifteen seconds left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
+  check('the countdown reads fifteen seconds or less', /^0:(1[0-5]|0\d)/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
   await shot(page, 'hall-desktop-rush-notes');
   await stand(page, c.xMin - 90, F.floorY);
   await settle(page);
@@ -1897,10 +2072,10 @@ async function hallDesktop(browser) {
   check('in the rush the carts carry riders and keep the same speed (only their animation quickens)', Math.abs(rushed - F.cartSpeed) < 3, `${rushed.toFixed(1)} px/s`);
   await shot(page, 'hall-desktop-cart-rush');
 
-  // The panic clock never sits over him: at the top of the view it moves to the far corner.
+  // The panic clock never moves: with him right under it, it fades so he shows through.
   const over = await clockOverHim(page);
-  check('the ten-second clock moves to a top corner when he rises under it, and never covers him', over.shown && over.panic && /aside-(left|right)/.test(over.aside) && over.worst === 0, `${(over.worst * 100).toFixed(0)}% of him covered; ${over.aside}`);
-  await shot(page, 'hall-desktop-clock-aside');
+  check('the ten-second clock stays at the top centre when he rises under it, and fades so he shows through', over.shown && over.panic && over.moved < 4 && over.faded, `moved ${over.moved.toFixed(1)} px; faded ${over.faded}; ${over.aside}`);
+  await shot(page, 'hall-desktop-clock-see-through');
   await setClock(page, 60);
 
   // The galleria exit, on time.
@@ -1938,7 +2113,7 @@ async function hallDesktop(browser) {
   await sleep(600);
   await page.click('#card-button');
   s = await waitFor(page, (x) => x.card === null && x.phase === 'play' && x.hud.time !== '0:00', 3000, 'the hall again');
-  check('Try again starts the hall over from the lab door, with the full ninety seconds', s.levelIndex === 1 && s.runTicks === 0 && !s.bellRung && /^1:30/.test(s.hud.time), `${s.hud.time} ${s.runTicks}`);
+  check('Try again starts the hall over from the lab door, with the full sixty seconds', s.levelIndex === 1 && s.runTicks === 0 && !s.bellRung && /^1:00/.test(s.hud.time), `${s.hud.time} ${s.runTicks}`);
 
   // A whole run by the scripted player, with real key events.
   const want = await dryRun(page, 'zero');
@@ -2080,7 +2255,7 @@ async function hallPhone(browser) {
   let g = await pageGeometry(page);
   check('the hall fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   let s = await snap(page);
-  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:30|1:2\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:00|0:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
   await settle(page);
   await shot(page, 'hall-phone-opening');
   await lockerStates(page, F, check, 'hall-phone');
@@ -2180,6 +2355,22 @@ async function hallPhone(browser) {
 // Level 1 draws nothing from the Level 2 pack, so it must start and play without
 // it. The step into Level 2 is where the missing sheet matters: the artwork card
 // opens there, with Replay beside Try again.
+
+// The prep area's sheet belongs to Level 1 alone: a level started directly must not wait for it.
+async function prepArtFails(browser) {
+  const check = checker('prep art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.route(/\/assets\/prep-sheet-[^/]*\.png/, (route) => route.abort());
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=2`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the hall to start or the artwork card');
+  const c = await cardText(page);
+  check('with the prep area sheet blocked, the hall started directly plays: no artwork card', s.phase === 'play' && s.levelId === 'hall' && s.card === null && !c.open, `phase ${s.phase}, level ${s.levelId}, card ${s.card}`);
+  await ctx.close();
+}
 
 async function hallArtFails(browser) {
   const check = checker('hall art fails');
@@ -3103,15 +3294,15 @@ async function lunchDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   check('keys: walking off the end of the table sets him back down in the aisle, unhurt', s.x > RT1.x + RT1.w - F.w && s.hp === F.hp, `x ${Math.round(s.x)}`);
 
-  // An island: a Staticling walks under the table he stands on.
-  const RT2 = top('RT2');
-  const under = F.staticlings.findIndex((z) => z.y === F.floorY && z.xMin < RT2.x + RT2.w && z.xMax > RT2.x);
+  // An island: a Staticling walks the gap beside the table he stands on (none walks under a table now: the students hide there).
+  const RT2 = top('LT2'); // past the gap's Staticling: it throws only at a player still to come
+  const under = F.staticlings.findIndex((z) => z.y === F.floorY && z.xMin < RT2.x + RT2.w + 24 && z.xMax > RT2.x - 24);
   await stand(page, RT2.x + RT2.w / 2, RT2.y);
   await settle(page);
   const island = await traceLunch(page, 4200);
-  const mid = RT2.x + RT2.w / 2;
-  const passes = island.some((r) => r.statics[under] < mid) && island.some((r) => r.statics[under] > mid - 18);
-  check('on a table island a Staticling walks under him and never touches him', under >= 0 && passes && island.every((r) => r.hp === F.hp && Math.abs(r.feet - RT2.y) < 0.01), `${island.length} steps on the table`);
+  const walked = island.map((r) => r.statics[under]);
+  const passes = Math.max(...walked) - Math.min(...walked) > 20;
+  check('on a table island the Staticling patrolling beside it never touches him', under >= 0 && passes && island.every((r) => r.hp === F.hp && Math.abs(r.feet - RT2.y) < 0.01), `${island.length} steps on the table, walked ${(Math.max(...walked) - Math.min(...walked)).toFixed(0)} px, life ${Math.min(...island.map((r) => r.hp))}`);
   await shot(page, 'lunch-desktop-island');
 
   // The first check-in, on the way to the serving line.
@@ -4240,13 +4431,14 @@ async function gymDesktop(browser) {
     if (i === 1) await shot(page, 'gym-desktop-box');
   }
 
-  // The pull-outs over the Staticlings, the balcony, the high road over B2.
+  // The pull-outs over the Staticlings, the balcony, the running track over B2, the upper row.
   for (const [name, x, y] of [
     ['pullouts', F.ledges.find((l) => l.id === 'X2').x - 40, F.floorY],
     ['balcony', top('BAL').x + 20, top('BAL').y],
-    ['high-road', top('T5').x + 10, top('T5').y],
+    ['upper-row', top('U1').x + 10, top('U1').y],
+    ['track', top('R1').x + 60, top('R1').y],
     ['equipment', top('E3').x + 10, top('E3').y],
-    ['rally', top('T11').x + 30, top('T11').y],
+    ['rally', top('R3').x + 30, top('R3').y],
   ]) {
     await stand(page, x, y);
     await safeFor(page, 3);
@@ -4254,11 +4446,11 @@ async function gymDesktop(browser) {
     await sleep(400);
     await shot(page, `gym-desktop-${name}`);
   }
-  // On a top tier over the span through two shots: the ball never reaches it.
-  await stand(page, top('T6').x + 20, top('T6').y);
+  // On the running track over the span through two shots: the ball never reaches it.
+  await stand(page, top('R1').x + 160, top('R1').y);
   await sleep(6200);
   s = await snap(page);
-  check('up on the high road over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('T6').y, `hp ${s.hp}, feet ${s.y + F.h}`);
+  check('up on the running track over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('R1').y, `hp ${s.hp}, feet ${s.y + F.h}`);
 
   // The twins share a span; their boxes are still safe.
   const B4 = L('B4');
@@ -4367,6 +4559,40 @@ async function gymArtFails(browser) {
   const s = await snap(direct.page);
   check('Try again starts the gym once the sheet loads', s.card === null && s.levelIndex === 5 && s.phase === 'play');
   await direct.ctx.close();
+}
+
+// ---- Level 1: an HDMI switch missed far back ------------------------------------------
+// Switches 2 and 3 done, switch 1 (back in classroom 1) skipped: the hints near the exit
+// must not send him to switch 3, and the locked door and the chip must name the one missed.
+
+async function hdmiMissing(browser) {
+  const check = checker('hdmi missed');
+  for (const v of [{ width: 360, height: 740, touch: true, lang: 'en' }, { width: 1280, height: 800, touch: false, lang: 'es' }]) {
+    const { ctx, page, log } = await openPage(browser, { width: v.width, height: v.height, touch: v.touch, query: `&nointro&lang=${v.lang}` });
+    const F = await levelFacts(page);
+    const S = F[v.lang];
+    const at = async (tile) => {
+      await page.evaluate((t) => {
+        const Z = window.__zorn;
+        Z.game.sim.task = { got: [false, true, true], n: 2, t: 0, done: false };
+        Z.place(t, Z.level.floorY);
+      }, tile);
+      // Past any message in the caption lane (the checkpoints he was carried past), to the hint for where he stands.
+      await sleep(300); // the checkpoints are stamped on the first steps after the move
+      await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+      await sleep(100);
+      return page.evaluate(() => ({ caption: window.__zorn.snapshot().caption, chip: document.getElementById('chip-latch').hidden ? '' : document.getElementById('chip-latch').textContent }));
+    };
+    const near = await at(470);
+    check(`${v.width}x${v.height} ${v.lang}: approaching the exit with switch 3 done, the hint does not send him to switch 3`, near.caption !== S.hintHdmi && near.caption === S.hintSprint, near.caption);
+    check(`${v.width}x${v.height} ${v.lang}: the chip names the missed switch and its room`, near.chip.includes('2/3') && near.chip.includes(S.whereHdmiRoom1) && !near.chip.includes(S.whereHdmiExit) && !near.chip.includes(S.whereHdmiPrep), near.chip);
+    const door = await at(F.exitTile - 2);
+    check(`${v.width}x${v.height} ${v.lang}: the locked door names the missed switch and its room`, door.caption === S.hintHdmiLocked.replace('{list}', S.whereHdmiRoom1), door.caption);
+    const locked = await page.evaluate(() => window.__zorn.game.sim.mode);
+    check(`${v.width}x${v.height} ${v.lang}: the door stays locked`, locked === 'play', locked);
+    check(`${v.width}x${v.height} ${v.lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
 }
 
 // ---- A record saved by the first published build -------------------------------------
@@ -4709,7 +4935,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

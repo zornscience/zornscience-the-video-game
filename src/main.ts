@@ -15,10 +15,11 @@ import { loadPack, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
-import { bellTicks, exitLocked, jamCleared, placePlayer, taskWindowLeft } from './sim';
+import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
+import { posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
 import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
@@ -49,6 +50,10 @@ const picture = el('picture');
 const stageCard = el('stage-card');
 const stageNumber = el('stage-number');
 const stageName = el('stage-name');
+const stageGoal = el('stage-goal');
+const stageGoalLabel = el('stage-goal-label');
+const stageGoalText = el('stage-goal-text');
+const stageGoalStart = el('stage-goal-start');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -158,6 +163,7 @@ function applyLang(): void {
   canvas.setAttribute('aria-label', t(game.entry.text.canvas));
   stageNumber.textContent = t('stageNumber').replace('{n}', String(game.levelIndex + 1));
   stageName.textContent = t(game.entry.text.title).replace(/^ZornScience: /, '');
+  fillStageGoal();
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
   btnRestart.textContent = t('restart');
   btnRestart.setAttribute('aria-label', t('restartLabel'));
@@ -186,7 +192,14 @@ function applyLang(): void {
     brainBreak: [t('ventSignTop'), t('ventSignBottom')],
     champion: [t('championTop'), t('championBottom')],
     lunch: { special: t('wordSpecial'), bread: t('wordBread'), tag: t('wordLunchTag'), please: t('wordTrayPlease'), archive: t('wordArchive') },
-    office: { staffOnly: t('wordStaffOnly'), jam: t('wordPaperJam'), card: t('wordCard'), capsule: t('wordCapsule'), station: t('wordReturnStation') },
+    office: {
+      staffOnly: t('wordStaffOnly'),
+      jam: t('wordPaperJam'),
+      card: t('wordCard'),
+      capsule: t('wordCapsule'),
+      station: t('wordReturnStation'),
+      posters: posterLines(lang),
+    },
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
   };
   lastCaption = '';
@@ -631,8 +644,41 @@ function syncScene(): void {
   }
 }
 
+/** The objective on the stage card, if the stage has one, in the current language and for the input in use. */
+let stageGoalShown = '';
+function fillStageGoal(): void {
+  const goal = game.goal;
+  const key = `${lang}|${goal}|${touchCaptions}`;
+  if (key === stageGoalShown) return;
+  stageGoalShown = key;
+  stageGoal.hidden = !goal;
+  stageCard.classList.toggle('has-goal', !!goal);
+  if (!goal) return;
+  stageGoalLabel.textContent = t('goalLabel');
+  stageGoalText.textContent = t(goal);
+  stageGoalStart.textContent = t(touchCaptions ? 'goalStartTouch' : 'goalStartKeys');
+}
+
+/** Start the stage from its objective card. Returns false if the card is not up or went up too recently to have been read. */
+function startFromGoal(): boolean {
+  if (!started || paused || !game.dismissStageCard()) return false;
+  input.clearAll();
+  afterStep(performance.now());
+  if (document.activeElement === stageGoalStart) canvas.focus({ preventScroll: true }); // Space goes back to Jump
+  return true;
+}
+// A tap anywhere on an objective card starts the stage: the touch pads are hidden behind it.
+stageCard.addEventListener('pointerdown', (e) => {
+  if (startFromGoal()) e.preventDefault();
+});
+// The Start button does the same for a click, the keyboard, or assistive input that clicks without a pointer.
+stageGoalStart.addEventListener('click', () => {
+  startFromGoal();
+});
+
 function syncStageCard(): void {
   const showing = game.phase === 'stage';
+  if (showing) fillStageGoal();
   if (stageCard.hidden === !showing) return;
   stageCard.hidden = !showing;
   app.classList.toggle('stage-card-showing', showing);
@@ -969,6 +1015,16 @@ function setText(target: HTMLElement, value: string, last: string): string {
   return value;
 }
 
+/** Where each challenge target still to do is, in the player's language: "classroom 1, under the screen; by the exit". */
+function missingTargets(): string {
+  const task = game.level.task;
+  if (!task) return '';
+  return task.targets
+    .filter((tg, i) => !game.sim.task.got[i] && tg.where)
+    .map((tg) => t(tg.where!))
+    .join('; ');
+}
+
 /** The level's challenge, in its room: what is next, and for the HDMI switches how long is left. Empty once it is done. */
 function taskChip(middle: number): string {
   const task = game.level.task;
@@ -976,47 +1032,33 @@ function taskChip(middle: number): string {
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
   if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
-  const left = taskWindowLeft(s, game.level);
-  return left === null ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n + 1)).replace('{s}', String(Math.ceil(left)));
+  return s.task.n === 0 ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
 }
 
 /**
- * Keep the big clock off Mr. Zorn. Where it sits on the playfield (top
- * centre), it moves to the top corner away from him whenever he, or the
- * space a full jump would take him into, comes under it; it comes back once
- * he is well clear. In portrait it sits below the playfield and never moves.
+ * The big clock never moves: it stays at the top centre of the playfield (below
+ * it in portrait). Only when Mr. Zorn's body actually overlaps it, which takes a
+ * high shelf, does it fade so he can be seen through it.
  */
-let bellAside: 'left' | 'right' | null = null;
-function dodgeBellClock(): void {
+let bellSeeThrough = false;
+function fadeBellClock(): void {
   const picW = picture.clientWidth;
-  const picH = picture.clientHeight;
   const outside = getComputedStyle(bellClock).getPropertyValue('--bell-outside').trim() === '1';
-  if (!picW || outside) return setBellAside(null);
-  const scale = picW / VIEW.width;
-  const w = bellClock.offsetWidth / scale;
-  const h = bellClock.offsetHeight / scale;
-  const s = game.sim;
-  const px = s.player.x - s.camera.x;
-  const py = s.player.y - s.camera.y;
-  // The clock's home: centred, 3% down. Grow it by a margin, more to leave than to come back.
-  const margin = bellAside ? 12 : 4;
-  const homeX = (VIEW.width - w) / 2;
-  const homeY = (0.03 * picH) / scale;
-  const reach = TUNE.jumpHeight; // he can rise this far above where he stands
-  const under =
-    px + TUNE.playerWidth > homeX - margin &&
-    px < homeX + w + margin &&
-    py - reach < homeY + h + margin &&
-    py + TUNE.playerHeight > homeY - margin;
-  // Behind him (the left corner) when there is room, so it never hides what is ahead.
-  const roomBehind = px > 0.02 * VIEW.width + w + margin;
-  setBellAside(under ? (roomBehind ? 'left' : 'right') : null);
-}
-function setBellAside(side: 'left' | 'right' | null): void {
-  if (side === bellAside) return;
-  bellAside = side;
-  bellClock.classList.toggle('aside-left', side === 'left');
-  bellClock.classList.toggle('aside-right', side === 'right');
+  let over = false;
+  if (picW && !outside) {
+    const scale = picW / VIEW.width;
+    const w = bellClock.offsetWidth / scale;
+    const h = bellClock.offsetHeight / scale;
+    const x = bellClock.offsetLeft / scale - w / 2; // offsetLeft is the box's centre: it is translated back by half its width
+    const y = bellClock.offsetTop / scale;
+    const s = game.sim;
+    const px = s.player.x - s.camera.x;
+    const py = s.player.y - s.camera.y;
+    over = px + TUNE.playerWidth > x && px < x + w && py < y + h && py + TUNE.playerHeight > y;
+  }
+  if (over === bellSeeThrough) return;
+  bellSeeThrough = over;
+  bellClock.classList.toggle('see-through', over);
 }
 
 /** The hall's big countdown on the playfield: it pops and ticks each second, and gets louder towards the bell. */
@@ -1029,7 +1071,7 @@ function syncBellClock(bellAt: number): void {
     bellSecond = -1;
     return;
   }
-  dodgeBellClock();
+  fadeBellClock();
   const left = Math.max(0, Math.ceil((bellAt - s.run.ticks) / 60));
   if (left === bellSecond) return;
   const ticking = bellSecond !== -1 && s.run.started && game.phase === 'play' && !paused;
@@ -1115,9 +1157,12 @@ function updatePage(nowMs: number): void {
     const entry = jokeHeld(game.gags, s, level, TUNE) ? level.captions.find((c) => c.joke) : here;
     // Once the late rush has started, a hint that would no longer be true gives way to its rush wording.
     // A hint about the way out says the door is still locked while the jam is not cleared.
+    // A hint about one challenge target says nothing once that target is done; the hint at a locked door names what is left.
+    const lockedNow = !!entry?.locked && exitLocked(s, level) && (entry.lockedFor === undefined || !s.task.got[entry.lockedFor]);
     caption = entry
-      ? t(entry.locked && exitLocked(s, level) ? entry.locked : entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys)
+      ? t(lockedNow ? entry.locked! : entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys)
       : '';
+    if (lockedNow && entry?.missing) caption = caption.replace('{list}', missingTargets());
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
   const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
@@ -1143,6 +1188,8 @@ function finished(): boolean {
 }
 let beforeStep: (() => void) | null = null; // set by the check script's bot (?debug=1)
 
+let laterFetched = false; // see frame()
+
 function frame(nowMs: number): void {
   requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -1164,6 +1211,15 @@ function frame(nowMs: number): void {
       afterStep(nowMs);
       if (finished()) break;
     }
+  }
+
+  // Once the player can first move (past the arrival scene and the objective card), mark it and fetch the later
+  // levels' sheets behind play. The game plan's 3 MB cold-load budget, which the browser check measures, ends at
+  // that mark. A failure here is not reported: it is checked at the step into that level.
+  if (!laterFetched && game.phase === 'play' && !game.scene) {
+    laterFetched = true;
+    performance.mark('zorn-play');
+    for (const later of LEVELS) void loadPack(later.art);
   }
 
   // The page-turn cue sits beside the hint, below the picture, where no caption can cover it.
@@ -1222,8 +1278,6 @@ function loadArt(): void {
     clock.reset();
     requestAnimationFrame(frame);
     artLoaded();
-    // Fetch the later levels' sheets behind play. A failure here is not reported: it is checked at the step into that level.
-    for (const later of LEVELS) void loadPack(later.art);
   });
 }
 

@@ -34,6 +34,8 @@ export interface Caption {
   atOrBelow?: number; // a low caption only: shown while his feet are at or below this y
   takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
   locked?: StringKey; // shown instead while the exit is still locked (Level 5)
+  lockedFor?: number; // with locked: shown only while this challenge target is still to do
+  missing?: boolean; // with locked: names every challenge target still to do, and where
 }
 
 /** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
@@ -47,6 +49,21 @@ export interface Decor {
   pennant: Point; // top centre
   brainBreak: Rect;
   blackBelt: Rect;
+  /** The doorways between rooms, by their centre in px. Scenery: he walks straight through. */
+  doorways: number[];
+  /** The teacher prep area between the two classrooms: no windows or back counter, its own furniture along the wall. */
+  prep: PrepDecor;
+}
+
+/** The prep area's wall furniture, by left edge in px. All of it is scenery. */
+export interface PrepDecor {
+  from: number;
+  to: number;
+  hood: number; // the fume hood, with the mini basketball hoop on its sash
+  printers: number; // two 3D printer tents on a drawer cabinet
+  chem: number; // the chemical storage door
+  pegs: number; // the drying peg rack over the sink counter
+  desk: number; // the teacher's desk, its wall shelves and chair
 }
 
 export interface VentDef {
@@ -77,7 +94,7 @@ export interface BurnerDef {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
 }
 
-export type StaticlingThrow = 'stopper' | 'paper-plane';
+export type StaticlingThrow = 'stopper' | 'paper-plane' | 'meatball' | 'jello'; // the last two are the cafeteria's food fight
 
 /** A Staticling walking back and forth along one surface. */
 export interface StaticlingDef {
@@ -173,6 +190,8 @@ export interface JamDef {
 export type TaskKind = 'hdmi' | 'hoist' | 'soup';
 export interface TaskTarget extends Rect {
   id: string;
+  /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */
+  where?: StringKey;
 }
 export interface TaskDef {
   kind: TaskKind;
@@ -202,7 +221,14 @@ export interface OfficeDecor {
   keys: number[]; // left edge of each key rack and PA speaker
   slots: { x: number; w: number }[]; // banks of mail slots on the wall
   windows: number[]; // left edge of each window onto the gymnasium corridor
+  posters: { x: number; kind: PosterKind }[]; // centre of each poster: HR notices and not-quite-inspirational ones
 }
+
+/** The posters on the staff office's walls. Each has a line of words in strings.ts (poster + its name). */
+export const POSTER_KINDS = ['teamwork', 'persevere', 'hang', 'synergy', 'believe', 'inbox', 'wash', 'rights', 'jam', 'lift', 'lunch', 'cuts'] as const;
+export type PosterKind = (typeof POSTER_KINDS)[number];
+/** HR notices are printed on white with a coloured header; the rest are black-framed "inspirational" prints. */
+export const HR_POSTERS: readonly PosterKind[] = ['wash', 'rights', 'jam', 'lift', 'lunch', 'cuts'];
 
 /**
  * A ball launcher (Level 6). It is mounted on the wall with its barrel's mouth
@@ -226,6 +252,9 @@ export interface GymDecor {
   banks: { x: number; w: number }[]; // folded bleacher banks against the wall
   scoreboards: number[]; // centre of each scoreboard on the wall (not the check-ins)
   pa: number; // centre of the PA horn over the equipment room
+  banners: number[]; // centre of each pennant hanging from the roof beams
+  lapSigns: number[]; // centre of each laps-to-a-mile sign over the running track
+  school: number; // centre of the FAIR VERONA sign
 }
 
 /** The phases of a ball's flight, all from the same clock. */
@@ -413,7 +442,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony';
+  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -426,8 +455,10 @@ export interface LunchDecor {
   murals: number[];
   /** Chairs standing in the room behind the aisle: never in the way. */
   chairs: { x: number; kind: 'stack' | 'wood' }[];
-  /** Tray-return belts up on the wall, out of reach, where the one tray is first seen going round. */
-  wallBelts: { x: number; w: number; up: number; dir: -1 | 1 }[];
+  /** Students crouched under the tables, hiding from the food fight: by centre, the way they face, and which of the looks. */
+  hiding: { x: number; dir: -1 | 1; look: number }[];
+  /** TRAY RETURN signs on the wall over each line of belts, by their centre. */
+  signs: number[];
   /** Arrows painted on the floor before a belt, pointing the way it runs. */
   arrows: { x: number; dir: -1 | 1 }[];
   speakers: number[];
@@ -459,6 +490,8 @@ export interface Level {
   top: number;
   /** y of the ceiling he bonks on, when it is not the top of the view: the gymnasium's is out of sight, over the top tiers. */
   ceiling?: number;
+  /** In a tall room, how far his feet may rise above the floor before the view climbs with him. 0 by default. */
+  cameraLift?: number;
   floorY: number;
   solids: Solid[];
   spawn: Point; // feet position at the entrance
@@ -484,6 +517,9 @@ export interface Level {
   bell: boolean;
   /** Seconds of play before this level's bell rings on its own. Absent: the shared `bellTime` tunable. */
   bellTime?: number;
+  /** Seconds before the bell for the announcement and the late rush. Absent: the shared `noticeTime` and `rushTime` tunables. */
+  noticeTime?: number;
+  rushTime?: number;
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];
@@ -705,20 +741,26 @@ const LAB = {
   exit: { x: 497, wide: 2, high: 4 },
 
   // The projector is on the wrong input. Three wall switches, each a full jump
-  // above the surface named (px above the floor): hit them in order within
-  // `window` seconds, or they all go dark again. The door stays locked till then.
+  // above the surface named (px above the floor), spread through the stage: one
+  // under the first classroom's projector screen, one in the prep area, one by the
+  // exit. None is in the dark classroom. Any order; each stays switched once
+  // hit, even after a wipeout. The door stays locked till all three are done.
   hdmi: {
     switches: [
-      { x: 443, on: 16 }, // over the stool
-      { x: 458, on: 0 }, // over the last grille
-      { x: 488, on: 48 }, // over the last counter, past the cart lane
-    ],
-    window: 12,
-    room: 437,
+      { x: 111, on: 0, where: 'whereHdmiRoom1' }, // classroom 1, under the pull-down projector screen
+      { x: 244.5, on: 32, where: 'whereHdmiPrep' }, // the prep area, over the bench
+      { x: 488, on: 48, where: 'whereHdmiExit' }, // over the last counter, by the exit
+    ] as { x: number; on: number; where: StringKey }[],
+    room: 104, // the chip shows from the first switch on
   },
 
-  // The lights go out over the burners and spills.
-  dark: { from: 292, to: 362 },
+  // The second classroom has its lights out, from just inside its door to the
+  // front of the room by the exit, where the one bank that works is on.
+  dark: { from: 289, to: 437 },
+
+  // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
+  doorways: [215, 287.5],
+  prep: { from: 216.5, to: 286, hood: 219, printers: 227.5, chem: 234, pegs: 258.5, desk: 264 },
 
   // Wall art for the jokes, in tiles across and px down the wall. All of it
   // sits above head height and clear of every ledge, atom and plume.
@@ -731,7 +773,7 @@ const LAB = {
     pennantX: 21,
     brainBreak: { x: 60.5, wide: 4, top: 60, tall: 28 },
     // The projector screen hangs over the quiet stretch before the attendance station.
-    screen: { x: 104.5, wide: 7.5, top: 38, tall: 66 },
+    screen: { x: 104.5, wide: 7.5, top: 38, tall: 56 }, // ends clear of the HDMI switch under it
     scalpFrom: 105.5,
     scalpTo: 112,
     blackBelt: { x: 113.5, wide: 3, top: 62, tall: 30 },
@@ -789,7 +831,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(40), to: px(58), keys: 'hintAtoms', touch: 'hintAtoms' },
     { from: px(58), to: px(76), keys: 'hintVent', touch: 'hintVent' },
     { from: px(76), to: px(93), keys: 'hintVentTables', touch: 'hintVentTables' },
-    { from: px(93), to: px(116), keys: 'hintDetour', touch: 'hintDetour' },
+    { from: px(93), to: px(104), keys: 'hintDetour', touch: 'hintDetour' },
+    { from: px(104), to: px(116), keys: 'hintHdmiFirst', touch: 'hintHdmiFirst' },
     { from: px(116), to: px(126), keys: 'hintCheckpoint', touch: 'hintCheckpoint' },
     { from: px(126), to: px(134), keys: 'hintGoggles', touch: 'hintGoggles' },
     { from: px(134), to: px(159), keys: 'hintProjector', touch: 'hintProjector' },
@@ -797,7 +840,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
     { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
     { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
-    { from: px(240), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
+    { from: px(240), to: px(249), keys: 'hintDetour2', touch: 'hintDetour2', locked: 'hintHdmiPrep', lockedFor: 1 },
+    { from: px(249), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
     { from: px(258), to: px(277), keys: 'hintStaticTable', touch: 'hintStaticTable' },
     { from: px(277), to: px(286), keys: 'hintCheckpoint2', touch: 'hintCheckpoint2' },
     // The first puddle is 13 tiles past the station: under a second and a half at a run,
@@ -807,8 +851,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(305), to: px(325), keys: 'hintBenchRow', touch: 'hintBenchRow' },
     { from: px(325), to: px(361), keys: 'hintLaneSpill', touch: 'hintLaneSpill' },
     { from: px(361), to: px(437), keys: 'hintMix', touch: 'hintMix' },
-    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint', locked: 'hintHdmi' },
-    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit', locked: 'hintHdmiLocked' },
+    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint', locked: 'hintHdmi', lockedFor: 2 },
+    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit', locked: 'hintHdmiLocked', missing: true },
   ];
 
   const wallRect = (d: { x: number; wide: number; top: number; tall: number }): Rect => ({ x: px(d.x), y: d.top, w: px(d.wide), h: d.tall });
@@ -853,9 +897,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     galleria: null,
     task: {
       kind: 'hdmi',
-      ordered: true,
-      window: lab.hdmi.window,
-      targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, ...taskBox(px(sw.x), floorY - sw.on) })),
+      ordered: false,
+      targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, where: sw.where, ...taskBox(px(sw.x), floorY - sw.on) })),
       room: { from: px(lab.hdmi.room), to: width },
     },
     dark: { from: px(lab.dark.from), to: px(lab.dark.to) },
@@ -904,6 +947,16 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       pennant: { x: px(lab.decor.pennantX), y: 44 },
       brainBreak: wallRect(lab.decor.brainBreak),
       blackBelt: wallRect(lab.decor.blackBelt),
+      doorways: lab.doorways.map(px),
+      prep: {
+        from: px(lab.prep.from),
+        to: px(lab.prep.to),
+        hood: px(lab.prep.hood),
+        printers: px(lab.prep.printers),
+        chem: px(lab.prep.chem),
+        pegs: px(lab.prep.pegs),
+        desk: px(lab.prep.desk),
+      },
     },
   };
 }
@@ -1072,7 +1125,7 @@ export function withDrops(level: Level, leads: Record<string, number>): Level {
     if (lead === undefined) return def;
     const over = dropCeiling(level, def);
     // In a tall room the ceiling may be out of sight from its surface: there it comes out of a portal near the top of the view.
-    const viewTop = Math.max(level.top, Math.min(0, def.y - level.floorY));
+    const viewTop = Math.max(level.top, Math.min(0, def.y - level.floorY + (level.cameraLift ?? 0)));
     const portal = over < viewTop;
     return { ...def, drop: { from: (portal ? viewTop + PORTAL_DROP : over) + DROP_GAP, trigger: def.xMin - lead * T, portal } };
   });

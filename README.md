@@ -103,7 +103,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ## Level 2: Three-Minute Passing Period
 
-The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings (three of them drop from the ceiling), one Coffee, two pairs of goggles, one protein bar, one check-in, and a ninety-second countdown to the tardy bell (the lab demo ate the first half of the three-minute passing period). Mr. Zorn, the atoms and the pickups are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
+The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings (three of them drop from the ceiling), one Coffee, two pairs of goggles, one protein bar, one check-in, and a sixty-second countdown to the tardy bell (the lab demo ate most of the three-minute passing period). Mr. Zorn, the atoms and the pickups are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
 
 ### Rules that are new here
 

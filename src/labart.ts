@@ -8,7 +8,7 @@
 
 import { drawText, drawTextCentred, textWidth } from './font';
 import { GAG, eyeRollProgress, type GagState } from './gags';
-import { BACK_COUNTER_TOP, type Level, type Rect } from './level';
+import { BACK_COUNTER_TOP, type Level, type PosterKind, type Rect } from './level';
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
 import { ART, blank, ell, outline, poly, put, put1, px, refit, ring, sprite, wash, type Sprite } from './pix';
@@ -24,7 +24,7 @@ export interface ScreenWords {
   brainBreak: readonly [string, string];
   champion: readonly [string, string]; // under the Cardboard Champion poster in the hall
   lunch: { special: string; bread: string; tag: string; please: string; archive: string }; // in the cafeteria's scenes
-  office: { staffOnly: string; jam: string; card: string; capsule: string; station: string }; // in the staff office's scenes
+  office: { staffOnly: string; jam: string; card: string; capsule: string; station: string; posters?: Partial<Record<PosterKind, readonly string[]>> }; // in the staff office's scenes, and its wall posters' lines in the player's language
   gym: { backstage: string; launchers: string }; // in the gymnasium's scenes
 }
 
@@ -172,7 +172,12 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
 
   // Windows, now and then a periodic table, wall cabinets between them and
   // plants on the counter. Skipped where a joke prop hangs.
-  const reserved = [d.jokeBoard, d.eyePosters[0], d.eyePosters[1], d.screen, d.brainBreak, d.blackBelt, { x: d.pennant.x - 14, y: 0, w: 28, h: 0 }];
+  const reserved = [
+    d.jokeBoard, d.eyePosters[0], d.eyePosters[1], d.screen, d.brainBreak, d.blackBelt, { x: d.pennant.x - 14, y: 0, w: 28, h: 0 },
+    // The prep area has its own furniture, and the doorways their own wall.
+    { x: d.prep.from - 24, y: 0, w: d.prep.to - d.prep.from + 48, h: 0 },
+    ...d.doorways.map((x) => ({ x: x - 50, y: 0, w: 100, h: 0 })),
+  ];
   const free = (x: number, w: number): boolean => !reserved.some((r) => overlaps(x, w, r));
   const windowY = 61;
   const win = back('window', 0.12);
@@ -204,6 +209,7 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
     // A plant on the counter beside the window. None by the candy jar, and none
     // behind a wall shelf, a table or a counter, where it would look as if it stood on them.
     const sx = wx - 36;
+    if (!free(sx, plant.width)) continue;
     if (Math.abs(sx + plant.width / 2 - d.candyJar.x) < 26) continue;
     if (level.solids.some((b) => b.kind === 'ledge' && sx < b.x + b.w + 2 && sx + plant.width > b.x - 2 && b.y + b.h + 8 > counterTop - plant.height)) continue;
     if (level.solids.some((b) => (b.kind === 'table' || b.kind === 'counter') && sx < b.x + b.w + 4 && sx + plant.width > b.x - 4)) continue;

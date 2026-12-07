@@ -41,7 +41,7 @@ Per `CLAUDE.md`, reference photos, personal information and credentials do not b
 
 ## December 7 additions
 
-Fourteen sheets made for the December 7 playtest feedback (new level challenges, falling Staticlings, the dark classroom, the protein bar) and for Level 9. None is cut into `src/assets` yet: the thread that builds each feature cuts the frames it uses, as described above. All are RGBA with real transparency and no metadata.
+Fourteen sheets made for the December 7 playtest feedback (new level challenges, falling Staticlings, the dark classroom, the protein bar) and for Level 9. The four shared sheets are cut by `scripts/cut-shared.py`, and the six Level 1, 3 and 4 challenge sheets by `scripts/cut-challenges.py` (into `src/assets/challenge-sheet.png`; the Level 3 dust sheet, caution strip and hard hat, and the Level 4 spill, are not used yet). The Level 9 sheets are not cut yet. All are RGBA with real transparency and no metadata.
 
 Read each sheet left to right, then top to bottom.
 
@@ -54,12 +54,19 @@ Read each sheet left to right, then top to bottom.
 | `level-1/sprites/hdmi-input-panel.png` | 3 × 1 | amber (wrong input), right button pressed, green (correct input) | |
 | `level-1/sprites/projection-screen.png` | 3 × 1 | blue (game adds NO SIGNAL), static, atom slide | Also serves the Level 7 projection screen. |
 | `level-1/sprites/bunsen-burner.png` | 4 × 1 | unlit, flame left, flame right, tall flame | Replaces the code-drawn burner and flame. No glow in the art; the dark-room glow is code. |
+| `level-1/prep-area-sheet.png` | 5 × 1 | fume hood, printer tents, chemical door with whiteboard, sink and peg rack, desk and shelves | Round 2 (prompt 14). Cut by `scripts/cut-prep.py`. Splits at x = 453, 873, 1288, 1670. |
+| `level-1/room-doorway.png` | 2 × 1 | open doorway, blank room plate | Round 2 (prompt 15). Cut by `scripts/cut-prep.py`; split at x = 900. The game adds the room number. |
 | `level-3/sprites/construction-props.png` | 3 × 3 | scaffold, plank, barricade, cone, dust sheet, caution strip, pallet, hard hat on toolbox, cage lamp | The scaffold plank top is the standing surface. |
 | `level-3/sprites/construction-hoist.png` | 4 × 2 | beam still, sway left, sway right, slack chains; lever up (red), two middle positions, lever down (green) | The beam is not drawn lower in the slack frame: move it in code. |
 | `level-4/food-challenge.png` | 4 × 2 | carrot, cheese, meatball, tomato; empty pot, half pot, bubbling pot, spill | Rows split at y = 385. |
+| `level-4/cafeteria-students.png` | 4 × 2 | four students peeking; the same four ducking | Round 2 (prompt 16). Face **right**. Cut by `scripts/cut-lunch-fight.py`. |
+| `level-4/cafeteria-food-fight.png` | 6 × 1 | meatball, meatball spinning, jello, jello wobbling, meatball splat, jello splat | Round 2 (prompt 17). Splits at x = 330, 640, 960, 1330, 1760. |
+| `level-4/tray-return-curtain.png` | 3 × 1 | strips still, pushed in, swinging back | Round 2 (prompt 18). Only the still frame is used (see the cutter). Each frame includes a conveyor and legs below y = 494, which the game leaves out. |
 | `level-9/sheets/basement-environment.png` | 3 × 3 | fieldstone, floor strip, shelf, pipe ledge, cage light, dark arch, warm arch, blue-violet arch, catwalk | Check the stone tile seams at game scale before repeating them. |
 | `level-9/sheets/basement-mechanisms.png` | 3 rows | hatch shut, rattling, open; station empty, capsule in, needle at HOME with green lamp; relay dark, relay lit, arrow, target, blank plaque | Rows split at y = 336, 653. Row 3 splits at x = 343, 679, 1004, 1290. The game adds the plaque's date and any words. |
 | `level-9/sheets/brassman.png` | 3 × 3 | stand, turn, boot scrape, lean, dash A, dash B, stomp, recover, frozen | The stand and recover frames face front. The turn, lean, dash and stomp frames face **left** (visor and leading boot on the left, motion trail on the right); mirror them for rightward moves. |
 | `level-9/sheets/basement-small-props.png` | 5 × 1 | capsule in chest, loose capsule, capsule held in a brass hand, pointing Staticling, paper slip | Splits at x = 550, 920, 1310, 1785. |
+| `level-6/bleacher-stand.png` | 3 × 1 | stands of 4, 7 and 10 planks | Round 2 (prompt 19). About half as tall as asked; `scripts/cut-gym-extras.py` rebuilds them to the tier heights. |
+| `level-6/running-track.png` | 4 × 1 | left end, middle, right end, bracket | Round 2 (prompt 20). Note the order. Cut by `scripts/cut-gym-extras.py`. |
 
 Every sheet carries a faint haze of nearly transparent pixels (alpha below 16) around the art, up to a quarter of the canvas on `brassman.png`. It is invisible at full size, but the cutter should clear alpha below 16 before trimming, or the trimmed frames will be far larger than the art.

@@ -31,10 +31,12 @@ import {
   type Solid,
   type SpillDef,
   type StaticlingDef,
+  type StaticlingThrow,
   type VentDef,
 } from './level';
 import { DROP_SETTLE, doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
-import { drawTask } from './challengeart';
+import { drawChallengeArt, drawTask } from './challengeart';
+import { CHALLENGE_ANCHORS } from './challengepack';
 import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
@@ -45,19 +47,16 @@ import { STATIC_ART_HEIGHT, drawPortalArt, drawProteinArt, drawStaticArt, drawTi
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
-import { put1 } from './pix';
+import { ART, put, put1, type Sprite } from './pix';
 import {
-  FLAME_FRAMES,
   PLUME_FRAMES,
   SPILL_FRAMES,
   atom,
-  burner as burnerSprite,
   cart,
   chargeMark,
   chevron,
   door,
   doorMark,
-  flame as flameSprite,
   furniture,
   goggles as gogglesSprite,
   grate,
@@ -66,6 +65,7 @@ import {
   plume as plumeSprite,
   spill as spillSprite,
   staticlingProp,
+  foodSplat,
   station,
   type CartPose,
 } from './props';
@@ -112,8 +112,6 @@ export interface LevelLook {
   spill?(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void;
   /** Vents breathe steam instead of gas. */
   steam?: boolean;
-  /** Footprints in the floor's face beside a vent's waiting zone. Default true. */
-  footprints?: boolean;
   /** In front of the hazards and behind the pickups, such as balls in flight. */
   front?(f: Frame): void;
   /** Over everything in play, such as the lab's lights going out. */
@@ -131,12 +129,6 @@ function lerp(a: number, b: number, t: number): number {
 function edged(ctx: Ctx, color: string, x: number, y: number, w: number, h: number, edge: string = C.outline): void {
   rect(ctx, edge, x - H, y - H, w + 2 * H, h + 2 * H);
   rect(ctx, color, x, y, w, h);
-}
-
-export function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number): void {
-  rect(ctx, C.hazardB, x, y, w, h);
-  ctx.fillStyle = C.hazardA;
-  for (let i = 0; i < w; i += 8) ctx.fillRect(x + i, y, Math.min(4, w - i), h);
 }
 
 export function drawSolid(ctx: Ctx, s: Solid, floorY: number, camX: number): void {
@@ -162,18 +154,7 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: numbe
   const px = plume.x - camX;
   const { phase, t } = vs;
 
-  // Waiting area and hazard markings on the floor. The footprints go in the floor's face, where there is one.
-  const z = v.waitZone;
-  if (z) {
-    edged(ctx, C.wait, z.x - camX, floorY, z.w, 3);
-    if (floorY === level.floorY && look.footprints !== false) {
-      edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
-      edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
-    }
-  }
-  hazardStripe(ctx, x - 16, floorY, 16, 3);
-  hazardStripe(ctx, x + v.w, floorY, 16, 3);
-
+  // No marks on the floor around it: where to wait, and how far it reaches, are learned by watching it.
   // Grate. It gives nothing away before it blows: the warning part of its
   // cycle looks just like the quiet part, so the rhythm has to be learned.
   const g = grate();
@@ -191,16 +172,16 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: numbe
 function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX: number): void {
   const cx = Math.round(b.x - camX);
   if (cx > VIEW.width + 20 || cx < -20) return;
-  const f = flameRect(tune, b);
-  const fx = f.x - camX;
-  const body = burnerSprite();
   const { phase, t } = bs;
+  // Nick's burner (scripts/cut-challenges.py). No pilot flame before it flares: the warning part of its cycle looks like the quiet part.
+  const top = drawChallengeArt(ctx, 'burner-body', b.x - camX, b.baseY, CHALLENGE_ANCHORS.burner).y;
   if (phase === 'active') {
-    // Draw behind the burner so the flame meets the nozzle.
-    put1(ctx, flameSprite(f.w, f.h, Math.floor(t / 6) % FLAME_FRAMES), fx, f.y);
+    // Every lit frame reaches from the nozzle to the top of the flame box, so the flame is as tall as what hurts.
+    const frame = t < 8 ? 'tall' : Math.floor(t / 6) % 2 ? 'left' : 'right';
+    const A = CHALLENGE_ANCHORS.flame[frame];
+    const nozzle = top + 1;
+    drawChallengeArt(ctx, `flame-${frame}`, b.x - camX, nozzle, A, (nozzle - flameRect(tune, b).y) / A.y);
   }
-  // No pilot flame before it flares: the warning part of its cycle looks like the quiet part.
-  put1(ctx, body, cx - body.width / 2, b.baseY - body.height);
 }
 
 function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number, look: LevelLook): void {
@@ -242,8 +223,12 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
   if (st.windup > 0 && def.throws) {
     // Holds the next throw over its head.
     drawStaticArt(ctx, 'walk-a', cx, def.y, flip);
-    const prop = staticlingProp(def.throws);
-    put1(ctx, prop, cx - prop.width / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - prop.height - 1, flip);
+    const food = foodArt(def.throws, 0);
+    if (food) put(ctx, food, cx - food.width / ART / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - food.height / ART - 1, flip);
+    else {
+      const prop = staticlingProp(def.throws);
+      put1(ctx, prop, cx - prop.width / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - prop.height - 1, flip);
+    }
     const bang = flip ? cx + 9 : cx - 11;
     rect(ctx, C.outline, bang, def.y - STATIC_ART_HEIGHT - 10, 3, 8);
     rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 9, 1, 4);
@@ -303,8 +288,6 @@ function drawLocker(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tun
   const fy = floorY - ANCHOR.locker.y;
   const dx = r.x - camX;
 
-  // The floor under the door's swing is marked the whole time, like the floor beside a vent.
-  hazardStripe(ctx, dx, floorY, r.w, 3);
   rect(ctx, SHADE, x - 2, floorY - 1, LOCKER.w + 4, 3);
 
   // The half-open frame is only ever shown while the door cannot hurt: at the
@@ -432,8 +415,6 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number, 
     if (x > VIEW.width + 30 || x < -30) continue;
     const stamped = i <= reached;
     const surface = c.surfaceY ?? floorY;
-    // Floor marker so the respawn spot is obvious once it is stamped.
-    if (stamped) edged(ctx, C.stamp, c.spawnX - camX - 4, surface, 22, 3);
     if (look.checkpoint) {
       look.checkpoint(ctx, x, surface, floorY, stamped, i);
       continue;
@@ -552,11 +533,6 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   }
 }
 
-function drawStart(ctx: Ctx, level: Level, camX: number): void {
-  const m = level.startMat;
-  edged(ctx, C.exitSign, m.x - camX, m.y, m.w, 3);
-}
-
 /** A four-point glint, growing then shrinking. k runs 0 to 1. */
 function sparkle(ctx: Ctx, cx: number, cy: number, k: number): void {
   const r = Math.max(1, Math.round(Math.sin(Math.min(1, k) * Math.PI) * 5));
@@ -594,29 +570,31 @@ export function render(
   look.backdrop(f);
   const centreX = p.x + tune.playerWidth / 2;
   drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level), look);
-  drawStart(ctx, level, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   if (look.furniture) look.furniture(f);
   else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
-  // Floor warning stripes sit above furniture shadows, even in narrow gaps.
-  for (const sp of level.spills) {
-    const x = sp.x - camX;
-    if (x > VIEW.width + 8 || x + sp.w < -8) continue;
-    hazardStripe(ctx, x - 8, level.floorY, 8, 3);
-    hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
-  }
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
+  for (const { splat } of state.staticlings) {
+    if (!splat) continue;
+    const x = Math.round(splat.x - 7) - camX;
+    if (x + 14 < 0 || x > VIEW.width) continue;
+    const art = splatArt(splat.kind);
+    if (art) put(ctx, art, Math.round(splat.x - camX - art.width / ART / 2), Math.round(splat.y) + 1 - art.height / ART);
+    else put1(ctx, foodSplat(splat.kind), x, Math.round(splat.y) - 5);
+  }
   for (const { shot } of state.staticlings) {
     if (!shot) continue;
     const x = Math.round(lerp(shot.prevX, shot.x, alpha)) - camX;
     if (x + shot.w < 0 || x > VIEW.width) continue;
     const y = Math.round(lerp(shot.prevY, shot.y, alpha));
-    put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
+    const food = foodArt(shot.kind, shot.ticks);
+    if (food) put(ctx, food, x + shot.w / 2 - food.width / ART / 2, y + shot.h / 2 - food.height / ART / 2, shot.dir === -1);
+    else put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
   }
 
   // Charge arrows go under the carts and the player; carts go under the pickups.
@@ -787,4 +765,19 @@ export function render(
     for (const r of stands) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
   ctx.restore();
+}
+
+/** Cafeteria food in flight from the food fight sheet (art prompt 17): it spins or wobbles every 6 steps. Null for other throws. */
+function foodArt(kind: StaticlingThrow, ticks: number): Sprite | null {
+  const alt = Math.floor(ticks / 6) % 2 === 1;
+  if (kind === 'meatball') return pack(alt ? 'thrown-meatball-spin' : 'thrown-meatball');
+  if (kind === 'jello') return pack(alt ? 'thrown-jello-wobble' : 'thrown-jello');
+  return null;
+}
+
+/** Where cafeteria food landed, from the same sheet. Null for other throws. */
+function splatArt(kind: StaticlingThrow): Sprite | null {
+  if (kind === 'meatball') return pack('thrown-splat-meatball');
+  if (kind === 'jello') return pack('thrown-splat-jello');
+  return null;
 }

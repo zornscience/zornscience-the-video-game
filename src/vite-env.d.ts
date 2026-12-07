@@ -10,4 +10,6 @@ interface ImportMetaEnv {
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;
+  /** Vite's file glob; tests/frames.test.ts uses it to read the frame tables as text. */
+  glob<T>(pattern: string, options: { query: string; import: 'default'; eager: true }): Record<string, T>;
 }
