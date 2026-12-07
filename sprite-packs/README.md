@@ -1,6 +1,6 @@
 # Sprite packs
 
-The artist's source packs for Levels 1 to 8, as delivered. They are here so that whoever builds a level has the art to hand.
+The artist's source packs for Levels 1 to 9, as delivered. They are here so that whoever builds a level has the art to hand.
 
 - The game does not import anything from this folder. Nothing here is in the build, and the Pages deploy uploads only `dist`.
 - The game's own art is the processed sheets in `src/assets`, registered in `src/pack.ts`.
@@ -13,12 +13,14 @@ The artist's source packs for Levels 1 to 8, as delivered. They are here so that
 | `level-2` | Three-Minute Passing Period (hall) | Already in the game. |
 | `level-3` | Galleria | Already in the game. |
 | `level-4` | Lunch Rush (cafeteria) | Already in the game. Three large sheets, no README. |
-| `level-5` | Staff Office | Not used yet. See `LEVEL-5-OUTLINE.md`. |
-| `level-6` | Gymnasium | Not used yet. See `LEVEL-6-OUTLINE.md`. |
+| `level-5` | Staff Office | In the game (`src/officepack.ts`). |
+| `level-6` | Gymnasium | In the game (`src/gympack.ts`). |
 | `level-7` | Auditorium | Not used yet. See `LEVEL-7-OUTLINE.md`. |
 | `level-8` | Field House Atrium | Not used yet. See `LEVEL-8-OUTLINE.md`. |
+| `level-9` | The Basement Below | Not used yet. Four sheets from the December 7 additions. See `LEVEL-9-OUTLINE.md`. |
+| `shared` | Several levels | Not used yet. December 7 additions. |
 
-There is no pack for Level 9 (the basement and the Brassman) or for the ending scene. Those are drawn in code until one exists.
+There is no pack for the ending scene. It is drawn in code.
 
 The packs for Levels 5 to 8 follow the nine-stage campaign redesign, not the eight-level order in `ZornScience-Revised-Game-Plan.md`. The level outlines follow the packs.
 
@@ -36,3 +38,28 @@ The packs for Levels 5 to 8 follow the nine-stage campaign redesign, not the eig
 - The only metadata in the images is creation dates.
 
 Per `CLAUDE.md`, reference photos, personal information and credentials do not belong in this folder or anywhere else in the repository.
+
+## December 7 additions
+
+Fourteen sheets made for the December 7 playtest feedback (new level challenges, falling Staticlings, the dark classroom, the protein bar) and for Level 9. None is cut into `src/assets` yet: the thread that builds each feature cuts the frames it uses, as described above. All are RGBA with real transparency and no metadata.
+
+Read each sheet left to right, then top to bottom.
+
+| Sheet | Layout | Frames in reading order | Notes for the cutter |
+| --- | --- | --- | --- |
+| `shared/sprites/protein-bar.png` | 2 × 1 | rest, shimmer | |
+| `shared/sprites/staticling-sheet.png` | 4 × 2 | walk A, walk B, fall A, fall B, landing squash, smug recovery, discharged, discharged with sparks | Faces **left**; mirror for rightward walking. Can replace the code-drawn walker in `src/props.ts`. |
+| `shared/sprites/ceiling-tile-break.png` | 4 × 1 | intact, cracked, hinged down, empty | Anchor on the ceiling rails. |
+| `shared/sprites/ceiling-portal.png` | 5 × 1 | slit, half open, open A, open B, collapse | Anchor on the portal centre. Open A and B loop. |
+| `level-1/sprites/hdmi-input-panel.png` | 3 × 1 | amber (wrong input), right button pressed, green (correct input) | |
+| `level-1/sprites/projection-screen.png` | 3 × 1 | blue (game adds NO SIGNAL), static, atom slide | Also serves the Level 7 projection screen. |
+| `level-1/sprites/bunsen-burner.png` | 4 × 1 | unlit, flame left, flame right, tall flame | Replaces the code-drawn burner and flame. No glow in the art; the dark-room glow is code. |
+| `level-3/sprites/construction-props.png` | 3 × 3 | scaffold, plank, barricade, cone, dust sheet, caution strip, pallet, hard hat on toolbox, cage lamp | The scaffold plank top is the standing surface. |
+| `level-3/sprites/construction-hoist.png` | 4 × 2 | beam still, sway left, sway right, slack chains; lever up (red), two middle positions, lever down (green) | The beam is not drawn lower in the slack frame: move it in code. |
+| `level-4/food-challenge.png` | 4 × 2 | carrot, cheese, meatball, tomato; empty pot, half pot, bubbling pot, spill | Rows split at y = 385. |
+| `level-9/sheets/basement-environment.png` | 3 × 3 | fieldstone, floor strip, shelf, pipe ledge, cage light, dark arch, warm arch, blue-violet arch, catwalk | Check the stone tile seams at game scale before repeating them. |
+| `level-9/sheets/basement-mechanisms.png` | 3 rows | hatch shut, rattling, open; station empty, capsule in, needle at HOME with green lamp; relay dark, relay lit, arrow, target, blank plaque | Rows split at y = 336, 653. Row 3 splits at x = 343, 679, 1004, 1290. The game adds the plaque's date and any words. |
+| `level-9/sheets/brassman.png` | 3 × 3 | stand, turn, boot scrape, lean, dash A, dash B, stomp, recover, frozen | Faces **right**; mirror for the leftward start. |
+| `level-9/sheets/basement-small-props.png` | 5 × 1 | capsule in chest, loose capsule, capsule held in a brass hand, pointing Staticling, paper slip | Splits at x = 550, 920, 1310, 1785. |
+
+Every sheet carries a faint haze of nearly transparent pixels (alpha below 16) around the art, up to a quarter of the canvas on `brassman.png`. It is invisible at full size, but the cutter should clear alpha below 16 before trimming, or the trimmed frames will be far larger than the art.
