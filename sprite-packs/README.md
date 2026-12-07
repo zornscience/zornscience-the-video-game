@@ -48,7 +48,7 @@ Read each sheet left to right, then top to bottom.
 | Sheet | Layout | Frames in reading order | Notes for the cutter |
 | --- | --- | --- | --- |
 | `shared/sprites/protein-bar.png` | 2 × 1 | rest, shimmer | |
-| `shared/sprites/staticling-sheet.png` | 4 × 2 | walk A, walk B, fall A, fall B, landing squash, smug recovery, discharged, discharged with sparks | Faces **left**; mirror for rightward walking. Can replace the code-drawn walker in `src/props.ts`. |
+| `shared/sprites/staticling-sheet.png` | 4 × 2 | walk A, walk B, fall A, fall B, landing squash, smug recovery, discharged, discharged with sparks | Faces **right** (eyes on the right, rear spike on the left); mirror for leftward walking. Can replace the code-drawn walker in `src/props.ts`. |
 | `shared/sprites/ceiling-tile-break.png` | 4 × 1 | intact, cracked, hinged down, empty | Anchor on the ceiling rails. |
 | `shared/sprites/ceiling-portal.png` | 5 × 1 | slit, half open, open A, open B, collapse | Anchor on the portal centre. Open A and B loop. |
 | `level-1/sprites/hdmi-input-panel.png` | 3 × 1 | amber (wrong input), right button pressed, green (correct input) | |
@@ -59,7 +59,7 @@ Read each sheet left to right, then top to bottom.
 | `level-4/food-challenge.png` | 4 × 2 | carrot, cheese, meatball, tomato; empty pot, half pot, bubbling pot, spill | Rows split at y = 385. |
 | `level-9/sheets/basement-environment.png` | 3 × 3 | fieldstone, floor strip, shelf, pipe ledge, cage light, dark arch, warm arch, blue-violet arch, catwalk | Check the stone tile seams at game scale before repeating them. |
 | `level-9/sheets/basement-mechanisms.png` | 3 rows | hatch shut, rattling, open; station empty, capsule in, needle at HOME with green lamp; relay dark, relay lit, arrow, target, blank plaque | Rows split at y = 336, 653. Row 3 splits at x = 343, 679, 1004, 1290. The game adds the plaque's date and any words. |
-| `level-9/sheets/brassman.png` | 3 × 3 | stand, turn, boot scrape, lean, dash A, dash B, stomp, recover, frozen | Faces **right**; mirror for the leftward start. |
+| `level-9/sheets/brassman.png` | 3 × 3 | stand, turn, boot scrape, lean, dash A, dash B, stomp, recover, frozen | The stand and recover frames face front. The turn, lean, dash and stomp frames face **left** (visor and leading boot on the left, motion trail on the right); mirror them for rightward moves. |
 | `level-9/sheets/basement-small-props.png` | 5 × 1 | capsule in chest, loose capsule, capsule held in a brass hand, pointing Staticling, paper slip | Splits at x = 550, 920, 1310, 1785. |
 
 Every sheet carries a faint haze of nearly transparent pixels (alpha below 16) around the art, up to a quarter of the canvas on `brassman.png`. It is invisible at full size, but the cutter should clear alpha below 16 before trimming, or the trimmed frames will be far larger than the art.
