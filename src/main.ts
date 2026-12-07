@@ -78,6 +78,10 @@ const hudTime = el('hud-time');
 const lblTime = el('lbl-time');
 const statLives = el('stat-lives');
 const statTime = el('stat-time');
+const bellClock = el('bell-clock');
+const bellClockLabel = el('bell-clock-label');
+const bellClockTime = el('bell-clock-time');
+let bellSecond = -1; // the whole second the playfield clock last showed
 const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
 const chipPass = el('chip-pass');
@@ -187,6 +191,7 @@ function applyLang(): void {
   lastChips = '';
   lastHealth = '';
   lastTimeLabel = '';
+  bellSecond = -1;
 }
 
 function setLang(next: Lang): void {
@@ -787,6 +792,33 @@ function taskChip(middle: number): string {
   return left === null ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n + 1)).replace('{s}', String(Math.ceil(left)));
 }
 
+/** The hall's big countdown on the playfield: it pops and ticks each second, and gets louder towards the bell. */
+function syncBellClock(bellAt: number): void {
+  const s = game.sim;
+  const show = game.level.countdown && (game.phase === 'play' || game.phase === 'stage' || game.phase === 'tardy') && !game.scene;
+  bellClock.hidden = !show;
+  if (!show) {
+    picture.classList.remove('bell-panic');
+    bellSecond = -1;
+    return;
+  }
+  const left = Math.max(0, Math.ceil((bellAt - s.run.ticks) / 60));
+  if (left === bellSecond) return;
+  const ticking = bellSecond !== -1 && s.run.started && game.phase === 'play' && !paused;
+  bellSecond = left;
+  bellClockLabel.textContent = t('hudBellLoud');
+  bellClockTime.textContent = formatCountdown(bellAt - s.run.ticks);
+  bellClock.classList.toggle('warn', left <= 30 && left > 10);
+  bellClock.classList.toggle('panic', left <= 10);
+  picture.classList.toggle('bell-panic', left <= 10 && left > 0);
+  if (!ticking) return;
+  // Start the pop over: take the class off, let the browser see it gone, put it back.
+  bellClock.classList.remove('tick');
+  void bellClock.offsetWidth;
+  bellClock.classList.add('tick');
+  sfx.clockTick(left);
+}
+
 function updatePage(nowMs: number): void {
   const s = game.sim;
   const level = game.level;
@@ -796,7 +828,7 @@ function updatePage(nowMs: number): void {
   // The clock: time taken, or on a countdown level the time left before the
   // bell and, after it, how late he is. The countdown's label is always shown.
   const bellAt = bellTicks(level, TUNE);
-  const late = level.countdown && s.run.ticks >= bellAt;
+  const late = level.countdown && s.run.ticks > bellAt; // only ever true after a tardy, and then the clock reads 0:00
   const timeLabel = !level.countdown ? 'hudTime' : late ? 'hudLate' : 'hudBellIn';
   if (timeLabel !== lastTimeLabel) {
     lastTimeLabel = timeLabel;
@@ -806,6 +838,7 @@ function updatePage(nowMs: number): void {
   const timeText = !level.countdown ? formatTime(s.run.ticks) : late ? `+${formatTime(s.run.ticks - bellAt)}` : formatCountdown(bellAt - s.run.ticks);
   lastTime = setText(hudTime, timeText, lastTime);
   statTime.classList.toggle('rush', level.countdown && s.rush);
+  syncBellClock(bellAt);
   statLives.classList.toggle('bump', nowMs < livesBumpUntilMs);
   drawHealth(s.hp, s.goggles.worn);
 

@@ -366,6 +366,15 @@ export interface GalleriaDecor {
   brass: { from: number; to: number; seenAt: number }; // the statue walks the far gallery from `from` to a doorway at `to`, once he is this far along the near one
   rails: { x: number; w: number }[]; // guardrails along the back of the gallery
   wells: { x: number; w: number }[]; // the open wells in the gallery floor, pier to pier: their floors are the concourse
+  /** The school is under construction: site dressing, all scenery. y is the surface each stands on, or a sheet's or sign's top. */
+  construction?: {
+    cones: { x: number; y: number; kind: 'cone' | 'barrel' }[];
+    stacks: { x: number; y: number }[];
+    sheets: { x: number; y: number; w: number; h: number }[];
+    tape: { x: number; y: number; w: number }[];
+    signs: { x: number; y: number }[];
+    lamps: { x: number; y: number }[];
+  };
 }
 
 /**

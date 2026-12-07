@@ -49,6 +49,7 @@ export const GALLERIA_WORDS = {
   cafeteria: ['CAFETERIA', 'CAFETERÍA'],
   signs: ['CAFETERIA >', 'CAFETERÍA >'], // the way to the exit, in both languages
   plaque: ['THE', 'BRASSMAN'],
+  dust: ['PARDON OUR DUST', 'DISCULPA EL POLVO'], // the construction signs
 } as const;
 
 interface Piece {
@@ -235,11 +236,39 @@ const PLAN = {
   decor: {
     gym: 68,
     upper: 141, // the scenic strip is 45 tiles long: it tops the atrium, from the first landing to past the first well
-    signs: [128, 197, 268, 334],
+    signs: [128, 197, 268, 314],
     speakers: [120.5, 183, 253, 309],
     plaque: 203.5,
     tear: { x: 335.5, above: 46 }, // px above the gallery floor
     brass: { from: 172.5, to: 190, seenAt: 159.5 },
+    // The school is under construction. Scenery only: x in tiles, `on` the surface in tiles, `up` px above it.
+    construction: {
+      cones: [
+        { x: 18, on: 0, kind: 'cone' },
+        { x: 19.3, on: 0, kind: 'cone' },
+        { x: 31.5, on: 0, kind: 'barrel' },
+        { x: 289, on: G, kind: 'cone' },
+        { x: 337.6, on: G, kind: 'barrel' },
+      ] as { x: number; on: number; kind: 'cone' | 'barrel' }[],
+      stacks: [{ x: 85.5, on: 0 }],
+      sheets: [
+        { x: 58, on: 0, up: 120, w: 60, h: 100 },
+        { x: 196, on: G, up: 112, w: 72, h: 92 },
+      ],
+      tape: [
+        { x: 286, on: G, up: 16, w: 10 },
+        { x: 311, on: G, up: 16, w: 9.5 },
+        { x: 329, on: G, up: 16, w: 6 },
+      ],
+      signs: [
+        { x: 26, on: 0, up: 124 },
+        { x: 309, on: G, up: 112 },
+      ],
+      lamps: [
+        { x: 302.5, on: G, up: 118 },
+        { x: 324.5, on: G, up: 118 },
+      ],
+    },
   },
 };
 
@@ -372,6 +401,14 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
       brass: { from: px(d.brass.from), to: px(d.brass.to), seenAt: px(d.brass.seenAt) },
       rails: plan.decks.filter((k) => k.high === G).map((k) => ({ x: px(k.x), w: px(k.wide) })),
       wells,
+      construction: {
+        cones: d.construction.cones.map((c) => ({ x: px(c.x), y: at(c.on), kind: c.kind })),
+        stacks: d.construction.stacks.map((c) => ({ x: px(c.x), y: at(c.on) })),
+        sheets: d.construction.sheets.map((c) => ({ x: px(c.x), y: at(c.on) - c.up, w: c.w, h: c.h })),
+        tape: d.construction.tape.map((c) => ({ x: px(c.x), y: at(c.on) - c.up, w: px(c.w) })),
+        signs: d.construction.signs.map((c) => ({ x: px(c.x), y: at(c.on) - c.up })),
+        lamps: d.construction.lamps.map((c) => ({ x: px(c.x), y: at(c.on) - c.up })),
+      },
     },
   };
 }

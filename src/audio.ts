@@ -187,6 +187,19 @@ export class Sfx {
     }
   }
 
+  /** The hall's clock, once a second: a tick, a louder tick-tock in the last thirty seconds, an alarm in the last ten. */
+  clockTick(secondsLeft: number): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (secondsLeft <= 10) {
+      this.tone('square', 1046, 1046, 0.07, 0.07);
+      this.tone('square', 1046, 1046, 0.07, 0.07, 0.14);
+    } else if (secondsLeft <= 30) {
+      this.tone('square', secondsLeft % 2 ? 1400 : 1000, 900, 0.04, 0.06);
+    } else {
+      this.tone('square', 1500, 1200, 0.02, 0.035);
+    }
+  }
+
   // The late-rush music: a quick eight-step bass line, scheduled a little ahead of the clock.
   private nextStep = 0;
   private stepAt = 0;
