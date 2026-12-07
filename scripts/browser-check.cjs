@@ -40,10 +40,10 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const PAGE = `${ORIGIN}${BASE}`;
 const OUT = path.resolve(__dirname, '..', 'test-results', 'browser-check');
 mkdirSync(OUT, { recursive: true });
-const BEST_KEY = 'zornscience.level1.best.v3';
+const BEST_KEY = 'zornscience.level1.best.v4';
 const HALL_BEST_KEY = 'zornscience.level2.best.v3';
-const GALLERIA_BEST_KEY = 'zornscience.level3.best.v2';
-const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
+const GALLERIA_BEST_KEY = 'zornscience.level3.best.v3';
+const LUNCH_BEST_KEY = 'zornscience.level4.best.v2';
 const OFFICE_BEST_KEY = 'zornscience.level5.best.v1';
 const PUBLISHED_BEST_KEY = 'zornscience.level1.best.v1'; // the shorter course of the first published build
 

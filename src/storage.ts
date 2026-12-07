@@ -32,15 +32,18 @@ export interface StorageLike {
 //   level1 v2  the 503-tile lab with 40 atoms
 //   level2 v1  the 446-tile hall with 35 atoms, as first published: 9 lockers, 2 Staticlings, 3 wet floors
 //   level2 v2  the same hall after the first playtest: 13 lockers, 8 Staticlings, 8 wet floors
-export const BEST_KEY = 'zornscience.level1.best.v3';
+//   level1 v4, level3 v3, level4 v2  the same rooms with their mandatory challenges
+//              (HDMI cable, hoist, soup), which make a clear take longer
+export const BEST_KEY = 'zornscience.level1.best.v4';
 export const HALL_BEST_KEY = 'zornscience.level2.best.v3';
-export const GALLERIA_BEST_KEY = 'zornscience.level3.best.v2';
+export const LUNCH_BEST_KEY = 'zornscience.level4.best.v2';
+export const GALLERIA_BEST_KEY = 'zornscience.level3.best.v3';
 const PRIOR_SCORE_KEYS = new Map<string, string>([
-  [BEST_KEY, 'zornscience.level1.best.v2'],
+  [BEST_KEY, 'zornscience.level1.best.v3'],
   [HALL_BEST_KEY, 'zornscience.level2.best.v2'],
-  [GALLERIA_BEST_KEY, 'zornscience.level3.best.v1'],
+  [GALLERIA_BEST_KEY, 'zornscience.level3.best.v2'],
+  [LUNCH_BEST_KEY, 'zornscience.level4.best.v1'],
 ]);
-export const LUNCH_BEST_KEY = 'zornscience.level4.best.v1';
 export const OFFICE_BEST_KEY = 'zornscience.level5.best.v1';
 export const GYM_BEST_KEY = 'zornscience.level6.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
