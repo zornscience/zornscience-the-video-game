@@ -120,6 +120,15 @@ export interface StaticlingState {
   windup: number;
   cooldown: number;
   shot: StaticlingShot | null;
+  splat: StaticlingSplat | null; // where its last bit of food landed, for a moment: scenery only
+}
+
+/** Thrown food that has hit something: drawn squashed where it landed for a moment. It hurts nobody. */
+export interface StaticlingSplat {
+  x: number;
+  y: number;
+  kind: StaticlingThrow;
+  t: number; // frames left
 }
 
 /** The Staticling on a cart: not there, gathering (a harmless warning), live, or landed on. */
@@ -334,6 +343,7 @@ function staticlingStart(def: StaticlingDef): StaticlingState {
     windup: 0,
     cooldown: 0,
     shot: null,
+    splat: null,
   };
 }
 
@@ -749,9 +759,17 @@ const STATIC_THROW_CANCEL = 64;
 const STATIC_THROW = {
   stopper: { w: 10, h: 8, vx: 152, vy: -86, gravity: 250 },
   'paper-plane': { w: 16, h: 8, vx: 164, vy: -18, gravity: 88 },
+  // The cafeteria's food fight: a meatball lobbed high, a cube of jello flung flatter.
+  meatball: { w: 8, h: 8, vx: 138, vy: -120, gravity: 300 },
+  jello: { w: 10, h: 8, vx: 150, vy: -50, gravity: 200 },
 } as const;
+const SPLAT_FRAMES = 36;
 
 function stepStaticlingShot(st: StaticlingState, level: Level): void {
+  if (st.splat) {
+    st.splat.t -= 1;
+    if (st.splat.t <= 0) st.splat = null;
+  }
   const shot = st.shot;
   if (!shot) return;
   const motion = STATIC_THROW[shot.kind];
@@ -761,7 +779,13 @@ function stepStaticlingShot(st: StaticlingState, level: Level): void {
   shot.vy += motion.gravity * DT;
   shot.y += shot.vy * DT;
   shot.ticks -= 1;
-  if (shot.ticks <= 0 || level.solids.some((solid) => overlaps(shot, solid))) st.shot = null;
+  const hit = level.solids.find((solid) => overlaps(shot, solid));
+  if (hit && (shot.kind === 'meatball' || shot.kind === 'jello')) {
+    // Food lands with a splat on whatever it hit, flat on its top or against its side.
+    const top = shot.prevY + shot.h <= hit.y + 1;
+    st.splat = { x: shot.x + shot.w / 2, y: top ? hit.y : shot.y + shot.h / 2, kind: shot.kind, t: SPLAT_FRAMES };
+  }
+  if (shot.ticks <= 0 || hit) st.shot = null;
 }
 
 // Throwers pause, show the prop and lock direction before releasing it. Bare
@@ -790,7 +814,7 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
           const { w, h, vy } = STATIC_THROW[def.throws];
           const x = st.dir === 1 ? st.x + tune.staticWidth : st.x - w;
           const y = def.y - tune.staticHeight - 2;
-          const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(0.9) };
+          const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(def.throws === 'meatball' || def.throws === 'jello' ? 1.3 : 0.9) };
           // A player who rushes in during the windup interrupts the throw: at
           // full speed from the edge of the range he is always inside this
           // distance when it ends. Crossing behind it interrupts it too.

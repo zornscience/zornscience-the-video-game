@@ -195,6 +195,85 @@ function hatch(lit: boolean): Sprite {
   });
 }
 
+/** A student crouched under a table: knees hugged, eyes wide over them. Faces right. */
+export const STUDENT = { w: 16, h: 21 } as const;
+
+/** Hair, skin, hoodie and its shade for each of the four looks. Original kids of the fictional Fair Verona High. */
+const LOOKS = [
+  { hair: '#3b2416', skin: '#c98b5e', top: '#d8473f', topLo: '#9c2c28' },
+  { hair: '#e0b458', skin: '#f2c9a0', top: '#2f8f8a', topLo: '#1d5f5c' },
+  { hair: '#141414', skin: '#8a5a3c', top: '#7b55b8', topLo: '#523882' },
+  { hair: '#8c3d1c', skin: '#e8b48c', top: '#e0a531', topLo: '#a5741c' },
+] as const;
+
+function student(look: number, cover: boolean): Sprite {
+  return sprite(`lunch:student:${look}:${cover}`, () => {
+    const L = LOOKS[look % LOOKS.length]!;
+    const { w, h } = STUDENT;
+    const g = blank(w, h);
+    // Shoes and jeans, knees up to the chin.
+    px(g, '#2b2f45', 2, h - 3, 5, 3);
+    px(g, '#2b2f45', 8, h - 3, 6, 3);
+    px(g, '#4b6a9c', 3, h - 9, 11, 6);
+    px(g, '#5d7fb5', 9, h - 9, 4, 2);
+    // The hoodie, hunched.
+    px(g, L.top, 1, h - 13, 9, 10);
+    px(g, L.topLo, 1, h - 6, 9, 3);
+    // Head, low behind the knees.
+    px(g, L.skin, 5, h - 18, 8, 6);
+    px(g, L.hair, 4, h - 20, 9, 3);
+    px(g, L.hair, 4, h - 18, 2, 4);
+    if (cover) {
+      // Arms over the head, eyes squeezed shut.
+      px(g, L.top, 3, h - 21, 11, 3);
+      px(g, L.skin, 12, h - 21, 2, 2);
+      px(g, '#2a1c22', 8, h - 15, 2, 1);
+      px(g, '#2a1c22', 11, h - 15, 2, 1);
+    } else {
+      // Arms round the knees, eyes wide and peeking.
+      px(g, L.top, 8, h - 11, 7, 2);
+      px(g, L.skin, 14, h - 11, 1, 2);
+      px(g, C.white, 8, h - 16, 2, 2);
+      px(g, C.white, 11, h - 16, 2, 2);
+      px(g, '#2a1c22', 9, h - 16, 1, 1);
+      px(g, '#2a1c22', 12, h - 16, 1, 1);
+      px(g, '#2a1c22', 10, h - 13, 2, 1); // a small worried mouth
+    }
+    outline(g, '#2a1c22');
+    return g;
+  });
+}
+
+/** The strip curtain at a belt's far end that its trays go in through: a steel arch over the belt, dark inside, hung with rubber strips. */
+export const CURTAIN = { w: 24, h: 38 } as const;
+
+function curtain(): Sprite {
+  return sprite('lunch:curtain', () => {
+    const { w, h } = CURTAIN;
+    const g = blank(w, h);
+    // Two posts and a lintel, in the belt's steel.
+    px(g, K.ink, 0, 0, w, 6);
+    px(g, K.steel, 1, 1, w - 2, 4);
+    px(g, K.steelHi, 1, 1, w - 2, 1);
+    for (const x of [0, w - 4]) {
+      px(g, K.ink, x, 0, 4, h);
+      px(g, K.steel, x + 1, 1, 2, h - 1);
+      px(g, K.steelHi, x + 1, 1, 1, h - 1);
+    }
+    // A small TRAYS plate on the lintel: an arrow into the arch.
+    px(g, K.lampOn, 8, 2, 8, 2);
+    px(g, K.lampOn, 7, 1, 1, 4);
+    // Dark inside, hung with rubber strips.
+    px(g, '#1d2130', 4, 6, w - 8, h - 8);
+    for (let i = 0; i < 5; i++) {
+      const x = 4 + i * 3;
+      px(g, '#3a3f52', x, 6, 2, h - 8);
+      px(g, '#6c7490', x, 6, 1, h - 8);
+    }
+    return g;
+  });
+}
+
 // ---- The room ------------------------------------------------------------------------
 
 /** Stretches of wall with something on them, where no window or pier goes. */
@@ -208,7 +287,7 @@ function fittings(level: Level): Rect[] {
   for (const x of d.shutters) add(x, pack('serve-shutter').width / 2);
   for (const x of d.menus) add(x - 64, 128);
   for (const x of d.murals) add(x, pack('caf-mural').width / 2);
-  for (const b of d.wallBelts) add(b.x - 16, b.w + 32);
+  for (const x of d.signs) add(x - 48, 96);
   add(d.entry - 48, 96);
   add(level.exit.x + level.exit.w / 2 - 40, 80);
   return out;
@@ -225,38 +304,15 @@ function clearOf(level: Level, x: number, w: number): boolean {
   return !list.some((f) => x < f.x + f.w && x + w > f.x);
 }
 
-/** The wall-mounted tray return: a belt on brackets, its sign, and the one tray going round on it. */
-function drawWallBelt(ctx: Ctx, b: { x: number; w: number; up: number; dir: -1 | 1 }, floorY: number, tune: Tunables, tick: number, camX: number): void {
-  const x = b.x - camX;
-  if (!on(x - 20, b.w + 40)) return;
-  const y = floorY - b.up;
-  // Brackets down to the dado rail.
-  for (const bx of [x + 22, x + b.w - 26]) {
-    rect(ctx, K.ink, bx - 1, y + BELT.high - 2, 6, floorY - ROOM.dado - y - BELT.high + 2);
-    rect(ctx, K.steel, bx, y + BELT.high - 2, 4, floorY - ROOM.dado - y - BELT.high + 2);
-    rect(ctx, K.steelHi, bx, y + BELT.high - 2, 1, floorY - ROOM.dado - y - BELT.high + 2);
-  }
-  drawBeltBody(ctx, x, y, b.w);
-  drawSlats(ctx, x, y, b.w, b.dir, tune, tick);
-  // The tray: the same loop as one on a belt in the aisle.
-  const belt: BeltDef = { id: 'wall', x: b.x, w: b.w, y, dir: b.dir };
-  const tray = trayRect(belt, tune, { id: 'wall', belt: 0, offset: 0, rider: false }, tick);
-  if (tray) drawTray(ctx, belt, tray, tune, false, tick, camX);
-  const upstream = b.dir < 0 ? x + b.w - ROOM.hatch.w - 4 : x + 4; // on the belt's own end, since nothing stands beside it up here
-  const due = trayDue(belt, tune, { id: 'wall', belt: 0, offset: 0, rider: false }, tick);
-  put1(ctx, hatch(due > 0 && due <= SIM_HZ), upstream, y - ROOM.hatch.h - 5, b.dir > 0);
-  const sign = board(LUNCH_WORDS.trayReturn);
-  put1(ctx, sign, x + b.w / 2 - sign.width / 2, y - 40);
-}
-
 /** True where no furniture he can stand on or bump into stands in front of this stretch of wall. */
 function openFloor(level: Level, x: number, w: number): boolean {
   const hit = (r: { x: number; w: number }): boolean => x < r.x + r.w + 8 && x + w > r.x - 8;
   const furniture = level.solids.filter((r) => r.y < level.floorY && r.y > level.floorY - 80);
-  return !furniture.some(hit) && !(level.tops ?? []).some(hit) && !(level.belts ?? []).some(hit);
+  const marks = [...level.spills, ...level.vents, ...level.checkpoints.map((c) => ({ x: c.x - 8, w: 32 }))];
+  return !furniture.some(hit) && !(level.tops ?? []).some(hit) && !(level.belts ?? []).some(hit) && !marks.some(hit);
 }
 
-export function drawLunchWall(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
+export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: number, _tick: number): void {
   const d = level.lunch;
   if (!d) return;
   const floorY = level.floorY;
@@ -322,8 +378,13 @@ export function drawLunchWall(ctx: Ctx, level: Level, tune: Tunables, camX: numb
     if (on(c.x - camX, 32)) put(ctx, s, c.x - camX, floorY - s.height / 2 - 4);
   }
 
-  // The tray return on the wall.
-  for (const b of d.wallBelts) drawWallBelt(ctx, b, floorY, tune, tick, camX);
+  // A TRAY RETURN sign over each line of belts.
+  for (const cx of d.signs) {
+    const sign = board(LUNCH_WORDS.trayReturn);
+    const x = Math.round(cx - sign.width / 2) - camX;
+    // High on the wall, clear of the atoms over the belts.
+    if (on(x, sign.width)) put1(ctx, sign, x, floorY - 176);
+  }
 }
 
 /** The menu board, with today's special on its dark panel, centred on cx with its top at y. */
@@ -442,8 +503,19 @@ export function drawLunchSolid(ctx: Ctx, s: Solid, level: Level, camX: number): 
   }
 }
 
-/** Table tops. He is drawn after them: walking the aisle he passes in front, and standing on one he is on it. */
-export function drawLunchTops(ctx: Ctx, level: Level, camX: number): void {
+/**
+ * Table tops, and the students hiding under them. He is drawn after them: walking the aisle he passes
+ * in front, and standing on one he is on it. The students are only scenery; each trembles, and covers
+ * its head while food is flying or a Staticling is close.
+ */
+export function drawLunchTops(ctx: Ctx, level: Level, camX: number, tick = 0, near: (x: number) => boolean = () => false): void {
+  for (const k of level.lunch?.hiding ?? []) {
+    const x = k.x - camX;
+    if (!on(x - STUDENT.w / 2, STUDENT.w)) continue;
+    const cover = near(k.x);
+    const shake = cover ? (Math.floor(tick / 3 + k.look) % 2) : Math.floor(tick / 40 + k.look) % 4 === 0 ? 1 : 0;
+    put1(ctx, student(k.look, cover), Math.round(x - STUDENT.w / 2) + shake, level.floorY - STUDENT.h, k.dir < 0);
+  }
   for (const t of level.tops ?? []) {
     if (t.kind !== 'round' && t.kind !== 'long') continue;
     const size = TABLE[t.kind];
@@ -463,6 +535,15 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     drawSlats(ctx, x, b.y, b.w, b.dir, tune, tick);
     const arrow = pack(b.dir > 0 ? 'arrow-right' : 'arrow-left');
     for (let ax = x + 22; ax + 30 <= x + b.w - 20; ax += 76) put(ctx, arrow, ax, b.y + 13);
+  }
+  // A strip curtain over the far end of each belt with trays, that they go in through. It is drawn
+  // behind them and inside the belt's own length: a tray and its rider pass in front of it up to the
+  // step they are gone, so what is seen of them is still exactly what can be touched.
+  for (let i = 0; i < belts.length; i++) {
+    const b = belts[i]!;
+    if (!(level.trays ?? []).some((t) => t.belt === i)) continue;
+    const cx = (b.dir < 0 ? b.x : b.x + b.w - CURTAIN.w) - camX;
+    if (on(cx, CURTAIN.w)) put1(ctx, curtain(), cx, b.y - CURTAIN.h + 2, b.dir < 0);
   }
   for (const def of level.trays ?? []) {
     const b = belts[def.belt]!;

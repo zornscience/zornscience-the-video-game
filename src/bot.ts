@@ -178,7 +178,7 @@ export const GALLERIA_ALL: BotRoute = {
 // Gates stand clear of every Staticling beat, spill and grille. None is on a
 // belt: the ones in the tray returns are the steel counters, which do not move.
 const LUNCH_GATES = tiles([
-  35, 45, 56, 69.5, 90, 115.6, 137, 142.25, 150, 171.8, 190.1, 206.25, 218.75, 233.25, 246.75, 255, 262, 284.56, 319.2, 332.9, 341.75, 355, 360.25, 371,
+  35, 45, 56, 69.5, 90, 115.6, 137, 142.25, 150.75, 171.8, 190.1, 206.25, 218.75, 233.25, 246.75, 255, 262, 284.56, 319.2, 341.75, 355, 360.25, 371,
 ]);
 /** Up on the table tops nothing reaches him, so the route over them has no need of the gates in the aisle underneath. */
 const LUNCH_AISLE_GATES = new Set(tiles([69.5, 233.25, 246.75, 341.75]));

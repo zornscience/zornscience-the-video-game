@@ -66,6 +66,7 @@ import {
   plume as plumeSprite,
   spill as spillSprite,
   staticlingProp,
+  foodSplat,
   station,
   type CartPose,
 } from './props';
@@ -611,6 +612,12 @@ export function render(
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
+  for (const { splat } of state.staticlings) {
+    if (!splat) continue;
+    const x = Math.round(splat.x - 7) - camX;
+    if (x + 14 < 0 || x > VIEW.width) continue;
+    put1(ctx, foodSplat(splat.kind), x, Math.round(splat.y) - 5);
+  }
   for (const { shot } of state.staticlings) {
     if (!shot) continue;
     const x = Math.round(lerp(shot.prevX, shot.x, alpha)) - camX;

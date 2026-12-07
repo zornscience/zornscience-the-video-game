@@ -139,3 +139,15 @@ Phone, portrait, two thumbs, sound off:
 7. Turn the phone sideways. Are the belts still readable?
 
 Anything that felt unfair, unclear, or too small is what the next round should fix.
+
+## December 7 rework: food fight, hiding students, no overlaps
+
+From Nick's Dec 7 feedback ("many objects overlap", the tray conveyor "up so high", trays that disappear, food-throwing NPCs, scared students under tables).
+
+- **The tray return on the wall is gone.** It hung over head height near each end and overlapped the first check-in and atoms. The tray belts on the floor are the tray return now, and a TRAY RETURN / CHAROLAS sign hangs high on the wall over each line of them.
+- **Trays no longer vanish in mid-air.** Each belt with trays has a steel arch hung with rubber strips over its far end, dark inside. A tray (and the Staticling riding one) goes into it. The arch is drawn behind the tray, inside the belt's length, so what is seen of a tray is still exactly what can be touched.
+- **Food fight.** Three Staticlings throw: Z2 (meatballs, in the gap between RT2 and LT2), Z3 (jello, on the serving counter) and Z8 (meatballs, between the last two tables). They use the hall's thrower rules (wind-up with the food held up, only at a player still to come, a rush cancels the throw) with two new lobbed props. Food that hits something leaves a splat for a moment; the splat hurts nobody. Z7 does not throw: the tomato for the soup is a standing jump in its range, and a thrower there could not be avoided.
+- **Students hide under eight tables** (RT1, LT1, LT2 twice, RT3, LT3, LT4, RT6), never under a table something walks or rolls past. They tremble, and cover their heads while food flies within 120 px. Scenery only. Drawn in code until the art in prompt #16 arrives.
+- **Overlaps fixed.** No Staticling walks under a table any more: Z2, Z6 and Z8 patrol the gaps between tables (LT2 moved to tile 81, RT5 to 243.6, RT6 to 348.875), so the tables beside them are still islands. The two spills moved off the table legs to open floor (tile 147.5, past the grilles; tile 109.75, after the first check-in). The far-wall chairs are dropped wherever something in the aisle stands within 10 px of them, and the faded far tables avoid spills, grilles and check-ins.
+- **Kept:** the cart LC2 still rolls past in front of RT4 (a moving thing passing in front is depth, not clutter), and the soup challenge is unchanged.
+- **Tests:** layout tests rewritten for the new rules (patrols beside tables, spills on open floor, students and chairs clear of the aisle, the throwers reach a player who stands still). Bot gates moved: 150 to 150.75, and 332.9 removed (Z7's patrol). The island browser check now stands on LT2, past Z2.
