@@ -8,7 +8,7 @@
 import type { AtomKind, SolidKind, StaticlingThrow } from './level';
 import { C, type Ctx } from './palette';
 import { pack } from './pack';
-import { blank, ell, fitLines, limb, outline, poly, px, refit, sprite, type Sprite } from './pix';
+import { blank, fitLines, limb, outline, poly, px, refit, sprite, type Sprite } from './pix';
 
 /** How far a ledge's brackets hang below it, in logical px. */
 export const BRACKET_DROP = 5;
@@ -265,38 +265,6 @@ export function flame(w: number, h: number, frame: number): Sprite {
   });
 }
 
-/**
- * A Staticling: a ball of static with spikes, eyes and feet. 24 x 20;
- * its 18 x 16 body box starts 3 px in and 4 px down. Two walking frames.
- */
-export function staticling(frame: number): Sprite {
-  return sprite(`staticling:${frame}`, () => {
-    const g = blank(24, 20);
-    const j = frame ? 1 : 0;
-    // Spikes first, then the body over their roots.
-    for (const [ax, ay, bx, by, cx, cy] of [
-      [6, 8, 8 + j, 1, 11, 7],
-      [12, 7, 15 - j, 1, 17, 8],
-      [4, 10, 1, 6 + j, 7, 8],
-      [19, 10, 22, 6 + j, 16, 8],
-      [4, 14, 1, 15 - j, 5, 11],
-      [19, 14, 22, 15 - j, 18, 11],
-    ] as const) {
-      poly(g, C.gold, [[ax, ay], [bx, by], [cx, cy]]);
-    }
-    ell(g, C.gold, 12, 12, 8, 6.2);
-    ell(g, C.goldHi, 11, 10.5, 5.5, 3.6);
-    px(g, C.eye, 8, 10, 2, 4);
-    px(g, C.eye, 14, 10, 2, 4);
-    px(g, C.white, 8, 10, 1, 1);
-    px(g, C.white, 14, 10, 1, 1);
-    px(g, C.goldLo, 10, 15, 4, 1);
-    px(g, C.goldLo, 6 + j, 18, 4, 1);
-    px(g, C.goldLo, 14 - j, 18, 4, 1);
-    outline(g, C.outline);
-    return g;
-  });
-}
 
 /** The prop is drawn at its actual flight size, with a transparent silhouette. */
 export function staticlingProp(kind: StaticlingThrow): Sprite {
@@ -317,40 +285,7 @@ export function staticlingProp(kind: StaticlingThrow): Sprite {
   });
 }
 
-/** Holds the next throw above its head, then gives a smug wave. Faces right. */
-export function staticlingAct(kind: StaticlingThrow, windup: boolean): Sprite {
-  return sprite(`staticling:${kind}:${windup ? 'windup' : 'wave'}`, () => {
-    const g = blank(32, 32);
-    g.drawImage(staticling(0), 4, 12);
-    poly(g, C.outline, [[19, 25], [25, 18], [27, 15], [30, 17], [29, 22], [23, 26]]);
-    poly(g, C.goldHi, [[21, 24], [26, 18], [28, 17], [28, 21], [23, 24]]);
-    px(g, C.eye, 13, 26, 8, 2);
-    px(g, C.eye, 19, 25, 2, 1);
-    px(g, C.white, 14, 26, 5, 1);
-    if (windup) {
-      const prop = staticlingProp(kind);
-      g.drawImage(prop, Math.min(21, 31 - prop.width), 3);
-      px(g, C.outline, 8, 2, 3, 8);
-      px(g, C.white, 9, 3, 1, 4);
-      px(g, C.white, 9, 8, 1, 1);
-    }
-    return g;
-  });
-}
 
-/** A grounded Staticling: discharged, flat and asleep. 24 x 9, standing on its surface. */
-export function staticlingGrounded(): Sprite {
-  return sprite('staticling:grounded', () => {
-    const g = blank(24, 9);
-    ell(g, C.steel, 12, 8, 10, 5.5);
-    px(g, C.steelHi, 7, 4, 9, 1);
-    px(g, C.steelDark, 7, 6, 4, 1);
-    px(g, C.steelDark, 13, 6, 4, 1);
-    g.clearRect(0, 8, 24, 1);
-    outline(g, C.outline);
-    return g;
-  });
-}
 
 /** The electrical ground symbol: a stem and three bars, each shorter than the last. 13 x 11. */
 export function groundMark(): Sprite {
@@ -467,25 +402,6 @@ export function doorMark(w: number): Sprite {
   });
 }
 
-/** A protein bar: a wrapped bar with a bite of the bar showing at one end. 18 x 9. */
-export function proteinBar(): Sprite {
-  return sprite('proteinBar', () => {
-    const g = blank(18, 9);
-    px(g, C.red, 1, 1, 13, 7);
-    px(g, C.redHi, 1, 1, 13, 1);
-    px(g, C.redLo, 1, 7, 13, 1);
-    // A crimped end, and the bar itself showing where the wrapper is torn back.
-    px(g, C.steelHi, 0, 2, 1, 5);
-    px(g, C.woodLo, 14, 2, 3, 5);
-    px(g, C.wood, 14, 2, 3, 2);
-    // A white band with a strong-arm mark.
-    px(g, C.white, 4, 3, 7, 3);
-    px(g, C.redLo, 5, 4, 2, 1);
-    px(g, C.redLo, 8, 4, 2, 1);
-    outline(g, C.outline);
-    return g;
-  });
-}
 
 /** A fold-out wet-floor sign with a warning mark. 14 x 20, standing on the floor. */
 export function wetSign(): Sprite {

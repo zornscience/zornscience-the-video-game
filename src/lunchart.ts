@@ -15,7 +15,7 @@ import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { blank, outline, put, put1, px, sprite, wash, type Sprite } from './pix';
-import { staticling } from './props';
+import { drawStaticArt, staticWalk } from './staticart';
 import { SIM_HZ, VIEW, type Tunables } from './tunables';
 
 const W = VIEW.width;
@@ -409,9 +409,8 @@ function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boole
   ctx.clip();
   const x = Math.round(left) - camX;
   if (rider && trayRiderRect(belt, r, tune)) {
-    const s = staticling(Math.floor(tick / 8) % 2);
-    // Its body box is 4 px down its sprite: the box's top is the rider's top.
-    put1(ctx, s, x + tune.trayWidth / 2 - s.width / 2, r.y + TRAY_RIDER_SINK - tune.staticHeight - 4, belt.dir < 0);
+    // Its feet are the bottom of the rider's box.
+    drawStaticArt(ctx, staticWalk(tick), x + tune.trayWidth / 2, r.y + TRAY_RIDER_SINK, belt.dir < 0);
   }
   put(ctx, pack('tray'), x - 1, r.y);
   ctx.restore();

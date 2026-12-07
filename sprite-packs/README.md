@@ -18,7 +18,7 @@ The artist's source packs for Levels 1 to 9, as delivered. They are here so that
 | `level-7` | Auditorium | Not used yet. See `LEVEL-7-OUTLINE.md`. |
 | `level-8` | Field House Atrium | Not used yet. See `LEVEL-8-OUTLINE.md`. |
 | `level-9` | The Basement Below | Not used yet. Four sheets from the December 7 additions. See `LEVEL-9-OUTLINE.md`. |
-| `shared` | Several levels | Not used yet. December 7 additions. |
+| `shared` | Several levels | December 7 additions. The Staticling, ceiling tile, portal and protein bar are cut by `scripts/cut-shared.py` into `src/assets/shared-sheet.png`. |
 
 There is no pack for the ending scene. It is drawn in code.
 

@@ -33,13 +33,14 @@ import {
   type StaticlingDef,
   type VentDef,
 } from './level';
-import { doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { DROP_SETTLE, doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
 import { drawFileCart, drawJet } from './officeart';
 import { pack } from './pack';
+import { STATIC_ART_HEIGHT, drawPortalArt, drawProteinArt, drawStaticArt, drawTileArt, staticWalk } from './staticart';
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
@@ -63,11 +64,7 @@ import {
   mug,
   plume as plumeSprite,
   spill as spillSprite,
-  staticling as staticlingSprite,
-  staticlingAct,
-  staticlingGrounded,
   staticlingProp,
-  proteinBar,
   station,
   type CartPose,
 } from './props';
@@ -219,64 +216,69 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
   if (x > VIEW.width + 20 || x + tune.staticWidth < -20) return;
   if (def.drop && st.drop !== 'wait') drawDropHole(ctx, def.drop, def.startX - camX, tune, st, tick);
   if (!staticlingPresent(st)) return;
+  const cx = x + tune.staticWidth / 2;
+  const flip = st.dir === -1;
   if (st.grounded) {
-    const flat = staticlingGrounded();
-    put1(ctx, flat, x - 3, def.y - flat.height);
+    // Discharged: sparks crackle off it for a moment, then it sleeps.
+    drawStaticArt(ctx, st.t < 40 && Math.floor(st.t / 6) % 2 === 0 ? 'out-sparks' : 'out', cx, def.y, flip);
     // The ground symbol rises out of it and then stays.
     const mark = groundMark();
     const lift = Math.min(10, Math.floor(st.t / 2));
-    put1(ctx, mark, x + tune.staticWidth / 2 - mark.width / 2, def.y - flat.height - 4 - lift);
+    put1(ctx, mark, cx - mark.width / 2, def.y - 13 - lift);
     return;
   }
-  const acting = st.windup > 0 || staticlingTaunting(st) ? def.throws : undefined;
-  const s = acting ? staticlingAct(acting, st.windup > 0) : staticlingSprite(Math.floor(tick / 8) % 2);
-  // A falling one is drawn with its feet where they are, a frame of its walk held still.
-  const feet = st.drop === 'fall' ? Math.round(st.feet) : def.y;
-  put1(ctx, s, x - (acting ? 7 : 3), feet - s.height, st.dir === -1);
+  if (st.drop === 'fall') {
+    drawStaticArt(ctx, Math.floor(st.t / 6) % 2 ? 'fall-b' : 'fall-a', cx, Math.round(st.feet), flip);
+    return;
+  }
+  // Just landed from the ceiling: a squash, then a smug look before it sets off.
+  if (def.drop && st.t < DROP_SETTLE) {
+    drawStaticArt(ctx, st.t < 8 ? 'land' : 'smug', cx, def.y, flip);
+    return;
+  }
+  if (st.windup > 0 && def.throws) {
+    // Holds the next throw over its head.
+    drawStaticArt(ctx, 'walk-a', cx, def.y, flip);
+    const prop = staticlingProp(def.throws);
+    put1(ctx, prop, cx - prop.width / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - prop.height - 1, flip);
+    const bang = flip ? cx + 9 : cx - 11;
+    rect(ctx, C.outline, bang, def.y - STATIC_ART_HEIGHT - 10, 3, 8);
+    rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 9, 1, 4);
+    rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 4, 1, 1);
+    return;
+  }
+  drawStaticArt(ctx, def.throws && staticlingTaunting(st) ? 'smug' : staticWalk(tick), cx, def.y, flip);
 }
 
 /**
  * Where a ceiling Staticling comes through: a ceiling tile that rattles and
- * sparks for the cue, then hangs open; or, in a tall room, a static portal in
- * midair that opens for the cue and closes once it has dropped through.
+ * cracks for the cue, then swings down on its hinge and leaves a dark hole; or,
+ * in a tall room, a static portal in midair that opens for the cue and
+ * collapses once it has dropped through.
  */
 function drawDropHole(ctx: Ctx, drop: NonNullable<StaticlingDef['drop']>, left: number, tune: Tunables, st: StaticlingState, tick: number): void {
   const cx = Math.round(left + tune.staticWidth / 2);
   const top = drop.from - DROP_GAP;
   const cue = st.drop === 'cue';
+  const cueLen = frames(tune.dropCue);
   if (drop.portal) {
-    if (!cue && st.drop !== 'fall') return;
-    // The ring grows while it cues and shrinks while it lets the Staticling through.
-    const k = cue ? Math.min(1, 0.3 + st.t / frames(tune.dropCue)) : Math.max(0, 1 - st.t / 30);
-    const w = Math.max(4, Math.round(34 * k));
-    const h = Math.max(2, Math.round(12 * k));
-    rect(ctx, C.violetLo, cx - w / 2 - 1, top - h / 2 - 1, w + 2, h + 2);
-    rect(ctx, C.violet, cx - w / 2, top - h / 2, w, h);
-    rect(ctx, C.outline, cx - w / 2 + 2, top - h / 2 + 2, Math.max(0, w - 4), Math.max(0, h - 4));
-    if (Math.floor(tick / 3) % 2 === 0) rect(ctx, C.goldHi, cx - w / 2 + ((tick * 5) % Math.max(1, w)), top - h / 2 - 2, 2, 2);
+    if (cue) {
+      const k = st.t / cueLen;
+      drawPortalArt(ctx, k < 0.3 ? 'slit' : k < 0.6 ? 'half' : Math.floor(tick / 5) % 2 ? 'open-b' : 'open-a', cx, top);
+    } else if (st.drop === 'fall') {
+      if (st.t < 20) drawPortalArt(ctx, Math.floor(tick / 5) % 2 ? 'open-b' : 'open-a', cx, top);
+      else if (st.t < 30) drawPortalArt(ctx, 'collapse', cx, top);
+    }
     return;
   }
-  // The ceiling tile: 24 px wide and 6 deep. Rattling, it shifts a pixel each way and sparks
-  // crackle out of its seams with grit falling; open, a dark hole with the tile hanging from its hinge.
-  const w = 24;
   if (cue) {
+    // Rattling: it shifts a pixel each way, cracks half way through, and grit sifts down.
     const jig = Math.floor(st.t / 3) % 2 === 0 ? -1 : 1;
-    rect(ctx, C.outline, cx - w / 2 - 1 + jig, top, w + 2, 7);
-    rect(ctx, C.ceilEdge, cx - w / 2 + jig, top, w, 6);
-    rect(ctx, C.ceilLine, cx - w / 2 + jig, top + 5, w, 1);
-    const k = Math.floor(st.t / 4) % 2;
-    rect(ctx, k ? C.goldHi : C.gold, cx - w / 2 - 4, top + 5 + k, 3, 3);
-    rect(ctx, k ? C.gold : C.goldHi, cx + w / 2 + 1, top + 6 - k, 3, 3);
-    rect(ctx, C.goldHi, cx - 2 + (k ? 5 : -6), top + 8, 2, 2);
-    // Grit sifting down.
-    for (let g = 0; g < 3; g++) rect(ctx, C.ceilEdge, cx - 8 + g * 7, top + 8 + ((st.t * 2 + g * 9) % 24), 1, 2);
+    drawTileArt(ctx, st.t < cueLen / 3 ? 'intact' : 'cracked', cx + jig, top);
+    for (let g = 0; g < 3; g++) rect(ctx, C.ceilEdge, cx - 8 + g * 7, top + 12 + ((st.t * 2 + g * 9) % 24), 1, 2);
     return;
   }
-  rect(ctx, C.outline, cx - w / 2 - 1, top, w + 2, 7);
-  rect(ctx, C.grateSlot, cx - w / 2, top, w, 6);
-  // The tile hangs from its left edge.
-  rect(ctx, C.outline, cx - w / 2 - 2, top + 2, 6, 22);
-  rect(ctx, C.ceilEdge, cx - w / 2 - 1, top + 3, 4, 20);
+  drawTileArt(ctx, st.drop === 'fall' && st.t < 24 ? 'hinged' : 'empty', cx, top);
 }
 
 // ---- Locker doors, book carts, the Hall Pass -------------------------------------
@@ -358,32 +360,31 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
   if (cs.rider === 'none') return;
   const rr = riderRect(level, tune, wx);
   const rx = rr.x - camX;
+  const cx = rx + rr.w / 2;
   if (cs.rider === 'grounded') {
-    const flat = staticlingGrounded();
-    put1(ctx, flat, rx - 3, r.y - flat.height);
+    drawStaticArt(ctx, cs.riderT < 40 && Math.floor(cs.riderT / 6) % 2 === 0 ? 'out-sparks' : 'out', cx, r.y, cs.dir === -1);
     const mark = groundMark();
     const lift = Math.min(10, Math.floor(cs.riderT / 2));
-    put1(ctx, mark, rx + rr.w / 2 - mark.width / 2, r.y - flat.height - 4 - lift);
+    put1(ctx, mark, cx - mark.width / 2, r.y - 13 - lift);
     return;
   }
-  const s = staticlingSprite(Math.floor(tick / 8) % 2);
+  const frame = staticWalk(tick);
   if (cs.rider === 'gather') {
     // The warning chevron rises as the rider's shape firms up.
     const k = Math.min(1, cs.riderT / frames(tune.riderGather));
     ctx.globalAlpha = 0.25 + 0.5 * k;
-    put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
+    drawStaticArt(ctx, frame, cx, r.y, cs.dir === -1);
     ctx.globalAlpha = 1;
     const mark = chevron();
-    put1(ctx, mark, rx + (rr.w - mark.width) / 2, r.y - s.height - mark.height - Math.round(k * 5));
+    put1(ctx, mark, cx - mark.width / 2, r.y - STATIC_ART_HEIGHT - mark.height - Math.round(k * 5));
     return;
   }
-  put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
+  drawStaticArt(ctx, frame, cx, r.y, cs.dir === -1);
 }
 
 /** A protein bar, centred on cx, cy. */
-export function drawProtein(ctx: Ctx, cx: number, cy: number): void {
-  const s = proteinBar();
-  put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
+export function drawProtein(ctx: Ctx, cx: number, cy: number, tick: number): void {
+  drawProteinArt(ctx, cx, cy, tick);
 }
 
 // ---- Atoms and pickups -------------------------------------------------------
@@ -653,7 +654,7 @@ export function render(
     if (state.goggles.available[i] && pickupVisible(g, camX)) drawGoggles(ctx, g.x - camX, g.y + bob);
   });
   level.proteins.forEach((g, i) => {
-    if (state.proteins[i] && pickupVisible(g, camX)) drawProtein(ctx, g.x - camX, g.y + bob);
+    if (state.proteins[i] && pickupVisible(g, camX)) drawProtein(ctx, g.x - camX, g.y + bob, state.tick);
   });
   if (level.coffee && state.coffee.available && pickupVisible(level.coffee, camX)) {
     drawMug(ctx, level.coffee.x - camX, level.coffee.y + bob);

@@ -715,6 +715,8 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
       st.t += 1;
       continue;
     }
+    // Frames since a dropped one landed, for its landing look; it walks meanwhile.
+    if (def.drop && st.t < DROP_SETTLE) st.t += 1;
     if (def.throws) {
       const dx = state.player.x + tune.playerWidth / 2 - (st.x + tune.staticWidth / 2);
       if (st.windup > 0) {
@@ -787,6 +789,9 @@ function stepDrop(state: SimState, st: StaticlingState, def: StaticlingDef, drop
   st.t = 0;
   if (inEarshot(state, st.x)) state.events.push('dropLand');
 }
+
+/** Frames a dropped Staticling spends squashed and then smug after it lands (it walks meanwhile). */
+export const DROP_SETTLE = 30;
 
 export function staticlingTaunting(st: StaticlingState): boolean {
   return st.cooldown > frames(STATIC_THROW_COOLDOWN - STATIC_THROW_TAUNT);

@@ -19,7 +19,7 @@ import type { Level, Solid } from './level';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { blank, poly, put1, sprite, wash, type Sprite } from './pix';
-import { staticling } from './props';
+import { drawStaticArt, staticWalk } from './staticart';
 import { ledgeFrames, type LedgeState, type LiftState } from './sim';
 import { VIEW, type Tunables } from './tunables';
 
@@ -362,15 +362,16 @@ export function drawTear(ctx: Ctx, x: number, y: number, floorY: number, tick: n
   const t = tear(size);
   put1(ctx, t, x - (t.width * scale) / 2, y - (t.height * scale) / 2, false, scale);
   const { reach, lift, pressed, running } = tearTry(tick);
-  const s = staticling(Math.floor(tick / 8) % 2);
   const small = 0.75 * scale;
+  const sw = 24; // the Staticling's width and height as it is drawn here, before scaling
+  const sh = 20;
   // From its resting spot to pressed against the tear: its right side a little way into the opening, level with the middle.
   const restRight = x - TEAR_REST * scale;
   const pressRight = x - (tearHalf(size) - TEAR_PRESS) * scale;
   const right = restRight + (pressRight - restRight) * reach + (pressed && Math.floor(tick / 6) % 2 === 0 ? scale : 0);
-  const pressFeet = y + (s.height * small) / 2;
+  const pressFeet = y + (sh * small) / 2;
   const hop = running ? Math.abs(Math.sin(tick * 0.19)) * 3 * scale : 0;
-  put1(ctx, s, right - s.width * small, floorY - (floorY - pressFeet) * lift - hop - s.height * small, false, small);
+  drawStaticArt(ctx, staticWalk(tick), right - (sw * small) / 2, floorY - (floorY - pressFeet) * lift - hop, false, small);
 }
 
 /** The tear shrinks a step with every try: 0, 1, 2 and round again. */
