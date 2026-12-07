@@ -24,6 +24,9 @@ import { VIEW } from './tunables';
 
 const T = VIEW.tile;
 
+/** Seconds on the hall's clock: the tardy bell rings, and the level starts over, after this much play. */
+export const HALL_BELL = 90;
+
 /** Centre of an atom that only a jump from a book cart's top reaches, in px above the floor. */
 export const CART_ATOM_HEIGHT = 140;
 
@@ -325,6 +328,8 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
     coffee: { x: px(plan.coffee.x), y: floorY - plan.coffee.hover },
     countdown: true,
     bell: true,
+    // The demo ate half the passing period: ninety seconds are left, and a tardy starts the hall over.
+    bellTime: HALL_BELL,
     lifts: [],
     ledges: [],
     galleria: null,

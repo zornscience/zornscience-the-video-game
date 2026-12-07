@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, BestStore, OLD_BEST_KEYS, readSetting, writeSetting } from '../src/storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, BestStore, OLD_BEST_KEYS, readSetting, writeSetting } from '../src/storage';
 import { STRINGS, chooseLang, type StringKey } from '../src/strings';
 import { LEVEL } from '../src/level';
 import { SCENES } from '../src/game';
@@ -48,9 +48,10 @@ describe('local bests', () => {
   });
 
   it.each([
-    ['zornscience.level1.best.v2', BEST_KEY],
+    ['zornscience.level1.best.v3', BEST_KEY],
     ['zornscience.level2.best.v2', HALL_BEST_KEY],
-    ['zornscience.level3.best.v1', GALLERIA_BEST_KEY],
+    ['zornscience.level3.best.v2', GALLERIA_BEST_KEY],
+    ['zornscience.level4.best.v1', LUNCH_BEST_KEY],
   ])('keeps scores and atoms from %s and starts a fresh time in %s', (priorKey, key) => {
     const storage = memoryStorage();
     const prior = JSON.stringify({ score: 2500, atoms: 25, timeTicks: 1800 });

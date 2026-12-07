@@ -189,7 +189,145 @@ button[aria-pressed='true'] {
   color: var(--warm);
 }
 
-/* The last minute before the bell: the countdown takes the warm colour and stays that way. No flashing. */
+/*
+ * The hall's countdown on the playfield: deliberately loud. It pops on every
+ * second, turns red with thirty left, and in the last ten it shakes and the
+ * edge of the playfield breathes red, once a second (slower than any flash
+ * threshold). With reduced motion it keeps its colours and drops the motion.
+ */
+#bell-clock {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.15em 0.7em 0.25em;
+  border: 3px solid #f2b632;
+  border-radius: 10px;
+  background: rgba(16, 21, 28, 0.78);
+  color: #fff;
+  pointer-events: none;
+  text-shadow: 0.06em 0.06em 0 #000;
+}
+#bell-clock[hidden] {
+  display: none;
+}
+/* Out of his way: main.ts moves it to the top corner away from him when he comes under it. */
+#bell-clock.aside-left {
+  --bell-x: 0;
+  left: 2%;
+  transform: none;
+}
+#bell-clock.aside-right {
+  --bell-x: 0;
+  left: auto;
+  right: 2%;
+  transform: none;
+}
+/* In portrait the playfield is short and the touch deck below it has room: the clock goes there, off the picture. */
+@media (orientation: portrait) {
+  #bell-clock,
+  #bell-clock.aside-left,
+  #bell-clock.aside-right {
+    --bell-outside: 1;
+    --bell-x: -50%;
+    top: calc(100% + 10px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+}
+#bell-clock-label {
+  font-size: clamp(9px, 1.5vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #f2b632;
+}
+#bell-clock-time {
+  font-size: clamp(26px, 6.5vw, 64px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#bell-clock.tick #bell-clock-time {
+  animation: bell-pop 0.35s ease-out;
+}
+#bell-clock.warn {
+  border-color: #ff5a4a;
+}
+#bell-clock.warn #bell-clock-label,
+#bell-clock.warn #bell-clock-time {
+  color: #ffd24a;
+}
+#bell-clock.panic {
+  border-color: #ff2a1a;
+  background: rgba(130, 12, 0, 0.85);
+  animation: bell-shake 0.3s linear infinite;
+}
+#bell-clock.panic #bell-clock-label,
+#bell-clock.panic #bell-clock-time {
+  color: #fff;
+}
+#bell-clock.panic #bell-clock-time {
+  font-size: clamp(32px, 8.5vw, 84px);
+}
+/* A short landscape phone: the picture is small, so the clock is too. */
+@media (orientation: landscape) and (max-height: 460px) {
+  #bell-clock-time {
+    font-size: 26px;
+  }
+  #bell-clock.panic #bell-clock-time {
+    font-size: 32px;
+  }
+  #bell-clock-label {
+    font-size: 9px;
+  }
+}
+#picture.bell-panic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 40px 14px rgba(255, 30, 10, 0.75);
+  animation: bell-glow 1s ease-in-out infinite alternate;
+}
+@keyframes bell-pop {
+  from {
+    transform: scale(1.35);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes bell-shake {
+  0%,
+  100% {
+    transform: translateX(var(--bell-x, -50%)) rotate(-2deg);
+  }
+  50% {
+    transform: translateX(var(--bell-x, -50%)) rotate(2deg);
+  }
+}
+@keyframes bell-glow {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bell-clock.tick #bell-clock-time,
+  #bell-clock.panic,
+  #picture.bell-panic::after {
+    animation: none;
+  }
+}
+
+/* The last stretch before the bell: the HUD's countdown takes the warm colour too. */
 #stat-time.rush b {
   color: var(--warm);
 }
