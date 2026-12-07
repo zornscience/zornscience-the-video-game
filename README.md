@@ -50,10 +50,13 @@ npm run preview:lan
 - Each level cleared in the campaign is saved on the device: the title screen then leads with Continue (the next level, with the score and extra lives carried), and Start becomes New Game, which sets the old save aside as soon as it is chosen. Clearing the last level ends the save. Only a run begun from the title screen writes it: a link that skips the title (`?autostart`, `?nointro`, `?level=`) leaves it alone.
 - You start with 3 extra lives. A wipeout spends one, refills the bar, and puts you back at the entrance or at the last attendance station you stamped. With none left, the next wipeout is Game Over, and Retry Level starts the level over.
 - There are two attendance stations. Walking past one stamps it, refills the life bar, and makes it the place you come back to.
-- Safety Goggles show as a fourth, round segment on the life bar and take the next hit. Coffee gives 8 seconds of invincibility, once per attempt.
-- Vents are waited out: chevrons rise during the warning, and the plume is exactly the area that hurts. The cart's lens turns amber and its lane lights up with arrows for 0.6 s, then it charges. Only the charge hurts.
+- Safety Goggles show as a fourth, round segment on the life bar and take the next hit. Every level has two or three pairs; one pair is worn at a time, and a spare stays where it is until you need it.
+- Coffee gives 6 seconds of extra speed (210 px/s instead of 160) and no protection, once per attempt. A wipeout ends it.
+- A protein bar refills the life bar. It is only taken when the bar is not full, and it comes back after a wipeout.
+- Vents are waited out. They give no warning: each one keeps a steady rhythm, so watch it and time your crossing. The plume is exactly the area that hurts. The cart's lens turns amber and its lane lights up with arrows for 0.6 s, then it charges. Only the charge hurts.
 - A Staticling walks its own stretch of floor, table, or shelf. Touching it costs a segment. Landing on it grounds it until your next wipeout.
-- A Bunsen burner shows a small blue flame, then flares. Only the tall flame hurts. A spill on the floor always hurts: tap Jump over a small one, hold Jump for a wide one.
+- Some Staticlings wait in the ceiling. As you come near, a ceiling tile cracks and rattles for about half a second (in the galleria a portal opens), then the Staticling drops onto its stretch. Stop when you see the crack and it lands in front of you. The first one each attempt gets a "Heads up!" caption.
+- A Bunsen burner gives no warning before it flares: learn its rhythm. Only the tall flame hurts. A spill on the floor always hurts: tap Jump over a small one, hold Jump for a wide one.
 - Best score, most atoms, and fastest time are kept on the device for this course. Records from the shorter first build are kept apart and are not shown.
 
 ### Address options
@@ -71,8 +74,8 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ### Tune it
 
-- `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles and Coffee times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Hall Pass, the Dry-Ice Puff, the check-in. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins.
+- `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles, Coffee and ceiling-drop times, lives, and points.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
@@ -91,7 +94,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ## Level 2: Three-Minute Passing Period
 
-The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
+The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings (three of them drop from the ceiling), one Coffee, two pairs of goggles, one protein bar, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the pickups are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
 
 ### Rules that are new here
 
@@ -99,9 +102,8 @@ The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 
 - A locker is furniture. Its body is solid and its top is a safe place to stand. Its door is on a cycle: shut for 1.6 s, rattling for 0.7 s, open for 0.9 s. The open door swings out to the right of the body; its side costs a segment of the life bar, and its pale top can be landed on.
 - A book cart rolls back and forth along its lane at walking pace. Its sides cost a segment; its top is a ride. The two wide wet floors are crossed on a cart.
 - A wet floor always costs a segment. A fold-out sign stands behind each one. Six are narrow enough to jump; the two wide ones are not.
-- Eight Staticlings walk the hall: six on the floor and two on the gold-atom shelves. The long hall after the Hall Pass is a run of hurdles: two small wet floors, a Staticling, a wider wet floor, a locker.
-- The Express Hall Pass gives 6 seconds of extra speed and no protection. A wipeout ends it.
-- The Dry-Ice Puff, in the doorway after the check-in, gives one extra jump in midair: press Jump again while airborne. One use; it is kept through a wipeout and the jar does not come back.
+- Eight Staticlings walk the hall: six on the floor and two on the gold-atom shelves. The long hall after the Coffee is a run of hurdles: two small wet floors, a Staticling, a wider wet floor, a locker.
+- The Coffee sits where the Express Hall Pass used to, before the long straightaway. There is no double jump in any level.
 - With one minute left the late rush starts: music notes drift from the wall speakers, a caption says so for anyone playing muted, the carts' wheels quicken, and a Staticling rides every cart. The carts keep their speed.
 - 27 blue atoms mark the main route and 8 gold atoms sit on detours. All 35 in one run earns the Gold Hall Stamp.
 - Arriving from Level 1 carries the extra lives and the score over (the campaign score is on the results card), and the results card offers Next level into the galleria. Replay, and a start from `?level=2`, are stand-alone runs.
@@ -118,7 +120,7 @@ The galleria, from the locker hall's doors to the cafeteria doors upstairs: eigh
 - A lift is a plate on a rope. It travels between two floors at 80 px/s and waits 1.3 s at each. Stand on it and it carries you. It can be jumped onto from below and never hurts.
 - Lifts come in pairs on one rope: as one rises, its partner descends by the same amount. The first pair is a staircase (concourse to landing, landing to gallery). The other two pairs span the open wells in the gallery floor: hop from one plate to the other while the far one is lower.
 - A fall into a well costs time, not life: the concourse is underneath, and the lifts come back down.
-- A steam grille is the lab's vent with the same warning and the same timing. Three of them are set into the gallery under the maintenance landings and beside the middle landing.
+- A steam grille is the lab's vent with the same timing, and like it gives no warning. Three of them are set into the gallery under the maintenance landings and beside the middle landing.
 - A bleacher slides out of the wall above a bench: in for 1.6 s, a cue for 0.7 s, out for 2.2 s. Out, it is a ledge, and the step up to a maintenance landing with three gold atoms. It never hurts, and when it slides back you drop to the gallery.
 - The Cardboard Champion stands under a leaking pipe. A drip lands, it goes soft, flops, and folds flat for 1.2 s; folded, its wings are a ledge under a gold atom. Then it dries and stands up. It never hurts.
 - Both check-ins are up on the gallery. Each refills the life bar, and a wipeout after one puts you back beside it, upstairs.
@@ -139,7 +141,7 @@ The cafeteria after lunch, from its doors to the SERVICE door: eight beats, 46 a
 - A tray belt carries you only while you stand on it, at 60 px/s, the way its arrows and slats point. A jump leaves it behind. The steel counters between belts do not move.
 - On a belt that runs against you a tray comes round and round. It is low and costs one segment of the life bar; jump it. The lamp on the hatch lights a second before a tray comes out. The last tray has a Staticling on it and takes a held jump.
 - A stack of chairs is solid: hold the jump to clear it.
-- Dish steam is the lab's vent with the same warning and the same timing, drawn pale.
+- Dish steam is the lab's vent with the same timing and no warning, drawn pale.
 - There is no bell and no countdown: the clock counts up.
 - 32 blue atoms mark the main route and 14 gold atoms sit over the tables and over the jump between the last two belts. All 46 in one run earns the Gold Lunch Stamp.
 - Arriving from Level 3 carries the extra lives and the score over and plays a short arrival scene. Its results card offers Next level into the staff office.

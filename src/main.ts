@@ -485,7 +485,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagBurst: { key: 'toastBurst', rank: 4 },
   gagCart: { key: 'toastCart', rank: 3 },
   gagBall: { key: 'toastBall', rank: 4 },
-  gagDrop: { key: 'toastDrop', rank: 4 },
+  gagDrop: { key: 'toastDrop', rank: 7 }, // a warning: it must show while the tile cracks, even over the attendance stamp
   latch: { key: 'toastLatch', rank: 5 },
   jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
 };

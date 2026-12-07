@@ -2660,6 +2660,41 @@ async function galleriaPhone(browser) {
   await shot(wide.page, 'galleria-landscape-results');
   check('landscape: no console errors or warnings', wide.log.console.length === 0, wide.log.console.join(' | '));
   await wide.ctx.close();
+
+  // The first ceiling Staticling cues just past the first check-in. With the sound off, its
+  // warning must be in the caption lane while it cues, not queued behind the attendance stamp.
+  const drop = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=3' });
+  const DZ = await drop.page.evaluate(() => {
+    const L = window.__zorn.level;
+    const i = L.staticlings.findIndex((z) => z.drop);
+    const cp = L.checkpoints.filter((c) => c.x < L.staticlings[i].drop.trigger).pop();
+    return { i, cp, words: window.__zorn.strings.en.toastDrop };
+  });
+  const rigD = await touchRig(drop.page);
+  const RD = await rigD.centre('pad-right');
+  await stand(drop.page, DZ.cp.x - 40, DZ.cp.surfaceY);
+  await settle(drop.page);
+  await drop.page.evaluate((i) => {
+    window.__drop = [];
+    const loop = () => {
+      const z = window.__zorn.snapshot();
+      window.__drop.push({ tick: z.tick, phase: z.staticlings[i].drop, cp: z.checkpointAt, caption: z.toast ? z.caption : null });
+      if (window.__drop.length < 600) requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }, DZ.i);
+  await rigD.down(1, RD);
+  await waitFor(drop.page, (x) => x.staticlings[DZ.i].drop === 'none', 4000, 'the ceiling Staticling landing');
+  await rigD.up(1);
+  const rowsD = await drop.page.evaluate(() => window.__drop);
+  const mutedD = (await snap(drop.page)).muted;
+  const cueRows = rowsD.filter((r) => r.phase === 'cue');
+  const stamped = rowsD.some((r) => r.cp >= 0);
+  const warned = cueRows.filter((r) => r.caption === DZ.words);
+  check('muted: walking through the first check-in into the first ceiling drop, its warning is on screen while the tile cracks, ahead of the attendance stamp',
+    mutedD && stamped && cueRows.length > 0 && warned.length > 0 && warned[0].tick - cueRows[0].tick <= 2,
+    `muted ${mutedD}, stamped ${stamped}, ${cueRows.length} cue frames, warning on ${warned.length}, from ${warned.length ? warned[0].tick - cueRows[0].tick : '-'} steps in`);
+  await drop.ctx.close();
 }
 
 // ---- A Level 3 sprite sheet that does not load -----------------------------------
