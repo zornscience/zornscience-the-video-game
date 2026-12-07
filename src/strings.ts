@@ -405,7 +405,6 @@ const en = {
   toastHdmiStep: 'Click! Input switched.',
   toastHdmiReset: 'Too slow! Back to NO SIGNAL. Start again at switch 1.',
   toastHdmiDone: 'HDMI 3: the demo is on screen! The door unlocks.',
-  hintDark: 'The lights just went out. Watch for the glow of the flames.',
   // Level 3: the construction zone.
   hintHoist: 'The floor ends ahead. Throw the hoist switch on the scaffold to lower the beam.',
   hintHoistLocked: 'No floor ahead. Climb the scaffold and throw the hoist switch.',
@@ -415,7 +414,6 @@ const en = {
   // Level 4: the soup.
   hintSoup: 'The soup needs a carrot, cheese, a meatball and a tomato. Jump for all four.',
   hintSoupLocked: 'The kitchen door stays shut until the soup is made. All four into the pot.',
-  hintSoupPot: 'Into the pot with all four, and the kitchen door opens.',
   hudSoup: 'Soup {n} of 4',
   hudSoupReady: 'Soup: to the pot!',
   toastSoupStep: 'Got one for the soup!',
@@ -825,7 +823,6 @@ const es: Strings = {
   toastHdmiStep: '¡Clic! Entrada cambiada.',
   toastHdmiReset: '¡Muy lento! Volvió a SIN SEÑAL. Empieza otra vez en el interruptor 1.',
   toastHdmiDone: 'HDMI 3: ¡la demostración está en pantalla! La puerta se abre.',
-  hintDark: 'Se fue la luz. Busca el brillo de las llamas.',
   hintHoist: 'Se acaba el piso. Baja la palanca del polipasto en el andamio para bajar la viga.',
   hintHoistLocked: 'No hay piso. Sube al andamio y baja la palanca del polipasto.',
   hintBeam: 'Cruza el foso por la viga. No mires abajo.',
@@ -833,7 +830,6 @@ const es: Strings = {
   toastHoistDone: 'CLONC. La viga baja sobre el foso.',
   hintSoup: 'A la sopa le faltan zanahoria, queso, albóndiga y tomate. Salta por los cuatro.',
   hintSoupLocked: 'La puerta de la cocina sigue cerrada hasta hacer la sopa. Los cuatro a la olla.',
-  hintSoupPot: 'Las cuatro a la olla, y la puerta de la cocina se abre.',
   hudSoup: 'Sopa {n} de 4',
   hudSoupReady: 'Sopa: ¡a la olla!',
   toastSoupStep: '¡Una más para la sopa!',

@@ -360,6 +360,11 @@ function drawSoup({ ctx, state, camX }: Frame, task: TaskDef): void {
       rect(ctx, '#ffffff', x + 7, cy - 9, 1, 3);
       rect(ctx, '#ffffff', x + 6, cy - 8, 3, 1);
     }
+    // A pale disc behind it, so it reads against the wall as something to grab.
+    ctx.fillStyle = 'rgba(255, 250, 225, 0.55)';
+    ctx.beginPath();
+    ctx.arc(x, cy, 10, 0, Math.PI * 2);
+    ctx.fill();
     drawFood(ctx, r.id as Food, x, cy);
   }
   const pot = task.finish;

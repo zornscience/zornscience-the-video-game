@@ -139,7 +139,10 @@ function levelFacts(page) {
   });
 }
 
-const place = (page, tile, feetY) => page.evaluate(([t, y]) => window.__zorn.place(t, y), [tile, feetY]);
+// A level whose exit is locked behind a challenge (the HDMI switches, the hoist, the soup) has it done
+// for him when he is put down near the exit: those checks are about the way out, not the challenge.
+const PASS_CHALLENGE = `if (Z.level.task && x * 16 >= Z.level.exit.x - 320) Z.game.sim.task = { got: Z.level.task.targets.map(() => true), n: Z.level.task.targets.length, t: 600, done: true };`;
+const place = (page, tile, feetY) => page.evaluate(([t, y, unlock]) => { const Z = window.__zorn; const x = t; new Function('Z', 'x', unlock)(Z, x); Z.place(t, y); }, [tile, feetY, PASS_CHALLENGE]);
 const dryRun = (page, name) => page.evaluate((n) => window.__zorn.dryRun(n), name);
 
 // One row per displayed frame, so a check can look at what happened between polls.
@@ -1559,7 +1562,7 @@ function hallFacts(page) {
     return {
       id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
-      bell: Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
+      bell: L.bellTime ?? Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
     };
   });
@@ -1567,16 +1570,17 @@ function hallFacts(page) {
 
 /** Stand him somewhere, in px, with a full life bar and no leftover protection. */
 const stand = (page, x, feetY) =>
-  page.evaluate(([px, y]) => {
+  page.evaluate(([px, y, unlock]) => {
     const Z = window.__zorn;
+    new Function('Z', 'x', unlock)(Z, px / 16);
     Z.place(px / 16, y);
     Z.game.sim.hp = Z.tune.health;
     Z.game.sim.shieldTimer = 0;
     Z.game.sim.flinch = 0;
-  }, [x, feetY]);
+  }, [x, feetY, PASS_CHALLENGE]);
 
 /** Move the run clock so that `seconds` are left before the tardy bell. */
-const setClock = (page, seconds) => page.evaluate((left) => { const Z = window.__zorn; Z.game.sim.run.started = true; Z.game.sim.run.ticks = Math.round((Z.tune.bellTime - left) * 60); }, seconds);
+const setClock = (page, seconds) => page.evaluate((left) => { const Z = window.__zorn; Z.game.sim.run.started = true; Z.game.sim.run.ticks = Math.round(((Z.level.bellTime ?? Z.tune.bellTime) - left) * 60); }, seconds);
 
 /** Book-cart speed in px/s, measured over a stretch where it does not turn round. */
 async function cartSpeed(page, i) {
@@ -1701,7 +1705,7 @@ async function hallDesktop(browser) {
   // The opening: straight into play, the countdown showing, sound off.
   let s = await snap(page);
   check('?level=2 opens the locker hall, in play, with its own page title', s.levelId === F.id && s.levelIndex === 1 && s.phase === 'play' && s.title === F.en.titleHall, `${s.levelId}, ${s.title}`);
-  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(3:00|2:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:30|1:2\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
   check('the first caption says what the clock means', s.caption === F.en.hintHallStart, s.caption);
   await settle(page);
   await shot(page, 'hall-desktop-opening');
@@ -1712,7 +1716,7 @@ async function hallDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(1300);
   const later = await snap(page);
-  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '3:00' && later.runTicks > 60 && later.hud.time !== '3:00', `${waiting.hud.time} then ${later.hud.time}`);
+  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '1:30' && later.runTicks > 60 && later.hud.time !== '1:30', `${waiting.hud.time} then ${later.hud.time}`);
 
   // A locker: shut, rattling, open.
   await lockerStates(page, F, check, 'hall-desktop');
@@ -1792,8 +1796,8 @@ async function hallDesktop(browser) {
   await sleep(700);
   const heard = await capStop(page);
   s = await snap(page);
-  check('one minute left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
-  check('the countdown reads one minute or less', /^0:5\d|^1:00/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
+  check('twenty-five seconds left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
+  check('the countdown reads twenty-five seconds or less', /^0:2[0-5]/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
   await shot(page, 'hall-desktop-rush-notes');
   await stand(page, c.xMin - 90, F.floorY);
   await settle(page);
@@ -1821,7 +1825,7 @@ async function hallDesktop(browser) {
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'hall-desktop-results');
 
-  // Late: the bell rings in the hall, play goes on, and the level still clears.
+  // Late: the bell rings in the hall, play stops, and TARDY! sends him back to the lab door.
   await go('&nointro&level=2');
   await capStart(page);
   await setClock(page, 0.5);
@@ -1829,15 +1833,15 @@ async function hallDesktop(browser) {
   await sleep(300);
   const rang = await capStop(page);
   s = await snap(page);
-  check('the bell rings at zero: a caption with the bell cue says so, and play goes on', rang.includes(F.en.toastBellLate) && s.phase === 'play' && s.mode === 'play', rang.join(' | '));
+  check('the bell rings at zero: play stops and the caption says TARDY', rang.includes(F.en.toastTardy) && s.phase === 'tardy' && s.mode === 'tardy', rang.join(' | '));
   await shot(page, 'hall-desktop-late');
-  s = await reachExit(page, F, keys.hold, keys.release);
-  await pastLockout(page);
-  await page.click('#btn-skip');
-  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('a late arrival still clears the level: LATE, BUT PRESENT', s.result.onTime === false && (await page.textContent('#card-body .stamp.late')) === F.en.resultsLate && s.clearsRecorded === 1);
+  s = await waitFor(page, (x) => x.card === 'tardy', 4000, 'the tardy card');
+  check('the TARDY card offers one button: start the hall over', (await page.textContent('#card-title')) === F.en.tardyTitle && (await page.textContent('#card-button')) === F.en.tardyRetry && s.cardButtons.join() === 'card-button' && s.clearsRecorded === 0, s.cardButtons.join());
+  await shot(page, 'hall-desktop-tardy');
   await sleep(600);
   await page.click('#card-button');
+  s = await waitFor(page, (x) => x.card === null && x.phase === 'play' && x.hud.time !== '0:00', 3000, 'the hall again');
+  check('Try again starts the hall over from the lab door, with the full ninety seconds', s.levelIndex === 1 && s.runTicks === 0 && !s.bellRung && /^1:30/.test(s.hud.time), `${s.hud.time} ${s.runTicks}`);
 
   // A whole run by the scripted player, with real key events.
   const want = await dryRun(page, 'zero');
@@ -1980,7 +1984,7 @@ async function hallPhone(browser) {
   let g = await pageGeometry(page);
   check('the hall fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   let s = await snap(page);
-  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(3:00|2:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:30|1:2\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
   await settle(page);
   await shot(page, 'hall-phone-opening');
   await lockerStates(page, F, check, 'hall-phone');
@@ -2227,7 +2231,7 @@ function galleriaFacts(page) {
     return {
       id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, brass: L.galleria.brass, upper: L.galleria.upper, tear: L.galleria.tear,
       lifts: L.lifts, ledges: L.ledges, vents: L.vents, staticlings: L.staticlings, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
-      captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
+      captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch, locked: c.locked })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, liftSpeed: Z.tune.liftSpeed, staticWidth: Z.tune.staticWidth,
       en: Z.strings.en, es: Z.strings.es,
@@ -2648,12 +2652,12 @@ async function galleriaPhone(browser) {
         Z.place(c.at / 16, y);
         await frame();
       }
-      out.push({ key: c.touch, text: Z.snapshot().caption, clipped: el.scrollHeight > el.clientHeight + 1 });
+      out.push({ key: c.touch, locked: c.locked, text: Z.snapshot().caption, clipped: el.scrollHeight > el.clientHeight + 1 });
     }
     Z.place(4, Z.level.floorY);
     return out;
   }, [F.captions, F.top + 90]);
-  const wrong = lanes.filter((l) => l.text !== F.es[l.key]);
+  const wrong = lanes.filter((l) => l.text !== F.es[l.key] && !(l.locked && l.text === F.es[l.locked]));
   const clipped = lanes.filter((l) => l.clipped);
   check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
   // The hint for the floor of a well is not on the route above, so the sweep does not show it.
@@ -2815,7 +2819,7 @@ function lunchFacts(page) {
     return {
       id: L.id, floorY: L.floorY, belts: L.belts, trays: L.trays, tops: L.tops, vents: L.vents, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       staticlings: L.staticlings, coffee: L.coffee,
-      captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch })),
+      captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch, locked: c.locked })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, beltSpeed: Z.tune.beltSpeed, trayWidth: Z.tune.trayWidth, trayHeight: Z.tune.trayHeight, staticWidth: Z.tune.staticWidth,
       en: Z.strings.en, es: Z.strings.es,
@@ -2977,7 +2981,7 @@ async function lunchDesktop(browser) {
   let s = await snap(page);
   check('?level=4 opens the cafeteria, in play, with its own page title', s.levelId === F.id && s.levelIndex === 3 && s.phase === 'play' && s.title === F.en.titleLunch, `${s.levelId}, ${s.title}`);
   check('no bell here: the clock counts up under the plain Time label, with sound muted', s.muted && s.hud.timeLabel === F.en.hudTime && !s.bellRung, `${s.hud.timeLabel} ${s.hud.time}`);
-  check('the first caption says where he is', s.caption === F.en.hintLunchStart, s.caption);
+  check('the first caption says where he is', s.caption === F.en.hintSoup, s.caption);
   check('the staff office follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'lunch-desktop-opening');
@@ -3217,7 +3221,7 @@ async function lunchDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play after the scene');
   await sleep(150); // one frame for the caption lane to follow
   s = await snap(arrive.page);
-  check('Skip starts the level at its doors', s.levelIndex === 3 && s.scene === null && s.caption === F.en.hintLunchStart, s.caption);
+  check('Skip starts the level at its doors', s.levelIndex === 3 && s.scene === null && s.caption === F.en.hintSoup, s.caption);
   await arrive.page.click('#btn-restart');
   await sleep(300);
   s = await snap(arrive.page);
@@ -3305,7 +3309,7 @@ async function lunchPhone(browser) {
   await page.tap('#btn-lang');
   await sleep(150);
   s = await snap(page);
-  check('Spanish: the page title and the first caption change', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === F.es[F.captions[0].touch], `${s.title}; ${s.caption}`);
+  check('Spanish: the page title and the first caption change', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === F.es[F.captions[0].locked ?? F.captions[0].touch], `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   // Every caption of the level, shown in turn by holding him in the air over its stretch.
@@ -3320,12 +3324,12 @@ async function lunchPhone(browser) {
         Z.place(c.at / 16, y);
         await frame();
       }
-      out.push({ key: c.touch, text: Z.snapshot().caption, clipped: el.scrollHeight > el.clientHeight + 1 });
+      out.push({ key: c.touch, locked: c.locked, text: Z.snapshot().caption, clipped: el.scrollHeight > el.clientHeight + 1 });
     }
     Z.place(4, Z.level.floorY);
     return out;
   }, [F.captions, 96]);
-  const wrong = lanes.filter((l) => l.text !== F.es[l.key]);
+  const wrong = lanes.filter((l) => l.text !== F.es[l.key] && !(l.locked && l.text === F.es[l.locked]));
   const clipped = lanes.filter((l) => l.clipped);
   check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
   await waitFor(page, (x) => !x.toast && x.mode === 'play', 8000, 'the caption lane to clear');

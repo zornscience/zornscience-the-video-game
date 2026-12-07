@@ -2,6 +2,15 @@
 
 A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the sealed plutonium capsule, and Mr. Zorn has to get it back and send the Staticlings home.
 
+## Unlock challenges
+
+Like the staff office's paper jam, most levels lock their exit behind a challenge (`task` in the level files, drawn by `src/challengeart.ts` until their sprite sheets arrive):
+
+- Level 1: the projector is on the wrong input. Three HDMI switches hang on the wall in the last beat, each a full jump up (over the stool, over the last grille, over the last counter). Hit 1, 2, 3 in order within 12 s of the first, or they all go dark. The screen by the door shows the input and how long is left. The lights also go out over the Bunsen burners and spills (tiles 292 to 362): the flames glow, and Mr. Zorn, the atoms and the Staticlings give off a little light.
+- Level 2: beat the bell, or start the hall over (see Level 2).
+- Level 3: the school is under construction. A pit opens in the last gallery before the cafeteria doors, too wide to jump; falling in is a wipeout. Climb the scaffold and walk into the hoist switch, and a beam swings down over the pit a second later. A third check-in sits before the construction zone.
+- Level 4: the soup pot by the SERVICE door is missing a carrot, cheese, a meatball and a tomato, each a full jump over a cabinet, a counter or the aisle. Collect all four (any order; they stay collected after a wipeout) and walk into the pot to open the door.
+
 ## Level 1: The Demo Went Fine
 
 The complete opening level with a first pass of classroom art: eight lab beats, 40 atoms, a three-segment life bar, floor vents, the Runaway Projector cart, Staticlings, Bunsen burners, floor spills, Safety Goggles, one Coffee, two attendance stations, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
@@ -91,11 +100,11 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 ## Level 2: Three-Minute Passing Period
 
-The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a three-minute countdown to the tardy bell. Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
+The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings, one Express Hall Pass, one Dry-Ice Puff, one check-in, and a ninety-second countdown to the tardy bell (the lab demo ate the first half of the three-minute passing period). Mr. Zorn, the atoms and the Coffee are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
 
 ### Rules that are new here
 
-- The clock counts down from 3:00 once you first move. At 0:00 the tardy bell rings and nothing else happens: the hall stays open, and arriving late still clears the level. The results card stamps the run ON TIME or LATE, BUT PRESENT.
+- The clock counts down from 1:30 once you first move, big on the playfield as well as in the HUD: it pops and ticks every second, turns red with 30 seconds left, and shakes with the playfield's edge glowing red in the last 10. At 0:00 the tardy bell rings and you are TARDY: a card comes up and the hall starts over from the lab door with the extra lives you entered it with. The announcement comes with a minute left and the late rush with 25 seconds.
 - A locker is furniture. Its body is solid and its top is a safe place to stand. Its door is on a cycle: shut for 1.6 s, rattling for 0.7 s, open for 0.9 s. The open door swings out to the right of the body; its side costs a segment of the life bar, and its pale top can be landed on.
 - A book cart rolls back and forth along its lane at walking pace. Its sides cost a segment; its top is a ride. The two wide wet floors are crossed on a cart.
 - A wet floor always costs a segment. A fold-out sign stands behind each one. Six are narrow enough to jump; the two wide ones are not.
