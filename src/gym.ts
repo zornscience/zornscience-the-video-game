@@ -11,10 +11,16 @@
 // launcher shows an amber triangle before each shot. The two painted boxes
 // between the landings are where the ball is above his head.
 //
-// Tiers are one-way tops: he walks under them and jumps up through them. Low
-// and high tiers (52 and 104 px) are steps. Top tiers (136 px) are over the
-// highest a ball goes, so they are a high road over a launcher's span.
-// Pull-out bleachers come and go as in the galleria.
+// Tiers are bleacher sections, one-way tops: he walks under them and jumps up
+// through them. Low and high tiers (52 and 104 px) are steps; an upper row
+// (148 px) is the last step up to the running track.
+//
+// The running track (192 px) is a second storey: a deck along the back wall,
+// over the highest a ball goes, so it is the high road over a launcher's span.
+// Joggers (Staticlings) run laps on it, and it has a gap or two. The room is
+// taller than one screen, and the view climbs once he is on the upper row or
+// the track. Pull-out bleachers come and go as in the galleria; the ones over
+// beat 6's span carry the track across a gap.
 
 import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BallLauncherDef, type Caption, type Level, type TopDef } from './level';
 import { VIEW } from './tunables';
@@ -22,11 +28,13 @@ import { VIEW } from './tunables';
 const T = VIEW.tile;
 
 /** A tier: one-way, its top `on` px up. Its picture is the pack's steel bleacher frame, 64 px to a section. */
-export const TIER = { w: 64, thick: 6, low: 52, high: 104, top: 136 } as const;
+export const TIER = { w: 64, thick: 6, low: 52, high: 104, upper: 148 } as const;
+/** The running track: a one-way deck along the back wall, this high, with a rail along its front. */
+export const TRACK = { on: 192, thick: 8 } as const;
 /** The scoreboard balcony: a one-way deck that holds the first check-in. */
 export const BALCONY = { w: 96, high: 52 } as const;
-/** A pull-out bleacher's ledge, at the height of a low tier or a top tier. */
-export const PULL = { low: 52, top: 136 } as const;
+/** A pull-out bleacher's ledge, at the height of a low tier or the running track. */
+export const PULL = { low: 52, top: TRACK.on } as const;
 /** A ball launcher hangs with its barrel's centre line this high, so its ball leaves at the top of an arc. */
 export const BARREL_UP = 120;
 /** A launcher's span, in tiles: barrel to net. */
@@ -34,16 +42,24 @@ export const SPAN_TILES = 24;
 /** Painted safe box and floor ring widths, px. */
 export const SAFE_BOX = 48;
 export const RETICLE = 40;
-/** An atom over a top tier or a high pull-out, in px above it: low enough that walking the high road takes it. */
+/** An atom over the running track or a high pull-out, in px above it: low enough that walking the high road takes it. */
 export const TOP_ATOM = 60;
+/** A main atom on a step under the track, in px above it: under the deck, and still a hop up. */
+export const UNDER_TRACK = 62;
 /** A gold atom over a pull-out or a step, in px above it: a full jump reaches it, a walk does not. */
 export const HIGH_ATOM = 100;
 
-/** How far above the top of the view the gym's ceiling is: a full jump from a top tier takes his head up to 38 px out of sight. */
-export const CEILING_ABOVE = 80;
+/**
+ * The room's height. The ceiling is this far above the floor: a full jump from the track does not reach it.
+ * The view climbs only once his feet are more than CAMERA_LIFT px up, so from the floor, the steps and the
+ * balcony the court stays in view; on the track it shows the deck and the tops of the balls' arcs.
+ */
+export const CEILING_UP = 324;
+export const ROOF_UP = 334; // the top of the view's reach: the ceiling and its lights
+export const CAMERA_LIFT = 100;
 
 /** Surfaces, in px above the floor. */
-export const ON = { floor: 0, low: TIER.low, high: TIER.high, top: TIER.top, balcony: BALCONY.high } as const;
+export const ON = { floor: 0, low: TIER.low, high: TIER.high, upper: TIER.upper, track: TRACK.on, balcony: BALCONY.high } as const;
 
 /** The words in the gymnasium. A test keeps them inside what the pixel font can draw. */
 export const GYM_WORDS = {
@@ -51,6 +67,9 @@ export const GYM_WORDS = {
   home: ['HOME', 'LOCAL'],
   guest: ['GUEST', 'VISITA'],
   school: ['FAIR VERONA', 'FAIR VERONA'],
+  laps: ['8 LAPS = 1 MILE', '8 VUELTAS = 1 MILLA'],
+  track: ['RUNNING TRACK', 'PISTA'],
+  pennants: ['FV', '87', 'FV', '94', 'FV'],
 } as const;
 
 type TierPlan = { id: string; x: number; wide: number; on: number };
@@ -76,11 +95,10 @@ const PLAN = {
     // Beat 1: the steps taught on safe floor. Up 52, up 104, walk off.
     { id: 'T1', x: 10, wide: 4, on: ON.low },
     { id: 'T2', x: 15, wide: 4, on: ON.high },
-    // Beat 4: the observation tier at the door, then up over the span.
+    // Beat 4: the observation tier at the door, the upper row over the low step, then the running track over the span.
     { id: 'T3', x: 136.5, wide: 4, on: ON.low },
     { id: 'T4', x: 141, wide: 4, on: ON.high },
-    { id: 'T5', x: 146.5, wide: 4, on: ON.top }, // walking off its end lands in the far box
-    { id: 'T6', x: 154.5, wide: 4, on: ON.top }, // walking off its end lands in the near box
+    { id: 'U1', x: 137, wide: 3, on: ON.upper }, // over T3: a jump up and back from T4, then a jump up and on to the track
     // Beat 5: the equipment room. Low and high steps over three Staticlings.
     { id: 'E1', x: 201, wide: 4, on: ON.low },
     { id: 'E2', x: 206.5, wide: 4, on: ON.high },
@@ -88,15 +106,23 @@ const PLAN = {
     { id: 'E4', x: 218.5, wide: 4, on: ON.high },
     { id: 'E5', x: 225, wide: 4, on: ON.low },
     { id: 'E6', x: 230.5, wide: 4, on: ON.high }, // the Coffee
-    // Beat 6: up to the high road, which the pull-outs carry over the span.
+    // Beat 6: the same climb to the track, which the pull-outs carry over the span.
     { id: 'T9', x: 245.5, wide: 4, on: ON.low },
     { id: 'T10', x: 250.5, wide: 4, on: ON.high }, // walking off its end lands short of the first ring
-    { id: 'T11', x: 256.5, wide: 4, on: ON.top }, // walking off its end lands in the far box
-    { id: 'T12', x: 277, wide: 4, on: ON.top }, // after the pull-outs, short of the launcher
+    { id: 'U2', x: 246, wide: 3, on: ON.upper }, // over T9
     // Beat 7: steps up from the far end of the twin span to the backstage door.
     { id: 'T13', x: 331, wide: 4, on: ON.low },
     { id: 'T14', x: 336, wide: 8, on: ON.high },
   ] as TierPlan[],
+
+  // The running track: x and the end in tiles. Gaps between its pieces are jumps (or, in beat 6, the pull-outs).
+  // It starts over the observation tier and the climb in beat 6, so the upper row is the step up to it.
+  track: [
+    { id: 'R1', x: 140.5, to: 158 }, // beat 4: over B2's span
+    { id: 'R2', x: 161, to: 176 }, // past a 3-tile gap; its end drops him past B2's barrel
+    { id: 'R3', x: 250, to: 263.5 }, // beat 6: up to the first pull-out
+    { id: 'R4', x: 276, to: 294 }, // after the second; its end drops him before the twins
+  ],
 
   // The scoreboard balcony, and the first check-in on it.
   balcony: { x: 127, on: ON.balcony },
@@ -106,7 +132,7 @@ const PLAN = {
     { id: 'X1', x: 90, on: PULL.low, offset: 0 }, // beat 3: over plain floor
     { id: 'X2', x: 101.5, on: PULL.low, offset: 0.6 }, // over a Staticling
     { id: 'X3', x: 108.5, on: PULL.low, offset: 4.2 }, // over another, out 1.4 s after X2
-    { id: 'P1', x: 266 - 31 / T, on: PULL.top, offset: 1.0 }, // beat 6: over the far box
+    { id: 'P1', x: 266 - 31 / T, on: PULL.top, offset: 1.0 }, // beat 6: the track's gap, over the far box
     { id: 'P2', x: 274 - 31 / T, on: PULL.top, offset: 4.6 }, // over the near box, out 1.4 s after P1
   ],
 
@@ -118,6 +144,9 @@ const PLAN = {
     { id: 'Z5', on: ON.floor, from: 216, to: 222, start: 220, dir: -1 },
     { id: 'Z6', on: ON.floor, from: 228, to: 234, start: 231, dir: 1 },
     { id: 'Z7', on: ON.floor, from: 288.5, to: 294, start: 291, dir: -1 },
+    // Joggers: Staticlings running laps on the track.
+    { id: 'Z8', on: ON.track, from: 164, to: 172, start: 168, dir: -1 },
+    { id: 'Z9', on: ON.track, from: 281, to: 292, start: 286, dir: -1 },
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
   // Check-ins: on the scoreboard balcony, and on the floor after the equipment room.
@@ -148,12 +177,12 @@ const PLAN = {
     { kind: 'main', beat: 3, x: 129, on: ON.balcony },
 
     { kind: 'main', beat: 4, x: 138.5, on: ON.low },
-    { kind: 'main', beat: 4, x: 143, on: ON.high }, // on the observation tier, on both ways across
-    { kind: 'bonus', beat: 4, x: 148.5, on: ON.top, height: TOP_ATOM },
-    { kind: 'bonus', beat: 4, x: 155.5, on: ON.top, height: TOP_ATOM },
-    { kind: 'bonus', beat: 4, x: 157.5, on: ON.top, height: TOP_ATOM },
-    { kind: 'main', beat: 4, x: 164, on: ON.floor }, // in the near box, where the high road comes down
-    { kind: 'main', beat: 4, x: 180, on: ON.floor },
+    { kind: 'main', beat: 4, x: 143, on: ON.high, height: UNDER_TRACK }, // on the observation tier, on both ways across
+    { kind: 'bonus', beat: 4, x: 150, on: ON.track, height: TOP_ATOM },
+    { kind: 'bonus', beat: 4, x: 159.5, on: ON.track, height: TOP_ATOM + 14 }, // over the gap: the jump across takes it
+    { kind: 'bonus', beat: 4, x: 174.5, on: ON.track, height: TOP_ATOM }, // past the jogger, at the end of the track
+    { kind: 'main', beat: 4, x: 183, on: ON.floor }, // where the track comes down past the launcher
+    { kind: 'main', beat: 4, x: 186.5, on: ON.floor },
     { kind: 'main', beat: 4, x: 190, on: ON.floor },
 
     { kind: 'main', beat: 5, x: 203, on: ON.low },
@@ -167,14 +196,14 @@ const PLAN = {
 
     { kind: 'main', beat: 6, x: 245, on: ON.floor },
     { kind: 'main', beat: 6, x: 247.5, on: ON.low },
-    { kind: 'main', beat: 6, x: 252.5, on: ON.high },
-    { kind: 'bonus', beat: 6, x: 258.5, on: ON.top, height: TOP_ATOM },
+    { kind: 'main', beat: 6, x: 252.5, on: ON.high, height: UNDER_TRACK },
+    { kind: 'bonus', beat: 6, x: 258.5, on: ON.track, height: TOP_ATOM },
     { kind: 'bonus', beat: 6, x: 266, on: PULL.top, height: TOP_ATOM },
     { kind: 'bonus', beat: 6, x: 274, on: PULL.top, height: TOP_ATOM },
-    { kind: 'bonus', beat: 6, x: 279, on: ON.top, height: TOP_ATOM },
-    { kind: 'main', beat: 6, x: 286.5, on: ON.floor }, // where both roads come down past the launcher
+    { kind: 'bonus', beat: 6, x: 279, on: ON.track, height: TOP_ATOM },
+    { kind: 'main', beat: 7, x: 300, on: ON.floor }, // where both roads come down, before the twins
 
-    { kind: 'main', beat: 7, x: 299, on: ON.floor },
+    { kind: 'main', beat: 7, x: 302.5, on: ON.floor },
     { kind: 'main', beat: 7, x: 312, on: ON.floor }, // in the far box
     { kind: 'main', beat: 7, x: 320, on: ON.floor }, // in the near box
     { kind: 'main', beat: 7, x: 333, on: ON.low },
@@ -192,9 +221,10 @@ const PLAN = {
   // The backstage door, on the high tier at the far end.
   exit: { x: 340, on: ON.high, wide: 3, high: 6 },
 
+  // Scenery. Nothing here is collision. A test keeps each piece clear of the tiers, the track, the launchers, the nets and the doors.
   decor: {
     entry: 2,
-    hoops: [28, 122, 196, 240, 302],
+    hoops: [28, 122, 240], // wall hoops, on clear wall only: the catch nets are the hoops that matter
     pads: [
       { x: 0, w: 35 },
       { x: 85, w: 50 },
@@ -205,8 +235,11 @@ const PLAN = {
       { x: 99.5, w: 2 },
       { x: 106.5, w: 2 },
     ],
-    scoreboards: [60, 168, 316],
+    scoreboards: [60, 216, 316], // high on the wall, over the track
     pa: 222,
+    banners: [44, 100, 176, 268, 330], // pennants hanging from the roof beams
+    lapSigns: [145, 289], // over the track: how many laps make a mile
+    school: 112, // the FAIR VERONA sign
   },
 };
 
@@ -245,6 +278,7 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
   const tops: TopDef[] = [
     ...plan.tiers.map((t) => ({ id: t.id, kind: 'tier' as const, x: px(t.x), y: at(t.on), w: px(t.wide), h: TIER.thick })),
     { id: 'BAL', kind: 'balcony', x: px(plan.balcony.x), y: at(plan.balcony.on), w: BALCONY.w, h: TIER.thick },
+    ...plan.track.map((r) => ({ id: r.id, kind: 'track' as const, x: px(r.x), y: at(TRACK.on), w: px(r.to - r.x), h: TRACK.thick })),
   ];
 
   const launchers: BallLauncherDef[] = plan.launchers.map((l) => ({ id: l.id, x: px(l.x), dir: -1, offset: l.offset }));
@@ -255,8 +289,9 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
     name: plan.name,
     width,
     height: VIEW.height,
-    top: 0,
-    ceiling: -CEILING_ABOVE,
+    top: at(ROOF_UP), // the view climbs as far as the roof beams
+    ceiling: at(CEILING_UP),
+    cameraLift: CAMERA_LIFT,
     floorY,
     solids: roomSolids(width, floorY),
     spawn: { x: px(plan.spawnTile), y: floorY },
@@ -304,9 +339,13 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
       banks: d.banks.map((b) => ({ x: px(b.x), w: px(b.w) })),
       scoreboards: d.scoreboards.map(px),
       pa: px(d.pa),
+      banners: d.banners.map(px),
+      lapSigns: d.lapSigns.map(px),
+      school: px(d.school),
     },
   };
 }
 
-// Some of the floor Staticlings come down through the ceiling as he nears them.
-export const GYM: Level = withDrops(buildGym(), { Z4: 9, Z7: 9 });
+// Two of the floor Staticlings in the equipment room come down out of a static portal as he nears them
+// (the gym's ceiling is out of sight from the floor). None drops through the running track.
+export const GYM: Level = withDrops(buildGym(), { Z4: 9, Z6: 9 });

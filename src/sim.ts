@@ -544,7 +544,7 @@ export function placePlayer(
     state.camera.look = tune.cameraLookAhead;
     state.camera.x = clampCamera(p.x + tune.playerWidth / 2 + state.camera.look - VIEW.width / 2, level);
     state.camera.prevX = state.camera.x;
-    state.camera.aimY = clampCameraY(feetY - level.floorY, level);
+    state.camera.aimY = clampCameraY(Math.min(0, feetY - level.floorY + (level.cameraLift ?? 0)), level);
     state.camera.y = state.camera.aimY;
     state.camera.prevY = state.camera.y;
   }
@@ -1003,8 +1003,10 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
   // whenever he stands on something. In the air it holds, unless he is about
   // to leave it: falling, it keeps his feet on the line; rising, it keeps
   // clear space over his head.
+  // A level with a camera lift keeps the floor line until his feet are that far up.
   const feet = p.y + tune.playerHeight;
-  if (p.grounded || feet - level.floorY > cam.aimY) cam.aimY = feet - level.floorY;
+  const settle = Math.min(0, feet - level.floorY + (level.cameraLift ?? 0));
+  if (p.grounded || settle > cam.aimY) cam.aimY = settle;
   else if (p.y - tune.cameraHeadroom < cam.aimY) cam.aimY = p.y - tune.cameraHeadroom;
   cam.aimY = clampCameraY(cam.aimY, level);
   // Going down it never lags behind a fall; going up it pans.

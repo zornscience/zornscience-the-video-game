@@ -17,7 +17,8 @@
 // Level 5 sprite pack as cut for the game (see scripts/cut-level5.py and
 // pack.ts), so what is drawn is what can be stood on or what hurts.
 
-import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type Caption, type Level, type LatchDef, type PaperJetDef, type Solid, type TopDef } from './level';
+import { ATOM_HOVER, POSTER_KINDS, roomSolids, withDrops, type AtomKind, type Caption, type Level, type LatchDef, type PaperJetDef, type PosterKind, type Solid, type TopDef } from './level';
+import { STRINGS, type Lang, type StringKey } from './strings';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -49,6 +50,13 @@ export const OFFICE_WORDS = {
   jam: ['PAPER JAM', 'ATASCO'],
   school: ['FAIR VERONA HIGH SCHOOL', 'FAIR VERONA HIGH SCHOOL'],
 } as const;
+
+/** A poster's lines in a language: its title, then two lines. */
+export function posterLines(lang: Lang): Record<PosterKind, readonly string[]> {
+  const out = {} as Record<PosterKind, readonly string[]>;
+  for (const k of POSTER_KINDS) out[k] = STRINGS[lang][`poster${k[0]!.toUpperCase()}${k.slice(1)}` as StringKey].split('|');
+  return out;
+}
 
 type JetPlan = { dir: -1 | 1; offset: number };
 
@@ -203,13 +211,30 @@ const PLAN = {
       { x: 342, words: 'jam' },
       { x: 300, words: 'school' },
     ] as { x: number; words: 'office' | 'jam' | 'school' }[],
+    // Wall pieces sit between the dado and the ceiling. A test keeps every one clear of the others and of anything tall in front of it.
     boards: [36, 101, 186, 244, 313],
     keys: [23, 152, 228],
     slots: [
-      { x: 40, w: 12 },
+      { x: 42, w: 10 },
       { x: 84, w: 6 },
     ],
     windows: [126, 254, 382],
+    posters: [
+      { x: 15, kind: 'wash' },
+      { x: 30, kind: 'teamwork' },
+      { x: 58, kind: 'jam' }, // by the first copier
+      { x: 94, kind: 'lunch' },
+      { x: 113, kind: 'hang' },
+      { x: 141, kind: 'synergy' },
+      { x: 163, kind: 'persevere' }, // in the first copier room
+      { x: 177, kind: 'rights' },
+      { x: 197, kind: 'lift' }, // over the filing cabinets
+      { x: 216, kind: 'believe' },
+      { x: 237, kind: 'cuts' },
+      { x: 267, kind: 'inbox' }, // copy alley
+      { x: 291, kind: 'teamwork' },
+      { x: 327, kind: 'jam' }, // the approach to the shared copier: still zero
+    ] as { x: number; kind: PosterKind }[],
   },
 };
 
@@ -340,6 +365,7 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
       keys: d.keys.map(px),
       slots: d.slots.map((s) => ({ x: px(s.x), w: px(s.w) })),
       windows: d.windows.map(px),
+      posters: d.posters.map((p) => ({ x: px(p.x), kind: p.kind })),
     },
   };
 }

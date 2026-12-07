@@ -277,15 +277,16 @@ export const OFFICE_ALL: BotRoute = {
 // its ball only goes the other way. Up on the tiers and pull-outs nothing
 // reaches him, so the high road needs no gates of its own.
 const GYM_FLOOR_GATES = tiles([
-  22, 34, 49, 60, 68, 79, 86, 99, 116, 125, 135, 146, 156, 164, 175, 185, 199, 213.5, 225.5, 236.5, 244.5, 255, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
+  22, 34, 49, 60, 68, 79, 86, 99, 116, 125, 135, 146, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 255, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
 ]);
 /** The main and high routes stop on T2 before its walk-off, on the observation tier, and on T10. */
 const GYM_UP_GATES = tiles([
-  17.5, 34, 49, 60, 68, 79, 86, 99, 116, 125, 143.8, 156, 164, 175, 185, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
+  17.5, 34, 49, 60, 68, 79, 86, 99, 116, 125, 143.8, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
 ]);
 const LOW = 52;
 const HIGH = 104;
-const TOP = 136;
+const UPPER = 148;
+const TRACK = 192;
 /** Up the steps at the backstage door: onto T13 short of its atom, and on to T14. */
 const GYM_EXIT_MOVES: BotMove[] = [
   { at: 330, on: 0, aim: 331.2 },
@@ -353,16 +354,19 @@ export const GYM_ALL: BotRoute = {
     { at: 105.3, on: LOW, aim: 109.9, ledge: 'X3' },
     { at: 110.5, on: LOW, aim: 110.5, stop: true },
     ...GYM_STEPS.beat4,
-    // Beat 4: up from the observation tier to the top tiers.
-    { at: 144.3, on: HIGH, aim: 147.5 },
-    { at: 149.8, on: TOP, aim: 155 },
+    // Beat 4: up and back from the observation tier to the upper row, then up on to the running track,
+    // across its gap, over the jogger, and off its end on to the equipment room's first step.
+    { at: 143.5, on: HIGH, aim: 138.5, stop: true },
+    { at: 138.5, on: UPPER, aim: 142.5, stop: true },
+    { at: 157, on: TRACK, aim: 162.5 },
     ...GYM_STEPS.beat5,
     ...GYM_STEPS.beat6,
-    // Beat 6: up to T11, and over the span on the pull-outs to T12.
-    { at: 253.9, on: HIGH, aim: 257.5 },
-    { at: 259.8, on: TOP, aim: 265.6, ledge: 'P1' },
-    { at: 266.7, on: TOP, aim: 273.75, ledge: 'P2' },
-    { at: 275, on: TOP, aim: 278 },
+    // Beat 6: up and back to the upper row, on to the track, and over the span on the pull-outs.
+    { at: 253, on: HIGH, aim: 247.5, stop: true },
+    { at: 247.5, on: UPPER, aim: 251.5, stop: true },
+    { at: 262.6, on: TRACK, aim: 265.6, ledge: 'P1' },
+    { at: 266.7, on: TRACK, aim: 273.75, ledge: 'P2' },
+    { at: 275, on: TRACK, aim: 278 },
     ...GYM_EXIT_MOVES,
   ],
   gates: GYM_UP_GATES,

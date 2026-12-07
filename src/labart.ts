@@ -8,7 +8,7 @@
 
 import { drawText, drawTextCentred, textWidth } from './font';
 import { GAG, eyeRollProgress, type GagState } from './gags';
-import { BACK_COUNTER_TOP, type Level, type Rect } from './level';
+import { BACK_COUNTER_TOP, type Level, type PosterKind, type Rect } from './level';
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
 import { ART, blank, ell, outline, poly, put, put1, px, refit, ring, sprite, wash, type Sprite } from './pix';
@@ -24,7 +24,7 @@ export interface ScreenWords {
   brainBreak: readonly [string, string];
   champion: readonly [string, string]; // under the Cardboard Champion poster in the hall
   lunch: { special: string; bread: string; tag: string; please: string; archive: string }; // in the cafeteria's scenes
-  office: { staffOnly: string; jam: string; card: string; capsule: string; station: string }; // in the staff office's scenes
+  office: { staffOnly: string; jam: string; card: string; capsule: string; station: string; posters?: Partial<Record<PosterKind, readonly string[]>> }; // in the staff office's scenes, and its wall posters' lines in the player's language
   gym: { backstage: string; launchers: string }; // in the gymnasium's scenes
 }
 

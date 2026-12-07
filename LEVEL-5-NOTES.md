@@ -68,3 +68,9 @@ Run `npm run play` and open `http://127.0.0.1:4173/zornscience/level-1/?level=5`
 5. Close the latches. Did you understand the order from the numbers alone?
 6. Try the door before the latches. Is the locked caption enough?
 7. On a phone: can you see the amber lamp and chevrons at arm's length?
+
+## December 7 revision: overlaps and posters
+
+- **Desks over a cart lane are work tables** (D6, D7, D8 and D16): the desk's top on open steel legs, drawn in front of the cart, so the cart reads as rolling under the table instead of through a desk. Play is unchanged.
+- **Wall pieces spaced.** The first mail slots no longer run into the first bulletin board. A test keeps every board, key rack, slot bank, window and poster at least 4 px apart, in both languages, and clear of the shared copier and the door.
+- **Posters.** Fourteen posters of twelve kinds, in the player's language: six HR notices (wash your hands, employee rights, days since last jam: 0, lift with your legs, label your lunch, report paper cuts) and six not-quite-inspirational prints (teamwork: blame is shared; persevere: it will jam again; hang in there; synergy; believe: the copier doesn't; dream big: inbox zero). Their words are in `src/strings.ts` (`poster…`) and drawn in the game font; the Spanish is mine and has not been read by a Spanish speaker.

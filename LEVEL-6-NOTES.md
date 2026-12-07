@@ -91,3 +91,18 @@ Run `npm run play` and open `http://127.0.0.1:4173/zornscience/level-1/?level=6`
 5. Cross the pull-outs over the Staticlings and over B3.
 6. Cross the twins. Did "go as it lands behind you" work?
 7. On a phone: are the lit rings readable at arm's length?
+
+## December 7 revision: bleachers, a running track, two storeys
+
+Nick's playtest note: objects overlapped, and he asked for bleachers and a running track above the floor that he can get to.
+
+- **A taller room.** The ceiling is now 324 px above the floor, and the view climbs once his feet are more than 100 px up (`cameraLift`, a new level setting). From the floor, the steps and the balcony the court stays in view as before; on the upper rows and the track the view shows the deck and the tops of the balls' arcs. His head no longer leaves the screen.
+- **The running track** (192 px up) is the new high road: R1 and R2 over B2's span in beat 4, with a 3-tile gap to jump, and R3 and R4 over B3's span in beat 6, joined by the two pull-outs (now at track height, mounted on the wall). Two joggers (Z8, Z9) run laps on it. The old 136 px top tiers (T5, T6, T11, T12) are gone; the track replaces them.
+- **Upper rows** (U1, U2, 148 px) are the step from the observation tiers up to the track: up and back from the 104 px row, then up and on.
+- **Bleachers.** Every tier is drawn as a pulled-out bleacher section: rows of wooden seats stepping down to the floor, in the shadow behind him, with the seat he stands on in front. Lower rows stand in front of higher ones.
+- **Scenery moved off the play structures.** Wall hoops only on clear wall (28, 122, 240); scoreboards high on the wall over the track; pennants from the roof beams; "8 laps = 1 mile" signs over the track; the FAIR VERONA sign away from the PA horn. A test keeps every piece of scenery clear of the tiers, the track, launchers, nets, pull-outs, the exit and each other.
+- **Atoms.** Still 44 (32 main, 12 gold). The seven gold atoms that were on the top tiers and high pull-outs are on the track and pull-outs. Main atoms that sat under the track's line moved to where the track comes down (183, 186.5, 300), so all 44 still fit in one run.
+- **Ceiling drops.** Z4 and Z6 (equipment room) drop from portals now; Z7 no longer drops, because it is under the track.
+- **New font glyphs:** W, X, Z, É, Ú, 0, 4–9 and some punctuation.
+
+Not proven by a person: whether the 3-tile gap and the joggers feel fair, and whether the climbing view is comfortable. The camera lift is one number in `src/gym.ts`.
