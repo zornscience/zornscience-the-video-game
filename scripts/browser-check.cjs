@@ -432,12 +432,29 @@ async function stageCards(browser) {
     await shot(page, 'stage-card-phone-es');
     await sleep(3500);
     check('the objective card waits for the player', await page.isVisible('#stage-card'));
-    await page.tap('#stage-card');
+    const startButton = await page.getByRole('button', { name: S.es.goalStartTouch }).count();
+    check('the card has a real Start button with an accessible name', startButton === 1);
+    // Assistive input can activate a button with a click and no pointer press at all.
+    await page.$eval('#stage-goal-start', (b) => b.click());
     await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
-    check('a tap on the card starts the stage, and the touchscreen controls appear', await page.isVisible('#pad-jump'));
+    check('a click on Start alone, with no pointer press, starts the stage, and the touchscreen controls appear', await page.isVisible('#pad-jump'));
     await shot(page, 'touch-pads-phone-es');
   } finally {
     await phone.close();
+  }
+
+  const phone2 = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await phone2.newPage();
+    await page.goto(`${PAGE}?level=4&nointro`);
+    await page.waitForSelector('#stage-goal', { state: 'visible' });
+    await sleep(1000);
+    const box = await page.locator('#stage-card').boundingBox();
+    await page.touchscreen.tap(box.x + 12, box.y + 12); // a tap on the card, well away from the button
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
+    check('a tap anywhere on the card also starts the stage', await page.isVisible('#pad-jump'));
+  } finally {
+    await phone2.close();
   }
 
   // A stage that asks only for the door shows its title for a moment and starts on its own.

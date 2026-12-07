@@ -492,6 +492,10 @@ button[aria-pressed='true'] {
 }
 #stage-goal-start {
   display: inline-block;
+  min-height: 44px;
+  font-family: inherit;
+  background: #0c1622;
+  cursor: pointer;
   margin-top: 0.9em;
   padding: 0.35em 1em;
   border: 2px solid var(--accent);

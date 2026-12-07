@@ -4,7 +4,7 @@
 // look does not compile.
 
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
-import { drawBalls, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
+import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
@@ -93,9 +93,10 @@ const OFFICE: LevelLook = {
 
 /** Level 6, the gymnasium. */
 const GYM: LevelLook = {
-  backdrop: ({ ctx, level, camX }) => {
+  backdrop: ({ ctx, level, tune, camX, state }) => {
     drawGymWall(ctx, level, camX);
     drawGymFloor(ctx, level, camX);
+    drawWallCues(ctx, level, tune, camX, state.tick);
   },
   furniture: ({ ctx, level, tune, state, camX }) => {
     drawNets(ctx, level, tune, camX);

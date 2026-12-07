@@ -651,12 +651,21 @@ function fillStageGoal(): void {
   stageGoalStart.textContent = t(touchCaptions ? 'goalStartTouch' : 'goalStartKeys');
 }
 
-// A tap or click anywhere on an objective card starts the stage: the touch pads are hidden behind it.
-stageCard.addEventListener('pointerdown', (e) => {
-  if (!started || paused || !game.dismissStageCard()) return;
-  e.preventDefault();
+/** Start the stage from its objective card. Returns false if the card is not up or went up too recently to have been read. */
+function startFromGoal(): boolean {
+  if (!started || paused || !game.dismissStageCard()) return false;
   input.clearAll();
   afterStep(performance.now());
+  if (document.activeElement === stageGoalStart) canvas.focus({ preventScroll: true }); // Space goes back to Jump
+  return true;
+}
+// A tap anywhere on an objective card starts the stage: the touch pads are hidden behind it.
+stageCard.addEventListener('pointerdown', (e) => {
+  if (startFromGoal()) e.preventDefault();
+});
+// The Start button does the same for a click, the keyboard, or assistive input that clicks without a pointer.
+stageGoalStart.addEventListener('click', () => {
+  startFromGoal();
 });
 
 function syncStageCard(): void {

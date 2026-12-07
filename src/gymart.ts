@@ -1,6 +1,6 @@
 // The gymnasium (Level 6): a painted block wall over blue wall padding,
 // a hardwood court, bleacher tiers, pull-out seats, the scoreboard balcony,
-// ball launchers, and their catch nets. The floor carries no safe boxes or landing rings. The
+// ball launchers, and their catch nets, with their cues on the back wall: the court is unmarked. The
 // launchers, ball, rings, tiers, seats, balcony, scoreboard, hoops, padding,
 // floor and backstage door are the Level 6 sprite pack's frames, cut for the
 // game at art density (two sprite pixels to a logical pixel, so they are
@@ -14,10 +14,13 @@ import { drawTextCentred, textWidth } from './font';
 import { BARREL_UP, GYM_WORDS, TIER } from './gym';
 import { GYM_ANCHORS } from './gympack';
 import {
+  ballLandings,
   ballRect,
   ballSpan,
   launcherWarning,
   ledgeRect,
+  reticleLit,
+  safeBoxes,
   type BallLauncherDef,
   type Level,
   type TopDef,
@@ -46,6 +49,8 @@ export const K = {
   courtGold: '#e8c461',
   wood: '#d79a52',
   amber: '#ffb637',
+  safe: '#57c7e3', // the game's cyan, which means "here is safe"
+  safeLo: '#2f8aa3',
   amberHi: '#fff0b0',
   steel: '#5d6b77',
   steelHi: '#8a98a3',
@@ -258,6 +263,42 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
     ctx.clip();
     put(ctx, bench, x + r.w - bench.width / 2, def.y);
     ctx.restore();
+  }
+}
+
+/**
+ * The launchers' cues, on the back wall's padding instead of the court: a lamp
+ * over each spot where the ball lands, lit amber for the last moments before it
+ * lands there, and a cyan plate pointing down over each spot where the ball is
+ * at the top of its arc and passes over his head. The boards stay unmarked.
+ */
+export function drawWallCues(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
+  const floorY = level.floorY;
+  const seen = new Set<number>();
+  for (const def of level.launchers ?? []) {
+    if (!on(Math.min(def.x, def.x + def.dir * ballSpan(tune)) - camX, ballSpan(tune))) continue;
+    if (!seen.has(def.x)) {
+      for (const at of safeBoxes(tune)) {
+        const cx = Math.round(def.x + def.dir * at - camX);
+        const y = floorY - 30;
+        rect(ctx, K.ink, cx - 9, y - 1, 18, 14);
+        rect(ctx, K.safeLo, cx - 8, y, 16, 12);
+        rect(ctx, K.safe, cx - 7, y + 1, 14, 10);
+        // A down arrow: stand under here.
+        rect(ctx, K.ink, cx - 1, y + 2, 2, 4);
+        for (let k = 0; k < 4; k++) rect(ctx, K.ink, cx - 4 + k, y + 6 + k, 8 - 2 * k, 1);
+      }
+    }
+    seen.add(def.x);
+    ballLandings(tune).forEach((land, i) => {
+      const cx = Math.round(def.x + def.dir * land.at - camX);
+      const lit = reticleLit(def, tune, tick, i);
+      const y = floorY - 26;
+      if (lit) rect(ctx, 'rgba(255, 182, 55, 0.35)', cx - 9, y - 4, 18, 14); // a steady glow, no flashing
+      rect(ctx, K.ink, cx - 6, y - 1, 12, 8);
+      rect(ctx, lit ? K.amber : '#3a3f48', cx - 5, y, 10, 6);
+      rect(ctx, lit ? K.amberHi : '#565c66', cx - 4, y + 1, 4, 2);
+    });
   }
 }
 
