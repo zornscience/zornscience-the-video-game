@@ -14,7 +14,8 @@ import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderRect, type BeltDef, type L
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, outline, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { ART, blank, outline, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
 import { drawStaticArt, staticWalk } from './staticart';
 import { SIM_HZ, VIEW, type Tunables } from './tunables';
 
@@ -195,98 +196,22 @@ function hatch(lit: boolean): Sprite {
   });
 }
 
-/** A student crouched under a table: knees hugged, eyes wide over them. Faces right. */
-export const STUDENT = { w: 16, h: 21 } as const;
+/** A student crouched under a table, knees hugged (art prompt 16): the largest frame's size. Faces right. */
+export const STUDENT = LUNCH_FIGHT_SIZES.student;
 
-/** Hair, skin, hoodie and its shade for each of the four looks. Original kids of the fictional Fair Verona High. */
-const LOOKS = [
-  { hair: '#3b2416', skin: '#c98b5e', top: '#d8473f', topLo: '#9c2c28' },
-  { hair: '#e0b458', skin: '#f2c9a0', top: '#2f8f8a', topLo: '#1d5f5c' },
-  { hair: '#141414', skin: '#8a5a3c', top: '#7b55b8', topLo: '#523882' },
-  { hair: '#8c3d1c', skin: '#e8b48c', top: '#e0a531', topLo: '#a5741c' },
-] as const;
-
+/** One of the four students, peeking over their knees or ducking with arms over their head. */
 function student(look: number, cover: boolean): Sprite {
-  return sprite(`lunch:student:${look}:${cover}`, () => {
-    const L = LOOKS[look % LOOKS.length]!;
-    const { w, h } = STUDENT;
-    const g = blank(w, h);
-    // Shoes and jeans, knees up to the chin.
-    px(g, '#2b2f45', 2, h - 3, 5, 3);
-    px(g, '#2b2f45', 8, h - 3, 6, 3);
-    px(g, '#4b6a9c', 3, h - 9, 11, 6);
-    px(g, '#5d7fb5', 9, h - 9, 4, 2);
-    // The hoodie, hunched.
-    px(g, L.top, 1, h - 13, 9, 10);
-    px(g, L.topLo, 1, h - 6, 9, 3);
-    // Head, low behind the knees.
-    px(g, L.skin, 5, h - 18, 8, 6);
-    px(g, L.hair, 4, h - 20, 9, 3);
-    px(g, L.hair, 4, h - 18, 2, 4);
-    if (cover) {
-      // Arms over the head, eyes squeezed shut.
-      px(g, L.top, 3, h - 21, 11, 3);
-      px(g, L.skin, 12, h - 21, 2, 2);
-      px(g, '#2a1c22', 8, h - 15, 2, 1);
-      px(g, '#2a1c22', 11, h - 15, 2, 1);
-    } else {
-      // Arms round the knees, eyes wide and peeking.
-      px(g, L.top, 8, h - 11, 7, 2);
-      px(g, L.skin, 14, h - 11, 1, 2);
-      px(g, C.white, 8, h - 16, 2, 2);
-      px(g, C.white, 11, h - 16, 2, 2);
-      px(g, '#2a1c22', 9, h - 16, 1, 1);
-      px(g, '#2a1c22', 12, h - 16, 1, 1);
-      px(g, '#2a1c22', 10, h - 13, 2, 1); // a small worried mouth
-    }
-    outline(g, '#2a1c22');
-    return g;
-  });
+  return pack(`student-${look % 4}-${cover ? 'cover' : 'peek'}` as PackId);
 }
 
 /**
- * The strip curtain at a belt's far end that its trays go in through: a steel arch, dark inside, hung
- * with rubber strips. The arch's opening is the belt's last `w` px; its outer post stands just past the
- * belt's end, where a tray and its rider are cut off, so they go in behind the post and nothing that can
- * still be touched is ever hidden.
+ * The strip curtain at a belt's far end that its trays go in through (art prompt 18): a steel arch, dark
+ * inside, hung with rubber strips. The arch's opening is the belt's last `w` px; its outer post stands just
+ * past the belt's end, where a tray and its rider are cut off, so they go in behind the post and nothing
+ * that can still be touched is ever hidden. It never moves: a swinging strip would show where no rider can
+ * be touched (see scripts/cut-lunch-fight.py).
  */
-export const CURTAIN = { w: 20, h: 38, post: 4 } as const;
-
-/** The arch's back: lintel, inner post, the dark opening and its strips. Drawn behind the trays. Faces left (inner post at the left). */
-function curtain(): Sprite {
-  return sprite('lunch:curtain', () => {
-    const { w, h } = CURTAIN;
-    const g = blank(w, h);
-    px(g, '#1d2130', 4, 6, w - 4, h - 8);
-    for (let i = 0; i < 5; i++) {
-      const x = 5 + i * 3;
-      px(g, '#3a3f52', x, 6, 2, h - 8);
-      px(g, '#6c7490', x, 6, 1, h - 8);
-    }
-    px(g, K.ink, 0, 0, w, 6);
-    px(g, K.steel, 1, 1, w - 1, 4);
-    px(g, K.steelHi, 1, 1, w - 1, 1);
-    px(g, K.lampOn, 9, 2, 7, 2); // an arrow plate on the lintel, pointing in
-    px(g, K.lampOn, 15, 1, 1, 4);
-    px(g, K.ink, 0, 0, 4, h);
-    px(g, K.steel, 1, 1, 2, h - 1);
-    px(g, K.steelHi, 1, 1, 1, h - 1);
-    return g;
-  });
-}
-
-/** The arch's outer post and the end of its lintel, drawn over the trays just outside the belt. */
-function curtainPost(): Sprite {
-  return sprite('lunch:curtain-post', () => {
-    const { h, post } = CURTAIN;
-    const g = blank(post, h);
-    px(g, K.ink, 0, 0, post, h);
-    px(g, K.steel, 0, 1, post - 1, 4);
-    px(g, K.steel, 1, 6, post - 2, h - 7);
-    px(g, K.steelHi, 0, 1, post - 1, 1);
-    return g;
-  });
-}
+export const CURTAIN = LUNCH_FIGHT_SIZES.curtain;
 
 // ---- The room ------------------------------------------------------------------------
 
@@ -528,7 +453,8 @@ export function drawLunchTops(ctx: Ctx, level: Level, camX: number, tick = 0, ne
     if (!on(x - STUDENT.w / 2, STUDENT.w)) continue;
     const cover = near(k.x);
     const shake = cover ? (Math.floor(tick / 3 + k.look) % 2) : Math.floor(tick / 40 + k.look) % 4 === 0 ? 1 : 0;
-    put1(ctx, student(k.look, cover), Math.round(x - STUDENT.w / 2) + shake, level.floorY - STUDENT.h, k.dir < 0);
+    const art = student(k.look, cover);
+    put(ctx, art, Math.round(x - art.width / ART / 2) + shake, level.floorY - art.height / ART, k.dir < 0);
   }
   for (const t of level.tops ?? []) {
     if (t.kind !== 'round' && t.kind !== 'long') continue;
@@ -554,7 +480,7 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
   const outlets = belts.filter((_, i) => (level.trays ?? []).some((t) => t.belt === i));
   for (const b of outlets) {
     const cx = (b.dir < 0 ? b.x : b.x + b.w - CURTAIN.w) - camX;
-    if (on(cx, CURTAIN.w)) put1(ctx, curtain(), cx, b.y - CURTAIN.h + 2, b.dir < 0);
+    if (on(cx, CURTAIN.w)) put(ctx, pack('curtain-back'), cx, b.y - CURTAIN.h + 2, b.dir < 0);
   }
   for (const def of level.trays ?? []) {
     const b = belts[def.belt]!;
@@ -564,7 +490,7 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
   // Its outer post, in front, just past the belt's end where a tray and its rider are cut off.
   for (const b of outlets) {
     const px0 = (b.dir < 0 ? b.x - CURTAIN.post : b.x + b.w) - camX;
-    if (on(px0, CURTAIN.post)) put1(ctx, curtainPost(), px0, b.y - CURTAIN.h + 2, b.dir > 0);
+    if (on(px0, CURTAIN.post)) put(ctx, pack('curtain-post'), px0, b.y - CURTAIN.h + 2, b.dir < 0);
   }
   // One hatch per belt that has trays, at the end they come out of. Its lamp is lit for the second before one does.
   for (let i = 0; i < belts.length; i++) {
