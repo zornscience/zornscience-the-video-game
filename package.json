@@ -16,7 +16,8 @@
     "preview": "node scripts/serve.mjs",
     "preview:lan": "node scripts/serve.mjs --lan",
     "play": "npm run build && node scripts/serve.mjs",
-    "check:browser": "node scripts/browser-check.cjs"
+    "build:check": "tsc --noEmit && vite build --mode check --outDir dist-check --emptyOutDir",
+    "check:browser": "npm run build:check && node scripts/browser-check.cjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
