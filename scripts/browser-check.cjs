@@ -1868,6 +1868,8 @@ async function hallClock(browser) {
     { width: 360, height: 740, name: 'portrait 360x740, reduced motion', reduced: true },
     { width: 568, height: 320, name: 'landscape 568x320' },
     { width: 740, height: 360, name: 'landscape 740x360, reduced motion', reduced: true },
+    { width: 640, height: 320, name: 'landscape 640x320' },
+    { width: 1280, height: 600, name: 'laptop 1280x600' },
   ]) {
     const { ctx, page } = await openPage(browser, { width: v.width, height: v.height, touch: true, query: '&nointro&level=2' });
     if (v.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1879,6 +1881,15 @@ async function hallClock(browser) {
       over.shown && over.panic && over.moved < 4 && (portrait ? over.below && over.worst === 0 : over.faded),
       `moved ${over.moved.toFixed(1)} px; ${(over.worst * 100).toFixed(0)}% covered; ${over.aside}; faded ${over.faded}; below ${over.below}`,
     );
+    if (!portrait) {
+      // The hanging GALLERIA boards start 56 logical px down: the clock at its biggest ends above them.
+      const bottom = await page.evaluate(() => {
+        const c = document.getElementById('game').getBoundingClientRect();
+        const b = document.getElementById('bell-clock').getBoundingClientRect();
+        return (b.bottom - c.top) / (c.height / 270);
+      });
+      check(`${v.name}: at ten seconds the clock ends above the hanging GALLERIA signs`, bottom < 54, `clock bottom at logical y ${bottom.toFixed(1)}`);
+    }
     await shot(page, `hall-clock-${v.width}x${v.height}`);
     await ctx.close();
   }

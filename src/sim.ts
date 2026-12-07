@@ -695,6 +695,11 @@ function stepCarts(state: SimState, level: Level, tune: Tunables): void {
       continue;
     }
     // A rider boards in the rush, but never a cart he is standing on: it waits until he is off.
+    // One that was still gathering when he climbed aboard gives up and tries again once he leaves.
+    if (state.riding === i && c.rider === 'gather') {
+      c.rider = 'none';
+      c.riderT = 0;
+    }
     if (state.rush && def.rider && c.rider === 'none' && state.riding !== i) {
       c.rider = 'gather';
       c.riderT = 0;
@@ -1234,6 +1239,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     for (let i = 0; i < state.carts.length; i++) {
       if (!lands(bookCartRect(level, tune, state.carts[i]!.x))) continue;
       state.riding = i;
+      // A rider still gathering on this cart gives up the moment he lands; it tries again once he is off.
+      if (state.carts[i]!.rider === 'gather') {
+        state.carts[i]!.rider = 'none';
+        state.carts[i]!.riderT = 0;
+      }
       break;
     }
     for (let i = 0; i < state.doors.length && !p.grounded; i++) {
