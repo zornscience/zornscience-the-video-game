@@ -2084,19 +2084,20 @@ async function hallDesktop(browser) {
   s = await snap(page);
   check('the top of a locker is a safe place to stand through a whole cycle of its door', s.hp === F.hp && s.grounded && Math.abs(s.y + F.h - (F.floorY - LOCKER.h)) < 1, `life ${s.hp}, feet ${s.y + F.h}`);
 
-  // A book cart at its easy tempo. The second one: a Staticling patrols the floor in front of the first,
-  // and on a busy machine it could reach him three times while these checks waited.
-  const c = F.carts[1];
+  // A book cart at its easy tempo. The third one: a Staticling patrols the floor in front of the first,
+  // and on a busy machine it could reach him three times while these checks waited; the second
+  // and fourth wait at their near ends for him.
+  const c = F.carts[2];
   await stand(page, c.xMin - 90, F.floorY);
   await settle(page);
-  const easy = await cartSpeed(page, 1);
+  const easy = await cartSpeed(page, 2);
   check('a book cart rolls at its set speed', Math.abs(easy - F.cartSpeed) < 3, `${easy.toFixed(1)} px/s`);
   s = await snap(page);
   check('before the rush nobody rides the carts', !s.rush && s.carts.every((k) => k.rider === 'none'));
   await shot(page, 'hall-desktop-cart');
   // The cart keeps rolling: sample its rim while it is well inside the view, however busy the machine is.
-  await waitFor(page, (x) => { const left = Math.round(x.carts[1].x) - Math.round(x.cameraX); return left > 40 && left < 380; }, 12000, 'the cart to be well inside the view');
-  const rim = await cartRim(page, 1);
+  await waitFor(page, (x) => { const left = Math.round(x.carts[2].x) - Math.round(x.cameraX); return left > 40 && left < 380; }, 12000, 'the cart to be well inside the view');
+  const rim = await cartRim(page, 2);
   check('a book cart has a pale rim along its whole top, exactly at the height he lands on, with a dark line over it', rim.onScreen && rim.pale === rim.across && rim.darkAbove === rim.across, JSON.stringify(rim));
 
   // The protein bar: left where it is at a full bar, eaten when he is hurt.

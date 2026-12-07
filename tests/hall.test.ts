@@ -937,6 +937,45 @@ function play(route: BotRoute, startTicks = 0, tune: Tunables = TUNE, hall: Leve
   return { state, events, longestWait };
 }
 
+describe('the carts over the wide wet floors wait for him', () => {
+  const ferries = HALL.bookCarts.map((c, i) => [c, i] as const).filter(([c]) => c.waits);
+
+  it('K2 and K4 are the ferries, and they start at their left ends', () => {
+    expect(ferries.map(([c]) => c.id)).toEqual(['K2', 'K4']);
+    for (const [c] of ferries) expect(c.startX).toBe(c.xMin);
+  });
+
+  it('a ferry stands at its left end however long nobody boards it, and sets off once he does', () => {
+    const s = createState(HALL, TUNE);
+    for (let t = 0; t < 60 * 20; t++) step(s, NO_INPUT, HALL, TUNE);
+    for (const [c, i] of ferries) expect(s.carts[i]!.x).toBe(c.xMin);
+    const [k2, i2] = ferries[0]!;
+    const top = bookCartRect(HALL, TUNE, s.carts[i2]!.x);
+    s.player.x = top.x + top.w / 2 - TUNE.playerWidth / 2;
+    s.player.y = top.y - TUNE.playerHeight;
+    s.player.vy = 0;
+    for (let t = 0; t < 60; t++) step(s, NO_INPUT, HALL, TUNE);
+    expect(s.riding).toBe(i2);
+    expect(s.carts[i2]!.x).toBeGreaterThan(k2.xMin + 30);
+  });
+
+  it('in the rush a rider does not board the cart he is standing on', () => {
+    const s = createState({ ...HALL, rushTime: 59 }, TUNE);
+    const [, i2] = ferries[0]!;
+    const top = bookCartRect(HALL, TUNE, s.carts[i2]!.x);
+    s.player.x = top.x + top.w / 2 - TUNE.playerWidth / 2;
+    s.player.y = top.y - TUNE.playerHeight;
+    for (let t = 0; t < 30; t++) step(s, NO_INPUT, { ...HALL, rushTime: 59 }, TUNE);
+    expect(s.riding).toBe(i2);
+    s.run.started = true;
+    s.run.ticks = bellTicks(HALL, TUNE) - frames(59) - 1;
+    for (let t = 0; t < 30; t++) step(s, NO_INPUT, { ...HALL, rushTime: 59 }, TUNE);
+    expect(s.rush).toBe(true);
+    expect(s.carts[i2]!.rider).toBe('none');
+    expect(s.carts.filter((_c, i) => i !== i2 && HALL.bookCarts[i]!.rider).every((c) => c.rider !== 'none')).toBe(true);
+  });
+});
+
 describe('scripted clears of the hall', () => {
   const R = ROUTES.hall;
   const zero = play(R.zero);
