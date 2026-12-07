@@ -100,8 +100,9 @@ const game = new Game(LEVELS, TUNE, storage, {
   intro: !params.has('nointro'),
   start: startLevel,
   stageCards: !(DEBUG_HOOK && params.has('nostagecard')),
-  // A tester's ?level= run must not overwrite a player's saved campaign.
-  saveCampaign: !params.has('level'),
+  // Only a run begun from the title screen, where the player chose Continue or New Game, may
+  // write the save. A link that skips the title (?autostart, ?nointro, ?level=) never touches it.
+  saveCampaign: !directLaunch,
 });
 
 let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);

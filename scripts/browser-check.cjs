@@ -4341,6 +4341,24 @@ async function continueSave(browser) {
   check('Continue starts Level 2 with the saved score and extra lives', s.levelIndex === 1 && s.shownScore === saved.banked && s.lives === saved.carry && !s.standalone, `level ${s.levelIndex}, score ${s.shownScore}, lives ${s.lives}`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
+
+  // A link that skips the title never writes the save: a later save survives a lab cleared that way.
+  const later = JSON.stringify({ level: 4, banked: 13900, carry: 7 });
+  for (const query of ['&nointro', '']) {
+    const direct = await openPage(browser, { width: 1280, height: 800, query, init: `localStorage.setItem('zornscience.campaign.v1', ${JSON.stringify(later)})` });
+    if (query === '') {
+      await direct.page.click('#btn-skip');
+      await waitFor(direct.page, (x) => x.phase === 'play', 2000, 'play');
+    }
+    const end = await direct.page.evaluate(() => ({ x: window.__zorn.level.exit.x, floorY: window.__zorn.level.floorY }));
+    await stand(direct.page, end.x - 40, end.floorY);
+    await direct.page.keyboard.down('ArrowRight');
+    await waitFor(direct.page, (x) => x.phase === 'outro', 5000, 'the lab exit');
+    await direct.page.keyboard.up('ArrowRight');
+    const kept = await direct.page.evaluate(() => localStorage.getItem('zornscience.campaign.v1'));
+    check(`a lab cleared from ?autostart${query} leaves a Stage 5 save as it was`, kept === later, kept);
+    await direct.ctx.close();
+  }
 }
 
 // ---- Drawing cost on every level -------------------------------------------------
