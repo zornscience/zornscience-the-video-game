@@ -306,6 +306,16 @@ export class Game {
     if (rev !== null) this.saveRev = rev;
   }
 
+  /**
+   * New Game from the title screen: whatever was saved is set aside at once,
+   * so a reload before the first clear does not offer the old campaign.
+   */
+  newCampaign(): void {
+    if (!this.saves) return;
+    this.saveRev = null;
+    this.saveProgress(null);
+  }
+
   /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */
   resumeCampaign(save: CampaignSave): void {
     this.saveRev = save.rev ?? 0;

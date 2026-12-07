@@ -131,10 +131,12 @@ describe('the campaign save', () => {
     expect(readCampaign(storage, LEVELS.length)!.level).toBe(4);
   });
 
-  it('a New Game replaces whatever is stored, then guards its own save the same way', () => {
+  it('New Game sets the old save aside at once, then saves its own', () => {
     const storage = memoryStorage();
     writeCampaign(storage, { level: 4, banked: 9000, carry: 7 });
     const fresh = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    fresh.newCampaign();
+    expect(readCampaign(storage, LEVELS.length)).toBeNull(); // a reload now offers no Continue
     botClear(fresh, 'zero');
     expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 1, banked: fresh.campaign.banked });
   });

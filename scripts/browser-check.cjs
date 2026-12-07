@@ -4395,6 +4395,10 @@ async function continueSave(browser) {
   check('tab B, still on its Stage 2 run, clears it: the save stays at Stage 4', (await stage(tabB)) === 4, `Stage ${await stage(tabB)}`);
   await tabB.goto(PAGE, { waitUntil: 'load' });
   check('the title offers Continue: Stage 4', (await tabB.textContent('#title-continue')) === 'Continue: Stage 4');
+  // New Game sets the old campaign aside at once: a reload before any clear offers no Continue.
+  await tabB.click('#title-start');
+  await tabB.goto(PAGE, { waitUntil: 'load' });
+  check('after New Game, a reload offers Start Game and no Continue', !(await tabB.isVisible('#title-continue')) && (await tabB.textContent('#title-start')) === 'Start Game');
   await shared.close();
 }
 

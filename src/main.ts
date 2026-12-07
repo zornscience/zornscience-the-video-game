@@ -940,6 +940,7 @@ function startGame(resume: boolean): void {
   if (!app.hidden) return;
   const save = resume ? readCampaign(storage, LEVELS.length) : null;
   if (save) game.resumeCampaign(save);
+  else if (!directLaunch) game.newCampaign(); // Start or New Game, chosen on the title screen
   titleMenu.hide();
   app.hidden = false;
   input.clearAll();
