@@ -372,7 +372,7 @@ const en = {
   hintBleacherStatic: 'Staticlings under the seats. Cross on top while the seats are out.',
   hintGymCheckpoint: 'The scoreboard on the balcony is a check-in. Jump up to it.',
   hintHighRoad: 'Another launcher. Climb the bleachers to the running track: no ball goes that high.',
-  hintBallAgain: 'On the floor, wait in the boxes. On the track, jump the gap and mind the jogger.',
+  hintBallAgain: 'On the floor, wait in the boxes. On the track, jump the gap and watch for the jogger.',
   hintBallPast2: 'Past the launcher. The equipment room is next.',
   hintEquipment: 'The equipment room. Three Staticlings. Hop tier to tier above them.',
   paGym: 'PA: The mascot is asked to remain on its pedestal.',
