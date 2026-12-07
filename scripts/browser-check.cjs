@@ -369,6 +369,7 @@ async function delivery(browser) {
 
 async function stageCards(browser) {
   const check = checker('stage cards');
+  let S = null; // the game's strings, read through the inspection hook
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     const page = await desktop.newPage();
@@ -376,6 +377,7 @@ async function stageCards(browser) {
     await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'intro');
     await page.click('#btn-skip');
     const initial = await waitFor(page, (x) => x.phase === 'stage', 2000, 'the lab stage card');
+    S = await page.evaluate(() => window.__zorn.strings);
     check('the lab card follows the opening scene and hides the HUD', (await page.textContent('#stage-number')) === 'Stage 1' &&
       (await page.textContent('#stage-name')) === 'The Demo Went Fine' && !(await page.isVisible('#status')));
     await page.keyboard.down('ArrowRight');
@@ -385,14 +387,21 @@ async function stageCards(browser) {
     const held = await snap(page);
     check('movement, jump and the game clock are frozen on the card', held.phase === 'stage' &&
       held.x === initial.x && held.y === initial.y && held.runTicks === 0 && held.tick === 0);
+    check('the lab card states the objective and says how to start', (await page.isVisible('#stage-goal')) &&
+      (await page.textContent('#stage-goal-text')) === S.en.goalHdmi && (await page.textContent('#stage-goal-start')) === S.en.goalStartKeys,
+      await page.textContent('#stage-goal'));
     await shot(page, 'stage-card-desktop');
-    await waitFor(page, (x) => x.phase === 'play', 6000, 'the stage card to expire');
-    await sleep(150);
-    const ready = await snap(page);
-    check('the HUD returns and gameplay starts with neutral input', (await page.isVisible('#status')) &&
-      !(await page.isVisible('#stage-card')) && ready.x === initial.x && ready.y === initial.y);
+    await sleep(3500); // longer than a plain card stays up
+    check('the objective card waits; keys held since it appeared do not start the stage', (await snap(page)).phase === 'stage');
     await page.keyboard.up('ArrowRight');
     await page.keyboard.up('Space');
+    await sleep(100);
+    await page.keyboard.press('Space');
+    await waitFor(page, (x) => x.phase === 'play', 1000, 'a fresh Jump to start the stage');
+    await sleep(150);
+    const ready = await snap(page);
+    check('the HUD returns and gameplay starts with neutral input: the Jump that started it is used up', (await page.isVisible('#status')) &&
+      !(await page.isVisible('#stage-card')) && ready.x === initial.x && ready.y === initial.y);
     await page.keyboard.down('ArrowRight');
     await waitFor(page, (x) => x.x > ready.x, 1500, 'a fresh key press to move');
     await page.keyboard.up('ArrowRight');
@@ -413,11 +422,35 @@ async function stageCards(browser) {
     check('the full Spanish title fits on a small phone with HUD and pads hidden', fit &&
       (await page.textContent('#stage-number')) === 'Nivel 3' && (await page.textContent('#stage-name')) === '¿La galería tiene segundo piso?' &&
       !(await page.isVisible('#status')) && !(await page.isVisible('#pad-jump')));
+    const goalFit = await page.evaluate(() => {
+      const r = document.querySelector('.stage-card-label').getBoundingClientRect();
+      const g = document.querySelector('#stage-goal-start').getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight && g.bottom <= r.bottom && g.right <= innerWidth;
+    });
+    check('the Spanish objective and its tap prompt fit on a small phone', goalFit &&
+      (await page.textContent('#stage-goal-text')) === S.es.goalHoist && (await page.textContent('#stage-goal-start')) === S.es.goalStartTouch);
     await shot(page, 'stage-card-phone-es');
-    await page.waitForSelector('#stage-card', { state: 'hidden' });
-    check('the touchscreen controls appear after the card', await page.isVisible('#pad-jump'));
+    await sleep(3500);
+    check('the objective card waits for the player', await page.isVisible('#stage-card'));
+    await page.tap('#stage-card');
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
+    check('a tap on the card starts the stage, and the touchscreen controls appear', await page.isVisible('#pad-jump'));
+    await shot(page, 'touch-pads-phone-es');
   } finally {
     await phone.close();
+  }
+
+  // A stage that asks only for the door shows its title for a moment and starts on its own.
+  const gym = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const page = await gym.newPage();
+    await page.goto(`${PAGE}?level=6&nointro`);
+    await page.waitForSelector('#stage-card', { state: 'visible' });
+    check('the gym card has no objective', !(await page.isVisible('#stage-goal')));
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 6000 });
+    check('and it goes by itself', !(await page.isVisible('#stage-card')));
+  } finally {
+    await gym.close();
   }
 }
 
@@ -1763,7 +1796,7 @@ async function clockOverHim(page) {
     const homeX = (home.left + home.right) / 2;
     const homeY = home.top;
     let moved = 0;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 40; i++) {
       const cam = Z.game.sim.camera;
       Z.place((cam.x + 240) / 16, cam.y + 2 + Z.tune.playerHeight);
       Z.game.sim.hp = Z.tune.health;
@@ -1780,8 +1813,8 @@ async function clockOverHim(page) {
       worst = Math.max(worst, (w * h) / ((me.r - me.l) * (me.b - me.t)));
       aside = clock.className;
       moved = Math.max(moved, Math.abs((b.left + b.right) / 2 - homeX), Math.abs(b.top - homeY));
-      if (i === 19) {
-        await new Promise((r) => setTimeout(r, 300)); // let the fade finish
+      if (i === 39) {
+        // Held there for about two thirds of a second, so the fade has finished.
         const faded = Number(getComputedStyle(clock).opacity) < 0.5;
         return { worst, aside, moved, faded, panic: clock.classList.contains('panic'), shown: !clock.hidden, below: b.top >= c.bottom - 1 };
       }
