@@ -13,7 +13,7 @@
 // pack as it is cut for the game (see pack.ts), so what is drawn is exactly
 // what can be stood on.
 
-import { ATOM_HOVER, roomSolids, taskBox, withDrops, type AtomKind, type BeltDef, type Caption, type Level, type Solid, type TopDef, type TrayDef } from './level';
+import { ATOM_HOVER, roomSolids, taskBox, withDrops, type AtomKind, type BeltDef, type Caption, type Level, type Solid, type StaticlingThrow, type TopDef, type TrayDef } from './level';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -33,6 +33,8 @@ export const BELT = { left: 67, mid: 76, right: 70, high: 28, rail: 4 } as const
 export const STEEL = { w: 80, h: 28 } as const;
 /** A stack of chairs. The box is a little inside the picture: the legs splay. */
 export const STACK = { w: 26, h: 44, inset: 3 } as const;
+/** A wooden chair against the far wall, as drawn: never in the way, and never behind anything in the aisle. */
+export const CHAIR_W = 32;
 
 /** The soup pot by the service door: he walks into it with all four things. */
 export const SOUP_POT = { h: 40 } as const;
@@ -73,13 +75,13 @@ const PLAN = {
     { id: 'RT1', kind: 'round', x: 24 }, // beat 1: the practice top
     { id: 'LT1', kind: 'long', x: 63.5 }, // beat 2: three in a row
     { id: 'RT2', kind: 'round', x: 72.5 },
-    { id: 'LT2', kind: 'long', x: 80 },
+    { id: 'LT2', kind: 'long', x: 81 },
     { id: 'RT3', kind: 'round', x: 217.5 }, // beat 5: four in a row
     { id: 'RT4', kind: 'round', x: 225.5 },
     { id: 'LT3', kind: 'long', x: 233.5 },
-    { id: 'RT5', kind: 'round', x: 242.5 },
+    { id: 'RT5', kind: 'round', x: 243.6 },
     { id: 'LT4', kind: 'long', x: 339 }, // beat 7: the last two
-    { id: 'RT6', kind: 'round', x: 348 },
+    { id: 'RT6', kind: 'round', x: 348.875 },
   ] as { id: string; kind: 'round' | 'long'; x: number }[],
 
   // The serving line: two cabinets end to end make one long counter.
@@ -129,13 +131,13 @@ const PLAN = {
     { id: 'V5', x: 361.5, plume: 72, offset: 1.0, wait: null },
   ] as { id: string; x: number; plume: number; offset: number; wait: { x: number; wide: number } | null }[],
 
-  // Spilled milk on the aisle, in front of a table: never where a drop from a table's end lands.
+  // Spilled milk on open floor, never under a table: and never where a drop from a table's end lands.
   spills: [
-    { id: 'W1', x: 66.5, wide: 2 }, // in front of the first long table
-    { id: 'W2', x: 243.5, wide: 2 }, // in front of the last round one
+    { id: 'W1', x: 147.5, wide: 2 }, // past the grilles, before the first belt
+    { id: 'W2', x: 109.75, wide: 2 }, // after the first check-in, before the step up to the serving counter
   ],
 
-  // Teach one cart in an open aisle. The second patrols under the
+  // Teach one cart in an open aisle. The second patrols in front of the
   // dining tables after check-in, where the upper route clears its rim.
   carts: [
     { id: 'LC1', from: 36.75, to: 44, start: 42, dir: -1, rider: false },
@@ -143,17 +145,19 @@ const PLAN = {
   ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
 
   // A Staticling walks between tiles `from` and `to` on the surface `on` px up.
-  // The ones under the tables are why the tops are islands.
+  // The ones in the gaps between tables are why the tops are islands; under
+  // the tables themselves are the students hiding from the food fight.
+  // `throws` is the food it lobs at him as he comes.
   staticlings: [
     { id: 'Z1', on: ON.floor, from: 47, to: 54, start: 50, dir: -1 },
-    { id: 'Z2', on: ON.floor, from: 72, to: 79.5, start: 76, dir: 1 }, // under RT2
-    { id: 'Z3', on: ON.cabinet, from: 126, to: 131.5, start: 129, dir: -1 }, // on the second cabinet of the serving counter
+    { id: 'Z2', on: ON.floor, from: 76.75, to: 80.95, start: 78.5, dir: -1, throws: 'meatball' }, // between RT2 and LT2
+    { id: 'Z3', on: ON.cabinet, from: 126, to: 131.5, start: 129, dir: -1, throws: 'jello' }, // on the second cabinet of the serving counter
     { id: 'Z4', on: ON.floor, from: 197.5, to: 204, start: 200, dir: -1 },
-    { id: 'Z6', on: ON.floor, from: 234.5, to: 239.5, start: 236.5, dir: 1 }, // under LT3
-    { id: 'Z7', on: ON.floor, from: 335, to: 340, start: 337, dir: -1 },
-    { id: 'Z8', on: ON.floor, from: 343, to: 349, start: 346, dir: 1 }, // under the last two tables
+    { id: 'Z6', on: ON.floor, from: 239.4, to: 243.6, start: 241, dir: 1 }, // between LT3 and RT5
+    { id: 'Z7', on: ON.floor, from: 334.6, to: 338.8, start: 336, dir: -1 }, // before the last tables
+    { id: 'Z8', on: ON.floor, from: 344.8, to: 349, start: 346.5, dir: 1, throws: 'meatball' }, // between the last two tables
     { id: 'Z9', on: ON.floor, from: 364.5, to: 369, start: 366, dir: 1 },
-  ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
+  ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1; throws?: StaticlingThrow }[],
 
   // Check-ins: before the serving line, and after the first tray return.
   checkpoints: [103, 208],
@@ -180,7 +184,7 @@ const PLAN = {
     { kind: 'main', beat: 3, x: 122.5, on: ON.cabinet },
     { kind: 'main', beat: 3, x: 124.4, on: ON.cabinet },
     { kind: 'main', beat: 3, x: 142.25, on: ON.floor }, // between the two grilles
-    { kind: 'main', beat: 3, x: 148, on: ON.floor },
+    { kind: 'main', beat: 4, x: 153.5, on: ON.floor }, // past the milk, before the first belt
 
     { kind: 'main', beat: 4, x: 160, on: ON.belt }, // along the first belt
     { kind: 'main', beat: 4, x: 164, on: ON.belt },
@@ -193,7 +197,7 @@ const PLAN = {
     { kind: 'bonus', beat: 5, x: 227.75, on: ON.table, height: HIGH_ATOM },
     { kind: 'bonus', beat: 5, x: 235.1, on: ON.table, height: HIGH_ATOM },
     { kind: 'bonus', beat: 5, x: 237.6, on: ON.table, height: HIGH_ATOM },
-    { kind: 'bonus', beat: 5, x: 244.75, on: ON.table, height: HIGH_ATOM },
+    { kind: 'bonus', beat: 5, x: 245.85, on: ON.table, height: HIGH_ATOM },
     { kind: 'main', beat: 5, x: 259.5, on: ON.floor },
 
     // None over a belt that runs against him: there the tray has his attention.
@@ -207,7 +211,7 @@ const PLAN = {
     { kind: 'main', beat: 7, x: 333.4, on: ON.floor },
     { kind: 'bonus', beat: 7, x: 340.6, on: ON.table },
     { kind: 'bonus', beat: 7, x: 343.1, on: ON.table },
-    { kind: 'bonus', beat: 7, x: 350.25, on: ON.table, height: HIGH_ATOM },
+    { kind: 'bonus', beat: 7, x: 351.25, on: ON.table, height: HIGH_ATOM },
     { kind: 'main', beat: 7, x: 360.25, on: ON.floor }, // between the last two grilles
 
     { kind: 'main', beat: 8, x: 373, on: ON.floor },
@@ -248,11 +252,17 @@ const PLAN = {
     murals: [36, 198, 306],
     // Chairs on the far side of the room, by their left edge.
     chairs: [6, 30.5, 44, 56, 88, 98, 150, 195, 205, 222.5, 240.5, 260, 334.5, 353, 366, 381],
-    // Up on the wall, out of reach: where the one tray is first seen going round, and where it is last seen.
-    wallBelts: [
-      { x: 104, mids: 1, up: 118, dir: -1 },
-      { x: 370, mids: 1, up: 118, dir: -1 },
-    ] as { x: number; mids: number; up: number; dir: -1 | 1 }[],
+    // Students hiding under the tables from the food fight, by table and which side of its leg.
+    hiding: [
+      { table: 'RT1', side: -1, look: 0 },
+      { table: 'LT1', side: 1, look: 1 },
+      { table: 'LT2', side: -1, look: 2 },
+      { table: 'LT2', side: 1, look: 3 },
+      { table: 'RT3', side: 1, look: 1 },
+      { table: 'LT3', side: -1, look: 0 },
+      { table: 'LT4', side: 1, look: 2 },
+      { table: 'RT6', side: -1, look: 3 },
+    ] as { table: string; side: -1 | 1; look: number }[],
     speakers: [21, 100, 152.5, 209, 262, 320, 364],
   },
 };
@@ -325,6 +335,22 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
   });
 
   const d = plan.decor;
+  /** True where nothing in the aisle (furniture, hazards, the check-ins, the pot or the door) is within 10 px of this stretch. */
+  const clearOfAisle = (x: number, w: number): boolean => {
+    const spans: { x: number; w: number }[] = [
+      ...solids,
+      ...plan.tables.map((t) => ({ x: px(t.x), w: TABLE[t.kind].w })),
+      ...plan.spills.map((s) => ({ x: px(s.x), w: px(s.wide) })),
+      ...plan.vents.map((v) => ({ x: px(v.x), w: 2 * T })),
+      ...plan.carts.map((c) => ({ x: px(c.from), w: px(c.to - c.from) })),
+      ...plan.staticlings.filter((z) => z.on === ON.floor).map((z) => ({ x: px(z.from), w: px(z.to - z.from) })),
+      ...plan.checkpoints.map((c) => ({ x: px(c) - 8, w: 32 })),
+      { x: px(plan.soup.pot.x), w: px(plan.soup.pot.wide) },
+      { x: px(plan.exit.x), w: px(plan.exit.wide) },
+      { x: px(d.entry) - 48, w: 96 },
+    ];
+    return !spans.some((r) => x < r.x + r.w + 10 && x + w > r.x - 10);
+  };
   return {
     id: 'lunch',
     name: plan.name,
@@ -347,7 +373,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
     })),
     projectors: [],
     burners: [],
-    staticlings: plan.staticlings.map((z) => ({ id: z.id, y: at(z.on), xMin: px(z.from), xMax: px(z.to), startX: px(z.start), dir: z.dir })),
+    staticlings: plan.staticlings.map((z) => ({ id: z.id, y: at(z.on), xMin: px(z.from), xMax: px(z.to), startX: px(z.start), dir: z.dir, ...(z.throws ? { throws: z.throws } : {}) })),
     spills: plan.spills.map((s) => ({ id: s.id, x: px(s.x), w: px(s.wide) })),
     doors: [],
     bookCarts: plan.carts.map((c) => ({ id: c.id, xMin: px(c.from), xMax: px(c.to), startX: px(c.start), dir: c.dir, rider: c.rider })),
@@ -386,8 +412,15 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       shutters: d.shutters.map(px),
       menus: [px(d.shutters[d.shutters.length - 1]!) + 57], // one board, over the second hatch, clear of the atoms on the first
       murals: d.murals.map(px),
-      chairs: d.chairs.map((x) => ({ x: px(x), kind: 'wood' as const })),
-      wallBelts: d.wallBelts.map((b) => ({ x: px(b.x), w: BELT.left + b.mids * BELT.mid + BELT.right, up: b.up, dir: b.dir })),
+      // A chair against the far wall is kept only where nothing in the aisle stands in front of it.
+      chairs: d.chairs.filter((x) => clearOfAisle(px(x), CHAIR_W)).map((x) => ({ x: px(x), kind: 'wood' as const })),
+      hiding: d.hiding.map((h) => {
+        const t = plan.tables.find((table) => table.id === h.table)!;
+        const size = TABLE[t.kind];
+        // Round tables stand on one leg in the middle, long ones on two: a student crouches beside the one, between the two.
+        return { x: px(t.x) + size.w / 2 + h.side * (t.kind === 'round' ? 19 : 13), dir: (-h.side) as -1 | 1, look: h.look };
+      }),
+      signs: plan.lines.map((line) => px(line.x) + 90),
       arrows: plan.lines.flatMap((line) => {
         const first = line.parts.find((part): part is Extract<LinePart, { belt: string }> => 'belt' in part)!;
         return [{ x: px(line.x) - 44, dir: first.dir }];

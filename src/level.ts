@@ -77,7 +77,7 @@ export interface BurnerDef {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
 }
 
-export type StaticlingThrow = 'stopper' | 'paper-plane';
+export type StaticlingThrow = 'stopper' | 'paper-plane' | 'meatball' | 'jello'; // the last two are the cafeteria's food fight
 
 /** A Staticling walking back and forth along one surface. */
 export interface StaticlingDef {
@@ -426,8 +426,10 @@ export interface LunchDecor {
   murals: number[];
   /** Chairs standing in the room behind the aisle: never in the way. */
   chairs: { x: number; kind: 'stack' | 'wood' }[];
-  /** Tray-return belts up on the wall, out of reach, where the one tray is first seen going round. */
-  wallBelts: { x: number; w: number; up: number; dir: -1 | 1 }[];
+  /** Students crouched under the tables, hiding from the food fight: by centre, the way they face, and which of the looks. */
+  hiding: { x: number; dir: -1 | 1; look: number }[];
+  /** TRAY RETURN signs on the wall over each line of belts, by their centre. */
+  signs: number[];
   /** Arrows painted on the floor before a belt, pointing the way it runs. */
   arrows: { x: number; dir: -1 | 1 }[];
   speakers: number[];

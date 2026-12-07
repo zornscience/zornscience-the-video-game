@@ -7,7 +7,8 @@ import { Game, SCENES } from '../src/game';
 import { HALL } from '../src/hall';
 import { ATOM_HOVER, LEVEL, TRAY_RIDER_SINK, captionAt, coffeeRect, plumeRect, spillRect, trayDue, trayLoop, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type TopDef, type TrayDef } from '../src/level';
 import { LEVELS } from '../src/levels';
-import { BELT, CABINET, HIGH_ATOM, LUNCH, LUNCH_BENCH, LUNCH_WORDS, STACK, STEEL, TABLE } from '../src/lunch';
+import { BELT, CABINET, CHAIR_W, HIGH_ATOM, LUNCH, LUNCH_BENCH, LUNCH_WORDS, STACK, STEEL, TABLE } from '../src/lunch';
+import { STUDENT } from '../src/lunchart';
 import { measureJump } from '../src/measure';
 import { frameSize } from '../src/pack';
 import { NO_INPUT, createState, hazardTouched, step, type SimEvent, type SimState } from '../src/sim';
@@ -415,11 +416,15 @@ describe('Level 4 layout', () => {
     expect(within(gold.x, top('RT1'))).toBe(true);
   });
 
-  it('ten tables in three groups; patrols turn some of them into islands to cross on top', () => {
+  it('ten tables in three groups; patrols in the gaps between them (and a cart in front of one) turn them into islands to cross on top', () => {
     expect(tops.map((t) => t.id)).toEqual(['RT1', 'LT1', 'RT2', 'LT2', 'RT3', 'RT4', 'LT3', 'RT5', 'LT4', 'RT6']);
     const cartLanes = L.bookCarts.map((c) => ({ x: c.xMin, w: c.xMax - c.xMin }));
-    const islands = tops.filter((t) => [...floorStatics.map(patrol), ...cartLanes].some((lane) => crosses(lane, t)));
-    expect(islands.map((t) => t.id)).toEqual(['RT2', 'RT4', 'LT3', 'LT4', 'RT6']);
+    // A Staticling never walks under a table any more: that is where the students hide. It walks the gap
+    // between two, and both are islands; a cart still rolls past in front of one.
+    for (const z of floorStatics) for (const t of tops) expect(crosses(patrol(z), t), `${z.id} ${t.id}`).toBe(false);
+    const beside = (lane: { x: number; w: number }, t: TopDef): boolean => crosses({ x: lane.x - 8, w: lane.w + 16 }, t);
+    const islands = tops.filter((t) => cartLanes.some((lane) => crosses(lane, t)) || floorStatics.map(patrol).some((lane) => beside(lane, t)));
+    expect(islands.map((t) => t.id)).toEqual(['RT2', 'LT2', 'RT4', 'LT3', 'RT5', 'LT4', 'RT6']);
     // From one top to the next in a group is a jump he can make: under five tiles of air, level.
     for (const [a, b] of [['LT1', 'RT2'], ['RT2', 'LT2'], ['RT3', 'RT4'], ['RT4', 'LT3'], ['LT3', 'RT5'], ['LT4', 'RT6']] as const) {
       const gap = top(b).x - (top(a).x + top(a).w);
@@ -564,13 +569,55 @@ describe('Level 4 layout', () => {
     for (const [a, b] of [[0, 1], [3, 4]] as const) expect(L.vents[b]!.x - (L.vents[a]!.x + L.vents[a]!.w)).toBeGreaterThanOrEqual(2 * T);
   });
 
-  it('spilled milk lies in the aisle in front of a table, so the table is the way over it', () => {
+  it('spilled milk lies on open floor, never under a table or furniture, and has to be jumped', () => {
     expect(L.spills).toHaveLength(2);
     for (const s of L.spills) {
       const r = spillRect(L, TUNE, s);
-      const table = tops.find((t) => r.x >= t.x && r.x + r.w <= t.x + t.w);
-      expect(table, s.id).toBeDefined();
+      const pictures = tops.map((t) => ({ x: t.x - 8, w: t.w + 16 }));
+      for (const t of [...pictures, ...furniture]) expect(crosses(r, t), s.id).toBe(false);
       expect(floorStatics.some((z) => crosses(patrol(z), r)), s.id).toBe(false);
+      for (const v of L.vents) expect(crosses(r, v), `${s.id} ${v.id}`).toBe(false);
+    }
+  });
+
+  it('students hide under the tables that nothing walks or rolls past, and nothing else in the aisle stands behind furniture', () => {
+    const d = L.lunch!;
+    expect(d.hiding.length).toBeGreaterThanOrEqual(6);
+    const lanes = [...floorStatics.map(patrol), ...L.bookCarts.map((c) => ({ x: c.xMin, w: c.xMax - c.xMin }))];
+    for (const k of d.hiding) {
+      const box = { x: k.x - STUDENT.w / 2, w: STUDENT.w };
+      // Under a table top, clear of every patrol, cart lane, spill and grille.
+      expect(tops.some((t) => box.x >= t.x - 8 && box.x + box.w <= t.x + t.w + 8), `${k.x}`).toBe(true);
+      for (const lane of lanes) expect(crosses(box, lane), `${tile(k.x)}`).toBe(false);
+      for (const m of L.spills) expect(crosses(box, spillRect(L, TUNE, m))).toBe(false);
+      for (const v of L.vents) expect(crosses(box, v)).toBe(false);
+    }
+    // The chairs against the far wall are never behind something in the aisle.
+    for (const c of d.chairs) {
+      const r = { x: c.x, w: CHAIR_W };
+      for (const s of furniture) expect(crosses(r, { x: s.x - 6, w: s.w + 12 }), `chair ${tile(c.x)} ${s.id}`).toBe(false);
+      for (const t of tops) expect(crosses(r, { x: t.x - 12, w: t.w + 24 }), `chair ${tile(c.x)} ${t.id}`).toBe(false);
+      for (const m of L.spills) expect(crosses(r, m), `chair ${tile(c.x)} ${m.id}`).toBe(false);
+      for (const cart of L.bookCarts) expect(crosses(r, { x: cart.xMin, w: cart.xMax - cart.xMin }), `chair ${tile(c.x)}`).toBe(false);
+      for (const cp of L.checkpoints) expect(crosses(r, { x: cp.x - 8, w: 32 }), `chair ${tile(c.x)}`).toBe(false);
+    }
+  });
+
+  it('three Staticlings start a food fight: a meatball or a cube of jello, lobbed at him as he comes, that a jump clears', () => {
+    const throwers = L.staticlings.filter((z) => z.throws);
+    expect(throwers.map((z) => [z.id, z.throws])).toEqual([['Z2', 'meatball'], ['Z3', 'jello'], ['Z8', 'meatball']]);
+    for (const z of throwers) {
+      // Stand him still where the food is thrown at: it reaches him, and splats where it lands.
+      const state = createState(L, TUNE);
+      put(state, z.xMin - 110, z.y);
+      let hurt = false;
+      let splat = false;
+      for (let i = 0; i < 240 && !hurt; i++) {
+        step(state, NO_INPUT, L, TUNE);
+        hurt ||= state.events.includes('hurt') || state.events.includes('shield');
+        splat ||= state.staticlings.some((st) => st.splat !== null);
+      }
+      expect(hurt || splat, z.id).toBe(true);
     }
   });
 
@@ -621,12 +668,13 @@ describe('Level 4 layout', () => {
     expect(L.spawn).toEqual({ x: 3 * T, y: L.floorY });
   });
 
-  it('the scenery is only scenery: one tray return on the wall near each end, over his head', () => {
+  it('the scenery is only scenery: no tray return hangs on the wall; a TRAY RETURN sign is over each line of belts', () => {
     const d = L.lunch!;
-    expect(d.wallBelts).toHaveLength(2);
-    for (const b of d.wallBelts) expect(b.up - BELT.high).toBeGreaterThan(H + 16); // he walks under it with room to spare
-    expect(d.wallBelts[0]!.x).toBeLessThan(belts[0]!.x); // the tray is seen going round before it is met
-    expect(d.wallBelts[1]!.x).toBeGreaterThan(belts[4]!.x + belts[4]!.w); // and seen once more at the door
+    expect(d.signs).toHaveLength(2);
+    expect(d.signs[0]!).toBeGreaterThan(belts[0]!.x);
+    expect(d.signs[0]!).toBeLessThan(belts[1]!.x + belts[1]!.w);
+    expect(d.signs[1]!).toBeGreaterThan(belts[2]!.x);
+    expect(d.signs[1]!).toBeLessThan(belts[4]!.x + belts[4]!.w);
     expect(d.menus).toHaveLength(1);
     expect(d.shutters).toHaveLength(2);
     // No mural or menu sits behind a gold atom that has to be seen against it.

@@ -31,6 +31,7 @@ import {
   type Solid,
   type SpillDef,
   type StaticlingDef,
+  type StaticlingThrow,
   type VentDef,
 } from './level';
 import { DROP_SETTLE, doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
@@ -46,7 +47,7 @@ import { STATIC_ART_HEIGHT, drawPortalArt, drawProteinArt, drawStaticArt, drawTi
 import { GAG, thumbsUp, type GagState } from './gags';
 import { cartOsdRect, drawCartOsd, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
-import { put1 } from './pix';
+import { ART, put, put1, type Sprite } from './pix';
 import {
   PLUME_FRAMES,
   SPILL_FRAMES,
@@ -64,6 +65,7 @@ import {
   plume as plumeSprite,
   spill as spillSprite,
   staticlingProp,
+  foodSplat,
   station,
   type CartPose,
 } from './props';
@@ -240,8 +242,12 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
   if (st.windup > 0 && def.throws) {
     // Holds the next throw over its head.
     drawStaticArt(ctx, 'walk-a', cx, def.y, flip);
-    const prop = staticlingProp(def.throws);
-    put1(ctx, prop, cx - prop.width / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - prop.height - 1, flip);
+    const food = foodArt(def.throws, 0);
+    if (food) put(ctx, food, cx - food.width / ART / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - food.height / ART - 1, flip);
+    else {
+      const prop = staticlingProp(def.throws);
+      put1(ctx, prop, cx - prop.width / 2 + (flip ? -3 : 3), def.y - STATIC_ART_HEIGHT - prop.height - 1, flip);
+    }
     const bang = flip ? cx + 9 : cx - 11;
     rect(ctx, C.outline, bang, def.y - STATIC_ART_HEIGHT - 10, 3, 8);
     rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 9, 1, 4);
@@ -609,12 +615,22 @@ export function render(
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
+  for (const { splat } of state.staticlings) {
+    if (!splat) continue;
+    const x = Math.round(splat.x - 7) - camX;
+    if (x + 14 < 0 || x > VIEW.width) continue;
+    const art = splatArt(splat.kind);
+    if (art) put(ctx, art, Math.round(splat.x - camX - art.width / ART / 2), Math.round(splat.y) + 1 - art.height / ART);
+    else put1(ctx, foodSplat(splat.kind), x, Math.round(splat.y) - 5);
+  }
   for (const { shot } of state.staticlings) {
     if (!shot) continue;
     const x = Math.round(lerp(shot.prevX, shot.x, alpha)) - camX;
     if (x + shot.w < 0 || x > VIEW.width) continue;
     const y = Math.round(lerp(shot.prevY, shot.y, alpha));
-    put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
+    const food = foodArt(shot.kind, shot.ticks);
+    if (food) put(ctx, food, x + shot.w / 2 - food.width / ART / 2, y + shot.h / 2 - food.height / ART / 2, shot.dir === -1);
+    else put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
   }
 
   // Charge arrows go under the carts and the player; carts go under the pickups.
@@ -785,4 +801,19 @@ export function render(
     for (const r of stands) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
   ctx.restore();
+}
+
+/** Cafeteria food in flight from the food fight sheet (art prompt 17): it spins or wobbles every 6 steps. Null for other throws. */
+function foodArt(kind: StaticlingThrow, ticks: number): Sprite | null {
+  const alt = Math.floor(ticks / 6) % 2 === 1;
+  if (kind === 'meatball') return pack(alt ? 'thrown-meatball-spin' : 'thrown-meatball');
+  if (kind === 'jello') return pack(alt ? 'thrown-jello-wobble' : 'thrown-jello');
+  return null;
+}
+
+/** Where cafeteria food landed, from the same sheet. Null for other throws. */
+function splatArt(kind: StaticlingThrow): Sprite | null {
+  if (kind === 'meatball') return pack('thrown-splat-meatball');
+  if (kind === 'jello') return pack('thrown-splat-jello');
+  return null;
 }

@@ -3192,15 +3192,15 @@ async function lunchDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   check('keys: walking off the end of the table sets him back down in the aisle, unhurt', s.x > RT1.x + RT1.w - F.w && s.hp === F.hp, `x ${Math.round(s.x)}`);
 
-  // An island: a Staticling walks under the table he stands on.
-  const RT2 = top('RT2');
-  const under = F.staticlings.findIndex((z) => z.y === F.floorY && z.xMin < RT2.x + RT2.w && z.xMax > RT2.x);
+  // An island: a Staticling walks the gap beside the table he stands on (none walks under a table now: the students hide there).
+  const RT2 = top('LT2'); // past the gap's Staticling: it throws only at a player still to come
+  const under = F.staticlings.findIndex((z) => z.y === F.floorY && z.xMin < RT2.x + RT2.w + 24 && z.xMax > RT2.x - 24);
   await stand(page, RT2.x + RT2.w / 2, RT2.y);
   await settle(page);
   const island = await traceLunch(page, 4200);
-  const mid = RT2.x + RT2.w / 2;
-  const passes = island.some((r) => r.statics[under] < mid) && island.some((r) => r.statics[under] > mid - 18);
-  check('on a table island a Staticling walks under him and never touches him', under >= 0 && passes && island.every((r) => r.hp === F.hp && Math.abs(r.feet - RT2.y) < 0.01), `${island.length} steps on the table`);
+  const walked = island.map((r) => r.statics[under]);
+  const passes = Math.max(...walked) - Math.min(...walked) > 20;
+  check('on a table island the Staticling patrolling beside it never touches him', under >= 0 && passes && island.every((r) => r.hp === F.hp && Math.abs(r.feet - RT2.y) < 0.01), `${island.length} steps on the table, walked ${(Math.max(...walked) - Math.min(...walked)).toFixed(0)} px, life ${Math.min(...island.map((r) => r.hp))}`);
   await shot(page, 'lunch-desktop-island');
 
   // The first check-in, on the way to the serving line.

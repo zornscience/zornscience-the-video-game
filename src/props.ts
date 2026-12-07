@@ -270,8 +270,19 @@ export function flame(w: number, h: number, frame: number): Sprite {
 /** The prop is drawn at its actual flight size, with a transparent silhouette. */
 export function staticlingProp(kind: StaticlingThrow): Sprite {
   return sprite(`staticling:prop:${kind}`, () => {
-    const g = blank(kind === 'stopper' ? 10 : 16, 8);
-    if (kind === 'stopper') {
+    const g = blank(kind === 'stopper' || kind === 'jello' ? 10 : kind === 'meatball' ? 8 : 16, 8);
+    if (kind === 'meatball') {
+      poly(g, C.outline, [[2, 0], [6, 0], [8, 2], [8, 6], [6, 8], [2, 8], [0, 6], [0, 2]]);
+      px(g, '#8a4a2a', 1, 1, 6, 6);
+      px(g, '#6b3520', 2, 4, 5, 3);
+      px(g, '#d8432f', 2, 1, 4, 2); // sauce on top
+      px(g, '#ff8a6a', 3, 1, 1, 1);
+    } else if (kind === 'jello') {
+      px(g, C.outline, 0, 0, 10, 8);
+      px(g, '#4fcf5a', 1, 1, 8, 6);
+      px(g, '#2f9a3c', 1, 5, 8, 2);
+      px(g, '#b8f5a8', 2, 1, 3, 2);
+    } else if (kind === 'stopper') {
       poly(g, C.outline, [[2, 0], [8, 0], [10, 6], [8, 8], [1, 8], [0, 6]]);
       px(g, C.steel, 2, 1, 6, 2);
       px(g, C.steelDark, 2, 3, 7, 3);
@@ -287,6 +298,21 @@ export function staticlingProp(kind: StaticlingThrow): Sprite {
 }
 
 
+
+/** Thrown food squashed where it landed: on a top (flat) or against a side. 14 x 6. */
+export function foodSplat(kind: StaticlingThrow): Sprite {
+  return sprite(`staticling:splat:${kind}`, () => {
+    const g = blank(14, 6);
+    const [main, lo, hi] = kind === 'meatball' ? ['#d8432f', '#8a4a2a', '#ff8a6a'] : ['#4fcf5a', '#2f9a3c', '#b8f5a8'];
+    px(g, main, 2, 2, 10, 3);
+    px(g, main, 0, 4, 14, 2);
+    px(g, main, 4, 1, 3, 1);
+    px(g, lo, 5, 3, 4, 2);
+    px(g, hi, 3, 3, 2, 1);
+    px(g, main, 11, 0, 2, 2); // a fleck
+    return g;
+  });
+}
 
 /** The electrical ground symbol: a stem and three bars, each shorter than the last. 13 x 11. */
 export function groundMark(): Sprite {

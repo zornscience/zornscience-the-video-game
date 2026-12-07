@@ -71,7 +71,9 @@ const LUNCH: LevelLook = {
   },
   furniture: ({ ctx, level, tune, state, camX }) => {
     for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
-    drawLunchTops(ctx, level, camX);
+    // The students under the tables cover their heads while food flies near them.
+    const flying = state.staticlings.flatMap((st) => (st.shot ? [st.shot.x] : st.splat ? [st.splat.x] : []));
+    drawLunchTops(ctx, level, camX, state.tick, (x) => flying.some((f) => Math.abs(f - x) < 120));
     drawLunchBelts(ctx, level, tune, state.tick, camX);
     // Mark the edges of each cart patrol before the player commits to the aisle.
     for (const cart of level.bookCarts) {
