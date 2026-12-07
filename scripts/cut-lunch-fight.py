@@ -137,7 +137,7 @@ for name, x0, x1 in zip(FOOD_NAMES, FOOD_SPLITS, FOOD_SPLITS[1:]):
         w = MEATBALL_W * piece.width / trim(food.crop((FOOD_SPLITS[0], 0, FOOD_SPLITS[1], food.height))).width
     if name == 'jello-wobble':
         w = JELLO_W * piece.width / trim(food.crop((FOOD_SPLITS[2], 0, FOOD_SPLITS[3], food.height))).width
-    frames[f'food-{name}'] = scaled(piece, w * ART / piece.width)
+    frames[f'thrown-{name}'] = scaled(piece, w * ART / piece.width)
 
 # ---- Curtain ----
 cur = load('tray-return-curtain').crop(CURTAIN_CELL)

@@ -808,14 +808,14 @@ export function render(
 /** Cafeteria food in flight from the food fight sheet (art prompt 17): it spins or wobbles every 6 steps. Null for other throws. */
 function foodArt(kind: StaticlingThrow, ticks: number): Sprite | null {
   const alt = Math.floor(ticks / 6) % 2 === 1;
-  if (kind === 'meatball') return pack(alt ? 'food-meatball-spin' : 'food-meatball');
-  if (kind === 'jello') return pack(alt ? 'food-jello-wobble' : 'food-jello');
+  if (kind === 'meatball') return pack(alt ? 'thrown-meatball-spin' : 'thrown-meatball');
+  if (kind === 'jello') return pack(alt ? 'thrown-jello-wobble' : 'thrown-jello');
   return null;
 }
 
 /** Where cafeteria food landed, from the same sheet. Null for other throws. */
 function splatArt(kind: StaticlingThrow): Sprite | null {
-  if (kind === 'meatball') return pack('food-splat-meatball');
-  if (kind === 'jello') return pack('food-splat-jello');
+  if (kind === 'meatball') return pack('thrown-splat-meatball');
+  if (kind === 'jello') return pack('thrown-splat-jello');
   return null;
 }
