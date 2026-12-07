@@ -547,6 +547,50 @@ button[aria-pressed='true'] {
   }
 }
 
+/* A small phone held upright (320 x 568 and the like): the full results card,
+   in Spanish and with the no-storage note, has to fit with the system font of
+   any platform, some of which set wider than others. */
+@media (max-width: 380px) and (max-height: 700px) and (min-height: 461px) {
+  #overlay {
+    padding: calc(6px + var(--safe-top)) calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom))
+      calc(8px + var(--safe-left));
+  }
+
+  #card {
+    padding: 8px 12px 10px;
+  }
+
+  #card h1 {
+    margin-bottom: 4px;
+    font-size: 18px;
+  }
+
+  #card p {
+    margin-bottom: 6px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+
+  #card dl {
+    gap: 1px 12px;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+
+  #card .fine {
+    font-size: 12px;
+  }
+
+  #card .stamp {
+    margin: 0 0 6px;
+    padding: 3px 10px;
+  }
+
+  #card .next {
+    padding-top: 5px;
+  }
+}
+
 /* ---- Touch deck --------------------------------------------------------- */
 
 .zone {
