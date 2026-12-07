@@ -9,7 +9,7 @@ import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
 import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import { BestStore, campaignRev, writeCampaign, type CampaignSave, type RecordOutcome, type StorageLike } from './storage';
+import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
 import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
@@ -307,13 +307,13 @@ export class Game {
   }
 
   /**
-   * New Game from the title screen: whatever was saved is set aside at once,
-   * so a reload before the first clear does not offer the old campaign.
+   * Start from the title screen using the revision the player saw. Only an
+   * explicit New Game can set aside an existing checkpoint.
    */
-  newCampaign(): void {
-    if (!this.saves) return;
-    this.saveRev = null;
-    this.saveProgress(null);
+  newCampaign({ rev, save }: CampaignSnapshot): boolean {
+    if (!this.saves || campaignRev(this.storage) !== rev) return false;
+    this.saveRev = save ? (writeCampaign(this.storage, null, rev) ?? rev) : rev;
+    return true;
   }
 
   /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */

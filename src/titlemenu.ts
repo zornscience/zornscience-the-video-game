@@ -30,7 +30,6 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   const labels = {
     subtitle: 'menuSubtitle',
     joke: 'menuJoke',
-    start: 'menuStart',
     options: 'menuOptions',
     about: 'menuAbout',
     'about-heading': 'menuAbout',
@@ -48,14 +47,22 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     value.textContent = options.text(enabled ? 'menuOn' : 'menuOff');
   };
 
-  function refresh(): void {
-    for (const [id, key] of Object.entries(labels)) find(id).textContent = options.text(key);
-    // With a saved campaign, Continue leads and Start becomes New Game.
+  function refreshCampaign(): void {
+    const wasHidden = resume.hidden;
+    const focused = document.activeElement;
     const saved = options.continueText();
     resume.hidden = saved === null;
     resume.textContent = saved ?? '';
-    if (saved !== null) start.textContent = options.text('menuNewGame');
+    start.textContent = options.text(saved === null ? 'menuStart' : 'menuNewGame');
     start.classList.toggle('title-primary', saved === null);
+    // Keep focus on the primary action when it changes in an open title menu.
+    if (wasHidden && !resume.hidden && focused === start) resume.focus({ preventScroll: true });
+    if (!wasHidden && resume.hidden && focused === resume) start.focus({ preventScroll: true });
+  }
+
+  function refresh(): void {
+    for (const [id, key] of Object.entries(labels)) find(id).textContent = options.text(key);
+    refreshCampaign();
     toggle(sound, find('sound-value'), options.soundOn());
     const language = find('language-value');
     language.textContent = options.language() === 'en' ? 'English' : 'Español';
@@ -116,6 +123,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
 
   return {
     refresh,
+    refreshCampaign,
     show(): void {
       root.hidden = false;
       refresh();

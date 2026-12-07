@@ -5,7 +5,7 @@ import { Game } from '../src/game';
 import type { AtomDef } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { NO_INPUT, bellTicks, createState, step } from '../src/sim';
-import { CAMPAIGN_KEY, readCampaign, writeCampaign } from '../src/storage';
+import { CAMPAIGN_KEY, readCampaign, readCampaignState, writeCampaign } from '../src/storage';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
 import { FLOOR, blockedStorage, memoryStorage, rig } from './helpers';
@@ -135,10 +135,19 @@ describe('the campaign save', () => {
     const storage = memoryStorage();
     writeCampaign(storage, { level: 4, banked: 9000, carry: 7 });
     const fresh = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
-    fresh.newCampaign();
+    expect(fresh.newCampaign(readCampaignState(storage, LEVELS.length))).toBe(true);
     expect(readCampaign(storage, LEVELS.length)).toBeNull(); // a reload now offers no Continue
     botClear(fresh, 'zero');
     expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 1, banked: fresh.campaign.banked });
+  });
+
+  it('starting from a stale title revision cannot discard a newer checkpoint', () => {
+    const storage = memoryStorage();
+    const shown = readCampaignState(storage, LEVELS.length);
+    writeCampaign(storage, { level: 4, banked: 9000, carry: 7 });
+    const fresh = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    expect(fresh.newCampaign(shown)).toBe(false);
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 4, banked: 9000, carry: 7 });
   });
 
   it('a save from before revisions still continues and saves', () => {

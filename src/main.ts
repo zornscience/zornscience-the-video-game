@@ -17,7 +17,7 @@ import { LOOKS } from './looks';
 import { render } from './render';
 import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
-import { LANG_KEY, browserStorage, readCampaign, readSetting, writeSetting } from './storage';
+import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
 import { setupTitleMenu } from './titlemenu';
@@ -128,6 +128,7 @@ const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS[lang][key];
 let screenWords: ScreenWords; // filled by applyLang()
+let titleCampaign: CampaignSnapshot | undefined;
 const titleMenu = setupTitleMenu(titleScreen, {
   text: t,
   language: () => lang,
@@ -135,7 +136,8 @@ const titleMenu = setupTitleMenu(titleScreen, {
   start: () => startGame(false),
   resume: () => startGame(true),
   continueText: () => {
-    const save = readCampaign(storage, LEVELS.length);
+    titleCampaign = readCampaignState(storage, LEVELS.length);
+    const { save } = titleCampaign;
     return save ? t('menuContinue').replace('{n}', String(save.level + 1)) : null;
   },
   toggleSound: () => setMuted(!sfx.muted),
@@ -938,9 +940,23 @@ function loadArt(): void {
 
 function startGame(resume: boolean): void {
   if (!app.hidden) return;
-  const save = resume ? readCampaign(storage, LEVELS.length) : null;
-  if (save) game.resumeCampaign(save);
-  else if (!directLaunch) game.newCampaign(); // Start or New Game, chosen on the title screen
+  const current = readCampaignState(storage, LEVELS.length);
+  // A click can arrive before the storage event for a change in another tab.
+  if (current.rev !== titleCampaign?.rev || current.save?.level !== titleCampaign?.save?.level) {
+    titleMenu.refreshCampaign();
+    return;
+  }
+  if (resume) {
+    if (!current.save) return;
+    game.resumeCampaign(current.save);
+  } else if (!game.newCampaign(current)) {
+    titleMenu.refreshCampaign();
+    return;
+  }
+  launchGame();
+}
+
+function launchGame(): void {
   titleMenu.hide();
   app.hidden = false;
   input.clearAll();
@@ -952,10 +968,15 @@ function startGame(resume: boolean): void {
   loadArt();
 }
 
-if (directLaunch) startGame(false);
+if (directLaunch) launchGame();
 else {
   applyLang();
   titleMenu.show();
+  window.addEventListener('storage', (event) => {
+    if (app.hidden && event.storageArea === storage && (event.key === CAMPAIGN_KEY || event.key === null)) {
+      titleMenu.refreshCampaign();
+    }
+  });
 }
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------

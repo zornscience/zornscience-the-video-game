@@ -204,19 +204,33 @@ function parseStored(storage: StorageLike | null): Partial<CampaignSave & Campai
   }
 }
 
+function savedRevision(rev: number | undefined): number {
+  return typeof rev === 'number' && Number.isInteger(rev) && rev > 0 ? rev : 0;
+}
+
 /** The revision of whatever is stored, finished campaigns included. 0 when there is nothing. */
 export function campaignRev(storage: StorageLike | null): number {
-  const rev = parseStored(storage)?.rev;
-  return Number.isInteger(rev) && rev! > 0 ? rev! : 0;
+  return savedRevision(parseStored(storage)?.rev);
+}
+
+export interface CampaignSnapshot {
+  rev: number;
+  save: CampaignSave | null;
+}
+
+/** Read the checkpoint and its revision from the same storage entry. */
+export function readCampaignState(storage: StorageLike | null, levels: number): CampaignSnapshot {
+  const v = parseStored(storage);
+  const rev = savedRevision(v?.rev);
+  if (!v || v.done) return { rev, save: null };
+  const { level, banked, carry } = v;
+  if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return { rev, save: null };
+  if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return { rev, save: null };
+  return { rev, save: { level: level!, banked: banked!, carry: carry!, rev } };
 }
 
 export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {
-  const v = parseStored(storage);
-  if (!v || v.done) return null;
-  const { level, banked, carry } = v;
-  if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return null;
-  if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return null;
-  return { level: level!, banked: banked!, carry: carry!, rev: campaignRev(storage) };
+  return readCampaignState(storage, levels).save;
 }
 
 /**

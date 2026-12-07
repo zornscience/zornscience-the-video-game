@@ -4310,6 +4310,8 @@ async function continueSave(browser) {
   watch(page, log);
   await page.goto(`${PAGE}?debug=1&nostagecard`, { waitUntil: 'load' });
   check('with no save, Continue is hidden and Start Game leads', !(await page.isVisible('#title-continue')) && (await page.textContent('#title-start')) === 'Start Game' && await page.evaluate(() => document.activeElement?.id === 'title-start'));
+  const idleTitle = await ctx.newPage();
+  await idleTitle.goto(PAGE, { waitUntil: 'load' });
   await page.click('#title-start');
   await page.waitForFunction(() => window.__zorn);
   await installRecorder(page);
@@ -4329,6 +4331,9 @@ async function continueSave(browser) {
   check('R in the first half second of the results card does nothing', s.card === 'results' && !s.standalone, `card ${s.card}, attempt ${s.attempt}`);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zornscience.campaign.v1')));
   check('clearing the lab saves the campaign at Level 2 with its score and lives', saved && saved.level === 1 && saved.banked === s.campaign.banked && saved.carry === s.campaign.carry, JSON.stringify(saved));
+  await idleTitle.waitForFunction(() => document.querySelector('#title-continue')?.textContent === 'Continue: Stage 2', null, { timeout: 5000 });
+  check('an open title updates and focuses Continue when another tab saves', (await idleTitle.textContent('#title-start')) === 'New Game' && await idleTitle.evaluate(() => document.activeElement?.id === 'title-continue'));
+  await idleTitle.close();
 
   await page.goto(PAGE, { waitUntil: 'load' });
   check('the plain page leads with Continue, focused, and names the stage', (await page.textContent('#title-continue')) === 'Continue: Stage 2' && await page.evaluate(() => document.activeElement?.id === 'title-continue'));
@@ -4399,6 +4404,28 @@ async function continueSave(browser) {
   await tabB.click('#title-start');
   await tabB.goto(PAGE, { waitUntil: 'load' });
   check('after New Game, a reload offers Start Game and no Continue', !(await tabB.isVisible('#title-continue')) && (await tabB.textContent('#title-start')) === 'Start Game');
+
+  // Changes from this document do not fire a storage event here, so each
+  // click sees the same stale UI it would see before a cross-tab event arrives.
+  const campaignKey = 'zornscience.campaign.v1';
+  const newlySaved = JSON.stringify({ level: 4, banked: 13900, carry: 7, rev: 100 });
+  await tabB.evaluate(([key, value]) => localStorage.setItem(key, value), [campaignKey, newlySaved]);
+  await tabB.click('#title-start');
+  check('a stale Start Game keeps the new save and updates the title', await tabB.isVisible('#title-continue') &&
+    (await tabB.textContent('#title-continue')) === 'Continue: Stage 5' &&
+    await tabB.evaluate(([key, value]) => localStorage.getItem(key) === value, [campaignKey, newlySaved]));
+
+  const advanced = JSON.stringify({ level: 5, banked: 15000, carry: 7, rev: 101 });
+  await tabB.evaluate(([key, value]) => localStorage.setItem(key, value), [campaignKey, advanced]);
+  await tabB.click('#title-start');
+  check('a stale New Game keeps the newer checkpoint', (await tabB.textContent('#title-continue')) === 'Continue: Stage 6' &&
+    await tabB.evaluate(([key, value]) => localStorage.getItem(key) === value, [campaignKey, advanced]));
+
+  await tabB.evaluate((key) => localStorage.setItem(key, JSON.stringify({ done: true, rev: 102 })), campaignKey);
+  await tabB.click('#title-continue');
+  check('a stale Continue stays on the title when the campaign ends', await tabB.isVisible('#title-start') &&
+    !(await tabB.isVisible('#title-continue')) && (await tabB.textContent('#title-start')) === 'Start Game' &&
+    await tabB.evaluate(() => document.activeElement?.id === 'title-start'));
   await shared.close();
 }
 
