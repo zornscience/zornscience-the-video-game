@@ -3,7 +3,7 @@
 //
 // Optional developer tool. It needs Playwright with a Chromium build, which is
 // not a dependency of this project:  npm i -D playwright && npx playwright install chromium
-// Run:  npm run build && npm run check:browser
+// Run:  npm run check:browser   (it makes its own build in dist-check/, with the ?debug=1 hook; CHECK_PORT=4299 picks another port)
 //       (sections run six at a time; JOBS=3 sets another number, SERIAL=1 runs
 //        them one after another, and ONLY=lifeAndThreats runs named sections;
 //        the Level 2 sections are
@@ -34,7 +34,7 @@ try {
   process.exit(2);
 }
 
-const PORT = 4199;
+const PORT = Number(process.env.CHECK_PORT) || 4199; // CHECK_PORT lets two runs share a machine
 const BASE = '/zornscience/level-1/';
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const PAGE = `${ORIGIN}${BASE}`;
@@ -617,7 +617,7 @@ async function desktopRules(browser) {
   // Backtracking for an atom that was passed.
   await page.keyboard.press('KeyR');
   await place(page, F.secondAtom.x / 16 + 4, F.floorY);
-  await sleep(1200); // let the camera settle on the new spot
+  await settle(page); // the camera has stopped moving on the new spot
   const cam0 = (await snap(page)).cameraX;
   await page.keyboard.down('ArrowLeft');
   const under = await waitFor(page, (x) => x.x + F.w / 2 - F.secondAtom.x <= 20, 4000, 'walking back under the atom');
@@ -4297,10 +4297,173 @@ async function publishedRecord(browser) {
   await ctx.close();
 }
 
+
+// ---- Continue: the campaign saved between visits ------------------------------------
+// A clear in the campaign saves the next level, the score and the lives. The plain
+// page then offers Continue first, and Start becomes New Game.
+
+async function continueSave(browser) {
+  const check = checker('continue');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.goto(`${PAGE}?debug=1&nostagecard`, { waitUntil: 'load' });
+  check('with no save, Continue is hidden and Start Game leads', !(await page.isVisible('#title-continue')) && (await page.textContent('#title-start')) === 'Start Game' && await page.evaluate(() => document.activeElement?.id === 'title-start'));
+  const idleTitle = await ctx.newPage();
+  await idleTitle.goto(PAGE, { waitUntil: 'load' });
+  await page.click('#title-start');
+  await page.waitForFunction(() => window.__zorn);
+  await installRecorder(page);
+  await page.click('#btn-skip');
+  await waitFor(page, (x) => x.phase === 'play', 2000, 'play');
+  const exit = await page.evaluate(() => ({ x: window.__zorn.level.exit.x, floorY: window.__zorn.level.floorY }));
+  await stand(page, exit.x - 40, exit.floorY);
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.phase === 'outro', 5000, 'the lab exit');
+  await page.keyboard.up('ArrowRight');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  let s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  // R straight away is inside the card's half-second lockout, like its buttons.
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r', bubbles: true })));
+  s = await snap(page);
+  check('R in the first half second of the results card does nothing', s.card === 'results' && !s.standalone, `card ${s.card}, attempt ${s.attempt}`);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zornscience.campaign.v1')));
+  check('clearing the lab saves the campaign at Level 2 with its score and lives', saved && saved.level === 1 && saved.banked === s.campaign.banked && saved.carry === s.campaign.carry, JSON.stringify(saved));
+  await idleTitle.waitForFunction(() => document.querySelector('#title-continue')?.textContent === 'Continue: Stage 2', null, { timeout: 5000 });
+  check('an open title updates and focuses Continue when another tab saves', (await idleTitle.textContent('#title-start')) === 'New Game' && await idleTitle.evaluate(() => document.activeElement?.id === 'title-continue'));
+  await idleTitle.close();
+
+  await page.goto(PAGE, { waitUntil: 'load' });
+  check('the plain page leads with Continue, focused, and names the stage', (await page.textContent('#title-continue')) === 'Continue: Stage 2' && await page.evaluate(() => document.activeElement?.id === 'title-continue'));
+  check('Start becomes New Game beside it', (await page.textContent('#title-start')) === 'New Game');
+  await shot(page, 'title-continue');
+  await page.goto(`${PAGE}?debug=1&nostagecard`, { waitUntil: 'load' });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__zorn);
+  s = await snap(page);
+  check('Continue starts Level 2 with the saved score and extra lives', s.levelIndex === 1 && s.shownScore === saved.banked && s.lives === saved.carry && !s.standalone, `level ${s.levelIndex}, score ${s.shownScore}, lives ${s.lives}`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // A link that skips the title never writes the save: a later save survives a lab cleared that way.
+  const later = JSON.stringify({ level: 4, banked: 13900, carry: 7 });
+  for (const query of ['&nointro', '']) {
+    const direct = await openPage(browser, { width: 1280, height: 800, query, init: `localStorage.setItem('zornscience.campaign.v1', ${JSON.stringify(later)})` });
+    if (query === '') {
+      await direct.page.click('#btn-skip');
+      await waitFor(direct.page, (x) => x.phase === 'play', 2000, 'play');
+    }
+    const end = await direct.page.evaluate(() => ({ x: window.__zorn.level.exit.x, floorY: window.__zorn.level.floorY }));
+    await stand(direct.page, end.x - 40, end.floorY);
+    await direct.page.keyboard.down('ArrowRight');
+    await waitFor(direct.page, (x) => x.phase === 'outro', 5000, 'the lab exit');
+    await direct.page.keyboard.up('ArrowRight');
+    const kept = await direct.page.evaluate(() => localStorage.getItem('zornscience.campaign.v1'));
+    check(`a lab cleared from ?autostart${query} leaves a Stage 5 save as it was`, kept === later, kept);
+    await direct.ctx.close();
+  }
+
+  // Two tabs on one device both Continue at Stage 2. The one that gets further keeps its save:
+  // the other tab's older clear does not roll it back.
+  const shared = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const tabA = await shared.newPage();
+  const url = `${PAGE}?debug=1&nostagecard`;
+  await tabA.goto(url, { waitUntil: 'load' });
+  await tabA.evaluate(() => localStorage.setItem('zornscience.campaign.v1', JSON.stringify({ level: 1, banked: 0, carry: 3, rev: 1 })));
+  const tabB = await shared.newPage();
+  for (const tab of [tabA, tabB]) {
+    await tab.goto(url, { waitUntil: 'load' });
+    await tab.click('#title-continue');
+    await tab.waitForFunction(() => window.__zorn);
+    await installRecorder(tab);
+  }
+  const clearHere = async (tab) => {
+    await waitFor(tab, (x) => x.phase === 'play', 3000, 'play');
+    const e = await tab.evaluate(() => window.__zorn.level.exit);
+    await stand(tab, e.x - 40, e.y + e.h);
+    await tab.keyboard.down('ArrowRight');
+    await waitFor(tab, (x) => x.phase === 'outro', 5000, 'the exit');
+    await tab.keyboard.up('ArrowRight');
+    await pastLockout(tab);
+    await tab.click('#btn-skip');
+    await waitFor(tab, (x) => x.card === 'results', 1500, 'results');
+    await sleep(600); // the card's lockout
+  };
+  const stage = (tab) => tab.evaluate(() => JSON.parse(localStorage.getItem('zornscience.campaign.v1')).level + 1);
+  await clearHere(tabA);
+  await tabA.click('#card-next');
+  await clearHere(tabA);
+  check('tab A clears Stages 2 and 3: the save is at Stage 4', (await stage(tabA)) === 4, `Stage ${await stage(tabA)}`);
+  await clearHere(tabB);
+  check('tab B, still on its Stage 2 run, clears it: the save stays at Stage 4', (await stage(tabB)) === 4, `Stage ${await stage(tabB)}`);
+  await tabB.goto(PAGE, { waitUntil: 'load' });
+  check('the title offers Continue: Stage 4', (await tabB.textContent('#title-continue')) === 'Continue: Stage 4');
+  // New Game sets the old campaign aside at once: a reload before any clear offers no Continue.
+  await tabB.click('#title-start');
+  await tabB.goto(PAGE, { waitUntil: 'load' });
+  check('after New Game, a reload offers Start Game and no Continue', !(await tabB.isVisible('#title-continue')) && (await tabB.textContent('#title-start')) === 'Start Game');
+
+  // Changes from this document do not fire a storage event here, so each
+  // click sees the same stale UI it would see before a cross-tab event arrives.
+  const campaignKey = 'zornscience.campaign.v1';
+  const newlySaved = JSON.stringify({ level: 4, banked: 13900, carry: 7, rev: 100 });
+  await tabB.evaluate(([key, value]) => localStorage.setItem(key, value), [campaignKey, newlySaved]);
+  await tabB.click('#title-start');
+  check('a stale Start Game keeps the new save and updates the title', await tabB.isVisible('#title-continue') &&
+    (await tabB.textContent('#title-continue')) === 'Continue: Stage 5' &&
+    await tabB.evaluate(([key, value]) => localStorage.getItem(key) === value, [campaignKey, newlySaved]));
+
+  const advanced = JSON.stringify({ level: 5, banked: 15000, carry: 7, rev: 101 });
+  await tabB.evaluate(([key, value]) => localStorage.setItem(key, value), [campaignKey, advanced]);
+  await tabB.click('#title-start');
+  check('a stale New Game keeps the newer checkpoint', (await tabB.textContent('#title-continue')) === 'Continue: Stage 6' &&
+    await tabB.evaluate(([key, value]) => localStorage.getItem(key) === value, [campaignKey, advanced]));
+
+  await tabB.evaluate((key) => localStorage.setItem(key, JSON.stringify({ done: true, rev: 102 })), campaignKey);
+  await tabB.click('#title-continue');
+  check('a stale Continue stays on the title when the campaign ends', await tabB.isVisible('#title-start') &&
+    !(await tabB.isVisible('#title-continue')) && (await tabB.textContent('#title-start')) === 'Start Game' &&
+    await tabB.evaluate(() => document.activeElement?.id === 'title-start'));
+  await shared.close();
+}
+
+// ---- Drawing cost on every level -------------------------------------------------
+// The painted sheets of Levels 4 to 6 are far heavier than Level 1's. Each level
+// is drawn at five places along its length, each frame finished (flushed) before
+// the clock stops. Headless Chromium draws in software, so this guards against a
+// regression; it is not a measurement of any phone.
+
+async function drawCosts(browser) {
+  const check = checker('draw cost');
+  for (let n = 1; n <= 6; n++) {
+    const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: `&nointro&level=${n}` });
+    const costs = await page.evaluate(() => {
+      const Z = window.__zorn;
+      const L = Z.level;
+      const out = [];
+      Z.drawCostFlushed(20); // warm the sprite caches
+      for (let k = 0; k < 5; k++) {
+        Z.teleport(L.spawn.x + ((L.width - 600) * k) / 4, L.floorY);
+        Z.drawCostFlushed(10);
+        out.push(Z.drawCostFlushed(60));
+      }
+      return { id: L.id, costs: out };
+    });
+    const worst = Math.max(...costs.costs);
+    check(`${costs.id}: a finished frame takes well under the 16.7 ms frame budget at every point sampled (headless, software drawing)`, worst < 8, costs.costs.map((c) => c.toFixed(2)).join(' / ') + ' ms');
+    // The one-pixel reads above are this check's own, and Chromium warns about repeated reads. Anything else counts.
+    const own = /Multiple readback operations using getImageData/;
+    check(`${costs.id}: no console errors or warnings`, log.console.every((m) => own.test(m)), log.console.join(' | '));
+    await ctx.close();
+  }
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
-  const server = spawn(process.execPath, [path.join(__dirname, 'serve.mjs'), '--port', String(PORT), '--base', BASE], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const server = spawn(process.execPath, [path.join(__dirname, 'serve.mjs'), '--dir', 'dist-check', '--port', String(PORT), '--base', BASE], { stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((resolve, reject) => {
     server.stdout.on('data', (d) => String(d).includes('Press Ctrl+C') && resolve());
     server.on('exit', (code) => reject(new Error('preview server exited with code ' + code)));
@@ -4309,7 +4472,7 @@ async function publishedRecord(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

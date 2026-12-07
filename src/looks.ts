@@ -1,0 +1,114 @@
+// How each level draws its own room: the one place a new level's picture is
+// wired in. render.ts draws everything the levels share and asks the level's
+// look for the rest. The table is keyed by every LevelId, so a level without a
+// look does not compile.
+
+import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
+import { drawBalls, drawCourtMarks, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
+import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
+import { drawDecor, drawFloorTiles, drawWall } from './labart';
+import type { LevelId } from './level';
+import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
+import { drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
+import { pack } from './pack';
+import { put1 } from './pix';
+import { hazardStripe, type LevelLook } from './render';
+import { VIEW } from './tunables';
+
+/** Level 1, the lab. Every part it leaves out is render.ts's own lab drawing. */
+const LAB: LevelLook = {
+  backdrop: ({ ctx, level, camX, gags, words }) => {
+    drawWall(ctx, level, camX);
+    drawDecor(ctx, level, gags, words, camX);
+    drawFloorTiles(ctx, level.floorY, camX);
+  },
+};
+
+/** Level 2, the locker hall. */
+const HALL: LevelLook = {
+  backdrop: ({ ctx, level, camX, state, words }) => {
+    drawHallWall(ctx, level, camX, state.tick, state.rush, words);
+    drawHallFloor(ctx, level.floorY, camX);
+  },
+  // The pack's hall check-in: a wooden stand whose lamp turns green once it is set.
+  checkpoint: (ctx, x, _surface, floorY, stamped) =>
+    put1(ctx, pack(stamped ? 'checkpoint-active' : 'checkpoint-idle'), x - ANCHOR.checkpoint.x, floorY - ANCHOR.checkpoint.y),
+  // The pack's galleria doors, centred on the exit: shut from a distance, open by the time he reaches them.
+  exit: (ctx, x, level, open) => put1(ctx, pack(open ? 'exit-open' : 'exit-closed'), x - ANCHOR.exit.x, level.floorY - ANCHOR.exit.y),
+};
+
+/** Level 3, the galleria. */
+const GALLERIA: LevelLook = {
+  backdrop: ({ ctx, level, camX, camY, state, gags }) => {
+    drawGalleriaWall(ctx, level, camX, camY, state.tick, gags.brass);
+    drawGalleriaFloor(ctx, level, camX, camY);
+  },
+  furniture: ({ ctx, level, state, tune, camX, camY, alpha }) => {
+    for (const s of level.solids) drawGalleriaSolid(ctx, s, level, camX, camY);
+    drawLedges(ctx, level, state.ledges, tune, camX);
+    drawLifts(ctx, level, state.lifts, alpha, camX, camY, state.tick);
+  },
+  checkpoint: (ctx, x, surface, _floorY, stamped) => drawGalleriaCheckpoint(ctx, x, surface, stamped),
+  exit: (ctx, x, level, open) => {
+    const bottom = level.exit.y + level.exit.h;
+    drawCafeteriaDoors(ctx, x, bottom, open);
+    drawCafeteriaBoard(ctx, x, bottom - BOARD_UP);
+  },
+  footprints: false,
+};
+
+/** Level 4, the cafeteria. */
+const LUNCH: LevelLook = {
+  backdrop: ({ ctx, level, tune, camX, state }) => {
+    drawLunchWall(ctx, level, tune, camX, state.tick);
+    drawLunchFloor(ctx, level, camX);
+  },
+  furniture: ({ ctx, level, tune, state, camX }) => {
+    for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
+    drawLunchTops(ctx, level, camX);
+    drawLunchBelts(ctx, level, tune, state.tick, camX);
+    // Mark the edges of each cart patrol before the player commits to the aisle.
+    for (const cart of level.bookCarts) {
+      if (cart.xMax < camX || cart.xMin > camX + VIEW.width) continue;
+      hazardStripe(ctx, cart.xMin - camX, level.floorY, 16, 3);
+      hazardStripe(ctx, cart.xMax - camX - 16, level.floorY, 16, 3);
+    }
+  },
+  exit: (ctx, x, level) => drawServiceDoor(ctx, x, level.floorY),
+  spill: drawMilk,
+  steam: true,
+};
+
+/** Level 5, the staff office. */
+const OFFICE: LevelLook = {
+  backdrop: ({ ctx, level, camX, state }) => {
+    drawOfficeWall(ctx, level, camX, state.tick);
+    drawOfficeFloor(ctx, level, camX);
+  },
+  furniture: ({ ctx, level, state, camX }) => {
+    for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
+    drawOfficeTops(ctx, level, state, camX);
+  },
+  checkpoint: (ctx, x, _surface, floorY, stamped) => drawOfficeCheckpoint(ctx, x, floorY, stamped),
+  exit: (ctx, x, level, _open, locked, tick) => drawOfficeDoor(ctx, x, level.floorY, locked, tick),
+};
+
+/** Level 6, the gymnasium. */
+const GYM: LevelLook = {
+  backdrop: ({ ctx, level, tune, camX, state }) => {
+    drawGymWall(ctx, level, camX);
+    drawGymFloor(ctx, level, camX);
+    drawCourtMarks(ctx, level, tune, camX, state.tick);
+  },
+  furniture: ({ ctx, level, tune, state, camX }) => {
+    drawNets(ctx, level, tune, camX);
+    drawGymTops(ctx, level, camX);
+    drawGymPulls(ctx, level, state.ledges, camX);
+    drawLaunchers(ctx, level, tune, camX, state.tick);
+  },
+  checkpoint: (ctx, x, surface, _floorY, stamped) => drawGymCheckpoint(ctx, x, surface, stamped),
+  exit: (ctx, x, level) => drawGymDoor(ctx, x, level.exit.y + level.exit.h),
+  front: ({ ctx, level, tune, camX, state }) => drawBalls(ctx, level, tune, camX, state.tick),
+};
+
+export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM };

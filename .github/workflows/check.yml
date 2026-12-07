@@ -1,0 +1,43 @@
+name: Check
+
+# Every pull request, and every push to main, gets the unit tests and the full
+# browser suite (about 6 minutes). The deploy workflow waits for the same suite.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Playwright is not a dependency of the game; it is installed here for the check only.
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      # Three sections at a time: the timing checks need the page to keep its frame rate on a small runner.
+      - run: npm run check:browser
+        env:
+          JOBS: '3'
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-check-screenshots
+          path: test-results/browser-check/
+          retention-days: 7

@@ -33,6 +33,7 @@ export type SimEvent =
   | 'projBonk'
   | 'atom'
   | 'extraLife'
+  | 'lifeBonus' // an extra-life milestone reached with lives already at the cap: points instead
   | 'checkpoint'
   | 'goggles'
   | 'shield'
@@ -222,6 +223,11 @@ export function jetFrames(tune: Tunables): Record<VentPhase, number> {
   };
 }
 
+/** Steps of play before this level's bell rings on its own. */
+export function bellTicks(level: Level, tune: Tunables): number {
+  return frames(level.bellTime ?? tune.bellTime);
+}
+
 /** True once every latch of the level is closed. A level without latches has no jam. */
 export function jamCleared(state: SimState, level: Level): boolean {
   return !!level.latches && level.latches.length > 0 && state.latch >= level.latches.length;
@@ -371,6 +377,7 @@ function projectorStart(def: ProjectorDef): ProjectorState {
 }
 
 export function createState(level: Level, tune: Tunables, lives: number = tune.startLives): SimState {
+  lives = Math.min(lives, tune.maxLives);
   const state: SimState = {
     tick: 0,
     mode: 'play',
@@ -905,7 +912,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.run.ticks += 1;
     if (level.countdown) stepCountdown(state, level, tune);
   }
-  if (level.bell && !state.bellRung && state.run.ticks >= frames(tune.bellTime)) {
+  if (level.bell && !state.bellRung && state.run.ticks >= bellTicks(level, tune)) {
     state.bellRung = true;
     state.events.push('bell');
   }
@@ -1248,7 +1255,7 @@ const CART_STEP_UP = 4;
 
 // The announcement and the late rush, counted back from the bell.
 function stepCountdown(state: SimState, level: Level, tune: Tunables): void {
-  const left = frames(tune.bellTime) - state.run.ticks;
+  const left = bellTicks(level, tune) - state.run.ticks;
   if (left === frames(tune.noticeTime)) state.events.push('notice');
   if (!state.rush && left <= frames(tune.rushTime)) {
     state.rush = true;
@@ -1275,8 +1282,14 @@ function collectAtoms(state: SimState, level: Level, tune: Tunables, body: Rect)
     state.score += tune.atomPoints;
     state.events.push('atom');
     if (state.atomCount % tune.atomsPerLife === 0) {
-      state.lives += 1;
-      state.events.push('extraLife');
+      // Lives are capped so they keep their worth across the campaign. At the cap the milestone pays points instead.
+      if (state.lives < tune.maxLives) {
+        state.lives += 1;
+        state.events.push('extraLife');
+      } else {
+        state.score += tune.lifeBonus;
+        state.events.push('lifeBonus');
+      }
     }
   }
 }

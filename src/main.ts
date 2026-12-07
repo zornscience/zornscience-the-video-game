@@ -13,14 +13,15 @@ import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
 import { ART } from './pix';
+import { LOOKS } from './looks';
 import { render } from './render';
-import { exitLocked, jamCleared } from './sim';
+import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
-import { LANG_KEY, browserStorage, readSetting, writeSetting } from './storage';
+import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
 import { setupTitleMenu } from './titlemenu';
-import { TUNE, VIEW, frames } from './tunables';
+import { TUNE, VIEW } from './tunables';
 import { drawZorn } from './zorn';
 import { drawText } from './font';
 
@@ -84,6 +85,8 @@ const chipPuff = el('chip-puff');
 const chipLatch = el('chip-latch');
 
 const params = new URLSearchParams(location.search);
+// The inspection hook and the scripted player exist only in the browser check's own build, never in the published one.
+const DEBUG_HOOK = import.meta.env.VITE_DEBUG_HOOK === '1' && params.has('debug');
 const showBoxes = params.has('boxes');
 const directLaunch = params.has('autostart') || params.has('level') || params.has('nointro');
 
@@ -96,7 +99,10 @@ const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('l
 const game = new Game(LEVELS, TUNE, storage, {
   intro: !params.has('nointro'),
   start: startLevel,
-  stageCards: !(params.has('debug') && params.has('nostagecard')),
+  stageCards: !(DEBUG_HOOK && params.has('nostagecard')),
+  // Only a run begun from the title screen, where the player chose Continue or New Game, may
+  // write the save. A link that skips the title (?autostart, ?nointro, ?level=) never touches it.
+  saveCampaign: !directLaunch,
 });
 
 let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
@@ -122,11 +128,18 @@ const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS[lang][key];
 let screenWords: ScreenWords; // filled by applyLang()
+let titleCampaign: CampaignSnapshot | undefined;
 const titleMenu = setupTitleMenu(titleScreen, {
   text: t,
   language: () => lang,
   soundOn: () => !sfx.muted,
-  start: startGame,
+  start: () => startGame(false),
+  resume: () => startGame(true),
+  continueText: () => {
+    titleCampaign = readCampaignState(storage, LEVELS.length);
+    const { save } = titleCampaign;
+    return save ? t('menuContinue').replace('{n}', String(save.level + 1)) : null;
+  },
   toggleSound: () => setMuted(!sfx.muted),
   toggleLanguage: () => setLang(lang === 'en' ? 'es' : 'en'),
 });
@@ -453,6 +466,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   bell: { key: 'toastBell', rank: 8 },
   gagScalp: { key: 'toastScalp', rank: 7 }, // a spoken line: the attendance stamp waits for it
   extraLife: { key: 'toastExtraLife', rank: 7 },
+  lifeBonus: { key: 'toastLifeBonus', rank: 7 },
   checkpoint: { key: 'toastCheckpoint', rank: 6 },
   wipeout: { key: 'toastWipeout', rank: 5, cancels: 'all' }, // the respawn undoes whatever was waiting to be announced
   coffee: { key: 'toastCoffee', rank: 4 },
@@ -588,7 +602,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.repeat || !started) return;
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
-  else if (e.code === 'KeyR') newAttempt();
+  // R is Replay or Retry on the results and Game Over cards, under the same lockout as their buttons.
+  else if (e.code === 'KeyR' && (card === null || card === 'pause' || cardOpenLongEnough())) newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
 });
 
@@ -663,11 +678,20 @@ window.addEventListener(
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) interrupt();
-  else clock.reset();
+  else {
+    clock.reset();
+    sfx.wake();
+  }
 });
+// Sound that the system suspended while the page was away comes back with the first press.
+window.addEventListener('pointerdown', () => sfx.wake(), { capture: true, passive: true });
+window.addEventListener('keydown', () => sfx.wake(), { capture: true });
 window.addEventListener('blur', interrupt);
 window.addEventListener('pagehide', interrupt);
-window.addEventListener('pageshow', () => clock.reset());
+window.addEventListener('pageshow', () => {
+  clock.reset();
+  sfx.wake();
+});
 
 // ---- Layout -----------------------------------------------------------------
 
@@ -738,15 +762,15 @@ function updatePage(nowMs: number): void {
   lastLives = setText(hudLives, String(s.lives), lastLives);
   // The clock: time taken, or on a countdown level the time left before the
   // bell and, after it, how late he is. The countdown's label is always shown.
-  const bellTicks = frames(TUNE.bellTime);
-  const late = level.countdown && s.run.ticks >= bellTicks;
+  const bellAt = bellTicks(level, TUNE);
+  const late = level.countdown && s.run.ticks >= bellAt;
   const timeLabel = !level.countdown ? 'hudTime' : late ? 'hudLate' : 'hudBellIn';
   if (timeLabel !== lastTimeLabel) {
     lastTimeLabel = timeLabel;
     lblTime.textContent = t(timeLabel);
     lblTime.classList.toggle('sr-only', !level.countdown);
   }
-  const timeText = !level.countdown ? formatTime(s.run.ticks) : late ? `+${formatTime(s.run.ticks - bellTicks)}` : formatCountdown(bellTicks - s.run.ticks);
+  const timeText = !level.countdown ? formatTime(s.run.ticks) : late ? `+${formatTime(s.run.ticks - bellAt)}` : formatCountdown(bellAt - s.run.ticks);
   lastTime = setText(hudTime, timeText, lastTime);
   statTime.classList.toggle('rush', level.countdown && s.rush);
   statLives.classList.toggle('bump', nowMs < livesBumpUntilMs);
@@ -859,7 +883,7 @@ function frame(nowMs: number): void {
     drawScene(ctx, game.scene, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
-    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
+    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
   }
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
@@ -914,8 +938,25 @@ function loadArt(): void {
   });
 }
 
-function startGame(): void {
+function startGame(resume: boolean): void {
   if (!app.hidden) return;
+  const current = readCampaignState(storage, LEVELS.length);
+  // A click can arrive before the storage event for a change in another tab.
+  if (current.rev !== titleCampaign?.rev || current.save?.level !== titleCampaign?.save?.level) {
+    titleMenu.refreshCampaign();
+    return;
+  }
+  if (resume) {
+    if (!current.save) return;
+    game.resumeCampaign(current.save);
+  } else if (!game.newCampaign(current)) {
+    titleMenu.refreshCampaign();
+    return;
+  }
+  launchGame();
+}
+
+function launchGame(): void {
   titleMenu.hide();
   app.hidden = false;
   input.clearAll();
@@ -927,10 +968,15 @@ function startGame(): void {
   loadArt();
 }
 
-if (directLaunch) startGame();
+if (directLaunch) launchGame();
 else {
   applyLang();
   titleMenu.show();
+  window.addEventListener('storage', (event) => {
+    if (app.hidden && event.storageArea === storage && (event.key === CAMPAIGN_KEY || event.key === null)) {
+      titleMenu.refreshCampaign();
+    }
+  });
 }
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------
@@ -938,7 +984,7 @@ else {
 // player in a known situation, and switch on the scripted player from bot.ts,
 // which presses the real keys or touch pads through DOM events.
 
-if (params.has('debug')) {
+if (DEBUG_HOOK) {
   let maxStepsInFrame = 0;
   const watch = (): void => {
     maxStepsInFrame = Math.max(maxStepsInFrame, lastSteps);
@@ -1092,9 +1138,25 @@ if (params.has('debug')) {
       /** Average milliseconds to issue one frame's drawing commands. */
       drawCost: (n: number) => {
         const t0 = performance.now();
-        for (let i = 0; i < n; i++) render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
+        for (let i = 0; i < n; i++) render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
         return (performance.now() - t0) / n;
       },
+      /**
+       * Average milliseconds per frame with the drawing actually finished: each
+       * frame is followed by a one-pixel read, which waits for the canvas to
+       * flush. Headless Chromium draws in software, so this is a regression
+       * guard, not a device measurement.
+       */
+      drawCostFlushed: (n: number) => {
+        const t0 = performance.now();
+        for (let i = 0; i < n; i++) {
+          render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
+          ctx.getImageData(0, 0, 1, 1);
+        }
+        return (performance.now() - t0) / n;
+      },
+      /** Move the player and the view to x (px), feet at feetY, standing still. */
+      teleport: (x: number, feetY: number) => placePlayer(game.sim, game.level, TUNE, x, feetY),
       resetMaxSteps: () => {
         maxStepsInFrame = 0;
       },

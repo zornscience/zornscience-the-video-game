@@ -435,6 +435,8 @@ export interface Level {
   countdown: boolean;
   /** The tardy bell rings here: at the exit, or at its time limit. Past the passing period there is no bell. */
   bell: boolean;
+  /** Seconds of play before this level's bell rings on its own. Absent: the shared `bellTime` tunable. */
+  bellTime?: number;
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];

@@ -21,7 +21,7 @@ const option = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 
-const root = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)), option('--dir', 'dist'));
 const port = Number(option('--port', process.env.PORT ?? 4173));
 const lan = flag('--lan');
 const host = lan ? '0.0.0.0' : '127.0.0.1';

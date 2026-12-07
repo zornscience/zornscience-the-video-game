@@ -940,8 +940,9 @@ describe('the campaign up to the cafeteria', () => {
     expect(game.hasNext).toBe(true);
 
     botClear(game, 'all');
-    expect(game.result).toMatchObject({ score: 4600, atoms: 46, total: 46, gold: true, livesLeft: 11, onTime: null, spareTicks: null, campaignScore: 8700 });
-    expect(JSON.parse(storage.data.get(LUNCH_BEST_KEY)!)).toMatchObject({ score: 4600, atoms: 46 });
+    // Entered with 7: two milestones reach the cap of 9, the other two pay the bonus points.
+    expect(game.result).toMatchObject({ score: 4600 + 2 * TUNE.lifeBonus, atoms: 46, total: 46, gold: true, livesLeft: TUNE.maxLives, onTime: null, spareTicks: null, campaignScore: 4100 + 4600 + 2 * TUNE.lifeBonus });
+    expect(JSON.parse(storage.data.get(LUNCH_BEST_KEY)!)).toMatchObject({ score: 4600 + 2 * TUNE.lifeBonus, atoms: 46 });
     expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
   });
 

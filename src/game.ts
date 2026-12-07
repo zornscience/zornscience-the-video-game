@@ -8,8 +8,8 @@
 import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
-import { createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import { BestStore, type RecordOutcome, type StorageLike } from './storage';
+import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
+import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
 import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
@@ -71,8 +71,6 @@ export const SCENES: Record<SceneId, Panel[]> = {
   ],
 };
 
-/** Scenes that play before a level. Every other scene is an exit scene and ends on the results card. */
-const ARRIVALS: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'lunchIntro', 'officeIntro', 'gymIntro']);
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
@@ -107,6 +105,10 @@ export interface GameOptions {
   intro: boolean; // play a level's arrival scene: before the first attempt of the visit, and on Next level
   start?: number; // index of the level to begin on
   stageCards?: boolean; // present a timed title before each new stage visit
+  /** Pick the campaign up where a save left it: overrides `start`. */
+  resume?: CampaignSave | null;
+  /** Save the campaign on each clear, for Continue. Off for a tester's direct ?level= launch. */
+  saveCampaign?: boolean;
 }
 
 export class Game {
@@ -143,17 +145,31 @@ export class Game {
   private readonly stageCards: boolean;
   private stageCardSteps = 0;
   private readonly stores: BestStore[];
+  /** Scenes that play before a level, read from the levels' own entries. Every other scene is an exit scene and ends on the results card. */
+  private readonly arrivals: ReadonlySet<SceneId>;
+  private readonly saves: boolean;
+  /**
+   * The save revision this run continues from or last wrote, or null for a
+   * New Game, which replaces whatever is stored on its first write. A run whose
+   * revision is no longer the stored one stops saving: another tab has moved on.
+   */
+  private saveRev: number | null = null;
 
   constructor(
     readonly levels: readonly LevelEntry[],
     readonly tune: Tunables,
-    storage: StorageLike | null,
+    private readonly storage: StorageLike | null,
     options: GameOptions,
   ) {
     this.stores = levels.map((entry) => new BestStore(storage, entry.bestKey));
-    this.levelIndex = Math.max(0, Math.min(levels.length - 1, options.start ?? 0));
-    this.campaign = { banked: 0, carry: tune.startLives };
-    this.entryLives = tune.startLives;
+    this.arrivals = new Set(levels.flatMap((entry) => (entry.intro ? [entry.intro] : [])));
+    this.saves = options.saveCampaign ?? false;
+    const resume = options.resume;
+    this.levelIndex = Math.max(0, Math.min(levels.length - 1, resume ? resume.level : (options.start ?? 0)));
+    const carry = resume ? Math.min(resume.carry, tune.maxLives) : tune.startLives;
+    this.campaign = { banked: resume ? resume.banked : 0, carry };
+    this.entryLives = carry;
+    this.bankedAtEntry = this.campaign.banked;
     this.sim = createState(this.level, tune, this.entryLives);
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
@@ -269,6 +285,7 @@ export class Game {
 
   /** Start over from the first level: a new campaign with nothing banked. The opening scene is not replayed. */
   restartCampaign(): void {
+    this.saveRev = null; // a new campaign, chosen by the player
     this.levelIndex = 0;
     this.standalone = false;
     this.campaign = { banked: 0, carry: this.tune.startLives };
@@ -276,6 +293,39 @@ export class Game {
     this.bankedAtEntry = 0;
     this.begin();
     this.startStageCard();
+  }
+
+  /** Save the campaign, unless another tab has saved over the revision this run holds. */
+  private saveProgress(save: Omit<CampaignSave, 'rev'> | null): void {
+    const stored = campaignRev(this.storage);
+    if (this.saveRev !== null && stored !== this.saveRev) {
+      this.saveRev = -1; // stale for good: this run never saves again
+      return;
+    }
+    const rev = writeCampaign(this.storage, save, stored);
+    if (rev !== null) this.saveRev = rev;
+  }
+
+  /**
+   * Start from the title screen using the revision the player saw. Only an
+   * explicit New Game can set aside an existing checkpoint.
+   */
+  newCampaign({ rev, save }: CampaignSnapshot): boolean {
+    if (!this.saves || campaignRev(this.storage) !== rev) return false;
+    this.saveRev = save ? (writeCampaign(this.storage, null, rev) ?? rev) : rev;
+    return true;
+  }
+
+  /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */
+  resumeCampaign(save: CampaignSave): void {
+    this.saveRev = save.rev ?? 0;
+    this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
+    this.standalone = false;
+    this.campaign = { banked: save.banked, carry: Math.min(save.carry, this.tune.maxLives) };
+    this.entryLives = this.campaign.carry;
+    this.bankedAtEntry = this.campaign.banked;
+    this.begin();
+    this.arrive();
   }
 
   private arrive(): void {
@@ -312,6 +362,8 @@ export class Game {
       // The level's points are banked once, here, and its unused extra lives go on to the next level.
       this.campaign.banked = this.bankedAtEntry + s.score;
       this.campaign.carry = s.lives;
+      // Continue picks up at the next level. Past the last one there is nothing to continue.
+      if (this.saves) this.saveProgress(this.hasNext ? { level: this.levelIndex + 1, ...this.campaign } : null);
     }
     this.result = {
       score: s.score,
@@ -322,7 +374,7 @@ export class Game {
       gold: s.atomCount === this.level.atoms.length,
       livesLeft: s.lives,
       onTime: countdown ? !s.bellRung : null,
-      spareTicks: countdown ? frames(this.tune.bellTime) - s.run.ticks : null,
+      spareTicks: countdown ? bellTicks(this.level, this.tune) - s.run.ticks : null,
       campaignScore: this.standalone ? null : this.campaign.banked,
     };
     this.outcome = this.store.record(this.result);
@@ -333,7 +385,7 @@ export class Game {
 
   private startScene(id: SceneId): void {
     this.scene = { id, t: 0, panel: 0, panelT: 0 };
-    this.phase = ARRIVALS.has(id) ? 'intro' : 'outro';
+    this.phase = this.arrivals.has(id) ? 'intro' : 'outro';
     this.events.push('sceneStart');
   }
 

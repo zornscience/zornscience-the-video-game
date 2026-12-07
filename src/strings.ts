@@ -7,6 +7,8 @@ const en = {
   menuSubtitle: 'The Video Game',
   menuJoke: 'Make smart choices. The projector didn’t.',
   menuStart: 'Start Game',
+  menuNewGame: 'New Game',
+  menuContinue: 'Continue: Stage {n}',
   menuOptions: 'Options',
   menuAbout: 'About',
   menuAboutCopy: 'Credits are still in the copier. It’s jammed.',
@@ -77,6 +79,7 @@ const en = {
   hintExit: 'The door is the exit. Any atom count clears the lab.',
 
   toastExtraLife: '+1 EXTRA LIFE',
+  toastLifeBonus: 'LIVES FULL: +500 POINTS',
   toastCheckpoint: 'PRESENT. Attendance stamped. Life bar refilled.',
   toastCheckpoint2: 'STILL PRESENT. Stamped again. Life bar refilled.',
   toastGoggles: 'Safety Goggles on: a blue segment on the life bar. They take the next hit.',
@@ -398,6 +401,8 @@ const es: Strings = {
   menuSubtitle: 'El videojuego',
   menuJoke: 'Toma buenas decisiones. El proyector no lo hizo.',
   menuStart: 'Iniciar juego',
+  menuNewGame: 'Juego nuevo',
+  menuContinue: 'Continuar: Nivel {n}',
   menuOptions: 'Opciones',
   menuAbout: 'Acerca del juego',
   menuAboutCopy: 'Los créditos siguen en la copiadora. Se atascó.',
@@ -468,6 +473,7 @@ const es: Strings = {
   hintExit: 'La puerta es la salida. Cualquier número de átomos completa el laboratorio.',
 
   toastExtraLife: '+1 VIDA EXTRA',
+  toastLifeBonus: 'VIDAS AL MÁXIMO: +500 PUNTOS',
   toastCheckpoint: 'PRESENTE. Asistencia sellada. Barra de vida rellenada.',
   toastCheckpoint2: 'SIGUE PRESENTE. Sellado otra vez. Barra de vida rellenada.',
   toastGoggles: 'Gafas puestas: un tramo azul en la barra de vida. Reciben el próximo golpe.',

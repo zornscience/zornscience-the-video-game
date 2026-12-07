@@ -34,15 +34,14 @@ import {
   type VentDef,
 } from './level';
 import { burnerFrames, doorFrames, exitLocked, projectorRect, staticlingRect, staticlingTaunting, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
-import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts, drawPendulum } from './galleriaart';
-import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
-import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor, steamed } from './lunchart';
+import { drawPendulum } from './galleriaart';
+import { ANCHOR } from './hallart';
+import { steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
-import { drawBalls, drawCourtMarks, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
-import { drawFileCart, drawJet, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
+import { drawFileCart, drawJet } from './officeart';
 import { pack } from './pack';
 import { GAG, thumbsUp, type GagState } from './gags';
-import { cartOsdRect, drawCartOsd, drawDecor, drawFloorTiles, drawWall, type ScreenWords } from './labart';
+import { cartOsdRect, drawCartOsd, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
 import { put1 } from './pix';
 import {
@@ -84,6 +83,44 @@ export interface RenderOptions {
   boxes: boolean; // draw collision and hazard boxes
   gags: GagState; // jokes and small effects for this attempt
   words: ScreenWords; // equipment screen text in the player's language
+  look: LevelLook; // how this level draws its own room (see looks.ts)
+}
+
+/** Everything a level's own drawing needs for one frame. */
+export interface Frame {
+  ctx: Ctx;
+  state: SimState;
+  level: Level;
+  tune: Tunables;
+  camX: number;
+  camY: number;
+  alpha: number;
+  gags: GagState;
+  words: ScreenWords;
+}
+
+/**
+ * The parts of a frame that differ from level to level. Everything else
+ * (hazards, pickups, Mr. Zorn) is drawn the same way everywhere. Each level's
+ * look is in looks.ts; a part left out falls back to the lab's.
+ */
+export interface LevelLook {
+  /** Wall, floor and wall decor, behind everything. */
+  backdrop(f: Frame): void;
+  /** The furniture and the room's own fixtures. Absent: every solid as lab furniture. */
+  furniture?(f: Frame): void;
+  /** One check-in at screen x, standing on `surface`. Absent: the lab's attendance station. */
+  checkpoint?(ctx: Ctx, x: number, surface: number, floorY: number, stamped: boolean, index: number): void;
+  /** The way out, centred at screen x. Absent: the lab's door. */
+  exit?(ctx: Ctx, x: number, level: Level, open: boolean, locked: boolean, tick: number): void;
+  /** One spill. Absent: the lab's puddle. */
+  spill?(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void;
+  /** Vents breathe steam instead of gas. */
+  steam?: boolean;
+  /** Footprints in the floor's face beside a vent's waiting zone. Default true. */
+  footprints?: boolean;
+  /** In front of the hazards and behind the pickups, such as balls in flight. */
+  front?(f: Frame): void;
 }
 
 const H = 1; // edge width: one logical pixel, the sprite art's own pixel size
@@ -99,7 +136,7 @@ function edged(ctx: Ctx, color: string, x: number, y: number, w: number, h: numb
   rect(ctx, color, x, y, w, h);
 }
 
-function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+export function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   rect(ctx, C.hazardB, x, y, w, h);
   ctx.fillStyle = C.hazardA;
   for (let i = 0; i < w; i += 8) ctx.fillRect(x + i, y, Math.min(4, w - i), h);
@@ -120,7 +157,7 @@ export function drawSolid(ctx: Ctx, s: Solid, floorY: number, camX: number): voi
   put1(ctx, furniture(s.kind, s.w, s.h), x, s.y);
 }
 
-function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunables, camX: number): void {
+function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunables, camX: number, look: LevelLook): void {
   const x = v.x - camX;
   if (x > VIEW.width + 80 || x + v.w < -80) return;
   const floorY = v.baseY ?? level.floorY; // the surface the grille is set in
@@ -133,7 +170,7 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
   const z = v.waitZone;
   if (z) {
     edged(ctx, C.wait, z.x - camX, floorY, z.w, 3);
-    if (floorY === level.floorY && level.id !== 'galleria') {
+    if (floorY === level.floorY && look.footprints !== false) {
       edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
       edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
     }
@@ -156,13 +193,13 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
     const mark = chevron();
     const cx = px + plume.w / 2;
     // Wisps of gas curl up from the grate, behind the chevrons.
-    const gas = level.id === 'lunch' ? steamed(wisps(), 'wisps') : wisps();
+    const gas = look.steam ? steamed(wisps(), 'wisps') : wisps();
     put1(ctx, gas, cx - gas.width / 2, floorY - 4 - gas.height - (Math.floor(t / 10) % 2), Math.floor(t / 20) % 2 === 1);
     for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, floorY - 14 - i * spacing - rise);
   } else if (phase === 'active') {
     const frame = Math.floor(t / 12) % PLUME_FRAMES;
     const cloud = plumeSprite(plume.w, plume.h, frame);
-    put1(ctx, level.id === 'lunch' ? steamed(cloud, `plume:${plume.w}:${plume.h}:${frame}`) : cloud, px, plume.y);
+    put1(ctx, look.steam ? steamed(cloud, `plume:${plume.w}:${plume.h}:${frame}`) : cloud, px, plume.y);
   }
 }
 
@@ -192,11 +229,11 @@ function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX:
   }
 }
 
-function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void {
+function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number, look: LevelLook): void {
   const x = sp.x - camX;
   if (x > VIEW.width + 16 || x + sp.w < -16) return;
-  if (level.id === 'lunch') {
-    drawMilk(ctx, sp, level, camX, tick);
+  if (look.spill) {
+    look.spill(ctx, sp, level, camX, tick);
     return;
   }
   const s = spillSprite(sp.w, Math.floor(tick / 24) % SPILL_FRAMES);
@@ -366,7 +403,7 @@ export function drawMug(ctx: Ctx, cx: number, cy: number): void {
   put1(ctx, mug(), cx - 8, cy - 9);
 }
 
-function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number): void {
+function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number, look: LevelLook): void {
   const floorY = level.floorY;
   for (let i = 0; i < level.checkpoints.length; i++) {
     const c = level.checkpoints[i]!;
@@ -376,21 +413,8 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number):
     const surface = c.surfaceY ?? floorY;
     // Floor marker so the respawn spot is obvious once it is stamped.
     if (stamped) edged(ctx, C.stamp, c.spawnX - camX - 4, surface, 22, 3);
-    if (level.id === 'galleria') {
-      drawGalleriaCheckpoint(ctx, x, surface, stamped);
-      continue;
-    }
-    if (level.id === 'office') {
-      drawOfficeCheckpoint(ctx, x, floorY, stamped);
-      continue;
-    }
-    if (level.id === 'gym') {
-      drawGymCheckpoint(ctx, x, surface, stamped);
-      continue;
-    }
-    if (level.id === 'hall') {
-      // The pack's hall check-in: a wooden stand whose lamp turns green once it is set.
-      put1(ctx, pack(stamped ? 'checkpoint-active' : 'checkpoint-idle'), x - ANCHOR.checkpoint.x, floorY - ANCHOR.checkpoint.y);
+    if (look.checkpoint) {
+      look.checkpoint(ctx, x, surface, floorY, stamped, i);
       continue;
     }
     put1(ctx, station(stamped, i > 0), x - 16, floorY - 73);
@@ -487,23 +511,12 @@ function drawChargePath(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunabl
 /** How near the galleria doors he has to be, in px, for them to stand open. */
 const EXIT_OPENS = 112;
 
-function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: boolean, locked = false): void {
+function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: boolean, locked: boolean, look: LevelLook): void {
   const e = level.exit;
   const x = e.x - camX;
   if (x > VIEW.width + 16 || x + e.w < -16) return;
-  if (level.id === 'hall') {
-    // The pack's galleria doors, centred on the exit: shut from a distance, open by the time he reaches them.
-    put1(ctx, pack(open ? 'exit-open' : 'exit-closed'), x + e.w / 2 - ANCHOR.exit.x, level.floorY - ANCHOR.exit.y);
-  } else if (level.id === 'galleria') {
-    drawCafeteriaDoors(ctx, x + e.w / 2, e.y + e.h, open);
-    drawCafeteriaBoard(ctx, x + e.w / 2, e.y + e.h - BOARD_UP);
-  } else if (level.id === 'lunch') {
-    drawServiceDoor(ctx, x + e.w / 2, level.floorY);
-  } else if (level.id === 'office') {
-    drawOfficeDoor(ctx, x + e.w / 2, level.floorY, locked, tick);
-  } else if (level.id === 'gym') {
-    drawGymDoor(ctx, x + e.w / 2, e.y + e.h);
-  } else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
+  if (look.exit) look.exit(ctx, x + e.w / 2, level, open, locked, tick);
+  else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
   rect(ctx, C.white, x - 1, e.y - 21, e.w + 2, H);
@@ -555,55 +568,16 @@ export function render(
   const bob = Math.floor(state.tick / 20) % 2;
 
   const gags = options.gags;
-  if (level.id === 'galleria') {
-    drawGalleriaWall(ctx, level, camX, camY, state.tick, gags.brass);
-    drawGalleriaFloor(ctx, level, camX, camY);
-  } else if (level.id === 'hall') {
-    drawHallWall(ctx, level, camX, state.tick, state.rush, options.words);
-    drawHallFloor(ctx, level.floorY, camX);
-  } else if (level.id === 'lunch') {
-    drawLunchWall(ctx, level, tune, camX, state.tick);
-    drawLunchFloor(ctx, level, camX);
-  } else if (level.id === 'office') {
-    drawOfficeWall(ctx, level, camX, state.tick);
-    drawOfficeFloor(ctx, level, camX);
-  } else if (level.id === 'gym') {
-    drawGymWall(ctx, level, camX);
-    drawGymFloor(ctx, level, camX);
-    drawCourtMarks(ctx, level, tune, camX, state.tick);
-  } else {
-    drawWall(ctx, level, camX);
-    drawDecor(ctx, level, gags, options.words, camX);
-    drawFloorTiles(ctx, level.floorY, camX);
-  }
+  const look = options.look;
+  const f: Frame = { ctx, state, level, tune, camX, camY, alpha, gags, words: options.words };
+  look.backdrop(f);
   const centreX = p.x + tune.playerWidth / 2;
-  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level));
+  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level), look);
   drawStart(ctx, level, camX);
-  drawCheckpoints(ctx, level, state.checkpointAt, camX);
-  for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick);
-  if (level.id === 'galleria') {
-    for (const s of level.solids) drawGalleriaSolid(ctx, s, level, camX, camY);
-    drawLedges(ctx, level, state.ledges, tune, camX);
-    drawLifts(ctx, level, state.lifts, alpha, camX, camY, state.tick);
-  } else if (level.id === 'lunch') {
-    for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
-    drawLunchTops(ctx, level, camX);
-    drawLunchBelts(ctx, level, tune, state.tick, camX);
-    // Mark the edges of each cart patrol before the player commits to the aisle.
-    for (const cart of level.bookCarts) {
-      if (cart.xMax < camX || cart.xMin > camX + VIEW.width) continue;
-      hazardStripe(ctx, cart.xMin - camX, level.floorY, 16, 3);
-      hazardStripe(ctx, cart.xMax - camX - 16, level.floorY, 16, 3);
-    }
-  } else if (level.id === 'office') {
-    for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
-    drawOfficeTops(ctx, level, state, camX);
-  } else if (level.id === 'gym') {
-    drawNets(ctx, level, tune, camX);
-    drawGymTops(ctx, level, camX);
-    drawGymPulls(ctx, level, state.ledges, camX);
-    drawLaunchers(ctx, level, tune, camX, state.tick);
-  } else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
+  drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
+  for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
+  if (look.furniture) look.furniture(f);
+  else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {
     const x = sp.x - camX;
@@ -612,7 +586,7 @@ export function render(
     hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
   }
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
-  for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX);
+  for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX, look);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
   for (const { shot } of state.staticlings) {
@@ -642,7 +616,7 @@ export function render(
   }
   // Paper goes in front of the desks and carts it flies past.
   for (let i = 0; i < (level.jets ?? []).length; i++) drawJet(ctx, level.jets![i]!, state.jets[i]!, tune, camX, state.tick, level.floorY);
-  if (level.id === 'gym') drawBalls(ctx, level, tune, camX, state.tick);
+  look.front?.(f);
 
   for (let i = 0; i < level.atoms.length; i++) {
     if (state.atoms[i]) continue;

@@ -139,6 +139,8 @@ export interface Tunables {
   startLives: number; // extra lives in reserve at the start of an attempt
   atomPoints: number;
   atomsPerLife: number;
+  maxLives: number; // extra lives in reserve never go above this; a milestone at the cap pays lifeBonus points instead
+  lifeBonus: number;
   atomHalf: number; // half-size of an atom's pickup box, px
   bellTime: number; // s of active play before the tardy bell rings on its own
 
@@ -256,6 +258,8 @@ export const TUNE: Tunables = {
   startLives: 3,
   atomPoints: 100,
   atomsPerLife: 10,
+  maxLives: 9,
+  lifeBonus: 500,
   atomHalf: 6,
   bellTime: 180,
 

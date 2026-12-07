@@ -23,6 +23,7 @@ export interface RecordOutcome {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 // Records belong to one course. Changing a layout starts a fresh time record.
@@ -163,5 +164,87 @@ export function writeSetting(storage: StorageLike | null, key: string, value: st
     storage?.setItem(key, value);
   } catch {
     // Not saved; the choice still holds for this visit.
+  }
+}
+
+// ---- Campaign progress --------------------------------------------------------
+// The run across levels, saved each time a level is cleared as part of it: the
+// level to go on to, the score banked so far, and the extra lives carried. The
+// title screen offers Continue from here. A save past the last level, or one
+// that does not parse, is ignored.
+
+export const CAMPAIGN_KEY = 'zornscience.campaign.v1';
+
+export interface CampaignSave {
+  level: number; // index of the next level to play
+  banked: number;
+  carry: number;
+  /**
+   * Counts every write. A tab writes only over the revision it last read or
+   * wrote, so an older tab cannot roll back progress made in another one.
+   * Absent in a save from before revisions: read as 0.
+   */
+  rev?: number;
+}
+
+/** What is stored once the last level is cleared: nothing to continue, but the revision goes on. */
+interface CampaignDone {
+  done: true;
+  rev: number;
+}
+
+function parseStored(storage: StorageLike | null): Partial<CampaignSave & CampaignDone> | null {
+  const raw = readSetting(storage, CAMPAIGN_KEY);
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Partial<CampaignSave & CampaignDone>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savedRevision(rev: number | undefined): number {
+  return typeof rev === 'number' && Number.isInteger(rev) && rev > 0 ? rev : 0;
+}
+
+/** The revision of whatever is stored, finished campaigns included. 0 when there is nothing. */
+export function campaignRev(storage: StorageLike | null): number {
+  return savedRevision(parseStored(storage)?.rev);
+}
+
+export interface CampaignSnapshot {
+  rev: number;
+  save: CampaignSave | null;
+}
+
+/** Read the checkpoint and its revision from the same storage entry. */
+export function readCampaignState(storage: StorageLike | null, levels: number): CampaignSnapshot {
+  const v = parseStored(storage);
+  const rev = savedRevision(v?.rev);
+  if (!v || v.done) return { rev, save: null };
+  const { level, banked, carry } = v;
+  if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return { rev, save: null };
+  if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return { rev, save: null };
+  return { rev, save: { level: level!, banked: banked!, carry: carry!, rev } };
+}
+
+export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {
+  return readCampaignState(storage, levels).save;
+}
+
+/**
+ * Write the campaign, or mark it finished (null). `rev` is the revision being
+ * replaced. Returns the new revision, or null when nothing was saved.
+ */
+export function writeCampaign(storage: StorageLike | null, save: Omit<CampaignSave, 'rev'> | null, rev = campaignRev(storage)): number | null {
+  try {
+    if (!storage) return null;
+    const next = rev + 1;
+    storage.setItem(CAMPAIGN_KEY, JSON.stringify(save ? { ...save, rev: next } : { done: true, rev: next }));
+    return next;
+  } catch {
+    // Not saved: Continue simply will not be offered next visit.
+    return null;
   }
 }
