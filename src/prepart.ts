@@ -77,7 +77,33 @@ const OPENING = { left: 67, right: 175, top: 64 } as const;
  * The walls between the rooms, over Mr. Zorn and everything in play: from the
  * top of the room down to the floor he stands on, with the open doorway in it.
  */
-export function drawDoorwayWalls(ctx: Ctx, level: Level, camX: number): void {
+export function drawDoorwayWalls(ctx: Ctx, level: Level, camX: number, see: { x: number; y: number; w: number; h: number } | null = null): void {
+  const d = level.decor;
+  if (!d) return;
+  const A0 = PREP_ANCHORS.doorway;
+  const near = see !== null && d.doorways.some((cx) => Math.abs(see.x + see.w / 2 - (cx - camX)) < (A0.wallR - A0.wallL) / 2 + see.w);
+  if (!see || !near) return drawWalls(ctx, level, camX);
+  // Where he is behind a wall, it fades, so he can still be seen standing there.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-1000, -1000, 3000, 3000);
+  ctx.rect(see.x, see.y, see.w, see.h);
+  ctx.clip('evenodd');
+  drawWalls(ctx, level, camX);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(see.x, see.y, see.w, see.h);
+  ctx.clip();
+  ctx.globalAlpha = WALL_SEE_THROUGH;
+  drawWalls(ctx, level, camX);
+  ctx.restore();
+}
+
+/** How much of a doorway wall shows where Mr. Zorn is behind it. */
+export const WALL_SEE_THROUGH = 0.3;
+
+function drawWalls(ctx: Ctx, level: Level, camX: number): void {
   const d = level.decor;
   if (!d) return;
   const A = PREP_ANCHORS.doorway;
