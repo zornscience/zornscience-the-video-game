@@ -49,6 +49,10 @@ const picture = el('picture');
 const stageCard = el('stage-card');
 const stageNumber = el('stage-number');
 const stageName = el('stage-name');
+const stageGoal = el('stage-goal');
+const stageGoalLabel = el('stage-goal-label');
+const stageGoalText = el('stage-goal-text');
+const stageGoalStart = el('stage-goal-start');
 const captionEl = el('caption');
 const captionText = el('caption-text');
 const captionBell = document.getElementById('caption-bell')!;
@@ -158,6 +162,7 @@ function applyLang(): void {
   canvas.setAttribute('aria-label', t(game.entry.text.canvas));
   stageNumber.textContent = t('stageNumber').replace('{n}', String(game.levelIndex + 1));
   stageName.textContent = t(game.entry.text.title).replace(/^ZornScience: /, '');
+  fillStageGoal();
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
   btnRestart.textContent = t('restart');
   btnRestart.setAttribute('aria-label', t('restartLabel'));
@@ -631,8 +636,41 @@ function syncScene(): void {
   }
 }
 
+/** The objective on the stage card, if the stage has one, in the current language and for the input in use. */
+let stageGoalShown = '';
+function fillStageGoal(): void {
+  const goal = game.goal;
+  const key = `${lang}|${goal}|${touchCaptions}`;
+  if (key === stageGoalShown) return;
+  stageGoalShown = key;
+  stageGoal.hidden = !goal;
+  stageCard.classList.toggle('has-goal', !!goal);
+  if (!goal) return;
+  stageGoalLabel.textContent = t('goalLabel');
+  stageGoalText.textContent = t(goal);
+  stageGoalStart.textContent = t(touchCaptions ? 'goalStartTouch' : 'goalStartKeys');
+}
+
+/** Start the stage from its objective card. Returns false if the card is not up or went up too recently to have been read. */
+function startFromGoal(): boolean {
+  if (!started || paused || !game.dismissStageCard()) return false;
+  input.clearAll();
+  afterStep(performance.now());
+  if (document.activeElement === stageGoalStart) canvas.focus({ preventScroll: true }); // Space goes back to Jump
+  return true;
+}
+// A tap anywhere on an objective card starts the stage: the touch pads are hidden behind it.
+stageCard.addEventListener('pointerdown', (e) => {
+  if (startFromGoal()) e.preventDefault();
+});
+// The Start button does the same for a click, the keyboard, or assistive input that clicks without a pointer.
+stageGoalStart.addEventListener('click', () => {
+  startFromGoal();
+});
+
 function syncStageCard(): void {
   const showing = game.phase === 'stage';
+  if (showing) fillStageGoal();
   if (stageCard.hidden === !showing) return;
   stageCard.hidden = !showing;
   app.classList.toggle('stage-card-showing', showing);
@@ -990,42 +1028,29 @@ function taskChip(middle: number): string {
 }
 
 /**
- * Keep the big clock off Mr. Zorn. Where it sits on the playfield (top
- * centre), it moves to the top corner away from him whenever he, or the
- * space a full jump would take him into, comes under it; it comes back once
- * he is well clear. In portrait it sits below the playfield and never moves.
+ * The big clock never moves: it stays at the top centre of the playfield (below
+ * it in portrait). Only when Mr. Zorn's body actually overlaps it, which takes a
+ * high shelf, does it fade so he can be seen through it.
  */
-let bellAside: 'left' | 'right' | null = null;
-function dodgeBellClock(): void {
+let bellSeeThrough = false;
+function fadeBellClock(): void {
   const picW = picture.clientWidth;
-  const picH = picture.clientHeight;
   const outside = getComputedStyle(bellClock).getPropertyValue('--bell-outside').trim() === '1';
-  if (!picW || outside) return setBellAside(null);
-  const scale = picW / VIEW.width;
-  const w = bellClock.offsetWidth / scale;
-  const h = bellClock.offsetHeight / scale;
-  const s = game.sim;
-  const px = s.player.x - s.camera.x;
-  const py = s.player.y - s.camera.y;
-  // The clock's home: centred, 3% down. Grow it by a margin, more to leave than to come back.
-  const margin = bellAside ? 12 : 4;
-  const homeX = (VIEW.width - w) / 2;
-  const homeY = (0.03 * picH) / scale;
-  const reach = TUNE.jumpHeight; // he can rise this far above where he stands
-  const under =
-    px + TUNE.playerWidth > homeX - margin &&
-    px < homeX + w + margin &&
-    py - reach < homeY + h + margin &&
-    py + TUNE.playerHeight > homeY - margin;
-  // Behind him (the left corner) when there is room, so it never hides what is ahead.
-  const roomBehind = px > 0.02 * VIEW.width + w + margin;
-  setBellAside(under ? (roomBehind ? 'left' : 'right') : null);
-}
-function setBellAside(side: 'left' | 'right' | null): void {
-  if (side === bellAside) return;
-  bellAside = side;
-  bellClock.classList.toggle('aside-left', side === 'left');
-  bellClock.classList.toggle('aside-right', side === 'right');
+  let over = false;
+  if (picW && !outside) {
+    const scale = picW / VIEW.width;
+    const w = bellClock.offsetWidth / scale;
+    const h = bellClock.offsetHeight / scale;
+    const x = bellClock.offsetLeft / scale - w / 2; // offsetLeft is the box's centre: it is translated back by half its width
+    const y = bellClock.offsetTop / scale;
+    const s = game.sim;
+    const px = s.player.x - s.camera.x;
+    const py = s.player.y - s.camera.y;
+    over = px + TUNE.playerWidth > x && px < x + w && py < y + h && py + TUNE.playerHeight > y;
+  }
+  if (over === bellSeeThrough) return;
+  bellSeeThrough = over;
+  bellClock.classList.toggle('see-through', over);
 }
 
 /** The hall's big countdown on the playfield: it pops and ticks each second, and gets louder towards the bell. */
@@ -1038,7 +1063,7 @@ function syncBellClock(bellAt: number): void {
     bellSecond = -1;
     return;
   }
-  dodgeBellClock();
+  fadeBellClock();
   const left = Math.max(0, Math.ceil((bellAt - s.run.ticks) / 60));
   if (left === bellSecond) return;
   const ticking = bellSecond !== -1 && s.run.started && game.phase === 'play' && !paused;

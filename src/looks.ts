@@ -4,7 +4,7 @@
 // look does not compile.
 
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
-import { drawBalls, drawCourtMarks, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
+import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
@@ -15,8 +15,7 @@ import { drawDoorways, drawPrepArea } from './prepart';
 import { GALLERIA_WORDS } from './galleria';
 import { pack } from './pack';
 import { put1 } from './pix';
-import { hazardStripe, type LevelLook } from './render';
-import { VIEW } from './tunables';
+import type { LevelLook } from './render';
 
 /** Level 1, the lab. Every part it leaves out is render.ts's own lab drawing. */
 const LAB: LevelLook = {
@@ -64,7 +63,6 @@ const GALLERIA: LevelLook = {
     drawCafeteriaDoors(ctx, x, bottom, open);
     drawCafeteriaBoard(ctx, x, bottom - BOARD_UP);
   },
-  footprints: false,
 };
 
 /** Level 4, the cafeteria. */
@@ -79,12 +77,6 @@ const LUNCH: LevelLook = {
     const flying = state.staticlings.flatMap((st) => (st.shot ? [st.shot.x] : st.splat ? [st.splat.x] : []));
     drawLunchTops(ctx, level, camX, state.tick, (x) => flying.some((f) => Math.abs(f - x) < 120));
     drawLunchBelts(ctx, level, tune, state.tick, camX);
-    // Mark the edges of each cart patrol before the player commits to the aisle.
-    for (const cart of level.bookCarts) {
-      if (cart.xMax < camX || cart.xMin > camX + VIEW.width) continue;
-      hazardStripe(ctx, cart.xMin - camX, level.floorY, 16, 3);
-      hazardStripe(ctx, cart.xMax - camX - 16, level.floorY, 16, 3);
-    }
   },
   exit: (ctx, x, level) => drawServiceDoor(ctx, x, level.floorY),
   spill: drawMilk,
@@ -110,7 +102,7 @@ const GYM: LevelLook = {
   backdrop: ({ ctx, level, tune, camX, state }) => {
     drawGymWall(ctx, level, camX);
     drawGymFloor(ctx, level, camX);
-    drawCourtMarks(ctx, level, tune, camX, state.tick);
+    drawWallCues(ctx, level, tune, camX, state.tick);
   },
   furniture: ({ ctx, level, tune, state, camX }) => {
     drawNets(ctx, level, tune, camX);

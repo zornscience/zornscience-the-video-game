@@ -1,17 +1,17 @@
 // The gymnasium (Level 6): a painted block wall over blue wall padding,
 // a hardwood court, bleacher tiers, pull-out seats, the scoreboard balcony,
-// ball launchers, their catch nets, rings and painted safe boxes. The
+// ball launchers, and their catch nets, with their cues on the back wall: the court is unmarked. The
 // launchers, ball, rings, tiers, seats, balcony, scoreboard, hoops, padding,
 // floor and backstage door are the Level 6 sprite pack's frames, cut for the
 // game at art density (two sprite pixels to a logical pixel, so they are
 // stamped with put) by scripts/cut-level6.py. What the pack has no art for is
-// drawn in code here, in the pack's colours: the wall, the safe boxes, the
+// drawn in code here, in the pack's colours: the wall, the
 // stands under the nets and launchers, the seat mounts and their lamps, the
 // signs and the scene backdrop. All of it is original art for the fictional
 // Fair Verona High School; no real team, mascot or banner.
 
 import { drawTextCentred, textWidth } from './font';
-import { BARREL_UP, GYM_WORDS, RETICLE, SAFE_BOX, TIER } from './gym';
+import { BARREL_UP, GYM_WORDS, TIER } from './gym';
 import { GYM_ANCHORS } from './gympack';
 import {
   ballLandings,
@@ -49,9 +49,9 @@ export const K = {
   courtGold: '#e8c461',
   wood: '#d79a52',
   amber: '#ffb637',
-  amberHi: '#fff0b0',
-  safe: '#57c7e3', // the painted boxes: the game's cyan, which means "here is safe"
+  safe: '#57c7e3', // the game's cyan, which means "here is safe"
   safeLo: '#2f8aa3',
+  amberHi: '#fff0b0',
   steel: '#5d6b77',
   steelHi: '#8a98a3',
   spent: '#8a98a8',
@@ -266,47 +266,63 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
   }
 }
 
-// ---- Launchers, nets, rings, boxes, balls -------------------------------------------------------
-
-/** Paint on the floor first: the safe boxes and the rings, lit when a landing is coming. */
-export function drawCourtMarks(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
-  const floorY = level.floorY;
-  const ring = pack('reticle');
-  const seen = new Set<number>();
+/**
+ * The wall lamps over the ball's landing spots, in world px, each listed once:
+ * twin launchers share their spots, so a lamp is lit when either one's ball is
+ * about to land there.
+ */
+export function wallLamps(level: Level, tune: Tunables, tick: number): { x: number; lit: boolean }[] {
+  const lamps = new Map<number, boolean>();
   for (const def of level.launchers ?? []) {
-    const first = !seen.has(def.x);
-    seen.add(def.x);
-    if (!on(Math.min(def.x, def.x + def.dir * ballSpan(tune)) - camX, ballSpan(tune))) continue;
-    if (first) {
-      for (const at of safeBoxes(tune)) {
-        const cx = Math.round(def.x + def.dir * at - camX);
-        // The box: a cyan outline painted on the boards, and a pale wash so it reads at a glance.
-        rect(ctx, 'rgba(87, 199, 227, 0.22)', cx - SAFE_BOX / 2, floorY - 1, SAFE_BOX, 5);
-        rect(ctx, K.safe, cx - SAFE_BOX / 2, floorY - 1, SAFE_BOX, 2);
-        rect(ctx, K.safe, cx - SAFE_BOX / 2, floorY - 1, 2, 6);
-        rect(ctx, K.safe, cx + SAFE_BOX / 2 - 2, floorY - 1, 2, 6);
-        // Chevrons up the wall behind it: the column over the box is where the ball goes over.
-        for (let k = 0; k < 3; k++) {
-          const y = floorY - 14 - k * 10;
-          rect(ctx, 'rgba(87, 199, 227, 0.35)', cx - 6 + k, y, 12 - 2 * k, 2);
-        }
-      }
-    }
     ballLandings(tune).forEach((land, i) => {
-      const cx = def.x + def.dir * land.at - camX;
-      const lit = reticleLit(def, tune, tick, i);
-      ctx.save();
-      ctx.globalAlpha = lit ? 1 : 0.4;
-      put(ctx, ring, Math.round(cx - RETICLE / 2), floorY - ring.height / 4);
-      ctx.restore();
-      if (lit) {
-        // Lit: a steady amber rim around the ring, for the whole warning (no flashing).
-        rect(ctx, K.ink, Math.round(cx - RETICLE / 2) - 3, floorY - 5, RETICLE + 6, 4);
-        rect(ctx, K.amber, Math.round(cx - RETICLE / 2) - 2, floorY - 4, RETICLE + 4, 2);
-      }
+      const x = Math.round(def.x + def.dir * land.at);
+      lamps.set(x, (lamps.get(x) ?? false) || reticleLit(def, tune, tick, i));
     });
   }
+  return [...lamps].map(([x, lit]) => ({ x, lit }));
 }
+
+/** The cyan plates over the spots the ball passes over, in world px, each listed once. */
+export function wallPlates(level: Level, tune: Tunables): number[] {
+  const plates = new Set<number>();
+  for (const def of level.launchers ?? []) for (const at of safeBoxes(tune)) plates.add(Math.round(def.x + def.dir * at));
+  return [...plates];
+}
+
+/**
+ * The launchers' cues, on the back wall's padding instead of the court: a lamp
+ * over each spot where the ball lands, lit amber for the last moments before it
+ * lands there, and a cyan plate pointing down over each spot where the ball is
+ * at the top of its arc and passes over his head. The boards stay unmarked.
+ */
+export function drawWallCues(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
+  const floorY = level.floorY;
+  for (const wx of wallPlates(level, tune)) {
+    const cx = wx - Math.round(camX);
+    if (cx < -12 || cx > W + 12) continue;
+    const y = floorY - 30;
+    rect(ctx, K.ink, cx - 9, y - 1, 18, 14);
+    rect(ctx, K.safeLo, cx - 8, y, 16, 12);
+    rect(ctx, K.safe, cx - 7, y + 1, 14, 10);
+    // A down arrow: stand under here.
+    rect(ctx, K.ink, cx - 1, y + 2, 2, 4);
+    for (let k = 0; k < 4; k++) rect(ctx, K.ink, cx - 4 + k, y + 6 + k, 8 - 2 * k, 1);
+  }
+  for (const { x: wx, lit } of wallLamps(level, tune, tick)) {
+    const cx = wx - Math.round(camX);
+    if (cx < -12 || cx > W + 12) continue;
+    const y = floorY - 26;
+    if (lit) rect(ctx, 'rgba(255, 182, 55, 0.35)', cx - 9, y - 4, 18, 14); // a steady glow, no flashing
+    rect(ctx, K.ink, cx - 6, y - 1, 12, 8);
+    rect(ctx, lit ? K.amber : WALL_LAMP_OFF, cx - 5, y, 10, 6);
+    rect(ctx, lit ? K.amberHi : '#565c66', cx - 4, y + 1, 4, 2);
+  }
+}
+
+/** An unlit wall lamp's face. */
+export const WALL_LAMP_OFF = '#3a3f48';
+
+// ---- Launchers, nets, rings, boxes, balls -------------------------------------------------------
 
 /** The catch net at the end of each span: a hoop on a post, its ring where the ball comes in at the top of its last arc. Drawn behind the tiers. */
 export function drawNets(ctx: Ctx, level: Level, tune: Tunables, camX: number): void {

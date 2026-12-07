@@ -8,6 +8,7 @@
 import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
+import { OBJECTIVES } from './objectives';
 import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
 import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
 import type { StringKey } from './strings';
@@ -211,8 +212,14 @@ export class Game {
     if (this.phase === 'intro' || this.phase === 'outro') {
       this.stepScene(input);
     } else if (this.phase === 'stage') {
-      this.stageCardSteps -= 1;
-      if (this.stageCardSteps === 0) this.phase = 'play';
+      if (this.goal) {
+        // An objective waits to be read: a fresh Jump or Right after a short hold starts the stage, and is used up here.
+        this.stageCardSteps += 1;
+        if (input.jumpPressed || (input.dir === 1 && this.prevDir !== 1)) this.dismissStageCard();
+      } else {
+        this.stageCardSteps -= 1;
+        if (this.stageCardSteps === 0) this.phase = 'play';
+      }
     } else if (this.phase === 'play') {
       stepSim(this.sim, input, this.level, this.tune);
       this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
@@ -342,8 +349,24 @@ export class Game {
 
   private startStageCard(): void {
     if (!this.stageCards) return;
-    this.stageCardSteps = frames(STAGE_CARD_SECONDS);
+    this.stageCardSteps = this.goal ? 0 : frames(STAGE_CARD_SECONDS);
     this.phase = 'stage';
+  }
+
+  /** What this stage asks of the player, shown on its stage card; null when it asks only for the door. */
+  get goal(): StringKey | null {
+    return OBJECTIVES[this.level.id] ?? null;
+  }
+
+  /**
+   * A stage card with an objective stays up until the player is ready: a press
+   * (or a tap on the card) after a short hold. Returns false when there is no
+   * such card, or it went up too recently to have been read.
+   */
+  dismissStageCard(): boolean {
+    if (this.phase !== 'stage' || !this.goal || this.stageCardSteps <= frames(PANEL_HOLD)) return false;
+    this.phase = 'play';
+    return true;
   }
 
   private begin(): void {

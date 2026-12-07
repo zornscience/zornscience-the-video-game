@@ -64,7 +64,7 @@ Taken from it, drawn in code as original art:
 Two rules keep it readable:
 
 - **No wall lockers stand behind a locker in play.** The banks stop short on both sides, so a locker that can hurt you always stands against bare wall. A test enforces this.
-- **Lockers in play are brighter than the banks,** have a dark outline, a cream cap, and a hazard stripe on the floor where the door swings.
+- **Lockers in play are brighter than the banks,** have a dark outline, a cream cap. The floor where the door swings is unmarked (Dec 7: no floor markings anywhere).
 
 ## What departs from the sprite pack
 

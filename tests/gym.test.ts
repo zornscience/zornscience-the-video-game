@@ -5,6 +5,7 @@ import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
 import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, SAFE_BOX, SPAN_TILES, TIER } from '../src/gym';
 import { GYM_FRAMES } from '../src/gympack';
+import { WALL_LAMP_OFF, drawWallCues, wallLamps } from '../src/gymart';
 import {
   ballAge,
   ballLandings,
@@ -553,5 +554,55 @@ describe('the campaign, six levels long', () => {
     expect(game.sim.tick).toBe(0);
     expect(game.skipScene()).toBe(true);
     expect(game.phase).toBe('play');
+  });
+});
+
+describe('the wall cues over the court', () => {
+  const twins = launchers.filter((l) => l.x === launchers[launchers.length - 1]!.x);
+
+  /** The colour last painted at a point on screen, by the wall-cue renderer alone. */
+  function colourAt(tick: number, worldX: number, y: number): string | null {
+    let fill = '';
+    let hit: string | null = null;
+    const ctx = {
+      set fillStyle(c: string) {
+        fill = c;
+      },
+      get fillStyle() {
+        return fill;
+      },
+      fillRect(x: number, ry: number, w: number, h: number) {
+        if (worldX - CAM >= x && worldX - CAM < x + w && y >= ry && y < ry + h) hit = fill;
+      },
+    } as unknown as CanvasRenderingContext2D;
+    drawWallCues(ctx, GYM, TUNE, CAM, tick);
+    return hit;
+  }
+  const CAM = twins[0]!.x - VIEW.width + 40; // the twins' whole span is on screen
+
+  it('the twin launchers share their landing spots, and each spot has one lamp', () => {
+    expect(twins).toHaveLength(2);
+    const xs = wallLamps(GYM, TUNE, 0).map((l) => l.x);
+    expect(new Set(xs).size).toBe(xs.length);
+  });
+
+  it('a shared lamp is lit, and painted amber, while either twin’s ball is about to land there', () => {
+    for (const twin of twins) {
+      // Find a tick inside this twin's warning for its first landing, outside the other's.
+      const other = twins.find((t) => t !== twin)!;
+      let tick = 0;
+      while (!(reticleLit(twin, TUNE, tick, 0) && !reticleLit(other, TUNE, tick, 0))) tick++;
+      const x = Math.round(twin.x + twin.dir * ballLandings(TUNE)[0]!.at);
+      expect(wallLamps(GYM, TUNE, tick).find((l) => l.x === x)!.lit, twin.id).toBe(true);
+      expect(colourAt(tick, x, FLOOR - 26 + 3), twin.id).toBe('#ffb637');
+    }
+  });
+
+  it('a lamp neither ball is about to reach is dark', () => {
+    const [a, b] = twins;
+    let tick = 0;
+    while (reticleLit(a!, TUNE, tick, 0) || reticleLit(b!, TUNE, tick, 0)) tick++;
+    const x = Math.round(a!.x + a!.dir * ballLandings(TUNE)[0]!.at);
+    expect(colourAt(tick, x, FLOOR - 26 + 3)).toBe(WALL_LAMP_OFF);
   });
 });

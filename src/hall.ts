@@ -25,7 +25,10 @@ import { VIEW } from './tunables';
 const T = VIEW.tile;
 
 /** Seconds on the hall's clock: the tardy bell rings, and the level starts over, after this much play. */
-export const HALL_BELL = 90;
+export const HALL_BELL = 60;
+/** Seconds before the hall's bell for the announcement and the late rush: the shared cues, scaled to its shorter clock. */
+export const HALL_NOTICE = 30;
+export const HALL_RUSH = 15;
 
 /** Centre of an atom that only a jump from a book cart's top reaches, in px above the floor. */
 export const CART_ATOM_HEIGHT = 140;
@@ -109,7 +112,8 @@ const HALL_PLAN = {
   // lane. Every cart carries a Staticling once the late rush starts.
   bookCarts: [
     { id: 'K1', from: 121, to: 136, start: 126, dir: -1, rider: true },
-    { id: 'K2', from: 258, to: 274, start: 258, dir: 1, rider: true },
+    // K2 starts where a brisk runner meets it, so the sixty-second clock is not spent waiting for that cart.
+    { id: 'K2', from: 258, to: 274, start: 264, dir: 1, rider: true },
     { id: 'K3', from: 314, to: 328, start: 320, dir: -1, rider: true },
     { id: 'K4', from: 370, to: 386, start: 370, dir: 1, rider: true },
   ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
@@ -328,8 +332,10 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
     coffee: { x: px(plan.coffee.x), y: floorY - plan.coffee.hover },
     countdown: true,
     bell: true,
-    // The demo ate half the passing period: ninety seconds are left, and a tardy starts the hall over.
+    // The demo ate most of the passing period: sixty seconds are left, and a tardy starts the hall over.
     bellTime: HALL_BELL,
+    noticeTime: HALL_NOTICE,
+    rushTime: HALL_RUSH,
     lifts: [],
     ledges: [],
     galleria: null,

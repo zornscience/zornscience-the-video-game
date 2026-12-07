@@ -19,7 +19,7 @@ const W = TUNE.playerWidth;
 const FULL = measureJump(TUNE, Infinity).apex;
 const FULL_FRAMES = measureJump(TUNE, Infinity).framesToApex;
 const BELL = frames(TUNE.bellTime); // the shared bell, for the test halls
-const HALL_BELL_TICKS = bellTicks(HALL, TUNE); // the real hall's: ninety seconds
+const HALL_BELL_TICKS = bellTicks(HALL, TUNE); // the real hall's: sixty seconds
 const RIGHT = { dir: 1 as const };
 
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -426,9 +426,24 @@ describe('the bell on a countdown level', () => {
     expect(state.events).toEqual([]);
   });
 
-  it('the real hall gives him ninety seconds', () => {
-    expect(HALL.bellTime).toBe(90);
-    expect(HALL_BELL_TICKS).toBe(frames(90));
+  it('the real hall gives him sixty seconds, with the announcement at thirty and the rush at fifteen', () => {
+    expect(HALL.bellTime).toBe(60);
+    expect(HALL_BELL_TICKS).toBe(frames(60));
+    expect(HALL.noticeTime).toBe(30);
+    expect(HALL.rushTime).toBe(15);
+  });
+
+  it('the real hall makes its announcement and starts the rush on its own clock', () => {
+    const state = createState(HALL, TUNE);
+    state.run.started = true; // as if he had already moved
+    const seen: { tick: number; event: SimEvent }[] = [];
+    for (let i = 0; i < HALL_BELL_TICKS + 2 && state.mode === 'play'; i++) {
+      step(state, NO_INPUT, HALL, TUNE);
+      for (const event of state.events) if (event === 'notice' || event === 'rush' || event === 'bell') seen.push({ tick: state.run.ticks, event });
+    }
+    expect(seen.map((e) => e.event)).toEqual(['notice', 'rush', 'bell']);
+    expect(seen[0]!.tick).toBe(HALL_BELL_TICKS - frames(30));
+    expect(seen[1]!.tick).toBe(HALL_BELL_TICKS - frames(15));
   });
 });
 
@@ -905,18 +920,18 @@ interface Clear {
   longestWait: number;
 }
 
-function play(route: BotRoute, startTicks = 0, tune: Tunables = TUNE): Clear {
-  const state = createState(HALL, tune);
+function play(route: BotRoute, startTicks = 0, tune: Tunables = TUNE, hall: Level = HALL): Clear {
+  const state = createState(hall, tune);
   state.run.ticks = startTicks;
   const mem = newBotMemory();
   const events: Clear['events'] = [];
   let still = 0;
   let longestWait = 0;
   for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
-    const input = botStep(state, mem, HALL, tune, route);
+    const input = botStep(state, mem, hall, tune, route);
     still = input.dir === 0 && state.riding < 0 ? still + 1 : 0;
     longestWait = Math.max(longestWait, still);
-    step(state, input, HALL, tune);
+    step(state, input, hall, tune);
     for (const event of state.events) events.push({ tick: state.tick, event, atoms: state.atomCount });
   }
   return { state, events, longestWait };
@@ -958,23 +973,23 @@ describe('scripted clears of the hall', () => {
     }
   });
 
-  it('each passes the check-in once and is on time: no rush, no bell, and the two-minute announcement at most', () => {
+  it('each passes the check-in once and is on time: the announcement and the late rush, but no bell', () => {
     for (const c of [zero, main, all]) {
       expect(only(c, 'checkpoint')).toHaveLength(1);
       expect(only(c, 'bell')).toHaveLength(0);
-      expect(only(c, 'notice').length).toBeLessThanOrEqual(1);
-      expect(only(c, 'rush')).toHaveLength(0);
+      expect(only(c, 'notice')).toHaveLength(1);
+      expect(only(c, 'rush')).toHaveLength(1);
       expect(c.state.bellRung).toBe(false);
       expect(c.events[c.events.length - 1]!.event).toBe('clear');
     }
   });
 
-  it('a practised run takes about a minute of the ninety seconds, and no wait is longer than two door cycles', () => {
+  it('a practised run uses most of the sixty seconds, and no wait is longer than two door cycles', () => {
     const len = doorFrames(TUNE);
     const cycle = len.safe + len.warn + len.active;
     for (const c of [zero, main, all]) {
       expect(c.state.run.ticks / 60).toBeGreaterThan(45);
-      expect(c.state.run.ticks / 60).toBeLessThan(75);
+      expect(c.state.run.ticks / 60).toBeLessThan(56); // a few seconds to spare, no more
       expect(c.longestWait).toBeLessThan(cycle * 2);
     }
   });
@@ -986,10 +1001,11 @@ describe('scripted clears of the hall', () => {
   });
 
   describe('with the late rush on from the first step', () => {
-    // The rush is made to start 70 s before the bell, and the clock is set five seconds before that, so the riders board as he sets off.
-    const early = tuned({ rushTime: 70 });
+    // The rush is made to start 58 s before the bell and the clock set five seconds before that (three seconds of extra time), so the riders board as he sets off.
+    const early = { rushTime: 58 };
+    const rushHall: Level = { ...HALL, rushTime: early.rushTime };
     const from = HALL_BELL_TICKS - frames(early.rushTime) - 300;
-    const late = { zero: play(R.zero, from, early), main: play(R.main, from, early), all: play(R.all, from, early) };
+    const late = { zero: play(R.zero, from, TUNE, rushHall), main: play(R.main, from, TUNE, rushHall), all: play(R.all, from, TUNE, rushHall) };
 
     it('all three routes still clear, with the same atoms and still without a hit', () => {
       expect(late.zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, wipeouts: 0, hp: TUNE.health });
@@ -1086,7 +1102,7 @@ describe('the campaign across levels', () => {
     // 27 atoms: two more extra lives on top of the seven carried in.
     expect(game.result).toMatchObject({ score: 2700, atoms: 27, total: 35, gold: false, livesLeft: 9, onTime: true, campaignScore: 6700 });
     expect(game.result!.spareTicks).toBe(HALL_BELL_TICKS - game.result!.timeTicks);
-    expect(game.result!.spareTicks!).toBeGreaterThan(frames(15)); // about a minute of the ninety seconds used
+    expect(game.result!.spareTicks!).toBeGreaterThan(frames(4)); // most of the sixty seconds used
     expect(game.campaign).toEqual({ banked: 6700, carry: 9 });
     // Each level's records are its own.
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toMatchObject({ score: 4000, atoms: 40 });
@@ -1227,8 +1243,8 @@ describe('the campaign across levels', () => {
     expect(game.phase).toBe('results');
   });
 
-  it('the countdown shows whole seconds: 1:30 at the start of the hall, 0:00 at and after the bell', () => {
-    expect(formatCountdown(HALL_BELL_TICKS)).toBe('1:30');
+  it('the countdown shows whole seconds: 1:00 at the start of the hall, 0:00 at and after the bell', () => {
+    expect(formatCountdown(HALL_BELL_TICKS)).toBe('1:00');
     expect(formatCountdown(BELL)).toBe('3:00');
     expect(formatCountdown(BELL - 1)).toBe('3:00');
     expect(formatCountdown(BELL - 60)).toBe('2:59');
