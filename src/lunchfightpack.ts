@@ -2,23 +2,23 @@
 // Frames are [sheet, x, y, width, height] in sheet px, at art density (two sheet px per logical px).
 
 export const LUNCH_FIGHT_FRAMES = {
-  'student-0-peek': ['lunchFight', 0, 0, 33, 42],
-  'student-1-peek': ['lunchFight', 35, 0, 34, 44],
-  'student-2-peek': ['lunchFight', 71, 0, 37, 43],
-  'student-3-peek': ['lunchFight', 110, 0, 33, 41],
-  'student-0-cover': ['lunchFight', 145, 0, 35, 39],
-  'student-1-cover': ['lunchFight', 182, 0, 35, 44],
-  'student-2-cover': ['lunchFight', 0, 46, 39, 42],
-  'student-3-cover': ['lunchFight', 41, 46, 37, 39],
-  'thrown-meatball': ['lunchFight', 80, 46, 16, 16],
-  'thrown-meatball-spin': ['lunchFight', 98, 46, 16, 16],
-  'thrown-jello': ['lunchFight', 116, 46, 20, 19],
-  'thrown-jello-wobble': ['lunchFight', 138, 46, 23, 14],
-  'thrown-splat-meatball': ['lunchFight', 163, 46, 28, 12],
-  'thrown-splat-jello': ['lunchFight', 193, 46, 28, 12],
-  'curtain-back': ['lunchFight', 0, 90, 42, 76],
-  'curtain-post': ['lunchFight', 44, 90, 6, 76],
+  'student-0-peek': ['lunchFight', 0, 0, 38, 52],
+  'student-1-peek': ['lunchFight', 40, 0, 36, 52],
+  'student-2-peek': ['lunchFight', 78, 0, 38, 50],
+  'student-3-peek': ['lunchFight', 118, 0, 40, 48],
+  'student-0-cover': ['lunchFight', 160, 0, 38, 42],
+  'student-1-cover': ['lunchFight', 200, 0, 38, 46],
+  'student-2-cover': ['lunchFight', 0, 54, 40, 42],
+  'student-3-cover': ['lunchFight', 42, 54, 40, 42],
+  'thrown-meatball': ['lunchFight', 84, 54, 16, 16],
+  'thrown-meatball-spin': ['lunchFight', 102, 54, 16, 16],
+  'thrown-jello': ['lunchFight', 120, 54, 20, 19],
+  'thrown-jello-wobble': ['lunchFight', 142, 54, 23, 14],
+  'thrown-splat-meatball': ['lunchFight', 167, 54, 28, 12],
+  'thrown-splat-jello': ['lunchFight', 197, 54, 28, 12],
+  'curtain-back': ['lunchFight', 0, 98, 42, 76],
+  'curtain-post': ['lunchFight', 44, 98, 6, 76],
 } as const;
 
 /** Sizes in logical px: the largest student frame, and the curtain arch (back part and outer post). */
-export const LUNCH_FIGHT_SIZES = {"student": {"w": 19.5, "h": 22.0}, "curtain": {"w": 21.0, "h": 38.0, "post": 3.0}} as const;
+export const LUNCH_FIGHT_SIZES = {"student": {"w": 20.0, "h": 26.0}, "curtain": {"w": 21.0, "h": 38.0, "post": 3.0}} as const;

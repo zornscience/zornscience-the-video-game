@@ -65,6 +65,8 @@ import {
   mug,
   plume as plumeSprite,
   spill as spillSprite,
+  spillGlass,
+  SPILL_GLASS,
   staticlingProp,
   foodSplat,
   station,
@@ -194,6 +196,17 @@ function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: num
   }
   const s = spillSprite(sp.w, Math.floor(tick / 24) % SPILL_FRAMES);
   put1(ctx, s, x, level.floorY - 3);
+  // The flask or beaker it poured out of lies tipped over at the puddle's far end, inside its width.
+  // Scenery only: what hurts is still spillRect.
+  const glass = spillGlass(SPILL_GLASS[glassIndex(sp.id)]!);
+  put1(ctx, glass, x + sp.w - glass.width, level.floorY - 7);
+}
+
+/** Which glassware a spill gets: fixed by its id, so neighbours differ and it never changes. */
+function glassIndex(id: string): number {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(h) % SPILL_GLASS.length;
 }
 
 function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune: Tunables, alpha: number, camX: number, tick: number): void {

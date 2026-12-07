@@ -349,6 +349,64 @@ export function spill(w: number, frame: number): Sprite {
   });
 }
 
+export type SpillGlass = 'flask' | 'beaker' | 'broken';
+export const SPILL_GLASS: readonly SpillGlass[] = ['flask', 'beaker', 'broken'];
+
+/**
+ * The glassware a spill came out of, tipped over on the floor with its mouth to
+ * the LEFT, towards the puddle, and a last bit of the chemical still inside.
+ * Decoration only. 20 x 12; the glass rests on row 10, the outline under it is row 11.
+ */
+export function spillGlass(kind: SpillGlass): Sprite {
+  return sprite(`spill-glass:${kind}`, () => {
+    const g = blank(20, 12);
+    const glass = C.glass;
+    const shine = C.white;
+    const edge = C.cyanLo;
+    if (kind === 'flask') {
+      // An Erlenmeyer flask on its side: the neck to the left, the cone widening to its flat base.
+      px(g, edge, 1, 5, 1, 3); // the lip
+      px(g, glass, 2, 5, 4, 3); // the neck
+      for (let i = 0; i <= 10; i++) {
+        const half = 2 + Math.floor(i / 2.5);
+        px(g, glass, 6 + i, 6 - half, 1, 2 * half + 1);
+      }
+      px(g, C.purple, 9, 8, 8, 2); // what is left in it, lying along the low side
+      px(g, C.purpleHi, 10, 8, 5, 1);
+      px(g, edge, 17, 2, 1, 9); // the base
+      px(g, shine, 3, 5, 3, 1);
+      px(g, shine, 8, 3, 5, 1);
+      px(g, edge, 12, 5, 1, 1); // the printed scale
+      px(g, edge, 14, 5, 1, 1);
+    } else {
+      // A beaker on its side: the open mouth (with its spout) to the left, the base to the right.
+      const broken = kind === 'broken';
+      px(g, glass, 3, 3, 12, 8);
+      px(g, edge, 15, 3, 1, 8); // the base
+      if (broken) {
+        // The mouth snapped off in a jagged edge.
+        px(g, glass, 2, 5, 1, 4);
+        for (const [x, y, h] of [[3, 3, 1], [3, 10, 1], [4, 3, 2], [5, 10, 1], [6, 3, 1]] as const) g.clearRect(x, y, 1, h);
+      } else {
+        px(g, glass, 2, 2, 1, 10); // the rim, a pixel proud all round
+        px(g, glass, 1, 1, 2, 2); // the spout
+      }
+      px(g, C.purple, 4, 9, 11, 2);
+      px(g, C.purpleHi, 6, 9, 6, 1);
+      px(g, shine, 5, 4, 8, 1);
+      for (let x = 7; x <= 13; x += 3) px(g, edge, x, 6, 1, 2); // the graduations
+      if (broken) {
+        // Shards scattered over the floor past it.
+        px(g, glass, 17, 9, 2, 1);
+        px(g, glass, 18, 10, 1, 1);
+        px(g, shine, 17, 9, 1, 1);
+      }
+    }
+    outline(g, C.outline);
+    return g;
+  });
+}
+
 // ---- Runaway Projector ------------------------------------------------------------
 
 export type CartPose = 'roll' | 'warn' | 'charge' | 'recover';
