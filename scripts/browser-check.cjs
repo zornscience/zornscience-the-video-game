@@ -352,11 +352,22 @@ async function delivery(browser) {
   check('the plain URL opens the title screen before starting the game', await page.isVisible('#title-start') && !(await page.isVisible('#game')));
   await page.click('#title-start');
   await page.waitForSelector('#btn-skip:not([hidden])', { state: 'visible' });
+  check('opens on the opening scene with Skip showing', await page.isVisible('#btn-skip'));
+  await sleep(1500);
+  const sceneBytes = log.responses.reduce((n, r) => n + r.bytes, 0);
+  // On to the first moment the player can move: skip the scene, then start from the objective card.
+  await page.click('#btn-skip');
+  await page.waitForSelector('#stage-goal', { state: 'visible' });
+  await sleep(800); // the card ignores a press in its first moments
+  const cardBytes = log.responses.reduce((n, r) => n + r.bytes, 0);
+  await page.keyboard.press('Space');
+  await page.waitForSelector('#stage-card', { state: 'hidden' });
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
   const total = log.responses.reduce((n, r) => n + r.bytes, 0);
-  // The game plan's budget is what is transferred before first play. The later levels' sheets are fetched behind play,
-  // after main.ts marks 'zorn-play', so they are left out of the cold load (and reported beside it).
+  // The game plan's budget is what is transferred before first play. main.ts marks 'zorn-play' when the player can
+  // first move (after the scene and the objective card) and only then fetches the later levels' sheets behind play,
+  // so those are left out of the cold load (and reported beside it).
   const late = new Set(await page.evaluate(() => {
     const play = performance.getEntriesByName('zorn-play')[0];
     return play ? performance.getEntriesByType('resource').filter((e) => e.startTime >= play.startTime).map((e) => e.name) : [];
@@ -368,8 +379,9 @@ async function delivery(browser) {
   check('every response is 200', log.responses.every((r) => r.status === 200), log.responses.map((r) => r.status).join(','));
   check('no failed requests', log.failed.length === 0, log.failed.join(' '));
   check('cold load before first play is under 3 MB', playMarked && cold < 3 * 1024 * 1024, `${before.length} requests, ${cold} bytes uncompressed; with the later levels fetched behind play: ${log.responses.length} requests, ${total} bytes`);
+  check('nothing more is fetched during the opening scene or on the objective card', sceneBytes === cardBytes && cardBytes <= cold, `${sceneBytes} at the scene, ${cardBytes} on the card, ${cold} at first play`);
+  check('the later levels are fetched once play starts', late.size > 0, `${late.size} requests after the mark`);
   check('the inspection hook is absent without ?debug=1', (await page.evaluate(() => typeof window.__zorn)) === 'undefined');
-  check('opens on the opening scene with Skip showing', await page.isVisible('#btn-skip'));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 }

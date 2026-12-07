@@ -1188,6 +1188,8 @@ function finished(): boolean {
 }
 let beforeStep: (() => void) | null = null; // set by the check script's bot (?debug=1)
 
+let laterFetched = false; // see frame()
+
 function frame(nowMs: number): void {
   requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -1209,6 +1211,15 @@ function frame(nowMs: number): void {
       afterStep(nowMs);
       if (finished()) break;
     }
+  }
+
+  // Once the player can first move (past the arrival scene and the objective card), mark it and fetch the later
+  // levels' sheets behind play. The game plan's 3 MB cold-load budget, which the browser check measures, ends at
+  // that mark. A failure here is not reported: it is checked at the step into that level.
+  if (!laterFetched && game.phase === 'play' && !game.scene) {
+    laterFetched = true;
+    performance.mark('zorn-play');
+    for (const later of LEVELS) void loadPack(later.art);
   }
 
   // The page-turn cue sits beside the hint, below the picture, where no caption can cover it.
@@ -1267,10 +1278,6 @@ function loadArt(): void {
     clock.reset();
     requestAnimationFrame(frame);
     artLoaded();
-    // The moment play can begin: the browser check counts the cold load (game plan: at most 3 MB) up to here.
-    if (purpose === 'start') performance.mark('zorn-play');
-    // Fetch the later levels' sheets behind play. A failure here is not reported: it is checked at the step into that level.
-    for (const later of LEVELS) void loadPack(later.art);
   });
 }
 
