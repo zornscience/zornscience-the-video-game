@@ -379,10 +379,34 @@ button[aria-pressed='true'] {
 }
 
 #scene-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   margin: 0;
   font-size: 12px;
   line-height: 1.3;
   color: var(--dim);
+}
+
+/* Page-turn cue: hidden while a new panel ignores presses, then lit and blinking. */
+#scene-ready {
+  visibility: hidden;
+  padding: 1px 8px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+#scene-controls.ready #scene-ready {
+  visibility: visible;
+  animation: scene-ready-blink 1s steps(2, jump-none) infinite;
+}
+
+@keyframes scene-ready-blink {
+  50% { opacity: 0.35; }
 }
 
 /* Pause, results and Game Over cover the whole page, touch deck included. */
@@ -903,7 +927,8 @@ button[aria-pressed='true'] {
     transition: none !important;
   }
 
-  #card .tally.done .tally-score {
+  #card .tally.done .tally-score,
+  #scene-controls.ready #scene-ready {
     animation: none;
   }
 }

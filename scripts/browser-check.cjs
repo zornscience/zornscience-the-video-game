@@ -2360,8 +2360,7 @@ const frameColours = (page) =>
  * in either later frame, those colours would be there too and the counts below would show it.
  */
 function statueCounts(walking, panelEnd, second) {
-  // Right of the tear and the Staticling, leaving out the bottom-right corner where the page-turn arrow blinks.
-  const right = (i) => i % 480 >= 312 && !(i % 480 >= 455 && Math.floor(i / 480) >= 240);
+  const right = (i) => i % 480 >= 312; // right of the tear and the Staticling
   const inSecond = new Set(second.filter((_, i) => right(i)));
   const his = new Set();
   walking.forEach((c, i) => { if (right(i) && c !== panelEnd[i] && !inSecond.has(c)) his.add(c); });
@@ -4499,6 +4498,41 @@ async function drawCosts(browser) {
   }
 }
 
+// ---- Scene page-turn cue -----------------------------------------------------------
+
+async function sceneReadyCue(browser) {
+  for (const [w, h, touch, lang] of [[320, 568, true, 'es'], [360, 740, true, 'en'], [1280, 800, false, 'en']]) {
+    const check = checker(`page-turn cue ${w}x${h} ${lang}`);
+    const { ctx, page } = await openPage(browser, { width: w, height: h, touch, query: `&lang=${lang}` });
+    const cue = () => page.evaluate(() => {
+      const box = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, h: b.height }; };
+      const ready = document.getElementById('scene-ready');
+      const controls = document.getElementById('scene-controls');
+      const cap = document.getElementById('caption');
+      const lineH = parseFloat(getComputedStyle(cap).lineHeight);
+      return {
+        visible: getComputedStyle(ready).visibility === 'visible' && ready.textContent.length > 0,
+        text: ready.textContent,
+        ready: box(ready), caption: box(cap), skip: box(document.getElementById('btn-skip')), lines: Math.round((cap.getBoundingClientRect().height - 12) / lineH),
+        controlsClip: controls.scrollHeight > controls.clientHeight + 0.5 || controls.scrollWidth > controls.clientWidth + 0.5,
+        vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
+      };
+    });
+    const apart = (a, b) => a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
+    await sleep(100);
+    let c = await cue();
+    check('hidden while the new panel ignores presses', !c.visible);
+    // The longest opening caption, on the second panel, runs to more than one line on a phone.
+    await turnPage(page);
+    await waitFor(page, (x) => x.scene && x.scene.panelT > 55, 3000, 'the panel to take a press');
+    c = await cue();
+    check('lit once a press will turn the page, beside the hint, clear of the caption and Skip, inside the page', c.visible && apart(c.ready, c.caption) && apart(c.ready, c.skip) && c.ready.bottom <= c.vh && c.ready.right <= c.vw && !c.controlsClip && c.sw <= c.vw && c.sh <= c.vh, JSON.stringify({ text: c.text, lines: c.lines, ready: c.ready, caption: c.caption, clip: c.controlsClip }));
+    if (touch) check('the caption on that panel runs to more than one line', c.lines >= 2, `${c.lines} lines`);
+    await shot(page, `scene-ready-${w}-${lang}`);
+    await ctx.close();
+  }
+}
+
 // ---- Results tally ----------------------------------------------------------------
 
 /** Walk out of the level in play with this many atoms counted, skip its exit scene, and return the moment the results card opens. */
@@ -4613,7 +4647,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

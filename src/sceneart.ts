@@ -2,7 +2,7 @@
 // Key art stays above the on-screen story captions.
 
 import type { SceneId, SceneState } from './game';
-import { PANEL_HOLD, SCENES } from './game';
+import { SCENES } from './game';
 import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop } from './galleriaart';
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
@@ -592,19 +592,5 @@ export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void
   for (let i = 0; i < count; i++) {
     rect(ctx, C.outline, 7 + i * 12, 7, 8, 8);
     rect(ctx, i === scene.panel ? C.white : C.steelDark, 8 + i * 12, 8, 6, 6);
-  }
-  // Page-turn cue, bottom right: once the panel takes a press, a blinking
-  // arrow says the story waits for the player. Nothing turns by itself.
-  if (scene.panelT > frames(PANEL_HOLD) && Math.floor(scene.t / 30) % 2 === 0) {
-    const x = W - 18;
-    const y = VIEW.height - 22;
-    for (let r = 0; r < 7; r++) {
-      const w = (4 - Math.abs(3 - r)) * 2;
-      rect(ctx, C.outline, x - 1, y + r * 2 - 1, w + 2, 4);
-    }
-    for (let r = 0; r < 7; r++) {
-      const w = (4 - Math.abs(3 - r)) * 2;
-      rect(ctx, C.white, x, y + r * 2, w, 2);
-    }
   }
 }

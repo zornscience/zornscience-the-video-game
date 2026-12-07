@@ -5,7 +5,7 @@ import './style.css';
 import './title.css';
 import { Sfx } from './audio';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
-import { Game, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
+import { Game, PANEL_HOLD, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect } from './level';
@@ -21,7 +21,7 @@ import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting,
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { ToastLane, type Toast } from './toasts';
 import { setupTitleMenu } from './titlemenu';
-import { TUNE, VIEW } from './tunables';
+import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn } from './zorn';
 import { drawText } from './font';
 
@@ -66,7 +66,8 @@ const btnLang = el<HTMLButtonElement>('btn-lang');
 const btnSkip = el<HTMLButtonElement>('btn-skip');
 const btnSkipLabel = el('btn-skip-label');
 const sceneControls = el('scene-controls');
-const sceneHint = el('scene-hint');
+const sceneHint = el('scene-hint-text');
+const sceneReady = el('scene-ready');
 const zoneMove = el('zone-move');
 const zoneJump = el('zone-jump');
 const padLeft = el('pad-left');
@@ -163,6 +164,7 @@ function applyLang(): void {
   btnLang.lang = lang === 'en' ? 'es' : 'en'; // the label is in the language it switches to
   btnSkipLabel.textContent = t('skip');
   sceneHint.textContent = t('skipHint');
+  sceneReady.textContent = t('sceneReady');
   padLeft.textContent = t('padLeft');
   padRight.textContent = t('padRight');
   padJump.textContent = t('padJump');
@@ -1069,6 +1071,8 @@ function frame(nowMs: number): void {
     }
   }
 
+  // The page-turn cue sits beside the hint, below the picture, where no caption can cover it.
+  sceneControls.classList.toggle('ready', game.scene !== null && game.scene.panelT > frames(PANEL_HOLD));
   if (game.scene) {
     drawScene(ctx, game.scene, screenWords);
   } else {
