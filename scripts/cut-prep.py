@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Cut the Level 1 prep area art (sprite-packs/level-1) into one sheet.
+
+Run from the repository root:
+
+    python3 -I scripts/cut-prep.py
+
+It needs Python 3 and Pillow. It reads prep-area-sheet.png (art prompt 14) and
+room-doorway.png (art prompt 15) and writes src/assets/prep-sheet.png and
+src/preppack.ts, which lists where each frame is on the sheet and the anchor
+points the drawing code lines the art up by. Running it again gives the same files.
+
+Every piece is scaled by the same factor, so the furniture and the doorway
+share one scale: the doorway's opening (inside the blue frame) is 56 logical
+px wide, as the code-drawn one was. The sheet is at art density, two sprite
+pixels to one logical pixel. Pixels with alpha below 16 are a faint haze in
+the source sheets and are cleared before anything is measured; the rest of
+the alpha (about 252 everywhere in these two sheets) is made solid.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'sprite-packs', 'level-1')
+OUT = os.path.join(ROOT, 'src', 'assets')
+ART = 2  # sprite pixels per logical pixel
+
+OPENING_W = 56  # logical px inside the doorway's blue frame
+PLATE_W = 32  # logical px, the room number plate, widened so its rivets clear the number
+PLATE_H = 13  # logical px
+
+# room-doorway.png, measured in source px: the opening inside the blue frame,
+# and the beige wall's outer edges (the cap overhangs them).
+OPEN_L, OPEN_R, OPEN_TOP, OPEN_BOTTOM = 292, 541, 383, 883
+WALL_L, WALL_R = 155, 678
+CAP_MID = 283  # the middle of the cap over the doorway, where the plate goes
+
+K = OPENING_W * ART / (OPEN_R - OPEN_L)  # art px per source px, for every piece
+
+# prep-area-sheet.png splits between pieces, left to right. The whiteboard is the
+# chemical door's: it hangs on the wall to the door's right.
+PREP_SPLITS = [0, 453, 873, 1288, 1670, 2172]
+PREP_NAMES = ['hood', 'printers', 'chem', 'sink', 'desk']
+DOOR_SPLIT = 900  # room-doorway.png: the doorway left of it, the plate right
+
+
+def load(name: str) -> Image.Image:
+    im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA')
+    im.putalpha(im.split()[3].point(lambda v: 0 if v < 16 else v))
+    return im
+
+
+def bbox(im: Image.Image) -> tuple[int, int, int, int]:
+    return im.split()[3].point(lambda v: 255 if v >= 128 else 0).getbbox()
+
+
+def scaled(part: Image.Image, k: float) -> Image.Image:
+    """Scale by k (art px per source px), keep alpha hard-edged."""
+    w = max(1, round(part.width * k))
+    h = max(1, round(part.height * k))
+    out = part.convert('RGBa').resize((w, h), Image.LANCZOS).convert('RGBA')
+    px = out.load()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            px[x, y] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
+    return out
+
+
+frames: dict[str, Image.Image] = {}
+anchors: dict[str, object] = {}
+
+sheet = load('prep-area-sheet')
+for name, x0, x1 in zip(PREP_NAMES, PREP_SPLITS, PREP_SPLITS[1:]):
+    col = sheet.crop((x0, 0, x1, sheet.height))
+    b = bbox(col)
+    frames[f'prep-{name}'] = scaled(col.crop(b), K)
+
+door = load('room-doorway')
+left = door.crop((0, 0, DOOR_SPLIT, door.height))
+b = bbox(left)
+frames['prep-doorway'] = scaled(left.crop(b), K)
+lg = lambda v: round(v * K / ART, 2)  # source px to logical px
+anchors['doorway'] = {
+    # From the frame's top left, in logical px.
+    'openL': lg(OPEN_L - b[0]),
+    'openR': lg(OPEN_R - b[0]),
+    'openTop': lg(OPEN_TOP - b[1]),
+    'openBottom': lg(OPEN_BOTTOM - b[1]),
+    'wallL': lg(WALL_L - b[0]),
+    'wallR': lg(WALL_R - b[0]),
+    'plateMid': lg(CAP_MID - b[1]),
+}
+right = door.crop((DOOR_SPLIT, 0, door.width, door.height))
+b = bbox(right)
+plate = right.crop(b)
+small = scaled(plate, PLATE_H * ART / plate.height)
+# Widen the blank middle by repeating its centre column, so the rivets stay at the ends.
+wide = Image.new('RGBA', (PLATE_W * ART, small.height), (0, 0, 0, 0))
+half = small.width // 2
+wide.paste(small.crop((0, 0, half, small.height)), (0, 0))
+wide.paste(small.crop((half, 0, small.width, small.height)), (wide.width - (small.width - half), 0))
+mid = small.crop((half, 0, half + 1, small.height))
+for x in range(half, wide.width - (small.width - half)):
+    wide.paste(mid, (x, 0))
+frames['prep-plate'] = wide
+
+# ---- Pack in rows, 2 px apart, and write. ----
+PAD = 2
+WIDTH = 512
+placed: dict[str, tuple[int, int, int, int]] = {}
+x = y = row = 0
+spots = []
+for name, im in frames.items():
+    if x + im.width > WIDTH:
+        x = 0
+        y += row + PAD
+        row = 0
+    spots.append((name, im, x, y))
+    x += im.width + PAD
+    row = max(row, im.height)
+out = Image.new('RGBA', (WIDTH, y + row), (0, 0, 0, 0))
+for name, im, sx, sy in spots:
+    out.paste(im, (sx, sy))
+    placed[name] = (sx, sy, im.width, im.height)
+out.save(os.path.join(OUT, 'prep-sheet.png'), optimize=True)
+
+lines = [
+    '// Generated by scripts/cut-prep.py from sprite-packs/level-1. Do not edit by hand: run the script again.',
+    '// Frames are [sheet, x, y, width, height] in sheet px, at art density (two sheet px per logical px).',
+    '',
+    'export const PREP_FRAMES = {',
+]
+for name, (sx, sy, w, h) in placed.items():
+    lines.append(f"  '{name}': ['prep', {sx}, {sy}, {w}, {h}],")
+lines.append('} as const;')
+lines.append('')
+lines.append('/** Where the doorway lines up with the rooms, in logical px from the frame\'s top left. */')
+lines.append(f'export const PREP_ANCHORS = {json.dumps(anchors)} as const;')
+with open(os.path.join(ROOT, 'src', 'preppack.ts'), 'w') as f:
+    f.write('\n'.join(lines) + '\n')
+print(f'{len(placed)} frames, sheet {WIDTH} x {y + row}')

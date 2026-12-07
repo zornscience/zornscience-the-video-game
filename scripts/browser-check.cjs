@@ -2270,6 +2270,22 @@ async function hallPhone(browser) {
 // it. The step into Level 2 is where the missing sheet matters: the artwork card
 // opens there, with Replay beside Try again.
 
+// The prep area's sheet belongs to Level 1 alone: a level started directly must not wait for it.
+async function prepArtFails(browser) {
+  const check = checker('prep art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.route(/\/assets\/prep-sheet-[^/]*\.png/, (route) => route.abort());
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=2`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the hall to start or the artwork card');
+  const c = await cardText(page);
+  check('with the prep area sheet blocked, the hall started directly plays: no artwork card', s.phase === 'play' && s.levelId === 'hall' && s.card === null && !c.open, `phase ${s.phase}, level ${s.levelId}, card ${s.card}`);
+  await ctx.close();
+}
+
 async function hallArtFails(browser) {
   const check = checker('hall art fails');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -4458,6 +4474,40 @@ async function gymArtFails(browser) {
   await direct.ctx.close();
 }
 
+// ---- Level 1: an HDMI switch missed far back ------------------------------------------
+// Switches 2 and 3 done, switch 1 (back in classroom 1) skipped: the hints near the exit
+// must not send him to switch 3, and the locked door and the chip must name the one missed.
+
+async function hdmiMissing(browser) {
+  const check = checker('hdmi missed');
+  for (const v of [{ width: 360, height: 740, touch: true, lang: 'en' }, { width: 1280, height: 800, touch: false, lang: 'es' }]) {
+    const { ctx, page, log } = await openPage(browser, { width: v.width, height: v.height, touch: v.touch, query: `&nointro&lang=${v.lang}` });
+    const F = await levelFacts(page);
+    const S = F[v.lang];
+    const at = async (tile) => {
+      await page.evaluate((t) => {
+        const Z = window.__zorn;
+        Z.game.sim.task = { got: [false, true, true], n: 2, t: 0, done: false };
+        Z.place(t, Z.level.floorY);
+      }, tile);
+      // Past any message in the caption lane (the checkpoints he was carried past), to the hint for where he stands.
+      await sleep(300); // the checkpoints are stamped on the first steps after the move
+      await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+      await sleep(100);
+      return page.evaluate(() => ({ caption: window.__zorn.snapshot().caption, chip: document.getElementById('chip-latch').hidden ? '' : document.getElementById('chip-latch').textContent }));
+    };
+    const near = await at(470);
+    check(`${v.width}x${v.height} ${v.lang}: approaching the exit with switch 3 done, the hint does not send him to switch 3`, near.caption !== S.hintHdmi && near.caption === S.hintSprint, near.caption);
+    check(`${v.width}x${v.height} ${v.lang}: the chip names the missed switch and its room`, near.chip.includes('2/3') && near.chip.includes(S.whereHdmiRoom1) && !near.chip.includes(S.whereHdmiExit) && !near.chip.includes(S.whereHdmiPrep), near.chip);
+    const door = await at(F.exitTile - 2);
+    check(`${v.width}x${v.height} ${v.lang}: the locked door names the missed switch and its room`, door.caption === S.hintHdmiLocked.replace('{list}', S.whereHdmiRoom1), door.caption);
+    const locked = await page.evaluate(() => window.__zorn.game.sim.mode);
+    check(`${v.width}x${v.height} ${v.lang}: the door stays locked`, locked === 'play', locked);
+    check(`${v.width}x${v.height} ${v.lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
+}
+
 // ---- A record saved by the first published build -------------------------------------
 
 async function publishedRecord(browser) {
@@ -4798,7 +4848,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

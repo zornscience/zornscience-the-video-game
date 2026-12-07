@@ -54,6 +54,8 @@ Read each sheet left to right, then top to bottom.
 | `level-1/sprites/hdmi-input-panel.png` | 3 × 1 | amber (wrong input), right button pressed, green (correct input) | |
 | `level-1/sprites/projection-screen.png` | 3 × 1 | blue (game adds NO SIGNAL), static, atom slide | Also serves the Level 7 projection screen. |
 | `level-1/sprites/bunsen-burner.png` | 4 × 1 | unlit, flame left, flame right, tall flame | Replaces the code-drawn burner and flame. No glow in the art; the dark-room glow is code. |
+| `level-1/prep-area-sheet.png` | 5 × 1 | fume hood, printer tents, chemical door with whiteboard, sink and peg rack, desk and shelves | Round 2 (prompt 14). Cut by `scripts/cut-prep.py`. Splits at x = 453, 873, 1288, 1670. |
+| `level-1/room-doorway.png` | 2 × 1 | open doorway, blank room plate | Round 2 (prompt 15). Cut by `scripts/cut-prep.py`; split at x = 900. The game adds the room number. |
 | `level-3/sprites/construction-props.png` | 3 × 3 | scaffold, plank, barricade, cone, dust sheet, caution strip, pallet, hard hat on toolbox, cage lamp | The scaffold plank top is the standing surface. |
 | `level-3/sprites/construction-hoist.png` | 4 × 2 | beam still, sway left, sway right, slack chains; lever up (red), two middle positions, lever down (green) | The beam is not drawn lower in the slack frame: move it in code. |
 | `level-4/food-challenge.png` | 4 × 2 | carrot, cheese, meatball, tomato; empty pot, half pot, bubbling pot, spill | Rows split at y = 385. |

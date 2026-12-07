@@ -45,6 +45,8 @@ import { GYM_FRAMES } from './gympack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
+import prepUrl from './assets/prep-sheet.png';
+import { PREP_FRAMES } from './preppack';
 import { SHARED_FRAMES } from './sharedpack';
 import challengeUrl from './assets/challenge-sheet.png';
 import { CHALLENGE_FRAMES } from './challengepack';
@@ -85,6 +87,8 @@ const SHEETS = {
   shared: sharedUrl,
   // The unlock challenges' art (HDMI box, screen, burner, hoist, construction props, soup), cut by scripts/cut-challenges.py at twice logical density.
   challenge: challengeUrl,
+  // Level 1's prep area and doorways, cut by scripts/cut-prep.py at twice logical density.
+  prep: prepUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -243,6 +247,7 @@ const FRAMES = {
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
+  ...PREP_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;
@@ -263,6 +268,8 @@ const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'offic
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
+// Only Level 1 draws the prep area and its doorways: no later level waits for that sheet.
+const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -271,7 +278,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
     (set === 'office' || !OFFICE_ONLY.has(id)) &&
     (set === 'gym' || !GYM_ONLY.has(id)) &&
-    (id !== 'challenge' || CHALLENGE_SETS.has(set)),
+    (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
+    (set === 'lab' || !LAB_ONLY.has(id)),
   );
 }
 
