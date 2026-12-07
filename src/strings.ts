@@ -161,7 +161,7 @@ const en = {
   hudPass: 'Hall Pass',
   hudPuff: 'Dry-Ice Puff: 1 air jump',
 
-  hintHallStart: 'Three minutes to reach the galleria. The clock counts down to the tardy bell.',
+  hintHallStart: 'The demo ate half the passing period. Ninety seconds to the galleria, or start over.',
   hintHallJump: 'Benches and bins are safe to stand on. Atoms are still optional.',
   hintHallStatic: 'Staticlings got into the hall too. Jump over one, or land on it to ground it.',
   hintDoor: 'A locker is furniture: jump onto it. When it rattles, its door is about to swing out.',
@@ -185,14 +185,14 @@ const en = {
   hintFinal: 'Last crossing. Wait on the bin, drop onto the cart, ride it, then mind the locker.',
   hintFinalRider: 'Last crossing, with a rider. Jump from the bin onto the Staticling, then ride.',
   hintHallSprint: 'Nearly there. Staticlings either side of a wet floor, then two lockers out of step.',
-  hintGalleria: 'The galleria doors are the exit. A late arrival still counts.',
+  hintGalleria: 'The galleria doors are the exit. Through them before the bell!',
 
   toastPass: 'AERODYNAMIC. PROBABLY. Hall Pass: 6 seconds faster, no protection. Jump the wet floors.',
   toastPassEnd: 'Hall Pass used up. Back to normal speed.',
   toastPuffGet: 'SUBLIMATION. Dry-Ice Puff ready: one extra jump in midair, whenever you need it.',
   toastPuff: '[PUFF] Extra jump used.',
-  toastNotice: '[ANNOUNCEMENT] Two minutes to class.',
-  toastRush: '[MUSIC] One minute! Staticlings are riding the book carts.',
+  toastNotice: '[ANNOUNCEMENT] One minute to class. Tardies start over.',
+  toastRush: '[MUSIC] Twenty-five seconds! Staticlings are riding the book carts.',
   toastBellLate: '[TARDY BELL] Late. The hall stays open: keep going.',
   toastRide: 'Riding the book cart. Its top is safe; its sides are not.',
 
@@ -390,6 +390,36 @@ const en = {
   resultsGoldHintGym: 'Collect all 44 atoms in one run for the Gold Court Stamp.',
   resultsNextGym: 'Next: the auditorium. That level is not built yet.',
   gameOverTextGym: 'No extra lives left. Retry starts at the gym doors with 3 extra lives, and this level’s atoms and score start over.',
+
+  // ---- Unlock challenges and the tardy restart ----
+  tardyTitle: 'TARDY!',
+  tardyText: 'The bell rang before you reached the galleria. The passing period starts over.',
+  tardyRetry: 'Try the hall again',
+  toastTardy: '[TARDY BELL] Too late! Back to the lab door.',
+  hudBellLoud: 'BELL IN',
+  // Level 1: the projector is on the wrong input.
+  hintHdmi: 'Wrong input! Jump and hit HDMI switches 1, 2, 3 in order before the projector gives up.',
+  hintHdmiLocked: 'The door stays locked until the demo is on screen. Hit HDMI 1, 2 and 3 in order.',
+  hudHdmi: 'HDMI {n} of 3 · {s}s',
+  hudHdmiStart: 'Hit HDMI switch 1',
+  toastHdmiStep: 'Click! Input switched.',
+  toastHdmiReset: 'Too slow! Back to NO SIGNAL. Start again at switch 1.',
+  toastHdmiDone: 'HDMI 3: the demo is on screen! The door unlocks.',
+  hintDark: 'The lights just went out. Watch for the glow of the flames.',
+  // Level 3: the construction zone.
+  hintHoist: 'The floor ends ahead. Throw the hoist switch on the scaffold to lower the beam.',
+  hintHoistLocked: 'No floor ahead. Climb the scaffold and throw the hoist switch.',
+  hintBeam: 'Walk the beam across the pit. Don’t look down.',
+  hudHoist: 'Throw the hoist switch',
+  toastHoistDone: 'CLUNK. The beam swings down over the pit.',
+  // Level 4: the soup.
+  hintSoup: 'The soup needs a carrot, cheese, a meatball and a tomato. Jump for all four.',
+  hintSoupLocked: 'The kitchen door stays shut until the soup is made. All four into the pot.',
+  hintSoupPot: 'Into the pot with all four, and the kitchen door opens.',
+  hudSoup: 'Soup {n} of 4',
+  hudSoupReady: 'Soup: to the pot!',
+  toastSoupStep: 'Got one for the soup!',
+  toastSoupDone: 'The soup bubbles. The kitchen door opens.',
 };
 
 export type StringKey = keyof typeof en;
@@ -555,7 +585,7 @@ const es: Strings = {
   hudPass: 'Pase',
   hudPuff: 'Hielo seco: 1 salto en el aire',
 
-  hintHallStart: 'Tres minutos para llegar a la galería. El reloj cuenta hacia atrás hasta el timbre.',
+  hintHallStart: 'La demo se comió medio receso. Noventa segundos a la galería, o a empezar de nuevo.',
   hintHallJump: 'Puedes pararte en bancas y botes. Los átomos siguen siendo opcionales.',
   hintHallStatic: 'Los Staticlings también llegaron al pasillo. Sáltalos, o cae encima para descargarlos.',
   hintDoor: 'Un casillero es un mueble: súbete de un salto. Si tiembla, su puerta está por abrirse.',
@@ -579,14 +609,14 @@ const es: Strings = {
   hintFinal: 'Último cruce. Espera en el bote, baja al carrito, cruza y cuidado con el casillero.',
   hintFinalRider: 'Último cruce, con pasajero. Salta del bote sobre el Staticling y luego cruza.',
   hintHallSprint: 'Ya casi. Staticlings a cada lado de un piso mojado y dos casilleros a destiempo.',
-  hintGalleria: 'Las puertas de la galería son la salida. Llegar tarde también cuenta.',
+  hintGalleria: 'Las puertas de la galería son la salida. ¡Crúzalas antes del timbre!',
 
   toastPass: 'AERODINÁMICO. PROBABLEMENTE. 6 segundos más rápido, sin protección. Salta los charcos.',
   toastPassEnd: 'Se acabó el pase. Velocidad normal otra vez.',
   toastPuffGet: 'SUBLIMACIÓN. Hielo seco listo: un salto extra en el aire, cuando lo necesites.',
   toastPuff: '[SOPLO] Salto extra usado.',
-  toastNotice: '[AVISO] Dos minutos para la clase.',
-  toastRush: '[MÚSICA] ¡Un minuto! Los Staticlings van en los carritos de libros.',
+  toastNotice: '[ANUNCIO] Un minuto para la clase. Quien llegue tarde vuelve a empezar.',
+  toastRush: '[MÚSICA] ¡Veinticinco segundos! Los Staticlings van en los carritos de libros.',
   toastBellLate: '[TIMBRE DE ENTRADA] Tarde. El pasillo sigue abierto: continúa.',
   toastRide: 'Vas sobre el carrito de libros. Arriba es seguro; sus lados no.',
 
@@ -781,6 +811,33 @@ const es: Strings = {
   resultsGoldHintGym: 'Reúne los 44 átomos en un solo intento para ganar el Sello de Oro de la cancha.',
   resultsNextGym: 'Siguiente: el auditorio. Ese nivel aún no está hecho.',
   gameOverTextGym: 'No quedan vidas extra. Reintentar empieza en las puertas del gimnasio con 3 vidas extra, y los átomos y puntos de este nivel empiezan de cero.',
+
+  // ---- Retos para abrir la salida y el reinicio por llegar tarde ----
+  tardyTitle: '¡TARDE!',
+  tardyText: 'El timbre sonó antes de que llegaras a la galería. El receso empieza de nuevo.',
+  tardyRetry: 'Intentar el pasillo otra vez',
+  toastTardy: '[TIMBRE DE ENTRADA] ¡Demasiado tarde! De vuelta a la puerta del laboratorio.',
+  hudBellLoud: 'TIMBRE EN',
+  hintHdmi: '¡Entrada equivocada! Salta y pulsa HDMI 1, 2 y 3 en orden antes de que se apague.',
+  hintHdmiLocked: 'La puerta sigue cerrada hasta ver la demo en pantalla. Pulsa HDMI 1, 2 y 3 en orden.',
+  hudHdmi: 'HDMI {n} de 3 · {s} s',
+  hudHdmiStart: 'Pulsa el interruptor HDMI 1',
+  toastHdmiStep: '¡Clic! Entrada cambiada.',
+  toastHdmiReset: '¡Muy lento! Volvió a SIN SEÑAL. Empieza otra vez en el interruptor 1.',
+  toastHdmiDone: 'HDMI 3: ¡la demostración está en pantalla! La puerta se abre.',
+  hintDark: 'Se fue la luz. Busca el brillo de las llamas.',
+  hintHoist: 'Se acaba el piso. Baja la palanca del polipasto en el andamio para bajar la viga.',
+  hintHoistLocked: 'No hay piso. Sube al andamio y baja la palanca del polipasto.',
+  hintBeam: 'Cruza el foso por la viga. No mires abajo.',
+  hudHoist: 'Baja la palanca del polipasto',
+  toastHoistDone: 'CLONC. La viga baja sobre el foso.',
+  hintSoup: 'A la sopa le faltan zanahoria, queso, albóndiga y tomate. Salta por los cuatro.',
+  hintSoupLocked: 'La puerta de la cocina sigue cerrada hasta hacer la sopa. Los cuatro a la olla.',
+  hintSoupPot: 'Las cuatro a la olla, y la puerta de la cocina se abre.',
+  hudSoup: 'Sopa {n} de 4',
+  hudSoupReady: 'Sopa: ¡a la olla!',
+  toastSoupStep: '¡Una más para la sopa!',
+  toastSoupDone: 'La sopa hierve. La puerta de la cocina se abre.',
 };
 
 export type Lang = 'en' | 'es';

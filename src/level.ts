@@ -9,7 +9,7 @@ import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold';
 export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym';
 
 export interface Rect {
@@ -153,6 +153,38 @@ export interface JamDef {
   jets: readonly string[];
   carts: readonly string[];
   room: { from: number; to: number }; // px, player centre: where the latch chip shows
+}
+
+/**
+ * A level's unlock challenge (Levels 1, 3 and 4), like the office's jam: the
+ * exit stays locked until it is done. Each target is a box he touches. With
+ * `ordered`, only the lit one (the next in the list) counts; with `window`,
+ * once the first is touched the rest must follow within that many seconds or
+ * they all go dark again. With `finish`, touching it after every target
+ * completes the task. Done targets, like atoms, stay done after a wipeout.
+ */
+export type TaskKind = 'hdmi' | 'hoist' | 'soup';
+export interface TaskTarget extends Rect {
+  id: string;
+}
+export interface TaskDef {
+  kind: TaskKind;
+  targets: TaskTarget[];
+  ordered: boolean;
+  window?: number;
+  finish?: Rect;
+  /** A floor from above only, there once the task has been done for `bridgeAfter` seconds (the galleria's beam). */
+  bridge?: Rect;
+  bridgeAfter?: number;
+  /** Falling into one of these is a wipeout at once, whatever is left of the life bar. */
+  pits?: Rect[];
+  room: { from: number; to: number }; // px, player centre: where the task's chip shows
+}
+
+/** A stretch of a level where the lights are out (Level 1's burners): px, with soft edges. */
+export interface DarkZone {
+  from: number;
+  to: number;
 }
 
 /** The staff office's scenery (Level 5). Nothing here is collision; x values are px. */
@@ -455,6 +487,10 @@ export interface Level {
   latches?: LatchDef[];
   jam?: JamDef;
   office?: OfficeDecor; // the staff office's scenery
+  /** The unlock challenge (Levels 1, 3 and 4). */
+  task?: TaskDef;
+  /** Where the lights go out. */
+  dark?: DarkZone;
   /** Ball launchers (Level 6). */
   launchers?: BallLauncherDef[];
   gym?: GymDecor; // the gymnasium's scenery
@@ -646,6 +682,22 @@ const LAB = {
 
   exit: { x: 497, wide: 2, high: 4 },
 
+  // The projector is on the wrong input. Three wall switches, each a full jump
+  // above the surface named (px above the floor): hit them in order within
+  // `window` seconds, or they all go dark again. The door stays locked till then.
+  hdmi: {
+    switches: [
+      { x: 443, on: 16 }, // over the stool
+      { x: 458, on: 0 }, // over the last grille
+      { x: 488, on: 48 }, // over the last counter, past the cart lane
+    ],
+    window: 12,
+    room: 437,
+  },
+
+  // The lights go out over the burners and spills.
+  dark: { from: 292, to: 362 },
+
   // Wall art for the jokes, in tiles across and px down the wall. All of it
   // sits above head height and clear of every ledge, atom and plume.
   decor: {
@@ -685,6 +737,12 @@ export function roomSolids(width: number, floorY: number, top = 0): Solid[] {
     { id: 'wall-left', kind: 'wall', x: -wall, y: top - 200, w: wall, h: floorY - top + 200 },
     { id: 'wall-right', kind: 'wall', x: width, y: top - 200, w: wall, h: floorY - top + 200 },
   ];
+}
+
+/** A challenge target a full jump above the surface at `surfaceY`, centred on x: walking or a hop never reaches it. */
+export const TASK_BOX = { w: 20, h: 16, clear: 96 } as const;
+export function taskBox(x: number, surfaceY: number): Rect {
+  return { x: x - TASK_BOX.w / 2, y: surfaceY - TASK_BOX.clear - TASK_BOX.h, w: TASK_BOX.w, h: TASK_BOX.h };
 }
 
 export function buildLevel(lab: typeof LAB = LAB): Level {
@@ -727,8 +785,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(305), to: px(325), keys: 'hintBenchRow', touch: 'hintBenchRow' },
     { from: px(325), to: px(361), keys: 'hintLaneSpill', touch: 'hintLaneSpill' },
     { from: px(361), to: px(437), keys: 'hintMix', touch: 'hintMix' },
-    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint' },
-    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit' },
+    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint', locked: 'hintHdmi' },
+    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit', locked: 'hintHdmiLocked' },
   ];
 
   const wallRect = (d: { x: number; wide: number; top: number; tall: number }): Rect => ({ x: px(d.x), y: d.top, w: px(d.wide), h: d.tall });
@@ -773,6 +831,14 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     bell: true,
     hall: null,
     galleria: null,
+    task: {
+      kind: 'hdmi',
+      ordered: true,
+      window: lab.hdmi.window,
+      targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, ...taskBox(px(sw.x), floorY - sw.on) })),
+      room: { from: px(lab.hdmi.room), to: width },
+    },
+    dark: { from: px(lab.dark.from), to: px(lab.dark.to) },
     vents: lab.vents.map((v) => ({
       id: v.id,
       x: px(v.x),

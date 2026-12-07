@@ -34,6 +34,15 @@ export const GAL_BENCH = { w: 62, h: 24, inset: 1 } as const;
 /** A bleacher's ledge is this far above the bench that is the step up to it, in px: one comfortable jump. */
 const BLEACHER_RISE = 48;
 
+/** The scaffold tower in the construction zone, in tiles (height in px): one full jump up from the gallery. */
+export const SCAFFOLD = { x: 297, wide: 4, high: 56 } as const;
+/** The construction pit in the last gallery, in tiles: too wide to jump. Falling in is a wipeout. */
+export const PIT = { x: 321, wide: 8 } as const;
+/** The hoist's switch box on the scaffold's top, px: he throws it by walking into it. */
+export const HOIST = { w: 14, h: 36, in: 10 } as const;
+/** The beam: it swings down over the pit this long after the switch is thrown, and is then a floor. */
+export const BEAM = { thick: 8, lower: 1.0 } as const;
+
 /** The few words painted in the galleria. A test keeps them inside what the pixel font can draw. */
 export const GALLERIA_WORDS = {
   gym: ['GYMNASIUM', 'GIMNASIO'],
@@ -76,7 +85,9 @@ const PLAN = {
     { id: 'B3', kind: 'bench', x: 184.5, wide: 4, high: 1.5, on: G },
     // Beat 7: the last gallery, and the bench under the second bleacher.
     { id: 'B5', kind: 'bench', x: 261, wide: 4, high: 1.5, on: G },
-    // Beat 8: one more planter before the cafeteria, with a Staticling walking it.
+    // Beat 8: the construction zone. A scaffold tower with the hoist's switch on top,
+    // and one more planter before the pit, with a Staticling walking it.
+    { id: 'SC', kind: 'scaffold', x: SCAFFOLD.x, wide: SCAFFOLD.wide, high: SCAFFOLD.high / T, on: G },
     { id: 'P6', kind: 'planter', x: 315, wide: 5, high: 2, on: G },
   ] as Piece[],
 
@@ -91,7 +102,8 @@ const PLAN = {
     { id: 'RW', x: 164, wide: 4, high: M },
     { id: 'GE', x: 172, wide: 62, high: G }, // east gallery
     { id: 'ML', x: 238, wide: 8, high: G }, // the landing in the middle of the second well: it stays put
-    { id: 'GF', x: 250, wide: 96, high: G }, // the last gallery, to the cafeteria
+    { id: 'GF', x: 250, wide: PIT.x - 250, high: G }, // the last gallery, up to the construction pit
+    { id: 'GF2', x: PIT.x + PIT.wide, wide: 346 - PIT.x - PIT.wide, high: G }, // past the pit, to the cafeteria
     { id: 'K2', x: 271.5, wide: 9, high: U },
   ],
 
@@ -152,13 +164,13 @@ const PLAN = {
     { id: 'Z7', on: G, from: 177.5, to: 183, start: 180, dir: 1 },
     { id: 'Z8', on: G, from: 197.5, to: 203.5, start: 200, dir: -1 },
     { id: 'Z9', on: G, from: 252.5, to: 259, start: 255, dir: 1 },
-    { id: 'Z10', on: G, from: 292, to: 299, start: 295, dir: -1 },
+    { id: 'Z10', on: G, from: 290.5, to: 296.75, start: 293.5, dir: -1 }, // at the foot of the scaffold
     { id: 'Z11', on: G, from: 306, to: 312, start: 309, dir: 1 },
     { id: 'Z12', on: G + 2, from: 315, to: 320, start: 317.5, dir: -1 }, // on planter P6
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
   // Check-ins, both on the gallery: at the top of the first climb, and past the first well.
-  checkpoints: [117, 174],
+  checkpoints: [117, 174, 285],
 
   // x is the atom's centre in tiles; `on` is the surface under it. `height`
   // replaces the usual hover, in px above that surface. Main atoms keep clear of
@@ -207,11 +219,11 @@ const PLAN = {
     { kind: 'main', beat: 7, x: 282.25, on: G },
     { kind: 'main', beat: 7, x: 283.75, on: G },
 
-    { kind: 'main', beat: 8, x: 325.5, on: G },
-    { kind: 'main', beat: 8, x: 327.5, on: G },
-    { kind: 'main', beat: 8, x: 329.5, on: G },
-    { kind: 'main', beat: 8, x: 331.5, on: G },
-    { kind: 'main', beat: 8, x: 334, on: G },
+    { kind: 'main', beat: 8, x: 330.5, on: G }, // past the pit, on the way to the doors
+    { kind: 'main', beat: 8, x: 332, on: G },
+    { kind: 'main', beat: 8, x: 333.5, on: G },
+    { kind: 'main', beat: 8, x: 335, on: G },
+    { kind: 'main', beat: 8, x: 336.5, on: G },
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
 
   // Coffee floats over the waiting spot before the three grilles and the lift beyond them.
@@ -223,7 +235,7 @@ const PLAN = {
   decor: {
     gym: 68,
     upper: 141, // the scenic strip is 45 tiles long: it tops the atrium, from the first landing to past the first well
-    signs: [128, 197, 268, 324],
+    signs: [128, 197, 268, 334],
     speakers: [120.5, 183, 253, 309],
     plaque: 203.5,
     tear: { x: 335.5, above: 46 }, // px above the gallery floor
@@ -258,8 +270,9 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
     plain(214, 232, 'hintCrossing'),
     plain(232, 250, 'hintWell'),
     plain(250, 283, 'hintLastGallery'),
-    plain(283, 313, 'hintGalFinal'),
-    { ...plain(313, 346, 'hintCafeteria'), to: Infinity },
+    { ...plain(283, 313, 'hintGalFinal'), locked: 'hintHoist' },
+    { ...plain(313, PIT.x + PIT.wide, 'hintBeam'), locked: 'hintHoistLocked' },
+    { ...plain(PIT.x + PIT.wide, 346, 'hintCafeteria'), to: Infinity },
   ];
 
   const furniture = plan.furniture.map((f): Solid => {
@@ -338,6 +351,15 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
     lowCaptions: wells.map((w): Caption => ({ from: w.x, to: w.x + w.w, keys: 'hintWellFloor', touch: 'hintWellFloor', atOrBelow: at(M) + 1 })),
     decor: null,
     hall: null,
+    task: {
+      kind: 'hoist',
+      ordered: false,
+      targets: [{ id: 'HOIST', x: px(SCAFFOLD.x + SCAFFOLD.wide) - HOIST.in - HOIST.w, y: at(G) - SCAFFOLD.high - HOIST.h, w: HOIST.w, h: HOIST.h }],
+      bridge: { x: px(PIT.x) - 6, y: at(G), w: px(PIT.wide) + 12, h: BEAM.thick },
+      bridgeAfter: BEAM.lower,
+      pits: [{ x: px(PIT.x), y: at(G) + LEDGE_THICKNESS + 8, w: px(PIT.wide), h: floorY - at(G) }],
+      room: { from: px(283), to: px(PIT.x + PIT.wide) },
+    },
     galleria: {
       gallery: at(G),
       pedestal: 'PD',

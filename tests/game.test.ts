@@ -63,6 +63,8 @@ describe('stage cards', () => {
       expect(game.phase).toBe('play');
       // The office door is locked until the jam is cleared.
       if (game.level.latches) game.sim.latch = game.level.latches.length;
+      // So is every door with a challenge in front of it, until it is done.
+      if (game.level.task) game.sim.task.done = true;
       const { x, y, w, h } = game.level.exit;
       Object.assign(game.sim.player, { x: x + w / 2, y: y + h - TUNE.playerHeight });
       game.step(NO_INPUT);

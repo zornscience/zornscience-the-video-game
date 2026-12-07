@@ -14,7 +14,7 @@ import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
 export type { SceneId } from './levels';
-export type Phase = 'intro' | 'stage' | 'play' | 'outro' | 'results' | 'gameover';
+export type Phase = 'intro' | 'stage' | 'play' | 'outro' | 'results' | 'gameover' | 'tardy'; // tardy: the bell beat him on a countdown level; the level starts over
 
 export interface Panel {
   caption: StringKey;
@@ -214,6 +214,7 @@ export class Game {
       this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
       if (this.sim.mode === 'cleared') this.onClear();
       else if (this.sim.mode === 'gameover') this.phase = 'gameover';
+      else if (this.sim.mode === 'tardy') this.phase = 'tardy';
     }
     this.prevDir = input.dir;
   }
@@ -253,6 +254,7 @@ export class Game {
    *   after a clear    a stand-alone replay with the starting extra lives
    *   after Game Over  the same place in the campaign, with the starting extra lives
    *   during play      the same place in the campaign, with the lives the level was entered with
+   *   after Tardy      the same, with the lives the level was entered with
    * This level's atoms and points start over in every case. Levels already
    * cleared keep their banked score.
    */

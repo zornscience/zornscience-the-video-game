@@ -13,7 +13,7 @@
 // pack as it is cut for the game (see pack.ts), so what is drawn is exactly
 // what can be stood on.
 
-import { ATOM_HOVER, roomSolids, type AtomKind, type BeltDef, type Caption, type Level, type Solid, type TopDef, type TrayDef } from './level';
+import { ATOM_HOVER, roomSolids, taskBox, type AtomKind, type BeltDef, type Caption, type Level, type Solid, type TopDef, type TrayDef } from './level';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -33,6 +33,9 @@ export const BELT = { left: 67, mid: 76, right: 70, high: 28, rail: 4 } as const
 export const STEEL = { w: 80, h: 28 } as const;
 /** A stack of chairs. The box is a little inside the picture: the legs splay. */
 export const STACK = { w: 26, h: 44, inset: 3 } as const;
+
+/** The soup pot by the service door: he walks into it with all four things. */
+export const SOUP_POT = { h: 40 } as const;
 
 /** Surfaces, in px above the floor. */
 export const ON = { floor: 0, bench: LUNCH_BENCH.h, belt: BELT.high, table: TABLE.high, stack: STACK.h, cabinet: CABINET.h } as const;
@@ -219,6 +222,20 @@ const PLAN = {
   // The service door.
   exit: { x: 385.5, wide: 3, high: 5 },
 
+  // The soup is missing four things, each a full jump over the surface it is
+  // above (px over the floor): the cabinet with a Staticling on it, the counter
+  // past the first tray, the counter past the tray with a rider, and the aisle
+  // by the last tables. Then the pot by the door, and the door opens.
+  soup: {
+    food: [
+      { id: 'carrot', x: 120, on: ON.cabinet },
+      { id: 'cheese', x: 188.6, on: ON.belt },
+      { id: 'meatball', x: 317.5, on: ON.belt },
+      { id: 'tomato', x: 330.5, on: ON.floor },
+    ],
+    pot: { x: 381, wide: 2.5 },
+  },
+
   decor: {
     entry: 3,
     shutters: [118.2, 125.7],
@@ -243,7 +260,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
 
   const plain = (from: number, to: number, key: Caption['keys']): Caption => ({ from: px(from), to: px(to), keys: key, touch: key });
   const captions: Caption[] = [
-    { ...plain(0, 15, 'hintLunchStart'), from: -Infinity },
+    { ...plain(0, 15, 'hintLunchStart'), from: -Infinity, locked: 'hintSoup' },
     plain(15, 31, 'hintLunchTable'),
     plain(31, 46, 'hintLunchCart'),
     plain(46, 57, 'hintLunchStatic'),
@@ -268,7 +285,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
     plain(300.5, 322, 'hintTrayRider'), // from the floor between the belts, where he can stop and read it
     plain(322, 351, 'hintLastTables'),
     plain(351, 370, 'hintLastSteam'),
-    { ...plain(370, 392, 'hintServiceExit'), to: Infinity },
+    { ...plain(370, 392, 'hintServiceExit'), to: Infinity, locked: 'hintSoupLocked' },
   ];
 
   const solids: Solid[] = [];
@@ -349,6 +366,13 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
     decor: null,
     hall: null,
     galleria: null,
+    task: {
+      kind: 'soup',
+      ordered: false,
+      targets: plan.soup.food.map((f) => ({ id: f.id, ...taskBox(px(f.x), at(f.on)) })),
+      finish: { x: px(plan.soup.pot.x), y: floorY - SOUP_POT.h, w: px(plan.soup.pot.wide), h: SOUP_POT.h },
+      room: { from: -Infinity, to: Infinity },
+    },
     belts,
     trays,
     tops,

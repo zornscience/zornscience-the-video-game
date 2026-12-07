@@ -8,14 +8,14 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, formatCountdown, formatTime, type GameEvent } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { captionAt, ledgeRect, trayRect, trayRiderRect } from './level';
+import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
-import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
+import { bellTicks, exitLocked, jamCleared, placePlayer, taskWindowLeft } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
@@ -112,7 +112,7 @@ let touchSeen = false;
 // whichever input the player last used.
 let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
 
-type CardKind = 'pause' | 'results' | 'gameover' | 'loaderror';
+type CardKind = 'pause' | 'results' | 'gameover' | 'tardy' | 'loaderror';
 let card: CardKind | null = null;
 let cardShownAtMs = 0;
 let started = false; // true once the artwork is in and the first frame is on its way
@@ -245,6 +245,12 @@ function fillCard(kind: CardKind): void {
     cardTitle.textContent = t('pausedTitle');
     cardBody.append(node('p', t('pausedText')));
     cardButton.textContent = t('resume');
+    return;
+  }
+  if (kind === 'tardy') {
+    cardTitle.textContent = t('tardyTitle');
+    cardBody.append(node('p', t('tardyText')));
+    cardButton.textContent = t('tardyRetry');
     return;
   }
   if (kind === 'gameover') {
@@ -463,6 +469,7 @@ type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
 
 const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' }, // arrives with the last wipeout and replaces its caption
+  tardy: { key: 'toastTardy', rank: 9, cancels: 'all' },
   bell: { key: 'toastBell', rank: 8 },
   gagScalp: { key: 'toastScalp', rank: 7 }, // a spoken line: the attendance stamp waits for it
   extraLife: { key: 'toastExtraLife', rank: 7 },
@@ -493,6 +500,19 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
   passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
+/** Each level's challenge says its own lines. */
+const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
+  hdmi: {
+    taskStep: { key: 'toastHdmiStep', rank: 5 },
+    taskReset: { key: 'toastHdmiReset', rank: 6, cancels: ['toastHdmiStep'] },
+    taskDone: { key: 'toastHdmiDone', rank: 7, cancels: ['toastHdmiStep'] },
+  },
+  hoist: { taskDone: { key: 'toastHoistDone', rank: 7 } },
+  soup: {
+    taskStep: { key: 'toastSoupStep', rank: 5 },
+    taskDone: { key: 'toastSoupDone', rank: 7, cancels: ['toastSoupStep'] },
+  },
+};
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
 const BELL_LATE: ToastSpec = { key: 'toastBellLate', rank: 8 };
 
@@ -514,14 +534,16 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         ? { key: 'toastCheckpoint2', rank: 6 }
         : event === 'bell' && game.level.countdown && game.phase === 'play'
           ? BELL_LATE
-          : TOASTS[event];
+          : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
+            ? TASK_TOASTS[game.level.task.kind][event]
+            : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
       else if (toast.cancels) toasts.dropWaiting(toast.cancels);
       toasts.push(toast, laneMs);
     }
     if (event === 'extraLife') livesBumpUntilMs = nowMs + 1500;
-    if (event === 'gameover') gameOverAtMs = nowMs;
+    if (event === 'gameover' || event === 'tardy') gameOverAtMs = nowMs;
   }
 }
 
@@ -754,6 +776,17 @@ function setText(target: HTMLElement, value: string, last: string): string {
   return value;
 }
 
+/** The level's challenge, in its room: what is next, and for the HDMI switches how long is left. Empty once it is done. */
+function taskChip(middle: number): string {
+  const task = game.level.task;
+  const s = game.sim;
+  if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
+  if (task.kind === 'hoist') return t('hudHoist');
+  if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
+  const left = taskWindowLeft(s, game.level);
+  return left === null ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n + 1)).replace('{s}', String(Math.ceil(left)));
+}
+
 function updatePage(nowMs: number): void {
   const s = game.sim;
   const level = game.level;
@@ -786,7 +819,7 @@ function updatePage(nowMs: number): void {
   // The jam: in the shared copier's room, which latch is next, until all three are closed.
   const middle = s.player.x + TUNE.playerWidth / 2;
   const inJamRoom = !!level.jam && middle >= level.jam.room.from && middle < level.jam.room.to;
-  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : '';
+  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : taskChip(middle);
   const chips = `${gogglesText}|${coffeeText}|${passText}|${puffText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
@@ -853,7 +886,7 @@ let lastSteps = 0;
 
 /** True once the attempt has ended and a card is due. */
 function finished(): boolean {
-  return game.phase === 'results' || game.phase === 'gameover';
+  return game.phase === 'results' || game.phase === 'gameover' || game.phase === 'tardy';
 }
 let beforeStep: (() => void) | null = null; // set by the check script's bot (?debug=1)
 
@@ -868,6 +901,7 @@ function frame(nowMs: number): void {
     clock.reset();
     input.dropQueuedJump();
     if (game.phase === 'gameover' && card !== 'gameover' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('gameover');
+    if (game.phase === 'tardy' && card !== 'tardy' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('tardy');
   } else {
     const steps = clock.advance(nowMs);
     lastSteps = steps;

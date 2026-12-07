@@ -526,8 +526,8 @@ describe('Level 3 layout', () => {
     expect(GALLERIA.staticlings.filter((z) => z.y === GALLERIA.floorY - FLOORS.upper * T)).toHaveLength(1);
   });
 
-  it('two check-ins, both on the gallery: at the top of the first climb and past the first well', () => {
-    expect(GALLERIA.checkpoints).toHaveLength(2);
+  it('three check-ins, all on the gallery: at the top of the first climb, past the first well, and before the construction zone', () => {
+    expect(GALLERIA.checkpoints).toHaveLength(3);
     for (const c of GALLERIA.checkpoints) {
       expect(c.surfaceY).toBe(G);
       expect(surfaceUnder(c.spawnX + W / 2, G)?.y).toBe(G);
@@ -537,6 +537,8 @@ describe('Level 3 layout', () => {
     expect(GALLERIA.checkpoints[0]!.x).toBeLessThan(d.wells[0]!.x);
     expect(GALLERIA.checkpoints[1]!.x).toBeGreaterThan(GALLERIA.lifts[3]!.x + 64);
     expect(GALLERIA.checkpoints[1]!.x).toBeLessThan(d.wells[1]!.x);
+    expect(GALLERIA.checkpoints[2]!.x).toBeGreaterThan(d.wells[1]!.x + d.wells[1]!.w);
+    expect(GALLERIA.checkpoints[2]!.x).toBeLessThan(GALLERIA.task!.pits![0]!.x);
     expect(GALLERIA.checkpoint).toEqual(GALLERIA.checkpoints[0]);
   });
 
@@ -892,7 +894,7 @@ describe('scripted clears of the galleria', () => {
   it('each rides all six lifts, passes both check-ins, and hears no bell', () => {
     for (const c of [zero, main, all]) {
       expect([...c.rode].sort()).toEqual([0, 1, 2, 3, 4, 5]);
-      expect(only(c, 'checkpoint')).toHaveLength(2);
+      expect(only(c, 'checkpoint')).toHaveLength(3);
       expect(only(c, 'bell')).toHaveLength(0);
       expect(only(c, 'rush')).toHaveLength(0);
       expect(c.events[c.events.length - 1]!.event).toBe('clear');

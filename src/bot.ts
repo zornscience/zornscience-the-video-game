@@ -421,6 +421,28 @@ function hopTarget(level: Level, i: number): number {
   return level.lifts.findIndex((l: LiftDef) => l.x > edge && l.x - edge <= 4 * T);
 }
 
+/**
+ * The x to stand at for the challenge's next target, when one is a full jump
+ * over the surface he is on, close by, with nothing in the way at body height.
+ * Null when there is none: a target he walks through needs nothing special.
+ */
+function taskGoal(state: SimState, level: Level, tune: Tunables, centre: number, feet: number): number | null {
+  const task = level.task;
+  if (!task || state.task.done) return null;
+  for (let i = 0; i < task.targets.length; i++) {
+    if (state.task.got[i] || (task.ordered && i !== state.task.n)) continue;
+    const r = task.targets[i]!;
+    const cx = r.x + r.w / 2;
+    const up = feet - (r.y + r.h);
+    if (cx - centre < -24 || cx - centre > 40 || up <= tune.playerHeight || up > tune.playerHeight + tune.jumpHeight - 4) continue;
+    const lo = Math.min(centre, cx) - tune.playerWidth / 2;
+    const hi = Math.max(centre, cx) + tune.playerWidth / 2;
+    const blocked = level.solids.some((s) => s.kind !== 'floor' && s.kind !== 'wall' && s.y < feet - 0.5 && s.y + s.h > feet - tune.playerHeight && s.x < hi && s.x + s.w > lo);
+    if (!blocked) return cx;
+  }
+  return null;
+}
+
 /** Which way to lean to bring his centre over x. */
 function steer(centre: number, x: number): -1 | 0 | 1 {
   return x - centre > 3 ? 1 : x - centre < -3 ? -1 : 0;
@@ -524,6 +546,17 @@ function decide(
 
   // Jump needs a released frame between presses.
   if (!p.grounded || mem.prevJump) return { dir: 1, jump: false };
+
+  // The level's challenge: a target a full jump over this surface. Stand under it and jump straight up.
+  const goal = taskGoal(state, level, tune, centre, feet);
+  if (goal !== null) {
+    if (Math.abs(goal - centre) > 3) return { dir: steer(centre, goal), jump: false };
+    if (Math.abs(p.vx) > 12) return { dir: 0, jump: false };
+    mem.hold = FULL - 1;
+    mem.holdDir = 0;
+    mem.aim = goal;
+    return { dir: 0, jump: true };
+  }
 
   // Set jumps: the next one whose spot he is at, on its surface.
   let moveAhead = Infinity; // x of the next set jump just ahead on this surface: a pickup at or past it is left to that jump

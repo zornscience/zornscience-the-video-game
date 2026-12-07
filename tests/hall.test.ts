@@ -8,17 +8,18 @@ import { ATOM_HOVER, LEVEL, LOCKER, bookCartRect, doorRect, lockerRect, puffRect
 import { isOlive, lockerBlue } from '../src/pack';
 import { LEVELS } from '../src/levels';
 import { measureJump } from '../src/measure';
-import { NO_INPUT, createState, doorFrames, step, type SimEvent, type SimState } from '../src/sim';
+import { NO_INPUT, bellTicks, createState, doorFrames, step, type SimEvent, type SimState } from '../src/sim';
 import { BEST_KEY, HALL_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
-import { TUNE, VIEW, frames } from '../src/tunables';
+import { TUNE, VIEW, frames, type Tunables } from '../src/tunables';
 import { FLOOR, atBody, feet, floorAtoms, memoryStorage, record, rig, run, tuned } from './helpers';
 
 const T = VIEW.tile;
 const W = TUNE.playerWidth;
 const FULL = measureJump(TUNE, Infinity).apex;
 const FULL_FRAMES = measureJump(TUNE, Infinity).framesToApex;
-const BELL = frames(TUNE.bellTime);
+const BELL = frames(TUNE.bellTime); // the shared bell, for the test halls
+const HALL_BELL_TICKS = bellTicks(HALL, TUNE); // the real hall's: ninety seconds
 const RIGHT = { dir: 1 as const };
 
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -264,7 +265,7 @@ describe('the late rush and the riders', () => {
     expect(sinceStart('notice')).toBe(frames(TUNE.bellTime - TUNE.noticeTime));
     expect(sinceStart('rush')).toBe(frames(TUNE.bellTime - TUNE.rushTime));
     expect(sinceStart('bell')).toBe(BELL);
-    expect(state.mode).toBe('play'); // the hall stays open after the bell
+    expect(state.mode).toBe('tardy'); // late is not good enough: the level starts over
   });
 
   it('a level without a countdown has no announcement and no rush', () => {
@@ -408,16 +409,25 @@ describe('the bell on a countdown level', () => {
     expect(state.bellRung).toBe(false);
   });
 
-  it('after the bell the exit still clears the level: late, but present', () => {
+  it('the bell before the exit makes him tardy: play stops, and nothing moves after it', () => {
     const level = hallRig({ countdown: true, exit: { x: 400, y: FLOOR - 48, w: 32, h: 48 } });
     const state = createState(level, TUNE);
     state.run.started = true;
     state.run.ticks = BELL - 30;
-    const log = record(state, level, TUNE, 600, () => RIGHT, (s) => s.mode === 'cleared');
-    expect(state.mode).toBe('cleared');
-    expect(log.filter((e) => e.event === 'bell')).toHaveLength(1);
+    const log = record(state, level, TUNE, 600, () => RIGHT, (s) => s.mode !== 'play');
+    expect(state.mode).toBe('tardy');
+    expect(names(log).slice(-2)).toEqual(['bell', 'tardy']);
     expect(state.bellRung).toBe(true);
-    expect(state.run.ticks).toBeGreaterThan(BELL);
+    expect(state.run.ticks).toBe(BELL);
+    const x = state.player.x;
+    step(state, RIGHT as never, level, TUNE);
+    expect(state.player.x).toBe(x);
+    expect(state.events).toEqual([]);
+  });
+
+  it('the real hall gives him ninety seconds', () => {
+    expect(HALL.bellTime).toBe(90);
+    expect(HALL_BELL_TICKS).toBe(frames(90));
   });
 });
 
@@ -1026,18 +1036,18 @@ interface Clear {
   longestWait: number;
 }
 
-function play(route: BotRoute, startTicks = 0): Clear {
-  const state = createState(HALL, TUNE);
+function play(route: BotRoute, startTicks = 0, tune: Tunables = TUNE): Clear {
+  const state = createState(HALL, tune);
   state.run.ticks = startTicks;
   const mem = newBotMemory();
   const events: Clear['events'] = [];
   let still = 0;
   let longestWait = 0;
   for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
-    const input = botStep(state, mem, HALL, TUNE, route);
+    const input = botStep(state, mem, HALL, tune, route);
     still = input.dir === 0 && state.riding < 0 ? still + 1 : 0;
     longestWait = Math.max(longestWait, still);
-    step(state, input, HALL, TUNE);
+    step(state, input, HALL, tune);
     for (const event of state.events) events.push({ tick: state.tick, event, atoms: state.atomCount });
   }
   return { state, events, longestWait };
@@ -1092,7 +1102,7 @@ describe('scripted clears of the hall', () => {
     }
   });
 
-  it('a practised run takes about a minute of the three, and no wait is longer than two door cycles', () => {
+  it('a practised run takes about a minute of the ninety seconds, and no wait is longer than two door cycles', () => {
     const len = doorFrames(TUNE);
     const cycle = len.safe + len.warn + len.active;
     for (const c of [zero, main, all]) {
@@ -1109,9 +1119,10 @@ describe('scripted clears of the hall', () => {
   });
 
   describe('with the late rush on from the first step', () => {
-    // The clock is set to five seconds before the one-minute mark, so the riders board as he sets off.
-    const from = BELL - frames(TUNE.rushTime) - 300;
-    const late = { zero: play(R.zero, from), main: play(R.main, from), all: play(R.all, from) };
+    // The rush is made to start 70 s before the bell, and the clock is set five seconds before that, so the riders board as he sets off.
+    const early = tuned({ rushTime: 70 });
+    const from = HALL_BELL_TICKS - frames(early.rushTime) - 300;
+    const late = { zero: play(R.zero, from, early), main: play(R.main, from, early), all: play(R.all, from, early) };
 
     it('all three routes still clear, with the same atoms and still without a hit', () => {
       expect(late.zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, wipeouts: 0, hp: TUNE.health });
@@ -1134,10 +1145,10 @@ describe('scripted clears of the hall', () => {
       }
     });
 
-    it('they finish inside the last minute: the rush was really in play, and the bell had not rung', () => {
+    it('they finish with the rush in play, and before the bell', () => {
       for (const c of Object.values(late)) {
-        expect(c.state.run.ticks).toBeGreaterThan(BELL - frames(TUNE.rushTime));
-        expect(c.state.run.ticks).toBeLessThan(BELL);
+        expect(c.state.run.ticks).toBeGreaterThan(HALL_BELL_TICKS - frames(early.rushTime));
+        expect(c.state.run.ticks).toBeLessThan(HALL_BELL_TICKS);
         expect(c.state.bellRung).toBe(false);
       }
     });
@@ -1207,8 +1218,8 @@ describe('the campaign across levels', () => {
     botClear(game, 'main');
     // 27 atoms: two more extra lives on top of the seven carried in.
     expect(game.result).toMatchObject({ score: 2700, atoms: 27, total: 35, gold: false, livesLeft: 9, onTime: true, campaignScore: 6700 });
-    expect(game.result!.spareTicks).toBe(BELL - game.result!.timeTicks);
-    expect(game.result!.spareTicks!).toBeGreaterThan(frames(105)); // about a minute of the three used
+    expect(game.result!.spareTicks).toBe(HALL_BELL_TICKS - game.result!.timeTicks);
+    expect(game.result!.spareTicks!).toBeGreaterThan(frames(15)); // about a minute of the ninety seconds used
     expect(game.campaign).toEqual({ banked: 6700, carry: 9 });
     // Each level's records are its own.
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toMatchObject({ score: 4000, atoms: 40 });
@@ -1309,25 +1320,30 @@ describe('the campaign across levels', () => {
     expect(new Game(LEVELS, TUNE, null, { intro: false, start: -2 }).level.id).toBe('lab');
   });
 
-  it('a late arrival is still a clear: stamped late, with how late, and recorded', () => {
+  it('a late arrival is tardy: the card comes up, nothing is recorded, and the hall starts over with the lives it began with', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 1 });
-    game.sim.run.ticks = BELL - 600; // ten seconds left as he sets off
+    const lives = game.entryLives;
+    game.sim.run.ticks = HALL_BELL_TICKS - 600; // ten seconds left as he sets off
     const mem = newBotMemory();
     const events: string[] = [];
     for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) {
       game.step(botStep(game.sim, mem, HALL, TUNE, ROUTES.hall.main));
       events.push(...game.events);
     }
-    expect(game.phase).toBe('outro');
+    expect(game.phase).toBe('tardy');
     expect(events.filter((e) => e === 'bell')).toHaveLength(1);
-    expect(game.bellAtExit).toBe(false); // it rang in the hall, at its time, not at the door
-    expect(game.sceneCaption()).toEqual({ key: 'hallOutro1', bell: false });
-    expect(game.result).toMatchObject({ onTime: false, atoms: 27, score: 2700 });
-    expect(game.result!.spareTicks!).toBeLessThan(0);
-    expect(game.result!.spareTicks).toBe(BELL - game.result!.timeTicks);
-    expect(game.clearsRecorded).toBe(1);
-    expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ atoms: 27 });
+    expect(events).toContain('tardy');
+    expect(game.result).toBeNull();
+    expect(game.clearsRecorded).toBe(0);
+    expect(storage.data.get(HALL_BEST_KEY)).toBeUndefined();
+    const attempt = game.attempt;
+    game.newAttempt();
+    expect(game.phase).toBe('play');
+    expect(game.attempt).toBe(attempt + 1);
+    expect(game.level.id).toBe('hall');
+    expect(game.sim).toEqual(createState(HALL, TUNE, lives));
+    expect(game.standalone).toBe(false);
   });
 
   it('the hall’s exit scene runs 3 to 8 seconds, then results', () => {
@@ -1344,7 +1360,8 @@ describe('the campaign across levels', () => {
     expect(game.phase).toBe('results');
   });
 
-  it('the countdown shows whole seconds: 3:00 at the start, 0:00 at and after the bell', () => {
+  it('the countdown shows whole seconds: 1:30 at the start of the hall, 0:00 at and after the bell', () => {
+    expect(formatCountdown(HALL_BELL_TICKS)).toBe('1:30');
     expect(formatCountdown(BELL)).toBe('3:00');
     expect(formatCountdown(BELL - 1)).toBe('3:00');
     expect(formatCountdown(BELL - 60)).toBe('2:59');
