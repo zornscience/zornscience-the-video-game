@@ -11,6 +11,7 @@ import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
 import { drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor, drawDark } from './challengeart';
+import { drawDoorways, drawPrepArea } from './prepart';
 import { GALLERIA_WORDS } from './galleria';
 import { pack } from './pack';
 import { put1 } from './pix';
@@ -21,6 +22,9 @@ import { VIEW } from './tunables';
 const LAB: LevelLook = {
   backdrop: ({ ctx, level, camX, gags, words }) => {
     drawWall(ctx, level, camX);
+    // Three rooms: classroom 1, the teacher prep area, classroom 2.
+    drawPrepArea(ctx, level, camX);
+    drawDoorways(ctx, level, camX);
     drawDecor(ctx, level, gags, words, camX);
     drawFloorTiles(ctx, level.floorY, camX);
   },

@@ -51,6 +51,8 @@ export function testLevel(extra: Solid[] = [], floorY = 224, width = 4000): Leve
       pennant: { x: FAR * 3, y: 0 },
       brainBreak: { x: FAR * 3, y: 0, w: 0, h: 0 },
       blackBelt: { x: FAR * 3, y: 0, w: 0, h: 0 },
+      doorways: [],
+      prep: { from: FAR * 3, to: FAR * 3, hood: FAR * 3, printers: FAR * 3, chem: FAR * 3, pegs: FAR * 3, desk: FAR * 3 },
     },
   };
 }

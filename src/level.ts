@@ -47,6 +47,21 @@ export interface Decor {
   pennant: Point; // top centre
   brainBreak: Rect;
   blackBelt: Rect;
+  /** The doorways between rooms, by their centre in px. Scenery: he walks straight through. */
+  doorways: number[];
+  /** The teacher prep area between the two classrooms: no windows or back counter, its own furniture along the wall. */
+  prep: PrepDecor;
+}
+
+/** The prep area's wall furniture, by left edge in px. All of it is scenery. */
+export interface PrepDecor {
+  from: number;
+  to: number;
+  hood: number; // the fume hood, with the mini basketball hoop on its sash
+  printers: number; // two 3D printer tents on a drawer cabinet
+  chem: number; // the chemical storage door
+  pegs: number; // the drying peg rack over the sink counter
+  desk: number; // the teacher's desk, its wall shelves and chair
 }
 
 export interface VentDef {
@@ -705,20 +720,26 @@ const LAB = {
   exit: { x: 497, wide: 2, high: 4 },
 
   // The projector is on the wrong input. Three wall switches, each a full jump
-  // above the surface named (px above the floor): hit them in order within
-  // `window` seconds, or they all go dark again. The door stays locked till then.
+  // above the surface named (px above the floor), spread through the stage: one
+  // under the first classroom's projector screen, one in the prep area, one by the
+  // exit. None is in the dark classroom. Any order; each stays switched once
+  // hit, even after a wipeout. The door stays locked till all three are done.
   hdmi: {
     switches: [
-      { x: 443, on: 16 }, // over the stool
-      { x: 458, on: 0 }, // over the last grille
-      { x: 488, on: 48 }, // over the last counter, past the cart lane
+      { x: 111, on: 0 }, // classroom 1, under the pull-down projector screen
+      { x: 244.5, on: 32 }, // the prep area, over the bench
+      { x: 488, on: 48 }, // over the last counter, by the exit
     ],
-    window: 12,
-    room: 437,
+    room: 104, // the chip shows from the first switch on
   },
 
-  // The lights go out over the burners and spills.
-  dark: { from: 292, to: 362 },
+  // The second classroom has its lights out, from just inside its door to the
+  // front of the room by the exit, where the one bank that works is on.
+  dark: { from: 289, to: 437 },
+
+  // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
+  doorways: [215, 287.5],
+  prep: { from: 216.5, to: 286, hood: 218, printers: 227, chem: 234, pegs: 258.5, desk: 263 },
 
   // Wall art for the jokes, in tiles across and px down the wall. All of it
   // sits above head height and clear of every ledge, atom and plume.
@@ -731,7 +752,7 @@ const LAB = {
     pennantX: 21,
     brainBreak: { x: 60.5, wide: 4, top: 60, tall: 28 },
     // The projector screen hangs over the quiet stretch before the attendance station.
-    screen: { x: 104.5, wide: 7.5, top: 38, tall: 66 },
+    screen: { x: 104.5, wide: 7.5, top: 38, tall: 56 }, // ends clear of the HDMI switch under it
     scalpFrom: 105.5,
     scalpTo: 112,
     blackBelt: { x: 113.5, wide: 3, top: 62, tall: 30 },
@@ -789,7 +810,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(40), to: px(58), keys: 'hintAtoms', touch: 'hintAtoms' },
     { from: px(58), to: px(76), keys: 'hintVent', touch: 'hintVent' },
     { from: px(76), to: px(93), keys: 'hintVentTables', touch: 'hintVentTables' },
-    { from: px(93), to: px(116), keys: 'hintDetour', touch: 'hintDetour' },
+    { from: px(93), to: px(104), keys: 'hintDetour', touch: 'hintDetour' },
+    { from: px(104), to: px(116), keys: 'hintHdmiFirst', touch: 'hintHdmiFirst' },
     { from: px(116), to: px(126), keys: 'hintCheckpoint', touch: 'hintCheckpoint' },
     { from: px(126), to: px(134), keys: 'hintGoggles', touch: 'hintGoggles' },
     { from: px(134), to: px(159), keys: 'hintProjector', touch: 'hintProjector' },
@@ -797,7 +819,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
     { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
     { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
-    { from: px(240), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
+    { from: px(240), to: px(249), keys: 'hintDetour2', touch: 'hintDetour2', locked: 'hintHdmiPrep' },
+    { from: px(249), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
     { from: px(258), to: px(277), keys: 'hintStaticTable', touch: 'hintStaticTable' },
     { from: px(277), to: px(286), keys: 'hintCheckpoint2', touch: 'hintCheckpoint2' },
     // The first puddle is 13 tiles past the station: under a second and a half at a run,
@@ -853,8 +876,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     galleria: null,
     task: {
       kind: 'hdmi',
-      ordered: true,
-      window: lab.hdmi.window,
+      ordered: false,
       targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, ...taskBox(px(sw.x), floorY - sw.on) })),
       room: { from: px(lab.hdmi.room), to: width },
     },
@@ -904,6 +926,16 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       pennant: { x: px(lab.decor.pennantX), y: 44 },
       brainBreak: wallRect(lab.decor.brainBreak),
       blackBelt: wallRect(lab.decor.blackBelt),
+      doorways: lab.doorways.map(px),
+      prep: {
+        from: px(lab.prep.from),
+        to: px(lab.prep.to),
+        hood: px(lab.prep.hood),
+        printers: px(lab.prep.printers),
+        chem: px(lab.prep.chem),
+        pegs: px(lab.prep.pegs),
+        desk: px(lab.prep.desk),
+      },
     },
   };
 }

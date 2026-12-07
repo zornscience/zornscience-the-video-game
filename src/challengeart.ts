@@ -7,7 +7,7 @@
 // Nothing here is collision. What can be touched is in the level's task (level.ts).
 
 import { drawTextCentred, textWidth } from './font';
-import { flameRect, type Level, type Rect, type TaskDef } from './level';
+import { flameRect, plumeRect, type Level, type Rect, type TaskDef } from './level';
 import { rect, type Ctx } from './palette';
 import type { Frame } from './render';
 import { projectorRect, staticlingRect, taskBridge, taskWindowLeft, type SimState } from './sim';
@@ -58,7 +58,8 @@ function drawHdmi({ ctx, state, level, camX, words }: Frame, task: TaskDef): voi
     const x = Math.round(r.x - camX);
     if (!on(x, r.w)) continue;
     const got = state.task.got[i]!;
-    const lit = i === next;
+    // In order, only the next one is lit; in any order, every one still to hit is.
+    const lit = task.ordered ? i === next : !got && !state.task.done;
     // The cable runs down the wall to the dado.
     rect(ctx, INK, x + r.w / 2, r.y + r.h + 2, 2, Math.max(0, level.floorY - 40 - (r.y + r.h)));
     rect(ctx, '#565c6e', x + r.w / 2, r.y + r.h + 2, 1, Math.max(0, level.floorY - 40 - (r.y + r.h)));
@@ -471,6 +472,16 @@ export function drawDark(f: Frame): void {
     if (st.grounded) continue;
     const r = staticlingRect(level.staticlings[i]!, tune, st.x);
     hole(r.x + r.w / 2 - camX, r.y + r.h / 2, 18, 0.7);
+  }
+  // The vent gas glows while it pours out, so the whole plume that hurts can be seen. Nothing shows before it does.
+  for (let i = 0; i < level.vents.length; i++) {
+    if (state.vents[i]!.phase !== 'active') continue;
+    const r = plumeRect(level, level.vents[i]!);
+    for (let y = r.y + 8; y < r.y + r.h; y += 16) hole(r.x + r.w / 2 - camX, y, 22, 0.75);
+  }
+  // Spills glow faintly where they lie, so a jump can be judged.
+  for (const sp of level.spills) {
+    for (let x = sp.x + 8; x < sp.x + sp.w; x += 12) hole(x - camX, level.floorY - 2, 14, 0.6);
   }
   for (const pr of state.projectors) {
     if (pr.phase === 'idle') continue;

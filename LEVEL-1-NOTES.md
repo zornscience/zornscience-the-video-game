@@ -229,3 +229,16 @@ Phone, portrait, two thumbs, sound off:
 10. Can you see a Staticling, a burner's warning flame, and a spill at arm's length?
 
 Anything that felt unfair, unclear, or too small is what the next round should fix.
+
+## Two classrooms and the prep area (Dec 7, 2026)
+
+Asked for after the Dec 7 playtest: the stage should look like two classrooms with a teacher prep area between them, the second classroom the dark one with the Bunsen burners, and the HDMI switches spread through the stage with the last one by the exit and none in the dark classroom. Collision, hazards, atoms and checkpoints are where they were; the rooms are scenery.
+
+| Choice | Value | Why |
+| --- | --- | --- |
+| Rooms | Classroom 1 (room 214) to tile 215, the prep area (room 215) from 216.5 to 286, classroom 2 (room 216) from 287.5 to the exit. Open doorways with blue frames at tiles 215 and 287.5 | The Staticling beat and the second attendance station fit inside the prep area, so no gameplay moved. |
+| Prep area | No windows or back counter. Fume hood with a mini hoop, two 3D printer tents on a drawer cabinet, the chemical storage door, the peg rack over the sink, the desk under two shelves of binders. Drawn in code in `src/prepart.ts` from the designer's photos, washed toward the wall like the back counter | Art prompts for a sheet to replace it are in the project's art prompts file. No brand names. |
+| Lights out | Tiles 289 to 437: from just inside classroom 2's door to the front of the room, where one bank of lights works by the exit | All three burners are in the dark. The sprint, the last cart and switch 3 stay lit. |
+| Seeing in the dark | Active vent plumes glow along their whole height, and spills glow faintly where they lie. Nothing glows before a vent fires | The dark now covers vents, so the whole plume that hurts has to be visible; no warning is added. |
+| HDMI switches | Switch 1 under the first classroom's projector screen (tile 111, from the floor), switch 2 in the prep area over the bench at 244.5, switch 3 over the last counter by the exit (488). Any order, no time limit; each stays switched after a wipeout. Every switch still to hit has the amber frame | A 12 s window cannot span the stage, and backtracking for a skipped switch 1 would be punishing. The HUD chip counts switches from the first one on. |
+| Projector screen | 56 px tall (was 66) | Its bottom edge now clears switch 1's number tag. |
