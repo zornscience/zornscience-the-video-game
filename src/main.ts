@@ -969,6 +969,16 @@ function setText(target: HTMLElement, value: string, last: string): string {
   return value;
 }
 
+/** Where each challenge target still to do is, in the player's language: "classroom 1, under the screen; by the exit". */
+function missingTargets(): string {
+  const task = game.level.task;
+  if (!task) return '';
+  return task.targets
+    .filter((tg, i) => !game.sim.task.got[i] && tg.where)
+    .map((tg) => t(tg.where!))
+    .join('; ');
+}
+
 /** The level's challenge, in its room: what is next, and for the HDMI switches how long is left. Empty once it is done. */
 function taskChip(middle: number): string {
   const task = game.level.task;
@@ -976,7 +986,7 @@ function taskChip(middle: number): string {
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
   if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
-  return s.task.n === 0 ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n));
+  return s.task.n === 0 ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
 }
 
 /**
@@ -1114,9 +1124,12 @@ function updatePage(nowMs: number): void {
     const entry = jokeHeld(game.gags, s, level, TUNE) ? level.captions.find((c) => c.joke) : here;
     // Once the late rush has started, a hint that would no longer be true gives way to its rush wording.
     // A hint about the way out says the door is still locked while the jam is not cleared.
+    // A hint about one challenge target says nothing once that target is done; the hint at a locked door names what is left.
+    const lockedNow = !!entry?.locked && exitLocked(s, level) && (entry.lockedFor === undefined || !s.task.got[entry.lockedFor]);
     caption = entry
-      ? t(entry.locked && exitLocked(s, level) ? entry.locked : entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys)
+      ? t(lockedNow ? entry.locked! : entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys)
       : '';
+    if (lockedNow && entry?.missing) caption = caption.replace('{list}', missingTargets());
     if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
   }
   const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;

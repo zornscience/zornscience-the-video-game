@@ -34,6 +34,8 @@ export interface Caption {
   atOrBelow?: number; // a low caption only: shown while his feet are at or below this y
   takesOver?: readonly StringKey[]; // caption-lane messages that end when he gets here, so this hint is read in time
   locked?: StringKey; // shown instead while the exit is still locked (Level 5)
+  lockedFor?: number; // with locked: shown only while this challenge target is still to do
+  missing?: boolean; // with locked: names every challenge target still to do, and where
 }
 
 /** Wall art that takes part in a joke. Nothing here can be stood on or touched. */
@@ -188,6 +190,8 @@ export interface JamDef {
 export type TaskKind = 'hdmi' | 'hoist' | 'soup';
 export interface TaskTarget extends Rect {
   id: string;
+  /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */
+  where?: StringKey;
 }
 export interface TaskDef {
   kind: TaskKind;
@@ -726,10 +730,10 @@ const LAB = {
   // hit, even after a wipeout. The door stays locked till all three are done.
   hdmi: {
     switches: [
-      { x: 111, on: 0 }, // classroom 1, under the pull-down projector screen
-      { x: 244.5, on: 32 }, // the prep area, over the bench
-      { x: 488, on: 48 }, // over the last counter, by the exit
-    ],
+      { x: 111, on: 0, where: 'whereHdmiRoom1' }, // classroom 1, under the pull-down projector screen
+      { x: 244.5, on: 32, where: 'whereHdmiPrep' }, // the prep area, over the bench
+      { x: 488, on: 48, where: 'whereHdmiExit' }, // over the last counter, by the exit
+    ] as { x: number; on: number; where: StringKey }[],
     room: 104, // the chip shows from the first switch on
   },
 
@@ -819,7 +823,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
     { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
     { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
-    { from: px(240), to: px(249), keys: 'hintDetour2', touch: 'hintDetour2', locked: 'hintHdmiPrep' },
+    { from: px(240), to: px(249), keys: 'hintDetour2', touch: 'hintDetour2', locked: 'hintHdmiPrep', lockedFor: 1 },
     { from: px(249), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
     { from: px(258), to: px(277), keys: 'hintStaticTable', touch: 'hintStaticTable' },
     { from: px(277), to: px(286), keys: 'hintCheckpoint2', touch: 'hintCheckpoint2' },
@@ -830,8 +834,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(305), to: px(325), keys: 'hintBenchRow', touch: 'hintBenchRow' },
     { from: px(325), to: px(361), keys: 'hintLaneSpill', touch: 'hintLaneSpill' },
     { from: px(361), to: px(437), keys: 'hintMix', touch: 'hintMix' },
-    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint', locked: 'hintHdmi' },
-    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit', locked: 'hintHdmiLocked' },
+    { from: px(437), to: px(490), keys: 'hintSprint', touch: 'hintSprint', locked: 'hintHdmi', lockedFor: 2 },
+    { from: px(490), to: Infinity, keys: 'hintExit', touch: 'hintExit', locked: 'hintHdmiLocked', missing: true },
   ];
 
   const wallRect = (d: { x: number; wide: number; top: number; tall: number }): Rect => ({ x: px(d.x), y: d.top, w: px(d.wide), h: d.tall });
@@ -877,7 +881,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     task: {
       kind: 'hdmi',
       ordered: false,
-      targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, ...taskBox(px(sw.x), floorY - sw.on) })),
+      targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, where: sw.where, ...taskBox(px(sw.x), floorY - sw.on) })),
       room: { from: px(lab.hdmi.room), to: width },
     },
     dark: { from: px(lab.dark.from), to: px(lab.dark.to) },
