@@ -5,19 +5,19 @@ Run from the repository root:
 
     python3 -I scripts/cut-lunch-fight.py
 
-It needs Python 3 and Pillow. It reads art prompts 16 to 18:
-cafeteria-students.png, cafeteria-food-fight.png and tray-return-curtain.png,
+It needs Python 3 and Pillow. It reads art prompts 21, 17 and 18:
+cafeteria-students-v2.png, cafeteria-food-fight.png and tray-return-curtain.png,
 and writes src/assets/lunch-fight-sheet.png and src/lunchfightpack.ts, which
 lists where each frame is on the sheet and the sizes the drawing code lines the
 art up by. Running it again gives the same files.
 
-- Students: a 4 x 2 grid (peeking, then ducking), one scale for all eight, the
-  tallest peeking student 26 px. Each frame is trimmed on its
-  own; the game stands it on the floor by its bottom middle. Unlike the rest of
-  the sheet they are drawn at Mr. Zorn's density, one sprite pixel per logical
-  pixel (box-filtered down, so colours average the way his stand-in frames
-  did), with his 1 px near-black outline, then doubled pixel for pixel so the
-  sheet stays at art density. At art density they had twice his detail.
+- Students (prompt 21, which replaced prompt 16's chibi students): a 4 x 2
+  grid (peeking, then ducking), drawn at Mr. Zorn's density and enlarged
+  exactly 6 times. The cutter shrinks it back to 1 source px per logical px
+  (it checks the 6 x 6 blocks are solid), so the tallest peeking student is
+  26 px, as drawn. Each frame is trimmed on its own, edged with his 1 px
+  near-black outline, and doubled pixel for pixel so the sheet stays at art
+  density; the game stands it on the floor by its bottom middle.
 - Food: six pieces in a row. The meatballs are 8 px across, the jello cubes
   10 px wide, the splats 14 px wide.
 - Curtain: only the first frame (strips hanging still). The strip curtain must
@@ -45,7 +45,8 @@ SRC = os.path.join(ROOT, 'sprite-packs', 'level-4')
 OUT = os.path.join(ROOT, 'src', 'assets')
 ART = 2
 
-STUDENT_H = 26  # logical px; the outline is painted on its edge pixels, so it adds none
+STUDENT_BLOCK = 6  # source px per drawn pixel in cafeteria-students-v2.png
+STUDENT_H = 26  # logical px, the tallest peeking student as drawn
 ZORN_OUTLINE = (8, 7, 8, 255)  # the edge colour of src/assets/zorn-sheet-60.png
 MEATBALL_W = 8
 JELLO_W = 10
@@ -53,8 +54,8 @@ SPLAT_W = 14
 CURTAIN_W = 24
 CURTAIN_H = 38
 
-STUDENT_COLS = [0, 443, 887, 1330, 1774]
-STUDENT_ROW = 455  # rows split here
+STUDENT_COLS = [0, 40, 80, 120, 160]  # in drawn px
+STUDENT_ROW = 38  # rows split here
 FOOD_SPLITS = [0, 330, 640, 960, 1330, 1760, 2172]
 FOOD_NAMES = ['meatball', 'meatball-spin', 'jello', 'jello-wobble', 'splat-meatball', 'splat-jello']
 FOOD_W = {'meatball': MEATBALL_W, 'jello': JELLO_W, 'splat': SPLAT_W}
@@ -133,15 +134,17 @@ frames: dict[str, Image.Image] = {}
 sizes: dict[str, object] = {}
 
 # ---- Students ----
-kids = load('cafeteria-students')
+big = load('cafeteria-students-v2')
+kids = big.resize((big.width // STUDENT_BLOCK, big.height // STUDENT_BLOCK), Image.NEAREST)
+assert kids.resize(big.size, Image.NEAREST).tobytes() == big.tobytes(), 'students are not a clean 6 x 6 pixel grid'
 cells = {}
 for row, pose in ((0, 'peek'), (1, 'cover')):
     for i in range(4):
         y0, y1 = (0, STUDENT_ROW) if row == 0 else (STUDENT_ROW, kids.height)
         cells[(i, pose)] = trim(kids.crop((STUDENT_COLS[i], y0, STUDENT_COLS[i + 1], y1)))
-k = STUDENT_H / max(c.height for (i, pose), c in cells.items() if pose == 'peek')
+assert max(c.height for (i, pose), c in cells.items() if pose == 'peek') == STUDENT_H
 for (i, pose), c in sorted(cells.items(), key=lambda kv: (kv[0][1] != 'peek', kv[0][0])):
-    small = outlined(scaled(c, k, Image.BOX), ZORN_OUTLINE)
+    small = outlined(c, ZORN_OUTLINE)
     frames[f'student-{i}-{pose}'] = small.resize((small.width * ART, small.height * ART), Image.NEAREST)
 sizes['student'] = {
     'w': max(f.width for n, f in frames.items() if n.startswith('student')) / ART,
