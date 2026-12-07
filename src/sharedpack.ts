@@ -24,4 +24,4 @@ export const SHARED_FRAMES = {
 } as const;
 
 /** Where each family lines up with play, in logical px from the frame's top left. */
-export const SHARED_ANCHORS = {"staticling": {"x": 20.04, "y": 28.21}, "tile": {"x": 18.0, "y": 0.0}, "portal": {"x": 18.0, "y": 8.66}, "protein": {"x": 10.0, "y": 7.71}} as const;
+export const SHARED_ANCHORS = {"staticling": {"x": 17.86, "y": 28.21}, "tile": {"x": 18.0, "y": 0.0}, "portal": {"x": 18.0, "y": 8.66}, "protein": {"x": 10.0, "y": 7.71}} as const;

@@ -88,10 +88,11 @@ for fam, (file, cols, rows, names) in FAMILIES.items():
     if fam == 'staticling':
         walk = boxes[0]
         k = STATICLING_WALK_H * ART / (walk[3] - walk[1])
-        # Feet: the bottom of the walking frame. Middle: the middle of the round body,
-        # which is the walking frame's box without its rear spike (the left fifth).
+        # Feet: the bottom of the walking frame. Middle: the middle of the walking frame,
+        # spikes and all, so its spikes stand out of the 18 px hurt box by the same
+        # amount on each side, as the code-drawn one's did.
         feet = walk[3]
-        mid = (walk[0] + (walk[2] - walk[0]) * 0.2 + walk[2]) / 2
+        mid = (walk[0] + walk[2]) / 2
         anchors[fam] = {'x': round((mid - crop[0]) * k / ART, 2), 'y': round((feet - crop[1]) * k / ART, 2)}
     elif fam == 'tile':
         k = TILE_W * ART / (boxes[0][2] - boxes[0][0])
