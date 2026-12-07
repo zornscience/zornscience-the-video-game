@@ -16,7 +16,6 @@ export interface BotRoute {
   name: string;
   atoms: 'none' | 'main' | 'all';
   coffee: boolean; // hop for the mug
-  pass?: boolean; // hop for the Express Hall Pass
   shortHops?: boolean; // jump a wet floor only as far as its width asks, so atoms beyond it are left alone
   carefulHops?: boolean; // leave a pickup for after the next gate when a hop for it now would carry him past that gate
   highAtoms?: boolean; // stop under a wanted atom that only a full jump from this spot reaches, and jump straight up
@@ -73,6 +72,7 @@ export const ROUTE_ZERO: BotRoute = {
   name: 'zero atoms, with Coffee',
   atoms: 'none',
   coffee: true,
+  strict: true,
   lipJumps: { T3: 10, ...BENCH_ROW },
   gates: LOWER_GATES,
 };
@@ -105,12 +105,11 @@ const HALL_GATES = tiles([
   369, 389.5, 396.25, 407.25, 415, 420, 426,
 ]);
 
-/** Hall, ground route. No atoms; rides the first wide wet floor and takes the Coffee through the last crossing. */
+/** Hall, ground route. No atoms; rides the first wide wet floor and takes the Coffee into the long hall. */
 export const HALL_ZERO: BotRoute = {
-  name: 'hall: zero atoms, with the Hall Pass and Coffee',
+  name: 'hall: zero atoms, with Coffee',
   atoms: 'none',
   coffee: true,
-  pass: true,
   shortHops: true,
   lipJumps: {},
   gates: HALL_GATES,
@@ -432,7 +431,19 @@ function holdForRise(rise: number): number {
   return FULL;
 }
 
-function decide(
+/**
+ * A route that did not want the Coffee but drank it on the way past (it hovers
+ * where the atoms do) keeps to its usual pace: it lets go of the direction for
+ * a step whenever he is going faster than a normal run, so the rest of the
+ * route plays out as it was laid out.
+ */
+function decide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute, gated: boolean): BotInput {
+  const input = decideRaw(state, mem, level, tune, route, gated);
+  if (!route.coffee && state.coffee.timer > 0 && input.dir !== 0 && input.dir * state.player.vx >= tune.maxSpeed) return { ...input, dir: 0 };
+  return input;
+}
+
+function decideRaw(
   state: SimState,
   mem: BotMemory,
   level: Level,
@@ -761,7 +772,6 @@ function decide(
       }
     }
     if (route.coffee && level.coffee && state.coffee.available && overhead(level.coffee.x, level.coffee.y)) hold = 1;
-    if (route.pass && level.pass && state.pass.available && overhead(level.pass.x, level.pass.y)) hold = 1;
   }
 
   // A wanted atom that only a full jump from this spot reaches: jump straight up, so he comes down where he stood.

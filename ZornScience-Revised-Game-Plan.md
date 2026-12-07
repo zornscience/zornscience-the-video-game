@@ -2,6 +2,14 @@
 
 **Revised design and build plan · Express Hall Pass · December 5, 2026**
 
+> **Superseded in part on December 7, 2026: power-ups and hazard warnings** (Nick's December 6 playtest: every level was too easy). Where this document says otherwise, these rules win:
+> - **Coffee** gives **six seconds of extra speed** (210 px/s instead of 160) and **no protection**. It is the old Express Hall Pass effect on the Coffee mug. There is no invincibility pickup.
+> - The **Express Hall Pass** and the **Dry-Ice Puff** are removed. There is no double jump. Every level clears with Left, Right and a single Jump.
+> - A **protein bar** refills the life bar. It is taken only when the bar is not full and comes back after a wipeout.
+> - **Safety Goggles**: two or three pairs per level, one worn at a time.
+> - **Vents, steam grilles and Bunsen burners give no warning.** They keep their timing; players learn each rhythm by watching.
+> - **Ceiling Staticlings**: some Staticlings drop from the ceiling (or a portal where the ceiling is out of view) when Mr. Zorn comes near. A cracking tile or opening portal warns for 0.45 s, so a player who stops then is never hit.
+
 > **Superseded in part on December 6, 2026: the level order after Level 4.** The campaign now has nine levels, in the order the sprite packs follow. Build from the outline for each level, not from the Level 5 to 8 rows and sections of this document. Levels 1 to 4, the story spine, the characters, scoring, the Coffee and everything else here still stand.
 >
 > | Level | Room | Build from | In this document |
@@ -176,6 +184,8 @@ Aim for a typical first clear near two minutes, treating the small playtest as a
 
 ### Level 2 power-up · Express Hall Pass
 
+> **Removed on December 7, 2026.** Its speed effect moved to the Coffee; see the note at the top.
+
 Pick up the **Express Hall Pass** to unlock the fast run for **six seconds of active play**. Start at **210 px/s top speed** versus **160 px/s** normally, then tune against the actual route. Left and Right still steer the sprint and Jump still works. Jump timing, jump height, and the ability to stop and turn should feel familiar. Measure the boosted horizontal jump reach separately and keep all required jumps and the On Time stamp achievable at normal speed. The speed boost provides no invincibility. Coffee handles that separately, with its own timer if both are active.
 
 Put the first pass in a safe side recess that opens onto a long, readable straightaway. Keep the Coffee mug near the later locker-and-book-cart crossing. The pass stays optional and returns on a fresh level attempt. Once used, it stays gone on checkpoint respawns. End the speed effect on a wipeout, level change, or expiry. Pause the timer during cutscenes and when play is paused or the tab is hidden. If later levels reuse the pass, place it before another readable stretch with enough room to slow down for hazards.
@@ -196,6 +206,8 @@ In the transition into Lunch Rush, Mr. Zorn arrives at the end of lunch. The caf
 Keep **Left, Right, and Jump** as the only gameplay controls. The tray belt is a movement surface with a predictable direction; the chapter carries no lunch timer. Check both belt directions on keyboard and touch. On a muted portrait phone, players should read the belt direction before stepping on it and distinguish standable tables from the seating behind them. Rework the real layout into a side-on fictional route and use empty chairs, invented menu boards, and an original mural.
 
 ## Coffee power-up and placement
+
+> **Superseded on December 7, 2026.** Coffee is now six seconds of extra speed with no protection; see the note at the top.
 
 > **Superseded for Levels 5 to 8.** The level numbers, order and handoffs in the rows for Levels 5 to 8 below are replaced by the table at the top of this document and by `LEVEL-5-OUTLINE.md` to `LEVEL-9-OUTLINE.md`.
 

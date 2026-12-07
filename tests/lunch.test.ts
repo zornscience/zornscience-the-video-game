@@ -610,9 +610,7 @@ describe('Level 4 layout', () => {
     expect(c.y).toBe(counter.y - ATOM_HOVER);
     expect(counter.x).toBe(solid('B1').x + solid('B1').w);
     for (const a of L.atoms) expect(overlaps(coffeeRect(c), { x: a.x - 6, y: a.y - 6, w: 12, h: 12 }), a.id).toBe(false);
-    expect(L.goggles).toBeNull();
-    expect(L.pass).toBeNull();
-    expect(L.puff).toBeNull();
+    expect(L.goggles.length).toBeGreaterThan(0);
   });
 
   it('the service door is on the floor at the far end, past the last hazard', () => {
@@ -758,10 +756,10 @@ describe('Level 4 captions and words', () => {
     expect(least).toBeLessThan(SIM_HZ);
   });
 
-  it('the hints say what is true of the level: belts carry only while he stands, steam keeps its warning, counters are still', () => {
+  it('the hints say what is true of the level: belts carry only while he stands, steam gives no warning, counters are still', () => {
     expect(STRINGS.en.hintBeltWith).toMatch(/only while you stand/);
     expect(STRINGS.en.toastBelt).toMatch(/only while you stand/);
-    expect(STRINGS.en.hintDishSteam).toMatch(/same warning/i);
+    expect(STRINGS.en.hintDishSteam).toMatch(/no warning/i);
     expect(STRINGS.en.hintTrayPast).toMatch(/do not move/);
     expect(STRINGS.en.hintLunchCheckpoint2).not.toMatch(/is full|refilled/i); // the stamp announces the refill
     expect(STRINGS.en.resultsGoldHintLunch).toContain(String(LUNCH.atoms.length));

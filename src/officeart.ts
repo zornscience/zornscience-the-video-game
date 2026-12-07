@@ -181,7 +181,9 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
   const light = pack('fluorescent-light');
   for (let k = Math.floor(camX / ROOM.lightEvery) - 1; k * ROOM.lightEvery < camX + W; k++) {
     const x = k * ROOM.lightEvery + 60 - camX;
-    if (on(x, light.width)) put1(ctx, light, x, ROOM.ceiling - 2);
+    // No light where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
+    const hole = level.staticlings.some((z) => z.drop && !z.drop.portal && z.startX + 9 - camX > x - 22 && z.startX + 9 - camX < x + light.width + 22);
+    if (on(x, light.width) && !hole) put1(ctx, light, x, ROOM.ceiling - 2);
   }
 
   const win = windowPane();

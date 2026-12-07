@@ -11,6 +11,7 @@ import {
   ATOM_HOVER,
   blockToSolid,
   roomSolids,
+  withDrops,
   type AtomKind,
   type Block,
   type Caption,
@@ -64,7 +65,7 @@ const HALL_PLAN = {
     { id: 'SH1', kind: 'ledge', x: 100, wide: 8, high: 5 },
     // Beat 3: the first book cart and the first wet floor.
     { id: 'B3', kind: 'bench', x: 148, wide: 3, high: 1 },
-    // Beat 4: the Express Hall Pass and unevenly spaced wet-floor hurdles.
+    // Beat 4: the Coffee and unevenly spaced wet-floor hurdles.
     // Beat 5: a wet floor too wide to jump. Ride the cart, or take the shelves.
     { id: 'C1', kind: 'case', x: 252, wide: 6, high: 3 },
     // These two hang 2 px higher than the others, so a rider on the cart below just clears them.
@@ -93,7 +94,7 @@ const HALL_PLAN = {
     { id: 'D7', x: 362, offset: 1.2 },
     { id: 'D8', x: 393, offset: 0 },
     { id: 'D9', x: 422, offset: 0.8 },
-    // Added after the first playtest: one before the Hall Pass, one late in the long hall,
+    // Added after the first playtest: one before the Coffee, one late in the long hall,
     // one on the far side of the first wide wet floor, and one that makes the last locker a pair.
     { id: 'D10', x: 158, offset: 1.2 },
     { id: 'D11', x: 229, offset: 0.6 },
@@ -193,12 +194,15 @@ const HALL_PLAN = {
     { id: 'a27', kind: 'main', beat: 8, x: 438.5, above: 0 },
   ] as { id: string; kind: AtomKind; beat: number; x: number; above?: number; height?: number }[],
 
-  // The Express Hall Pass floats in a doorway at the head of the long clear hall.
-  pass: { x: 165, hover: ATOM_HOVER },
-  // The Dry-Ice Puff floats in the doorway after the check-in, before the first wide wet floor.
-  puff: { x: 249, hover: ATOM_HOVER },
-  // Coffee floats in the doorway before the final crossing.
-  coffee: { x: 357, hover: ATOM_HOVER },
+  // Coffee floats in a doorway at the head of the long clear hall: a burst of speed for the clock.
+  coffee: { x: 165, hover: ATOM_HOVER },
+  // Safety Goggles in the first doorway, and again after the check-in, before the first wide wet floor.
+  goggles: [
+    { x: 20, hover: ATOM_HOVER },
+    { x: 249, hover: ATOM_HOVER },
+  ],
+  // A protein bar in the doorway before the final crossing.
+  proteins: [{ x: 357, hover: ATOM_HOVER }],
 
   exit: { x: 440, wide: 3, high: 4 },
 
@@ -244,16 +248,16 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
     plain(107, 113, 'hintPoster'),
     plain(113, 134, 'hintCart', 'hintCartRider'),
     plain(134, 152, 'hintWet'),
-    plain(152, 168, 'hintPass'),
+    plain(152, 168, 'hintHallCoffee'),
     plain(168, 234, 'hintStraight'),
     plain(234, 242, 'hintHallCheckpoint'),
-    plain(242, 251, 'hintPuff'),
+    plain(242, 251, 'hintHallGoggles'),
     plain(251, 270, 'hintRide', 'hintRideRider'),
     plain(270, 292, 'hintLockerStatic'),
     plain(292, 307, 'hintDoorPair'),
     plain(307, 330, 'hintCartAgain', 'hintCartRider'),
     plain(330, 350, 'hintCaseShelf'),
-    plain(350, 359, 'hintHallCoffee'),
+    plain(350, 359, 'hintProtein'),
     plain(359, 396, 'hintFinal', 'hintFinalRider'),
     plain(396, 436, 'hintHallSprint'),
     { ...plain(436, 446, 'hintGalleria'), to: Infinity },
@@ -316,10 +320,9 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
       x: px(a.x),
       y: a.height !== undefined ? floorY - a.height : floorY - px(a.above ?? 0) - ATOM_HOVER,
     })),
-    goggles: null,
+    goggles: plan.goggles.map((g) => ({ x: px(g.x), y: floorY - g.hover })),
+    proteins: plan.proteins.map((g) => ({ x: px(g.x), y: floorY - g.hover })),
     coffee: { x: px(plan.coffee.x), y: floorY - plan.coffee.hover },
-    pass: { x: px(plan.pass.x), y: floorY - plan.pass.hover },
-    puff: { x: px(plan.puff.x), y: floorY - plan.puff.hover },
     countdown: true,
     bell: true,
     lifts: [],
@@ -340,4 +343,5 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
   };
 }
 
-export const HALL: Level = buildHall();
+// Three of the floor Staticlings come down through the ceiling tiles as he nears them.
+export const HALL: Level = withDrops(buildHall(), { Z5: 9, Z6: 9, Z1: 9 });

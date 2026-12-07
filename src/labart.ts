@@ -117,7 +117,7 @@ const LIGHT_SPACING = 144;
  * Ceiling, wall and, when `counter` is set, the long back counter. `camX`
  * slides the pattern; `floorY` is the line he stands on.
  */
-export function drawRoom(ctx: Ctx, floorY: number, camX: number, counter: boolean): void {
+export function drawRoom(ctx: Ctx, floorY: number, camX: number, counter: boolean, holes: readonly number[] = []): void {
   rect(ctx, C.wall, 0, CEIL_H, VIEW.width, floorY - FLOOR_BACK - CEIL_H);
   rect(ctx, C.wallLo, 0, CEIL_H, VIEW.width, 3);
   rect(ctx, C.ceil, 0, 0, VIEW.width, CEIL_H);
@@ -127,7 +127,11 @@ export function drawRoom(ctx: Ctx, floorY: number, camX: number, counter: boolea
   }
   rect(ctx, C.ceilEdge, 0, CEIL_H - 2, VIEW.width, 2);
   const light = pack('fluorescent-light');
-  for (let x = 41 - (((camX % LIGHT_SPACING) + LIGHT_SPACING) % LIGHT_SPACING); x < VIEW.width; x += LIGHT_SPACING) put1(ctx, light, x, 7);
+  for (let x = 41 - (((camX % LIGHT_SPACING) + LIGHT_SPACING) % LIGHT_SPACING); x < VIEW.width; x += LIGHT_SPACING) {
+    // No light where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
+    if (holes.some((h) => h - camX > x - 22 && h - camX < x + light.width + 22)) continue;
+    put1(ctx, light, x, 7);
+  }
   if (counter) {
     const bay = counterBay();
     const top = floorY - BACK_COUNTER_TOP;
@@ -161,7 +165,9 @@ export function drawWindow(ctx: Ctx, x: number, y: number): void {
 export function drawWall(ctx: Ctx, level: Level, camX: number): void {
   const floorY = level.floorY;
   const d = level.decor;
-  drawRoom(ctx, floorY, camX, true);
+  // The middles of the ceiling tiles that Staticlings break through.
+  const holes = level.staticlings.filter((z) => z.drop && !z.drop.portal).map((z) => z.startX + 9);
+  drawRoom(ctx, floorY, camX, true, holes);
   if (!d) return;
 
   // Windows, now and then a periodic table, wall cabinets between them and

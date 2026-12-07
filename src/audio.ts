@@ -54,9 +54,6 @@ export class Sfx {
       case 'bonk':
         this.tone('square', 180, 120, 0.06, 0.05);
         break;
-      case 'ventWarn':
-        for (let i = 0; i < 5; i++) this.tone('square', 95, 80, 0.05, 0.05, i * 0.11);
-        break;
       case 'ventActive':
         this.burst(0.5, 0.09);
         break;
@@ -90,9 +87,6 @@ export class Sfx {
         this.tone('square', 520, 130, 0.12, 0.05);
         this.tone('sine', 90, 60, 0.18, 0.05, 0.05);
         break;
-      case 'burnerWarn':
-        for (let i = 0; i < 3; i++) this.tone('triangle', 520, 560, 0.04, 0.04, i * 0.12);
-        break;
       case 'burnerActive':
         this.burst(0.35, 0.06);
         break;
@@ -102,18 +96,16 @@ export class Sfx {
       case 'doorOpen':
         this.tone('square', 160, 70, 0.1, 0.07);
         break;
-      case 'pass':
-        this.tone('sawtooth', 300, 900, 0.25, 0.05);
+      case 'protein':
+        this.tone('triangle', 392, 523, 0.08, 0.05);
+        this.tone('triangle', 523, 784, 0.12, 0.05, 0.09);
         break;
-      case 'passEnd':
-        this.tone('sawtooth', 500, 250, 0.12, 0.04);
+      case 'dropCue':
+        // Crackle in the ceiling tile.
+        for (let i = 0; i < 4; i++) this.tone('square', 1400 - i * 120, 900, 0.025, 0.03, i * 0.07);
         break;
-      case 'puffGet':
-        this.tone('sine', 660, 990, 0.16, 0.05);
-        break;
-      case 'puff':
-        this.burst(0.18, 0.05);
-        this.tone('sine', 520, 880, 0.12, 0.04);
+      case 'dropLand':
+        this.tone('square', 260, 110, 0.08, 0.05);
         break;
       case 'notice':
         this.tone('sine', 784, 784, 0.18, 0.05);
@@ -123,10 +115,10 @@ export class Sfx {
         [392, 494, 587, 784].forEach((f, i) => this.tone('square', f, f, 0.09, 0.05, i * 0.09));
         break;
       case 'coffee':
-        this.tone('sine', 300, 500, 0.18, 0.06);
+        this.tone('sawtooth', 300, 900, 0.25, 0.05);
         break;
       case 'coffeeEnd':
-        this.tone('square', 240, 240, 0.03, 0.05);
+        this.tone('sawtooth', 500, 250, 0.12, 0.04);
         break;
       case 'bell':
         this.tone('sine', 1568, 1568, 0.5, 0.07);

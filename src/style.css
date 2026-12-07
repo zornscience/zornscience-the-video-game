@@ -180,19 +180,8 @@ button[aria-pressed='true'] {
   color: var(--warm);
 }
 
-#chip-coffee.low,
-#chip-pass.low {
+#chip-coffee.low {
   border-style: dashed;
-}
-
-#chip-pass {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-
-#chip-puff {
-  border-color: var(--cyan, #7fd8f0);
-  color: var(--cyan, #7fd8f0);
 }
 
 #chip-latch {

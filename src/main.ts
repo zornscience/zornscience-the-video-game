@@ -80,8 +80,6 @@ const statLives = el('stat-lives');
 const statTime = el('stat-time');
 const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
-const chipPass = el('chip-pass');
-const chipPuff = el('chip-puff');
 const chipLatch = el('chip-latch');
 
 const params = new URLSearchParams(location.search);
@@ -479,9 +477,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
   rush: { key: 'toastRush', rank: 7 }, // the music cue, for a player with the sound off
   notice: { key: 'toastNotice', rank: 6 },
-  pass: { key: 'toastPass', rank: 4 },
-  puffGet: { key: 'toastPuffGet', rank: 4 },
-  puff: { key: 'toastPuff', rank: 2, cancels: ['toastPuffGet'] },
+  protein: { key: 'toastProtein', rank: 4 },
   gagRide: { key: 'toastRide', rank: 3 },
   gagLift: { key: 'toastLift', rank: 3 },
   gagBrass: { key: 'toastBrass', rank: 5 },
@@ -489,9 +485,9 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagBurst: { key: 'toastBurst', rank: 4 },
   gagCart: { key: 'toastCart', rank: 3 },
   gagBall: { key: 'toastBall', rank: 4 },
+  gagDrop: { key: 'toastDrop', rank: 7 }, // a warning: it must show while the tile cracks, even over the attendance stamp
   latch: { key: 'toastLatch', rank: 5 },
   jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
-  passEnd: { key: 'toastPassEnd', rank: 2, cancels: ['toastPass'] },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
 const BELL_LATE: ToastSpec = { key: 'toastBellLate', rank: 8 };
@@ -780,14 +776,11 @@ function updatePage(nowMs: number): void {
   const coffeeLeft = s.coffee.timer / 60;
   const coffeeText = s.coffee.timer > 0 ? `${t('hudCoffee')} ${coffeeLeft < 2 ? coffeeLeft.toFixed(1) : Math.ceil(coffeeLeft)} s` : '';
   const gogglesText = s.goggles.worn ? t('hudGoggles') : s.shieldTimer > 0 ? t('hudShield') : '';
-  const passLeft = s.pass.timer / 60;
-  const passText = s.pass.timer > 0 ? `${t('hudPass')} ${passLeft < 2 ? passLeft.toFixed(1) : Math.ceil(passLeft)} s` : '';
-  const puffText = s.puff.charged ? t('hudPuff') : '';
   // The jam: in the shared copier's room, which latch is next, until all three are closed.
   const middle = s.player.x + TUNE.playerWidth / 2;
   const inJamRoom = !!level.jam && middle >= level.jam.room.from && middle < level.jam.room.to;
   const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : '';
-  const chips = `${gogglesText}|${coffeeText}|${passText}|${puffText}|${latchText}`;
+  const chips = `${gogglesText}|${coffeeText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
     chipGoggles.hidden = gogglesText === '';
@@ -795,11 +788,6 @@ function updatePage(nowMs: number): void {
     chipCoffee.hidden = coffeeText === '';
     chipCoffee.textContent = coffeeText;
     chipCoffee.classList.toggle('low', s.coffee.timer > 0 && coffeeLeft < 2);
-    chipPass.hidden = passText === '';
-    chipPass.textContent = passText;
-    chipPass.classList.toggle('low', s.pass.timer > 0 && passLeft < 2);
-    chipPuff.hidden = puffText === '';
-    chipPuff.textContent = puffText;
     chipLatch.hidden = latchText === '';
     chipLatch.textContent = latchText;
   }
@@ -1082,11 +1070,10 @@ if (DEBUG_HOOK) {
         flinch: game.sim.flinch,
         burners: game.sim.burners.map((b) => ({ ...b })),
         staticlings: game.sim.staticlings.map((z) => ({ ...z })),
-        goggles: { ...game.sim.goggles },
+        goggles: { available: [...game.sim.goggles.available], worn: game.sim.goggles.worn },
+        proteins: [...game.sim.proteins],
         shieldTimer: game.sim.shieldTimer,
         coffee: { ...game.sim.coffee },
-        pass: { ...game.sim.pass },
-        puff: { ...game.sim.puff },
         rush: game.sim.rush,
         riding: game.sim.riding,
         lift: game.sim.lift,
@@ -1119,7 +1106,7 @@ if (DEBUG_HOOK) {
           time: hudTime.textContent,
           timeLabel: lblTime.textContent,
           timeLabelShown: !lblTime.classList.contains('sr-only'),
-          chips: [chipGoggles, chipCoffee, chipPass, chipPuff].filter((c) => !c.hidden).map((c) => c.textContent),
+          chips: [chipGoggles, chipCoffee].filter((c) => !c.hidden).map((c) => c.textContent),
           health: hudHealth.getAttribute('aria-label'),
           segments: [...hudHealth.children].map((c) => c.className),
         },

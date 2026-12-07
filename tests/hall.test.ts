@@ -4,7 +4,7 @@ import { FONT_CHARS, textWidth } from '../src/font';
 import { Game, SCENES, formatCountdown } from '../src/game';
 import { CART_ATOM_HEIGHT, HALL, HALL_BENCH, HALL_LEDGE, HALL_WORDS } from '../src/hall';
 import { BANK, HALL_BACK, wallBanks } from '../src/hallart';
-import { ATOM_HOVER, LEVEL, LOCKER, bookCartRect, doorRect, lockerRect, puffRect, riderRect, spillRect, type BookCartDef, type Level, type LockerDoorDef, type Rect, type Solid } from '../src/level';
+import { ATOM_HOVER, LEVEL, LOCKER, bookCartRect, doorRect, lockerRect, riderRect, spillRect, type BookCartDef, type Level, type LockerDoorDef, type Rect, type Solid } from '../src/level';
 import { isOlive, lockerBlue } from '../src/pack';
 import { LEVELS } from '../src/levels';
 import { measureJump } from '../src/measure';
@@ -33,7 +33,7 @@ function cart(xMin: number, xMax: number, startX = xMin, dir: -1 | 1 = 1, rider 
 }
 
 /** A flat test hall with only the listed parts on it. */
-function hallRig(parts: Partial<Pick<Level, 'doors' | 'bookCarts' | 'pass' | 'puff' | 'countdown' | 'spills' | 'atoms' | 'exit' | 'checkpoints'>>, solids: Solid[] = []): Level {
+function hallRig(parts: Partial<Pick<Level, 'doors' | 'bookCarts' | 'coffee' | 'goggles' | 'proteins' | 'countdown' | 'spills' | 'atoms' | 'exit' | 'checkpoints'>>, solids: Solid[] = []): Level {
   return { ...rig({ solids }), ...parts };
 }
 
@@ -345,26 +345,26 @@ describe('the late rush and the riders', () => {
   });
 });
 
-describe('Express Hall Pass', () => {
-  const level = hallRig({ pass: atBody(200), spills: [{ id: 'w', x: 1400, w: 3 * T }], atoms: floorAtoms([120]) });
+describe('Coffee', () => {
+  const level = hallRig({ coffee: atBody(200), spills: [{ id: 'w', x: 1400, w: 3 * T }], atoms: floorAtoms([120]) });
 
   it('gives 6 s of a 210 px/s top speed in place of 160, then stops and says so', () => {
     const state = createState(level, TUNE);
-    const log = record(state, level, TUNE, 600, () => RIGHT, (s) => s.events.includes('passEnd'));
-    const got = log.find((e) => e.event === 'pass')!;
-    const ended = log.find((e) => e.event === 'passEnd')!;
-    expect(ended.tick - got.tick).toBe(frames(TUNE.passTime));
-    expect(TUNE.passTime).toBe(6);
-    expect(state.pass).toEqual({ available: false, timer: 0 });
+    const log = record(state, level, TUNE, 600, () => RIGHT, (s) => s.events.includes('coffeeEnd'));
+    const got = log.find((e) => e.event === 'coffee')!;
+    const ended = log.find((e) => e.event === 'coffeeEnd')!;
+    expect(ended.tick - got.tick).toBe(frames(TUNE.coffeeTime));
+    expect(TUNE.coffeeTime).toBe(6);
+    expect(state.coffee).toEqual({ available: false, timer: 0 });
     // At full speed it covers 210 px in a second, then eases back to the normal run.
     const fast = createState(level, TUNE);
-    run(fast, level, TUNE, 600, () => RIGHT, (s) => s.pass.timer > 0);
+    run(fast, level, TUNE, 600, () => RIGHT, (s) => s.coffee.timer > 0);
     run(fast, level, TUNE, 90, () => RIGHT);
-    expect(fast.player.vx).toBeCloseTo(TUNE.passSpeed, 6);
+    expect(fast.player.vx).toBeCloseTo(TUNE.coffeeSpeed, 6);
     const x0 = fast.player.x;
     run(fast, level, TUNE, 60, () => RIGHT);
-    expect(fast.player.x - x0).toBeCloseTo(TUNE.passSpeed, 4);
-    run(fast, level, TUNE, 600, () => RIGHT, (s) => s.events.includes('passEnd'));
+    expect(fast.player.x - x0).toBeCloseTo(TUNE.coffeeSpeed, 4);
+    run(fast, level, TUNE, 600, () => RIGHT, (s) => s.events.includes('coffeeEnd'));
     run(fast, level, TUNE, 60, () => RIGHT);
     expect(fast.player.vx).toBeCloseTo(TUNE.maxSpeed, 6);
   });
@@ -372,8 +372,8 @@ describe('Express Hall Pass', () => {
   it('does not protect: a wet floor still costs a segment at speed', () => {
     const state = createState(level, TUNE);
     const log = record(state, level, TUNE, 900, () => RIGHT, (s) => s.events.includes('hurt'));
-    expect(names(log)).toContain('pass');
-    expect(state.pass.timer).toBeGreaterThan(0);
+    expect(names(log)).toContain('coffee');
+    expect(state.coffee.timer).toBeGreaterThan(0);
     expect(state.hp).toBe(TUNE.health - 1);
     expect(overlaps({ x: state.player.x, y: state.player.y, w: W, h: TUNE.playerHeight }, spillRect(level, TUNE, level.spills[0]!))).toBe(true);
   });
@@ -382,18 +382,19 @@ describe('Express Hall Pass', () => {
     const one = tuned({ health: 1 });
     const state = createState(level, one);
     const log = record(state, level, one, 1200, () => RIGHT, (s) => s.events.includes('respawn'));
-    expect(names(log)).toEqual(expect.arrayContaining(['pass', 'wipeout', 'respawn']));
-    expect(names(log)).not.toContain('passEnd'); // it did not run out; it was lost
-    expect(state.pass).toEqual({ available: false, timer: 0 });
+    expect(names(log)).toEqual(expect.arrayContaining(['coffee', 'wipeout', 'respawn']));
+    expect(names(log)).not.toContain('coffeeEnd'); // it did not run out; it was lost
+    expect(state.coffee).toEqual({ available: false, timer: 0 });
     const again = record(state, level, one, 200, () => RIGHT);
-    expect(names(again)).not.toContain('pass');
+    expect(names(again)).not.toContain('coffee');
     expect(Math.abs(state.player.vx)).toBeLessThanOrEqual(one.maxSpeed + 1e-9);
   });
 
   it('a level without one never grants it', () => {
-    const state = createState(LEVEL, TUNE);
-    expect(LEVEL.pass).toBeNull();
-    expect(state.pass).toEqual({ available: false, timer: 0 });
+    const plain = hallRig({});
+    const state = createState(plain, TUNE);
+    expect(plain.coffee).toBeNull();
+    expect(state.coffee).toEqual({ available: false, timer: 0 });
   });
 });
 
@@ -421,115 +422,18 @@ describe('the bell on a countdown level', () => {
   });
 });
 
-describe('the Dry-Ice Puff', () => {
-  const jar = { x: 300, y: FLOOR - 15 }; // at body height, so walking through it collects it
-  const level = hallRig({ puff: jar });
-  const charged = (): SimState => {
-    const state = createState(level, TUNE);
-    stand(state, 300 - W / 2);
-    step(state, NO_INPUT, level, TUNE);
-    return state;
-  };
-  /** Jump at step 0, press again at step `again`, hold throughout. Returns the highest his feet got. */
-  const twoPresses = (state: SimState, lv: Level, again: number, dir: 0 | 1 = 0): number => {
-    let apex = 0;
-    run(state, lv, TUNE, 200, (i) => ({ dir, jumpPressed: i === 0 || i === again, jumpHeld: i !== again - 1 }), (st) => {
-      apex = Math.max(apex, FLOOR - feet(st, TUNE));
-      return st.player.grounded && st.tick > 5;
-    });
-    return apex;
-  };
-
-  it('is one jar: touching it is the pickup, and he then carries one extra jump', () => {
-    const state = createState(level, TUNE);
-    expect(state.puff).toEqual({ available: true, charged: false });
-    stand(state, 300 - W / 2);
-    step(state, NO_INPUT, level, TUNE);
-    expect(state.events).toContain('puffGet');
-    expect(state.puff).toEqual({ available: false, charged: true });
-    expect(createState(rig(), TUNE).puff).toEqual({ available: false, charged: false }); // the lab has none
-  });
-
-  it('a fresh press in midair is a second full jump, announced once, and then it is spent', () => {
-    const state = charged();
-    const frame = FULL_FRAMES; // at the top of the first jump
-    const log: SimEvent[] = [];
-    let apex = 0;
-    run(state, level, TUNE, 200, (i) => ({ jumpPressed: i === 0 || i === frame || i === frame + 12, jumpHeld: i !== frame - 1 && i !== frame + 11 }), (st) => {
-      log.push(...st.events);
-      apex = Math.max(apex, FLOOR - feet(st, TUNE));
-      return st.player.grounded && st.tick > 5;
-    });
-    expect(log.filter((e) => e === 'puff')).toHaveLength(1);
-    expect(log.filter((e) => e === 'jump')).toHaveLength(2); // the third press, with nothing left, does nothing
-    expect(apex).toBeGreaterThan(FULL * 1.9);
-    expect(apex).toBeLessThanOrEqual(FULL * 2);
-    expect(state.puff.charged).toBe(false);
-  });
-
-  it('without the jar a second press in midair is no second jump', () => {
-    const bare = rig();
-    const plain = createState(bare, TUNE);
-    stand(plain, 100);
-    expect(twoPresses(plain, bare, FULL_FRAMES)).toBeLessThanOrEqual(FULL);
-    expect(plain.puff.charged).toBe(false);
-  });
-
-  it('a running jump and a second one at the top clear an eight-tile wet floor that one jump cannot', () => {
-    const wet = hallRig({ puff: jar, spills: [{ id: 'w', x: 400, w: 8 * T }] });
-    const cross = (withJar: boolean): { hurt: boolean; x: number } => {
-      const state = createState(wet, TUNE);
-      stand(state, withJar ? 300 - W / 2 : 330);
-      let hurt = false;
-      let jumpAt = -1;
-      run(state, wet, TUNE, 240, (i, st) => {
-        if (jumpAt < 0 && st.player.x + W >= 400 - 2) jumpAt = i;
-        return { dir: 1, jumpPressed: i === jumpAt || (jumpAt >= 0 && i === jumpAt + FULL_FRAMES), jumpHeld: jumpAt >= 0 && i !== jumpAt + FULL_FRAMES - 1 };
-      }, (st) => {
-        hurt ||= st.events.includes('hurt');
-        return hurt || (jumpAt >= 0 && st.player.grounded && st.player.x > 420);
+describe('no double jump', () => {
+  it('a second press in midair is no second jump, on any level', () => {
+    for (const { level } of LEVELS) {
+      const state = createState(level, TUNE);
+      let apex = 0;
+      const ground = feet(state, TUNE);
+      run(state, level, TUNE, 200, (i) => ({ jumpPressed: i === 0 || i === FULL_FRAMES, jumpHeld: i !== FULL_FRAMES - 1 }), (st) => {
+        apex = Math.max(apex, ground - feet(st, TUNE));
+        return st.player.grounded && st.tick > 5;
       });
-      return { hurt, x: state.player.x };
-    };
-    expect(cross(false).hurt).toBe(true);
-    const over = cross(true);
-    expect(over.hurt).toBe(false);
-    expect(over.x).toBeGreaterThan(400 + 8 * T);
-  });
-
-  it('a jump from the ground never spends it', () => {
-    const state = charged();
-    for (let k = 0; k < 3; k++) {
-      run(state, level, TUNE, 90, (i) => ({ jumpPressed: i === 0, jumpHeld: i < 30 }));
-      expect(state.player.grounded).toBe(true);
+      expect(apex, level.id).toBeLessThanOrEqual(FULL + 1e-6);
     }
-    expect(state.puff.charged).toBe(true);
-  });
-
-  it('he keeps an unused one through a wipeout; the jar itself does not come back', () => {
-    const one = tuned({ health: 1 });
-    const wet = hallRig({ puff: jar, spills: [{ id: 'w', x: 340, w: 64 }] });
-    const state = createState(wet, one);
-    stand(state, 300 - W / 2);
-    const log = record(state, wet, one, 400, () => RIGHT, (st) => st.events.includes('respawn'));
-    expect(names(log)).toEqual(expect.arrayContaining(['puffGet', 'wipeout', 'respawn']));
-    expect(state.puff).toEqual({ available: false, charged: true });
-  });
-
-  it('the top of the view is a ceiling: a second jump from a high shelf stops there', () => {
-    const shelf: Solid = { id: 'shelf', kind: 'ledge', x: 250, y: FLOOR - 96, w: 120, h: 8 };
-    const high = hallRig({ puff: { x: 300, y: FLOOR - 96 - 15 } }, [shelf]);
-    const state = createState(high, TUNE);
-    stand(state, 300 - W / 2, FLOOR - 96);
-    step(state, NO_INPUT, high, TUNE);
-    expect(state.puff.charged).toBe(true);
-    let top = Infinity;
-    run(state, high, TUNE, 200, (i) => ({ jumpPressed: i === 0 || i === FULL_FRAMES, jumpHeld: i !== FULL_FRAMES - 1 }), (st) => {
-      top = Math.min(top, st.player.y);
-      return st.player.grounded && st.tick > 5;
-    });
-    expect(top).toBe(0);
-    expect(state.player.grounded).toBe(true);
   });
 });
 
@@ -605,7 +509,7 @@ describe('Level 2 layout', () => {
     expect(HALL.vents).toHaveLength(0);
     expect(HALL.projectors).toHaveLength(0);
     expect(HALL.burners).toHaveLength(0);
-    expect(HALL.goggles).toBeNull(); // the life bar is the only protection here
+    expect(HALL.goggles.map((g) => g.x)).toEqual([20 * T, 249 * T]); // one pair at the start, one after the check-in
   });
 
   it('the first locker stands alone on open floor and starts shut, so the whole cycle is seen', () => {
@@ -698,9 +602,9 @@ describe('Level 2 layout', () => {
     for (const sp of wide) {
       const strip = spillRect(HALL, TUNE, sp).w;
       expect(strip, sp.id).toBeGreaterThan(reach(TUNE.maxSpeed) + 2 * T);
-      expect(strip, sp.id).toBeGreaterThan(reach(TUNE.passSpeed));
-      // And the pass has always run out before either: six seconds from its doorway do not reach them.
-      expect(HALL.pass!.x + TUNE.passSpeed * TUNE.passTime, sp.id).toBeLessThan(sp.x - 8 * T);
+      expect(strip, sp.id).toBeGreaterThan(reach(TUNE.coffeeSpeed));
+      // And the Coffee has always run out before either: six seconds from its doorway do not reach them.
+      expect(HALL.coffee!.x + TUNE.coffeeSpeed * TUNE.coffeeTime, sp.id).toBeLessThan(sp.x - 8 * T);
     }
   });
 
@@ -776,13 +680,13 @@ describe('Level 2 layout', () => {
     }
   });
 
-  it('the Hall Pass heads a long hall: clear floor to get up to speed, then hurdles one jump each, with room between them', () => {
-    const p = HALL.pass!;
+  it('the Coffee heads a long hall: clear floor to get up to speed, then hurdles one jump each, with room between them', () => {
+    const p = HALL.coffee!;
     expect(HALL.floorY - p.y).toBe(ATOM_HOVER);
     const end = HALL.checkpoint.spawnX + 4 * T;
     const hall: Rect = { x: p.x, y: 0, w: end - p.x, h: HALL.floorY };
-    // Six seconds at pass speed end just before the check-in.
-    const covered = TUNE.passSpeed * TUNE.passTime;
+    // Six seconds at Coffee speed end just before the check-in.
+    const covered = TUNE.coffeeSpeed * TUNE.coffeeTime;
     expect(p.x + covered).toBeGreaterThan(HALL.checkpoint.x - 6 * T);
     expect(p.x + covered).toBeLessThan(HALL.checkpoint.x + 6 * T);
     // No furniture and no cart anywhere in it: nothing to climb, nothing to wait for but one locker door.
@@ -795,7 +699,7 @@ describe('Level 2 layout', () => {
       ...HALL.doors.filter((d) => d.x > hall.x && d.x < end).map((d) => ({ id: d.id, x: d.x, end: doorRect(HALL, TUNE, d).x + TUNE.doorWidth })),
     ].sort((a, b) => a.x - b.x);
     expect(hurdles.map((h) => h.id)).toEqual(['W4', 'W5', 'Z6', 'W7', 'D11']);
-    expect(hurdles[0]!.x - p.x).toBeGreaterThanOrEqual(TUNE.passSpeed * 1.4);
+    expect(hurdles[0]!.x - p.x).toBeGreaterThanOrEqual(TUNE.coffeeSpeed * 1.4);
     for (let i = 1; i < hurdles.length; i++) expect(hurdles[i]!.x - hurdles[i - 1]!.end, hurdles[i]!.id).toBeGreaterThanOrEqual(5 * T);
     for (const sp of HALL.spills.filter((s) => overlaps(hall, spillRect(HALL, TUNE, s)))) expect(sp.w, sp.id).toBeLessThanOrEqual(3 * T);
     // The last of them is behind him before the check-in's own clear floor starts.
@@ -814,13 +718,16 @@ describe('Level 2 layout', () => {
     for (const s of furniture) expect(overlaps(reach, s), s.id).toBe(false);
   });
 
-  it('Coffee waits in a doorway before the final crossing', () => {
-    const c = HALL.coffee!;
+  it('a protein bar waits in a doorway before the final crossing; the Coffee and both pairs of goggles are in doorways too', () => {
+    const c = HALL.proteins[0]!;
     const last = HALL.bookCarts[HALL.bookCarts.length - 1]!;
     expect(c.x).toBeLessThan(last.xMin);
     expect(last.xMin - c.x).toBeLessThan(20 * T);
-    expect(HALL.hall!.recesses.some((r) => c.x > r.x && c.x < r.x + r.w)).toBe(true);
-    expect(HALL.hall!.recesses.some((r) => HALL.pass!.x > r.x && HALL.pass!.x < r.x + r.w)).toBe(true);
+    expect(HALL.goggles).toHaveLength(2);
+    for (const p of [c, HALL.coffee!, ...HALL.goggles]) {
+      expect(HALL.hall!.recesses.some((r) => p.x > r.x && p.x < r.x + r.w)).toBe(true);
+      expect(p.y).toBe(HALL.floorY - ATOM_HOVER);
+    }
   });
 
   it('the exit is past the last thing that hurts, with clear floor in front of it', () => {
@@ -844,43 +751,6 @@ describe('Level 2 layout', () => {
       expect(Math.min(...from.map((f) => f.y - s.y)), s.id).toBeLessThanOrEqual(FULL - 16);
       // Room to walk underneath.
       expect(HALL.floorY - (s.y + s.h), s.id).toBeGreaterThanOrEqual(TUNE.playerHeight + 4);
-    }
-  });
-});
-
-describe('the Dry-Ice Puff in the hall', () => {
-  it('floats in the doorway after the check-in, a short hop up, ahead of the first wide wet floor', () => {
-    const jar = HALL.puff!;
-    expect(jar.y).toBe(HALL.floorY - ATOM_HOVER);
-    expect(HALL.hall!.recesses.some((r) => jar.x > r.x && jar.x < r.x + r.w)).toBe(true);
-    expect(jar.x).toBeGreaterThan(HALL.checkpoints[0]!.x);
-    const wide = HALL.spills.filter((sp) => sp.w >= 8 * T);
-    expect(Math.min(...wide.map((sp) => sp.x))).toBeGreaterThan(jar.x + 6 * T);
-    // Walking under it does not take it, and nothing else is in reach of the same hop.
-    expect(puffRect(jar).y + puffRect(jar).h).toBeLessThan(HALL.floorY - TUNE.playerHeight);
-    for (const a of HALL.atoms) expect(Math.abs(a.x - jar.x), a.id).toBeGreaterThan(2 * T);
-  });
-
-  it('with it, the gold atom over a cart lane can be had from the floor instead of from the cart’s top', () => {
-    const b6 = HALL.atoms.findIndex((a) => a.id === 'b6');
-    const reach = (puff: boolean): boolean => {
-      const state = createState(HALL, TUNE);
-      state.puff.charged = puff;
-      state.carts.forEach((c, i) => (c.x = HALL.bookCarts[i]!.xMax - TUNE.bookCartWidth)); // the carts are at the far ends of their lanes
-      const p = state.player;
-      p.x = HALL.atoms[b6]!.x - W / 2;
-      p.prevX = p.x;
-      run(state, HALL, TUNE, 90, (i) => ({ jumpPressed: i === 0 || i === FULL_FRAMES, jumpHeld: i !== FULL_FRAMES - 1 }));
-      return state.atoms[b6]!;
-    };
-    expect(reach(false)).toBe(false);
-    expect(reach(true)).toBe(true);
-  });
-
-  it('the scripted routes neither need it nor spend it', () => {
-    for (const route of Object.values(ROUTES.hall)) {
-      const c = play(route);
-      expect(c.events.filter((e) => e.event === 'puff')).toHaveLength(0);
     }
   });
 });
@@ -956,7 +826,7 @@ describe('Level 2 captions and words', () => {
     for (const key of [...used, ...SCENES.hallOutro.map((p) => p.caption)]) expect(keys).toContain(key);
     for (const lang of ['en', 'es'] as const) {
       for (const key of used) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
-      for (const key of ['toastPass', 'toastPassEnd', 'toastPuffGet', 'toastPuff', 'toastNotice', 'toastRush', 'toastBellLate', 'toastRide'] as const) {
+      for (const key of ['toastProtein', 'toastNotice', 'toastRush', 'toastBellLate', 'toastRide'] as const) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
       }
     }
@@ -970,14 +840,14 @@ describe('Level 2 captions and words', () => {
       ['hintDoorWave', HALL.doors[1]!.x],
       ['hintCart', HALL.bookCarts[0]!.xMin],
       ['hintWet', HALL.spills[0]!.x],
-      ['hintPass', HALL.pass!.x],
+      ['hintHallCoffee', HALL.coffee!.x],
       ['hintRide', wideSpills[0]!.x],
       ['hintHallStatic', HALL.staticlings[0]!.xMin],
       ['hintStraight', HALL.spills[1]!.x],
       ['hintLockerStatic', HALL.doors.find((d) => d.id === 'D12')!.x],
       ['hintDoorPair', HALL.doors[4]!.x],
       ['hintCartAgain', HALL.bookCarts[2]!.xMin],
-      ['hintHallCoffee', HALL.coffee!.x],
+      ['hintProtein', HALL.proteins[0]!.x],
       ['hintFinal', HALL.bookCarts[3]!.xMin],
     ];
     for (const [key, x] of lead) expect(x - startOf(key), key).toBeGreaterThanOrEqual(6 * T);
@@ -994,18 +864,17 @@ describe('Level 2 captions and words', () => {
     expect(LEVEL.captions.some((c) => c.rush)).toBe(false);
   });
 
-  it('the Hall Pass message carries the jump cue: at pass speed the first wet floor comes before the message would give way to the hint', () => {
-    const spill = HALL.spills.filter((sp) => sp.x > HALL.pass!.x).sort((a, b) => a.x - b.x)[0]!;
-    const seconds = (spill.x - HALL.pass!.x) / TUNE.passSpeed;
+  it('the Coffee message says it does not protect: at Coffee speed the first wet floor comes before the message gives way to the hint', () => {
+    const spill = HALL.spills.filter((sp) => sp.x > HALL.coffee!.x).sort((a, b) => a.x - b.x)[0]!;
+    const seconds = (spill.x - HALL.coffee!.x) / TUNE.coffeeSpeed;
     expect(seconds).toBeLessThan(2); // far less than a message's time in the lane
-    expect(STRINGS.en.toastPass).toMatch(/Jump the wet floors/);
-    expect(STRINGS.es.toastPass).toMatch(/Salta los charcos/);
+    expect(STRINGS.en.toastCoffee).toMatch(/No protection/);
+    expect(STRINGS.es.toastCoffee).toMatch(/Sin protección/);
   });
 
   it('the bell caption for a late player matches the plan’s cue in both languages', () => {
     expect(STRINGS.en.toastBellLate.startsWith(STRINGS.en.toastBell)).toBe(true);
     expect(STRINGS.es.toastBellLate.startsWith(STRINGS.es.toastBell)).toBe(true);
-    expect(STRINGS.en.toastPass.startsWith('AERODYNAMIC. PROBABLY.')).toBe(true);
     expect(STRINGS.en.toastRush.startsWith('[MUSIC]')).toBe(true);
     expect(STRINGS.en.toastNotice.startsWith('[ANNOUNCEMENT]')).toBe(true);
   });
@@ -1050,18 +919,16 @@ describe('scripted clears of the hall', () => {
   const all = play(R.all);
   const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
 
-  it('zero atoms: the exit works with nothing collected; the Hall Pass and Coffee are both taken', () => {
+  it('zero atoms: the exit works with nothing collected; the Coffee is taken and runs out', () => {
     expect(zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, score: 0, lives: 3, wipeouts: 0 });
     expect(only(zero, 'atom')).toHaveLength(0);
-    expect(only(zero, 'pass')).toHaveLength(1);
-    expect(only(zero, 'passEnd')).toHaveLength(1);
     expect(only(zero, 'coffee')).toHaveLength(1);
+    expect(only(zero, 'coffeeEnd')).toHaveLength(1);
   });
 
   it('main route, no pickups: 27 atoms, 2,700 points, two extra lives', () => {
     expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 27, score: 2700, lives: 5, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true);
-    expect(main.state.pass.available).toBe(true);
     expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20]);
     expect(HALL.atoms.filter((_, i) => main.state.atoms[i]).every((a) => a.kind === 'main')).toBe(true);
   });

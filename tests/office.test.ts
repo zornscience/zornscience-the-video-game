@@ -161,7 +161,7 @@ describe('stop-start file carts', () => {
     }
     expect(cues).toBe(0); // at the start no cart is in view
     const near = createState(OFFICE, TUNE);
-    near.coffee.timer = 60 * 60;
+    near.shieldTimer = 60 * 60;
     put(near, OFFICE.bookCarts[k1]!.xMin - 40, FLOOR);
     near.camera.x = near.camera.prevX = OFFICE.bookCarts[k1]!.xMin - 120;
     for (let i = 0; i < 2 * PERIOD; i++) {
@@ -190,7 +190,7 @@ describe('the shared copier’s latches', () => {
   /** Drop him onto a latch from just above it, safe from the bursts, and let him settle. */
   function landOn(state: SimState, i: number): void {
     const top = latches[i]!.top;
-    state.coffee.timer = 60 * 60;
+    state.shieldTimer = 60 * 60;
     put(state, top.x + top.w / 2 - W / 2, top.y - 2);
     for (let k = 0; k < 10; k++) step(state, NO_INPUT, OFFICE, TUNE);
   }
@@ -222,7 +222,7 @@ describe('the shared copier’s latches', () => {
     const state = createState(OFFICE, TUNE);
     landOn(state, 0);
     landOn(state, 1);
-    state.coffee.timer = 0;
+    state.shieldTimer = 0;
     state.hp = 1;
     const d = jets.find((j) => j.id === 'C1L')!;
     for (let i = 0; i < 60 * 10 && state.wipeouts === 0; i++) {

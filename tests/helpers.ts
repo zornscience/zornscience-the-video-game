@@ -54,7 +54,8 @@ export interface RigParts {
   vents?: VentDef[];
   projectors?: ProjectorDef[];
   atoms?: AtomDef[];
-  goggles?: Point | null;
+  goggles?: Point | Point[] | null;
+  proteins?: Point[];
   coffee?: Point | null;
   checkpointX?: number;
   exitX?: number;
@@ -68,7 +69,8 @@ export function rig(parts: RigParts = {}): Level {
   level.vents = parts.vents ?? [];
   level.projectors = parts.projectors ?? [];
   level.atoms = parts.atoms ?? [];
-  level.goggles = parts.goggles ?? null;
+  level.goggles = parts.goggles == null ? [] : Array.isArray(parts.goggles) ? parts.goggles : [parts.goggles];
+  level.proteins = parts.proteins ?? [];
   level.coffee = parts.coffee ?? null;
   if (parts.checkpointX !== undefined) {
     level.checkpoint = { x: parts.checkpointX, spawnX: parts.checkpointX + 16 };

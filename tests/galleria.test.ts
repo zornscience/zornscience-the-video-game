@@ -357,8 +357,6 @@ describe('Level 3 layout', () => {
     expect(GALLERIA.doors).toHaveLength(0);
     expect(GALLERIA.bookCarts).toHaveLength(0);
     expect(GALLERIA.spills).toHaveLength(0);
-    expect(GALLERIA.pass).toBeNull();
-    expect(GALLERIA.puff).toBeNull();
   });
 
   it('has more to time for its length than the hall: twelve Staticlings, twelve steam grilles, six lifts', () => {
@@ -609,7 +607,7 @@ describe('Level 3 layout', () => {
     const lift = GALLERIA.lifts.find((l) => l.x > three[2]!.x)!;
     expect(lift.x - (three[2]!.x + three[2]!.w)).toBeLessThanOrEqual(8 * T);
     expect(lift.x - (three[2]!.x + three[2]!.w)).toBeGreaterThanOrEqual(4 * T); // a readable landing before it
-    expect(GALLERIA.goggles).toBeNull();
+    expect(GALLERIA.goggles).toHaveLength(3);
   });
 
   it('every atom is labelled with the beat it is in', () => {
@@ -790,8 +788,8 @@ describe('Level 3 captions and words', () => {
     for (const [key, x] of lead) expect(x - startOf(key), key).toBeGreaterThanOrEqual(6 * T);
   });
 
-  it('the steam hint names the established warning, and the lift hints say what the rope does', () => {
-    expect(STRINGS.en.hintSteam).toMatch(/same warning/i);
+  it('the steam hint says it gives no warning, and the lift hints say what the rope does', () => {
+    expect(STRINGS.en.hintSteam).toMatch(/no warning/i);
     expect(STRINGS.en.hintLift).toMatch(/rope/);
     expect(STRINGS.en.hintAtrium).toMatch(/fall only costs time/i);
   });

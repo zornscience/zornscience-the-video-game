@@ -6,7 +6,7 @@ import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
 
-export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart' | 'gagBall';
+export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart' | 'gagBall' | 'gagDrop';
 
 export const JOKE_COUNT = 6;
 
@@ -21,7 +21,6 @@ export const GAG = {
   shineTime: 1.0,
   popTime: 0.25, // atom ring collapsing
   flyTime: 0.5, // goggles flying off
-  puffFrame: 0.07, // each of the three frames of the dry-ice burst
   bubbleTime: 1.8, // the pendulum thought after a lift-to-lift hop
 } as const;
 
@@ -47,12 +46,12 @@ export interface GagState {
   burstSaid: boolean; // the first copier warning on screen has been explained
   cartSaid: boolean; // the first file cart cue on screen has been explained
   ballSaid: boolean; // the first launcher warning on screen has been explained
+  dropSaid: boolean; // the first ceiling Staticling has been explained
   brass: number; // steps the statue has been walking the far gallery, -1 before it is seen
   fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
   bubble: number; // frames left of the pendulum thought
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
-  burst: { x: number; y: number; dir: -1 | 1; t: number } | null; // the Dry-Ice Puff going off: x, y is where his feet were
   seenAtoms: boolean[];
 }
 
@@ -72,12 +71,12 @@ export function createGags(level: Level, attempt: number): GagState {
     burstSaid: false,
     cartSaid: false,
     ballSaid: false,
+    dropSaid: false,
     brass: -1,
     fromLift: -1,
     bubble: 0,
     pops: [],
     fly: null,
-    burst: null,
     seenAtoms: level.atoms.map(() => false),
   };
 }
@@ -212,6 +211,11 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     g.ballSaid = true;
     out.push('gagBall');
   }
+  // Any level: the first Staticling to come through the ceiling gets its line.
+  if (!g.dropSaid && playing && simEvents.includes('dropCue')) {
+    g.dropSaid = true;
+    out.push('gagDrop');
+  }
   if (level.galleria) {
     if (g.brass >= 0) g.brass += 1;
     else if (playing && centre >= level.galleria.brass.seenAt) {
@@ -243,12 +247,6 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
   }
   if (simEvents.includes('shield')) g.fly = { x: p.x + tune.playerWidth / 2, y: p.y + 8, dir: p.facing === 1 ? -1 : 1, t: 0 };
 
-  // The Dry-Ice Puff leaves its cloud where he was when he spent it.
-  if (g.burst) {
-    g.burst.t += 1;
-    if (g.burst.t >= frames(GAG.puffFrame) * 3) g.burst = null;
-  }
-  if (simEvents.includes('puff')) g.burst = { x: p.prevX + tune.playerWidth / 2, y: p.prevY + tune.playerHeight, dir: p.facing, t: 0 };
 
   return out;
 }
