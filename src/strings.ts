@@ -120,7 +120,7 @@ const en = {
   skip: 'Skip',
   // Stage cards: the objective, shown before a stage that has one.
   goalLabel: 'Objective',
-  goalHdmi: 'The projector is on the wrong input. Find the three HDMI switches around the room and jump to hit them. The door stays locked until the demo is on screen.',
+  goalHdmi: 'The projector is on the wrong input. Jump to hit three HDMI switches, in any order: classroom 1 (screen), prep area, by the exit. The door stays locked until the demo is on screen.',
   goalBell: 'Reach the galleria doors before the tardy bell. You have 60 seconds. If the bell rings first, the hall starts over.',
   goalHoist: 'The floor ends at a construction pit. Climb the scaffold and throw the hoist switch to lower a beam, then walk it across. Falling in costs a life.',
   goalSoup: 'Make the soup: collect a carrot, cheese, a meatball and a tomato, then bring them to the pot. The kitchen door stays shut until the soup is made.',
@@ -552,7 +552,7 @@ const es: Strings = {
 
   skip: 'Saltar escena',
   goalLabel: 'Objetivo',
-  goalHdmi: 'El proyector está en la entrada equivocada. Encuentra los tres interruptores HDMI del salón y salta para pulsarlos. La puerta sigue cerrada hasta que la demo esté en pantalla.',
+  goalHdmi: 'El proyector está en la entrada equivocada. Salta para pulsar tres interruptores HDMI, en cualquier orden: aula 1 (pantalla), sala de preparación, junto a la salida. La puerta sigue cerrada hasta que la demo esté en pantalla.',
   goalBell: 'Llega a las puertas de la galería antes del timbre. Tienes 60 segundos. Si el timbre suena antes, el pasillo empieza de nuevo.',
   goalHoist: 'El piso termina en un foso de obra. Sube al andamio y baja la palanca del polipasto para bajar una viga; luego crúzala. Caer cuesta una vida.',
   goalSoup: 'Prepara la sopa: junta una zanahoria, queso, una albóndiga y un tomate, y llévalos a la olla. La puerta de la cocina sigue cerrada hasta que la sopa esté lista.',

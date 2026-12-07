@@ -89,6 +89,18 @@ describe('stage cards', () => {
     }
   });
 
+  it('an objective card with switches to find names where every one is, in both languages', () => {
+    for (const entry of LEVELS) {
+      const key = OBJECTIVES[entry.level.id];
+      const wheres = (entry.level.task?.targets ?? []).flatMap((t) => (t.where ? [t.where] : []));
+      if (!key || wheres.length === 0) continue;
+      for (const lang of ['en', 'es'] as const) {
+        for (const w of wheres) expect(STRINGS[lang][key], `${lang} ${key} names ${w}`).toContain(STRINGS[lang][w]);
+      }
+    }
+    expect(LEVELS.some((e) => e.level.task?.targets.some((t) => t.where))).toBe(true);
+  });
+
   it('shows after arrival scenes and between stages, while a replay starts straight away', () => {
     const game = new Game(LEVELS, TUNE, null, { intro: true, stageCards: true });
     for (const entry of LEVELS) {
