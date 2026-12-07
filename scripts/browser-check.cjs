@@ -355,10 +355,19 @@ async function delivery(browser) {
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
   const total = log.responses.reduce((n, r) => n + r.bytes, 0);
+  // The game plan's budget is what is transferred before first play. The later levels' sheets are fetched behind play,
+  // after main.ts marks 'zorn-play', so they are left out of the cold load (and reported beside it).
+  const late = new Set(await page.evaluate(() => {
+    const play = performance.getEntriesByName('zorn-play')[0];
+    return play ? performance.getEntriesByType('resource').filter((e) => e.startTime >= play.startTime).map((e) => e.name) : [];
+  }));
+  const playMarked = await page.evaluate(() => performance.getEntriesByName('zorn-play').length === 1);
+  const before = log.responses.filter((r) => !late.has(r.url));
+  const cold = before.reduce((n, r) => n + r.bytes, 0);
   check('all requests stay under the nested path', urls.every((u) => u.startsWith(PAGE)), urls.map((u) => u.replace(ORIGIN, '')).join(' '));
   check('every response is 200', log.responses.every((r) => r.status === 200), log.responses.map((r) => r.status).join(','));
   check('no failed requests', log.failed.length === 0, log.failed.join(' '));
-  check('cold load is under 3 MB', total < 3 * 1024 * 1024, `${log.responses.length} requests, ${total} bytes uncompressed`);
+  check('cold load before first play is under 3 MB', playMarked && cold < 3 * 1024 * 1024, `${before.length} requests, ${cold} bytes uncompressed; with the later levels fetched behind play: ${log.responses.length} requests, ${total} bytes`);
   check('the inspection hook is absent without ?debug=1', (await page.evaluate(() => typeof window.__zorn)) === 'undefined');
   check('opens on the opening scene with Skip showing', await page.isVisible('#btn-skip'));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));

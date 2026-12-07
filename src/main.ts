@@ -1267,6 +1267,8 @@ function loadArt(): void {
     clock.reset();
     requestAnimationFrame(frame);
     artLoaded();
+    // The moment play can begin: the browser check counts the cold load (game plan: at most 3 MB) up to here.
+    if (purpose === 'start') performance.mark('zorn-play');
     // Fetch the later levels' sheets behind play. A failure here is not reported: it is checked at the step into that level.
     for (const later of LEVELS) void loadPack(later.art);
   });
