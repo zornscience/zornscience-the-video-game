@@ -112,11 +112,13 @@ const HALL_PLAN = {
   // lane. Every cart carries a Staticling once the late rush starts.
   bookCarts: [
     { id: 'K1', from: 121, to: 136, start: 126, dir: -1, rider: true },
-    // K2 starts where a brisk runner meets it, so the sixty-second clock is not spent waiting for that cart.
-    { id: 'K2', from: 258, to: 274, start: 264, dir: 1, rider: true },
+    // K2 and K4 are the only way over the two wide wet floors, so they wait at
+    // their left ends for him: missing a cart by a moment must not cost a whole
+    // lap (about 7.5 s) of a sixty-second clock.
+    { id: 'K2', from: 258, to: 274, start: 258, dir: 1, rider: true, waits: true },
     { id: 'K3', from: 314, to: 328, start: 320, dir: -1, rider: true },
-    { id: 'K4', from: 370, to: 386, start: 370, dir: 1, rider: true },
-  ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
+    { id: 'K4', from: 370, to: 386, start: 370, dir: 1, rider: true, waits: true },
+  ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean; waits?: boolean }[],
 
   // Wet floors, left to right. Two tiles is a tap jump; three or four needs the
   // jump held; eight cannot be jumped. W6 lies in a cart lane: ride over it, or
@@ -319,6 +321,7 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
       startX: px(c.start),
       dir: c.dir,
       rider: c.rider,
+      ...(c.waits ? { waits: true } : {}),
     })),
     atoms: plan.atoms.map((a) => ({
       id: a.id,

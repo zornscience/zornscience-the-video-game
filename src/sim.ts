@@ -694,8 +694,15 @@ function stepCarts(state: SimState, level: Level, tune: Tunables): void {
       if (stepStopStart(c, def, tune) && inEarshot(state, c.x)) state.events.push('cartCue');
       continue;
     }
+    // A rider boards in the rush, but never a cart he is standing on: it waits until he is off.
+    if (state.rush && def.rider && c.rider === 'none' && state.riding !== i) {
+      c.rider = 'gather';
+      c.riderT = 0;
+    }
     const hi = def.xMax - tune.bookCartWidth;
-    let next = c.x + c.dir * tune.bookCartSpeed * DT;
+    // A ferry stands at its left end until he is aboard.
+    const waiting = def.waits && c.dir === 1 && c.x <= def.xMin && state.riding !== i;
+    let next = waiting ? def.xMin : c.x + c.dir * tune.bookCartSpeed * DT;
     if (next <= def.xMin) {
       next = def.xMin;
       c.dir = 1;
@@ -1412,12 +1419,7 @@ function stepCountdown(state: SimState, level: Level, tune: Tunables): void {
   if (!state.rush && left <= frames(level.rushTime ?? tune.rushTime)) {
     state.rush = true;
     state.events.push('rush');
-    for (let i = 0; i < state.carts.length; i++) {
-      const c = state.carts[i]!;
-      if (!level.bookCarts[i]!.rider || c.rider !== 'none') continue;
-      c.rider = 'gather';
-      c.riderT = 0;
-    }
+    // The riders board in stepCarts, each as soon as he is not on its cart.
   }
 }
 

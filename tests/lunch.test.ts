@@ -464,8 +464,9 @@ describe('Level 4 layout', () => {
     expect(solid('B5').x - end('B4')).toBe(3 * T); // the gap: bare floor, wide enough to stand and wait on
     expect(STEEL.h).toBe(BELT.high); // a counter is level with the belts beside it
     expect(belts[2]!.w).toBeGreaterThan(belts[1]!.w); // the second line's opposing belt is the long one
-    // The first belt met runs with him; each line is announced by arrows on the floor before it.
-    expect(L.lunch!.arrows.map((a) => [a.dir, belts.some((b) => b.x - a.x === 44)])).toEqual([[1, true], [-1, true]]);
+    // The first belt met runs with him. Nothing is painted on the floor before a line: the belts carry their own arrows.
+    expect(belts[0]!.dir).toBe(1);
+    expect(L.lunch).not.toHaveProperty('arrows');
   });
 
   it('a tray rides every belt that runs against him and no belt that runs with him; only the last has a rider', () => {

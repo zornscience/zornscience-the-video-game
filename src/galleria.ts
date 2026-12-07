@@ -261,7 +261,7 @@ const PLAN = {
       stacks: [{ x: 85.5, on: 0 }],
       sheets: [
         { x: 58, on: 0, up: 120, w: 60, h: 100 },
-        { x: 196, on: G, up: 112, w: 72, h: 92 },
+        { x: 188.5, on: G, up: 112, w: 72, h: 92 }, // clear of the CAFETERIA sign at 197
       ],
       tape: [
         { x: 286, on: G, up: 16, w: 10 },
