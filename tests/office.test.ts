@@ -14,7 +14,7 @@ import { NO_INPUT, cartCueing, cartLoop, createState, exitLocked, hazardTouched,
 import { OFFICE_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
-import { memoryStorage } from './helpers';
+import { memoryStorage, readScene } from './helpers';
 
 const T = VIEW.tile;
 const W = TUNE.playerWidth;
@@ -575,7 +575,7 @@ describe('the campaign, through the office', () => {
       for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
       expect(game.phase).toBe('outro');
       game.skipScene();
-      for (let i = 0; i < 60 * 30 && game.phase === 'outro'; i++) game.step(NO_INPUT);
+      if (game.phase === 'outro') readScene(game);
       expect(game.phase).toBe('results');
     };
     clear('all');

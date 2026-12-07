@@ -18,11 +18,13 @@ export type Phase = 'intro' | 'stage' | 'play' | 'outro' | 'results' | 'gameover
 
 export interface Panel {
   caption: StringKey;
+  /** How long the panel's drawing takes to play out. The panel then holds its last frame until the player turns the page. */
   seconds: number;
 }
 
-// Still panels with captions. Each shows for its time, or until the player
-// asks for the next one.
+// Still panels with captions. A panel stays up until the player turns the
+// page with a fresh Jump or Right press, so every caption can be read at the
+// reader's own pace. Only the Skip button ends a scene early.
 export const SCENES: Record<SceneId, Panel[]> = {
   intro: [
     { caption: 'intro1', seconds: 3.6 },
@@ -74,6 +76,8 @@ export const SCENES: Record<SceneId, Panel[]> = {
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
+/** A new panel ignores page turns this long, so a double press or a mashed key cannot flip past a caption unread. */
+export const PANEL_HOLD = 0.8;
 export const STAGE_CARD_SECONDS = 2.5;
 
 export interface SceneState {
@@ -402,24 +406,18 @@ export class Game {
     if (!sc) return;
     sc.t += 1;
     sc.panelT += 1;
-    const open = this.phase === 'intro' || sc.t > frames(OUTRO_LOCKOUT);
+    const open = (this.phase === 'intro' || sc.t > frames(OUTRO_LOCKOUT)) && sc.panelT > frames(PANEL_HOLD);
     // Only a press that starts during the scene counts. A Jump or direction
-    // still held from play does nothing, and the press that skips is used up
-    // here, so it cannot also start a jump.
-    if (open && input.jumpPressed) {
+    // still held from play does nothing, and a press that turns the page is
+    // used up here, so it cannot also start a jump. Nothing advances by itself.
+    const wantNext = open && (input.jumpPressed || (input.dir === 1 && this.prevDir !== 1));
+    if (!wantNext) return;
+    if (sc.panel + 1 >= SCENES[sc.id].length) {
       this.endScene();
-      return;
-    }
-    const panels = SCENES[sc.id];
-    const wantNext = open && input.dir === 1 && this.prevDir !== 1;
-    if (wantNext || sc.panelT >= frames(panels[sc.panel]!.seconds)) {
-      if (sc.panel + 1 >= panels.length) {
-        this.endScene();
-      } else {
-        sc.panel += 1;
-        sc.panelT = 0;
-        this.events.push('panel');
-      }
+    } else {
+      sc.panel += 1;
+      sc.panelT = 0;
+      this.events.push('panel');
     }
   }
 }

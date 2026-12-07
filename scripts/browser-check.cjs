@@ -89,11 +89,11 @@ function watch(page, log) {
   });
 }
 
-async function openPage(browser, { width, height, touch = false, query = '', init = null }) {
+async function openPage(browser, { width, height, touch = false, query = '', init = null, motion = 'reduce' }) {
   const ctx = await browser.newContext(
     touch
-      ? { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
-      : { viewport: { width, height }, deviceScaleFactor: 1 },
+      ? { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, reducedMotion: motion }
+      : { viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: motion },
   );
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
@@ -196,6 +196,27 @@ async function wipeoutOnVent(page, F) {
   await page.evaluate(() => { window.__zorn.game.sim.hp = 1; });
   await place(page, F.ventTile, F.floorY);
   return waitFor(page, (s) => s.wipeouts > before.wipeouts || s.shieldTimer > before.shieldTimer || s.mode === 'gameover', 9000, 'the vent to fire');
+}
+
+/**
+ * Turn a scene's page as a player does: wait out the new panel's hold, then a
+ * fresh Jump press. Scenes never turn by themselves. Returns the state after.
+ */
+async function turnPage(page) {
+  const s = await waitFor(page, (x) => !x.scene || (x.scene.panelT > 50 && (x.phase === 'intro' || x.scene.t > 20)), 4000, 'the panel to take a press');
+  if (!s.scene) return s;
+  const { id, panel } = s.scene;
+  await page.evaluate(() => window.__zorn.input.keyDown('Space'));
+  const after = await waitFor(page, (x) => !x.scene || x.scene.id !== id || x.scene.panel !== panel, 2000, 'the page to turn');
+  await page.evaluate(() => window.__zorn.input.keyUp('Space'));
+  return after;
+}
+/** Read the scene on screen to its end, a page at a time. */
+async function readOut(page) {
+  let s = await snap(page);
+  const id = s.scene && s.scene.id;
+  while (s.scene && s.scene.id === id) s = await turnPage(page);
+  return s;
 }
 
 /** Wait, by the scene's own step count, until the exit scene accepts Skip and fresh presses. */
@@ -349,7 +370,7 @@ async function stageCards(browser) {
   try {
     const page = await desktop.newPage();
     await page.goto(`${PAGE}?debug=1&autostart`);
-    await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'intro' && document.activeElement?.id === 'btn-skip');
+    await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'intro');
     await page.click('#btn-skip');
     const initial = await waitFor(page, (x) => x.phase === 'stage', 2000, 'the lab stage card');
     check('the lab card follows the opening scene and hides the HUD', (await page.textContent('#stage-number')) === 'Stage 1' &&
@@ -463,15 +484,25 @@ async function desktopIntro(browser) {
   const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800 });
   const F = await levelFacts(page);
 
-  // Watched to the end with no input.
   let s = await snap(page);
   check('starts on the opening scene, muted, with nothing simulated', s.phase === 'intro' && s.muted && s.tick === 0 && s.runTicks === 0);
-  check('Skip is visible and focused', (await page.isVisible('#btn-skip')) && s.focus === 'btn-skip', s.focus);
+  check('Skip is visible with its icon, and focus stays on the playfield so Space turns the page', (await page.isVisible('#btn-skip')) && (await page.isVisible('#btn-skip .skip-icon')) && s.focus === 'game', s.focus);
   check('the first story caption overlays the artwork', s.caption === F.en.intro1 && await page.locator('#picture > #caption').count() === 1, s.caption);
   check('touch deck is hidden on a keyboard-and-mouse desktop', !(await page.isVisible('#pad-left')));
   await shot(page, 'desktop-intro');
 
-  await waitFor(page, (x) => x.scene && x.scene.panel === 1, 6000, 'the second panel');
+  // Left alone well past the first panel's drawing, the caption stays up.
+  await waitFor(page, (x) => x.scene && x.scene.t > 60 * 6, 9000, 'six seconds of the opening');
+  s = await snap(page);
+  check('nothing turns by itself: six seconds in, the first caption is still up', s.phase === 'intro' && s.scene.panel === 0 && s.caption === F.en.intro1, `panel ${s.scene && s.scene.panel}`);
+
+  await page.keyboard.press('Space');
+  s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 2000, 'the second panel');
+  check('keys: Space on the playfield turns to the next panel', s.caption === F.en.intro2, s.caption);
+  await page.keyboard.press('Space');
+  await sleep(150);
+  s = await snap(page);
+  check('keys: a second press while the new panel is fresh does nothing', s.scene && s.scene.panel === 1, `panel ${s.scene && s.scene.panel}`);
   await page.keyboard.press('KeyP');
   const p1 = await snap(page);
   await sleep(500);
@@ -480,11 +511,30 @@ async function desktopIntro(browser) {
   check('the pause card takes focus on Resume', p1.focus === 'card-button', p1.focus);
   await page.keyboard.press('KeyP');
   s = await snap(page);
-  check('resuming gives focus back to Skip', !s.paused && s.focus === 'btn-skip', s.focus);
+  check('resuming gives focus back to the playfield', !s.paused && s.focus === 'game', s.focus);
 
+  // Read to the end, a page at a time; the last turn is a Jump key held across the scene boundary.
   const seen = new Set([0, 1]);
-  const natural = await waitFor(page, (x) => { if (x.scene) seen.add(x.scene.panel); return x.phase === 'play'; }, 24000, 'the opening scene to finish by itself');
-  check('watched to the end: five panels, then play starts by itself', seen.size === 5 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  for (let i = 0; i < 3; i++) {
+    s = await turnPage(page);
+    if (s.scene) seen.add(s.scene.panel);
+  }
+  await waitFor(page, (x) => x.scene && x.scene.panelT > 50, 3000, 'the last panel to take a press');
+  await recStart(page);
+  await page.keyboard.down('ArrowUp');
+  const natural = await waitFor(page, (x) => x.phase === 'play', 2000, 'Jump on the last panel to start play');
+  await sleep(450);
+  const held = await snap(page);
+  const rows = await recStop(page);
+  const playRows = rows.filter((r) => r.phase === 'play');
+  check('read to the end: five panels, then a press on the last starts play', seen.size === 5 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  check('that Jump, still held across the scene boundary, does not make the player jump', held.jumpHeld && playRows.length > 10 && playRows.every((r) => r.grounded), `${playRows.length} frames watched`);
+  await page.keyboard.up('ArrowUp');
+  await sleep(60);
+  await page.keyboard.down('ArrowUp');
+  const air = await waitFor(page, (x) => !x.grounded, 1000, 'a jump').catch(() => null);
+  await page.keyboard.up('ArrowUp');
+  check('releasing and pressing Jump again jumps', !!air);
   check('in play, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
   check('the level clock did not run during the scene', natural.runTicks === 0 && natural.tick < 20, `tick ${natural.tick}, run clock ${natural.runTicks}`);
   check('after the scene, Skip is gone and focus is on the playfield', !(await page.isVisible('#btn-skip')) && natural.focus === 'game', natural.focus);
@@ -497,37 +547,21 @@ async function desktopIntro(browser) {
   await page.click('#btn-skip');
   s = await snap(page);
   check('mouse: Skip starts play at once', s.phase === 'play' && s.runTicks === 0 && s.tick < 60 && s.focus === 'game', `tick ${s.tick}, focus ${s.focus}`);
-  check('skipped and watched openings start the level identically', JSON.stringify(start(s)) === naturalStart, `${JSON.stringify(start(s))} vs ${naturalStart}`);
+  check('skipped and read openings start the level identically', JSON.stringify(start(s)) === naturalStart, `${JSON.stringify(start(s))} vs ${naturalStart}`);
 
-  // Right for the next panel, then a held Jump key to skip.
+  // Right for the next panel; Jump presses never skip.
   await go();
-  await sleep(300);
+  await sleep(1000);
   await page.keyboard.press('ArrowRight', { delay: 70 });
   s = await snap(page);
   check('keys: Right shows the next panel', s.phase === 'intro' && s.scene.panel === 1 && s.caption === F.en.intro2, `panel ${s.scene && s.scene.panel}`);
-  await recStart(page);
-  await page.keyboard.down('ArrowUp');
-  await waitFor(page, (x) => x.phase === 'play', 2000, 'Jump to skip the opening');
-  await sleep(450);
-  const held = await snap(page);
-  const rows = await recStop(page);
-  const playRows = rows.filter((r) => r.phase === 'play');
-  check('keys: a fresh Jump press skips the scene', held.phase === 'play');
-  check('that Jump, still held across the scene boundary, does not make the player jump', held.jumpHeld && playRows.length > 10 && playRows.every((r) => r.grounded), `${playRows.length} frames watched`);
-  await page.keyboard.up('ArrowUp');
-  await sleep(60);
-  await page.keyboard.down('ArrowUp');
-  const air = await waitFor(page, (x) => !x.grounded, 1000, 'a jump').catch(() => null);
-  await page.keyboard.up('ArrowUp');
-  check('releasing and pressing Jump again jumps', !!air);
 
-  // Space with the Skip button focused.
-  await go();
-  await sleep(300);
+  // Space with the Skip button focused (reached with the keyboard) presses Skip.
+  await page.focus('#btn-skip');
   await page.keyboard.press('Space');
   await sleep(200);
   s = await snap(page);
-  check('keys: Space on the focused Skip button skips and does not jump', s.phase === 'play' && s.grounded && s.focus === 'game', `phase ${s.phase}, focus ${s.focus}`);
+  check('keys: Space on a focused Skip button skips and does not jump', s.phase === 'play' && s.grounded && s.focus === 'game', `phase ${s.phase}, focus ${s.focus}`);
 
   // ?nointro goes straight to play.
   await go('&nointro');
@@ -804,7 +838,7 @@ async function desktopRules(browser) {
   await page.keyboard.down('KeyW');
   const atExit = await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
   const early = await page.evaluate(() => window.__early);
-  check('Skip takes focus as the exit scene starts, and a press on it in the first quarter second is ignored (dispatched click)', !!early && early.focused && early.t <= 15 && early.phaseAfter === 'outro', JSON.stringify(early));
+  check('Skip does not take focus as the exit scene starts, and a press on it in the first quarter second is ignored (dispatched click)', !!early && !early.focused && early.t <= 15 && early.phaseAfter === 'outro', JSON.stringify(early));
   check('keys: the exit works with zero atoms', atExit.result && atExit.result.atoms === 0 && atExit.result.score === 0 && atExit.clearsRecorded === 1);
   check('the clear is recorded before the exit scene plays', atExit.outcome !== null && (await page.evaluate((k) => localStorage.getItem(k), BEST_KEY)) !== null);
   await sleep(700);
@@ -821,13 +855,18 @@ async function desktopRules(browser) {
   await sleep(60);
   s = await snap(page);
   check('the bell cue is gone on the second exit panel', !s.bellIcon && s.caption === F.en.outro2, s.caption);
+  await waitFor(page, (x) => x.scene && x.scene.panelT > 50, 3000, 'the second panel to take a press');
+  await page.keyboard.press('KeyW');
+  s = await waitFor(page, (x) => x.scene && x.scene.panel === 2, 1500, 'the third panel');
+  check('keys: a fresh Jump turns to the last exit panel', s.phase === 'outro' && s.caption === F.en.outro3, s.caption);
+  await waitFor(page, (x) => x.scene && x.scene.panelT > 50, 3000, 'the last panel to take a press');
   await armEarlyCardPress(page);
   await page.keyboard.press('KeyW');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'the results card');
-  check('keys: a fresh Jump skips to the results card; with a level after this one, Next level has focus and Replay comes second', s.phase === 'results' && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.focus}; ${s.cardButtons.join()}`);
+  check('keys: a fresh Jump on the last panel goes to the results card; with a level after this one, Next level has focus and Replay comes second', s.phase === 'results' && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.focus}; ${s.cardButtons.join()}`);
   earlyCard = await earlyCardPressIgnored(page, 'results');
   check('a press in the first half second of the results card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
-  check('skipping changed nothing: same result, counted once', sameResult(s.result, atExit.result) && s.clearsRecorded === 1);
+  check('reading the scene changed nothing: same result, counted once', sameResult(s.result, atExit.result) && s.clearsRecorded === 1);
   const body = await page.textContent('#card-body');
   check('results card: Score, Atoms 0/40, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
   check('no Gold Lab Stamp below 40 atoms; the card says how to earn it', !(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGoldHint));
@@ -907,15 +946,16 @@ async function desktopClears(browser) {
   let want = await dryRun(page, 'zero');
   let run = await botToExit(page, 'zero', 'keys');
   await recStart(page);
-  let s = await waitFor(page, (x) => x.card === 'results', 15000, 'the exit scene to finish by itself');
+  await readOut(page);
+  let s = await waitFor(page, (x) => x.card === 'results', 3000, 'the exit scene to be read to its end');
   let rows = await recStop(page);
   const sceneRows = rows.filter((r) => r.phase === 'outro');
   check('bot, keys: zero-atom clear', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.score === 0 && s.result.wipeouts === 0, `${secs(s.result.timeTicks)}, with the Coffee`);
   check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms && s.result.livesLeft === want.lives, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   const lastSceneStep = Math.max(...sceneRows.map((r) => r.sceneT));
-  check('exit scene watched to the end (three panels, about 7.9 s by its own step count)', lastSceneStep >= 430 && lastSceneStep <= 474 && sceneRows.length > 50, `scene step ${lastSceneStep} of 474, ${sceneRows.length} frames`);
+  check('exit scene read to the end: three panels, each turned by a press after its hold', lastSceneStep >= 3 * 48 && sceneRows.length > 50, `scene step ${lastSceneStep}, ${sceneRows.length} frames`);
   check('nothing is simulated during the exit scene', sceneRows.every((r) => r.tick === sceneRows[0].tick));
-  check('watching changed nothing: same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
+  check('reading changed nothing: same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   times.push(s.result.timeTicks);
   await sleep(600);
   await page.keyboard.press('Tab'); // from Next level to Replay
@@ -944,6 +984,7 @@ async function desktopClears(browser) {
   check('extra lives: exactly +1 at every tenth atom, every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3 + Math.floor(r.atoms / 10)), `${ladder.length} frames`);
   check('no frame ran a burst of steps during the run', run.atExit.maxStepsInFrame <= 6, `max ${run.atExit.maxStepsInFrame} steps in one frame`);
   await pastLockout(page);
+  await page.focus('#btn-skip'); // reached with the keyboard; Skip never takes focus by itself
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
@@ -1000,7 +1041,7 @@ async function storageBlocked(browser) {
     s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
     const body = await page.textContent('#card-body');
     check(`clear ${n} completes and says bests cannot be saved`, s.result !== null && s.outcome.persistent === false && body.includes(F.en.resultsNoStorage));
-    const time = await page.textContent('#card-body dd:nth-of-type(3)');
+    const time = await page.textContent('#card-body dd:nth-of-type(1)');
     if (n === 1) {
       firstTime = time;
       check('the first clear shows its bests as "Best so far", marked new', body.includes(`${F.en.resultsBestSoFar}: 0 · 0/${F.total} · ${time} (${F.en.resultsNewBest}). ${F.en.resultsNoStorage}`) && !body.includes(F.en.resultsBest + ':'), body.slice(-170));
@@ -1086,6 +1127,7 @@ async function jokesAndArt(browser) {
   await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
   await page.keyboard.up('ArrowRight');
   await pastLockout(page);
+  await turnPage(page);
   await waitFor(page, (x) => x.scene && x.scene.panel === 1 && x.scene.panelT > 80, 6000, 'the SIGNAL OK panel');
   await shot(page, 'outro-signal-ok');
   await page.click('#btn-skip');
@@ -1267,14 +1309,22 @@ async function phonePortrait(browser) {
   check('Skip is at least 48 CSS px and below the scene artwork', Math.min(g.skip.w, g.skip.h) >= 48 && g.skip.x >= g.canvas.x && g.skip.right <= g.canvas.right + 0.5 && g.skip.y >= g.canvas.bottom && g.skip.bottom <= g.vh, `${g.skip.w.toFixed(0)} x ${g.skip.h.toFixed(0)}`);
   check('the story caption fits its lane', !g.captionClipped);
   await shot(page, 'phone-360-intro');
-  await sleep(300);
+  await sleep(1000);
+  await rig.down(2, J);
+  let s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 2000, 'touch JUMP to turn the page');
+  check('multi-touch: a fresh JUMP touch turns the page, and does not skip the opening', s.phase === 'intro' && s.scene.panel === 1);
+  await rig.up(2);
+  await turnPage(page);
+  await turnPage(page);
+  await turnPage(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 4 && x.scene.panelT > 50, 3000, 'the last panel to take a press');
   await recStart(page);
   await rig.down(2, J);
-  await waitFor(page, (x) => x.phase === 'play', 2000, 'touch JUMP to skip');
+  await waitFor(page, (x) => x.phase === 'play', 2000, 'touch JUMP on the last panel to start play');
   await sleep(400);
-  let s = await snap(page);
+  s = await snap(page);
   let rows = (await recStop(page)).filter((r) => r.phase === 'play');
-  check('multi-touch: a fresh JUMP touch skips the opening', s.phase === 'play');
+  check('multi-touch: a fresh JUMP touch on the last panel starts play', s.phase === 'play');
   check('that touch, still held, does not make the player jump', s.jumpHeld && rows.length > 10 && rows.every((r) => r.grounded), `${rows.length} frames watched`);
   await rig.up(2);
 
@@ -1459,7 +1509,7 @@ async function phoneSmallSpanish(browser) {
   check('opens in Spanish on the opening scene', s.lang === 'es' && s.caption === F.es.intro1 && (await page.textContent('#btn-skip')) === F.es.skip, s.caption);
   check('opening scene: page fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   check('Skip is at least 48 CSS px', Math.min(g.skip.w, g.skip.h) >= 48, `${g.skip.w.toFixed(0)} x ${g.skip.h.toFixed(0)}`);
-  await page.evaluate(() => window.__zorn.game.step({ dir: 1, jumpHeld: false, jumpPressed: false })); // show the longest caption (panel 2)
+  await turnPage(page); // show the longest caption (panel 2)
   await sleep(100);
   g = await pageGeometry(page);
   check('the longest Spanish story caption fits its lane', !g.captionClipped, (await snap(page)).caption);
@@ -1484,7 +1534,8 @@ async function phoneSmallSpanish(browser) {
   const run = await botToExit(page, 'zero', 'touch');
   s = await snap(page);
   check('exit scene caption is Spanish and carries the bell cue on an early clear', s.caption === `${F.es.toastBell} ${F.es.outro1}` && s.bellIcon, s.caption);
-  s = await waitFor(page, (x) => x.card === 'results', 15000, 'the exit scene to finish by itself');
+  await readOut(page);
+  s = await waitFor(page, (x) => x.card === 'results', 3000, 'the exit scene to be read to its end');
   check('bot, touch pads: zero-atom clear', s.result.atoms === 0 && s.result.score === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
   check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitle, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -1529,11 +1580,9 @@ async function phoneLandscape(browser) {
   await shot(page, 'landscape-outro');
   let s = await pastLockout(page);
   check('the exit scene is still showing before any press', s.phase === 'outro');
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, touch pads: main-route clear with 25 atoms; multi-touch JUMP skips the exit scene', s.result.atoms === 25 && s.result.score === 2500 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1, secs(s.result.timeTicks));
+  check('bot, touch pads: main-route clear with 25 atoms; a tap on the Skip icon ends the exit scene', s.result.atoms === 25 && s.result.score === 2500 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1, secs(s.result.timeTicks));
   const cg = await cardGeometry(page);
   check('results card fits on screen without scrolling in landscape', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'landscape-results');
@@ -2033,9 +2082,7 @@ async function hallPhone(browser) {
   const run = await botToExit(page, 'all', 'touch');
   await shot(page, 'hall-phone-outro');
   await pastLockout(page);
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check(`bot, touch pads: ${F.total}/${F.total} clear on time with the gold stamp`, s.result.atoms === F.total && s.result.gold && s.result.onTime === true && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
@@ -2074,9 +2121,7 @@ async function hallPhone(browser) {
   await shot(page, 'hall-phone-es');
   await reachExit(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(page);
   check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleHall, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -2095,9 +2140,7 @@ async function hallPhone(browser) {
   await shot(wide.page, 'hall-landscape-opening');
   await reachExit(wide.page, F, () => rig2.down(1, R2), () => rig2.up(1));
   await pastLockout(wide.page);
-  await rig2.down(2, J2);
-  await sleep(40);
-  await rig2.up(2);
+  await wide.page.tap('#btn-skip');
   await waitFor(wide.page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(wide.page);
   check('landscape: the results card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -2317,7 +2360,8 @@ const frameColours = (page) =>
  * in either later frame, those colours would be there too and the counts below would show it.
  */
 function statueCounts(walking, panelEnd, second) {
-  const right = (i) => i % 480 >= 312; // right of the tear and the Staticling
+  // Right of the tear and the Staticling, leaving out the bottom-right corner where the page-turn arrow blinks.
+  const right = (i) => i % 480 >= 312 && !(i % 480 >= 455 && Math.floor(i / 480) >= 240);
   const inSecond = new Set(second.filter((_, i) => right(i)));
   const his = new Set();
   walking.forEach((c, i) => { if (right(i) && c !== panelEnd[i] && !inSecond.has(c)) his.add(c); });
@@ -2528,6 +2572,7 @@ async function galleriaDesktop(browser) {
   const panelEnd = await frameColours(page);
   await shot(page, 'galleria-desktop-outro-1-end');
   const endedOn = s;
+  await turnPage(page);
   s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.galleriaOutro2), 8000, 'the second panel');
   check('the second panel is the Staticling at the fading tear', s.phase === 'outro' && s.caption.includes(F.en.galleriaOutro2), s.caption);
   await sleep(900);
@@ -2615,9 +2660,7 @@ async function galleriaPhone(browser) {
   const run = await botToExit(page, 'all', 'touch');
   await shot(page, 'galleria-phone-outro');
   await pastLockout(page);
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, bleachers and Champion included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
@@ -2668,9 +2711,7 @@ async function galleriaPhone(browser) {
   await shot(page, 'galleria-phone-es');
   await reachCafeteria(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(page);
   check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleGalleria, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -2690,9 +2731,7 @@ async function galleriaPhone(browser) {
   await shot(wide.page, 'galleria-landscape-well');
   await reachCafeteria(wide.page, F, () => rig2.down(1, R2), () => rig2.up(1));
   await pastLockout(wide.page);
-  await rig2.down(2, J2);
-  await sleep(40);
-  await rig2.up(2);
+  await wide.page.tap('#btn-skip');
   await waitFor(wide.page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(wide.page);
   check('landscape: the results card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -3158,6 +3197,7 @@ async function lunchDesktop(browser) {
   check('the service door ends the level and starts its exit scene, with the story over the picture', s.phase === 'outro' && s.caption.includes(F.en.lunchOutro1) && await page.locator('#picture > #caption').count() === 1, s.caption);
   await sleep(1500);
   await shot(page, 'lunch-desktop-outro-1');
+  await turnPage(page);
   s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.lunchOutro2), 8000, 'the second panel');
   check('the second panel is the scrap from 1958', s.phase === 'outro' && s.scene.panel === 1 && s.caption.includes(F.en.lunchOutro2), s.caption);
   await sleep(2600);
@@ -3205,6 +3245,7 @@ async function lunchDesktop(browser) {
   await shot(arrive.page, 'lunch-desktop-intro-1');
   const seen = [s.caption];
   for (const [n, line] of [[2, F.en.lunchIntro2], [3, F.en.lunchIntro3]]) {
+    await turnPage(arrive.page);
     s = await waitFor(arrive.page, (x) => x.phase !== 'intro' || x.caption.includes(line), 9000, `panel ${n}`);
     seen.push(s.caption);
     await sleep(n === 2 ? 2400 : 1500);
@@ -3287,9 +3328,7 @@ async function lunchPhone(browser) {
   const run = await botToExit(page, 'all', 'touch');
   await shot(page, 'lunch-phone-outro');
   await pastLockout(page);
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, every table top included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
@@ -3334,9 +3373,7 @@ async function lunchPhone(browser) {
   await shot(page, 'lunch-phone-es');
   await reachService(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
-  await rig.down(2, J);
-  await sleep(40);
-  await rig.up(2);
+  await page.tap('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(page);
   check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleLunch, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -3382,9 +3419,7 @@ async function lunchPhone(browser) {
   await shot(wide.page, 'lunch-landscape-belts');
   await reachService(wide.page, F, () => rig2.down(1, R2), () => rig2.up(1));
   await pastLockout(wide.page);
-  await rig2.down(2, J2);
-  await sleep(40);
-  await rig2.up(2);
+  await wide.page.tap('#btn-skip');
   await waitFor(wide.page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(wide.page);
   check('landscape: the results card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
@@ -3969,6 +4004,7 @@ async function officeDesktop(browser) {
   check('the door ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.officeOutro1), s.caption);
   await sleep(600);
   await shot(page, 'office-desktop-outro-1');
+  await turnPage(page);
   s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.officeOutro2), 8000, 'the second panel');
   await sleep(600);
   await shot(page, 'office-desktop-outro-2');
@@ -4004,6 +4040,7 @@ async function officeDesktop(browser) {
   check('without nointro the office opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'officeIntro' && s.caption.includes(F.en.officeIntro1), `${s.phase}; ${s.caption}`);
   await sleep(800);
   await shot(arrive.page, 'office-desktop-intro-1');
+  await turnPage(arrive.page);
   s = await waitFor(arrive.page, (x) => x.caption.includes(F.en.officeIntro2), 8000, 'the second panel');
   await sleep(800);
   await shot(arrive.page, 'office-desktop-intro-2');
@@ -4177,6 +4214,7 @@ async function gymDesktop(browser) {
   check('the backstage door ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.gymOutro1), s.caption);
   await sleep(600);
   await shot(page, 'gym-desktop-outro-1');
+  await turnPage(page);
   s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en.gymOutro2), 8000, 'the second panel');
   await sleep(600);
   await shot(page, 'gym-desktop-outro-2');
@@ -4200,6 +4238,7 @@ async function gymDesktop(browser) {
   check('without nointro the gym opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'gymIntro' && s.caption.includes(F.en.gymIntro1), `${s.phase}; ${s.caption}`);
   await sleep(800);
   await shot(arrive.page, 'gym-desktop-intro-1');
+  await turnPage(arrive.page);
   s = await waitFor(arrive.page, (x) => x.caption.includes(F.en.gymIntro2), 8000, 'the second panel');
   await sleep(800);
   await shot(arrive.page, 'gym-desktop-intro-2');
@@ -4460,6 +4499,103 @@ async function drawCosts(browser) {
   }
 }
 
+// ---- Results tally ----------------------------------------------------------------
+
+/** Walk out of the level in play with this many atoms counted, skip its exit scene, and return the moment the results card opens. */
+async function clearWithAtoms(page, atoms) {
+  await page.evaluate((n) => {
+    const Z = window.__zorn;
+    const g = Z.game;
+    g.sim.atomCount = n;
+    g.sim.score = n * Z.tune.atomPoints;
+    if (g.level.latches) g.sim.latch = g.level.latches.length; // the office door opens once the jam is cleared
+    const e = g.level.exit;
+    Z.teleport(e.x + e.w / 2 - 10, e.y + e.h);
+  }, atoms);
+  await waitFor(page, (x) => x.phase === 'outro', 3000, 'the exit');
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  return waitFor(page, (x) => x.card === 'results', 1500, 'the results card');
+}
+
+const tallyText = (page) => page.evaluate(() => ({
+  atoms: document.getElementById('tally-atoms').textContent,
+  score: document.getElementById('tally-score').textContent,
+  label: document.querySelector('#tally .tally-total .tally-label').textContent,
+  done: document.getElementById('tally').classList.contains('done'),
+  flying: document.querySelectorAll('#card .tally-fly').length,
+  colour: getComputedStyle(document.getElementById('tally-score')).color,
+  aria: document.getElementById('tally').getAttribute('aria-label'),
+}));
+
+async function resultsTally(browser) {
+  const check = checker('results tally');
+  // Full motion here: every other section asks for reduced motion.
+  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro', motion: 'no-preference' });
+  const F = await levelFacts(page);
+
+  let s = await clearWithAtoms(page, 23);
+  let t = await tallyText(page);
+  check('the card opens counting from nothing: 0 atoms, score 0, not yet stamped', t.atoms === `0/${F.total}` && t.score === '0' && !t.done && s.tally && !s.tally.done, JSON.stringify(t));
+  check('the card is read out with its final numbers, not the count', t.aria === `${F.en.resultsAtoms} 23/${F.total}. ${F.en.resultsScore} 2,300`, t.aria);
+  s = await waitFor(page, (x) => x.tally && x.tally.counted >= 8 && x.tally.counted < 20, 3000, 'the count to be under way');
+  t = await tallyText(page);
+  const counted = Number(t.atoms.split('/')[0]);
+  check('mid-count: each atom adds 100 to the score as it is counted, and atoms fly from the count to the score', counted >= 8 && counted <= 23 && t.score === (counted * 100).toLocaleString('en') && t.flying > 0 && !t.done, JSON.stringify(t));
+  await shot(page, 'results-tally-counting');
+  const started = s.nowMs - s.cardAgeMs;
+  s = await waitFor(page, (x) => x.tally && x.tally.done, 5000, 'the count to finish');
+  t = await tallyText(page);
+  check('the count ends on 23 atoms and 2,300, stamped gold', t.atoms === `23/${F.total}` && t.score === '2,300' && t.done && t.colour === 'rgb(242, 193, 78)', JSON.stringify(t));
+  check('23 atoms take about two and a half seconds from the card opening', s.cardAgeMs > 1500 && s.cardAgeMs < 4000, `${Math.round(s.cardAgeMs)} ms (card at ${Math.round(started)})`);
+  await sleep(800);
+  check('no flying atoms are left behind', (await tallyText(page)).flying === 0);
+  await shot(page, 'results-tally-done');
+
+  // A press while it counts finishes the count instead of leaving.
+  await page.click('#card-button'); // Replay
+  await waitFor(page, (x) => x.phase === 'play', 2000, 'Replay');
+  s = await clearWithAtoms(page, 30);
+  await sleep(650); // past the card's own half-second lockout
+  s = await snap(page);
+  check('Replay: a stand-alone run counts its own score from zero', s.tally && !s.tally.done && s.tally.score < 3000, JSON.stringify(s.tally));
+  await page.keyboard.press('Enter'); // Next level has focus
+  await sleep(100);
+  s = await snap(page);
+  t = await tallyText(page);
+  check('keys: Enter during the count finishes it and stays on the card, the score stamped', s.card === 'results' && s.tally.done && t.score === '3,000' && t.done, JSON.stringify(s.tally));
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.levelIndex === 1 && x.card === null, 3000, 'the next level');
+  check('keys: the next Enter goes on to the next level', s.levelIndex === 1);
+  await waitFor(page, (x) => x.phase === 'play', 4000, 'the hall');
+
+  // In the campaign, the count adds this level's atoms to the score carried in.
+  const banked = (await snap(page)).campaign.banked;
+  s = await clearWithAtoms(page, 5);
+  t = await tallyText(page);
+  check('Level 2: the score starts at the campaign score carried in and is named as the campaign score', t.score === banked.toLocaleString('en') && t.label === F.en.resultsCampaign, JSON.stringify({ banked, ...t }));
+  s = await waitFor(page, (x) => x.tally && x.tally.done, 5000, 'the count to finish');
+  t = await tallyText(page);
+  check('Level 2: five atoms add 500 to it', t.score === (banked + 500).toLocaleString('en') && s.result.campaignScore === banked + 500, JSON.stringify(t));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // The smallest phone in Spanish, mid-count and stamped: the card still fits.
+  const small = await openPage(browser, { width: 320, height: 568, touch: true, query: '&nointro&lang=es', motion: 'no-preference' });
+  await clearWithAtoms(small.page, 40);
+  await waitFor(small.page, (x) => x.tally && x.tally.counted > 10, 3000, 'the count to be under way');
+  let cg = await cardGeometry(small.page);
+  const mid = cardReachable(cg);
+  await shot(small.page, 'phone-320-tally-es');
+  await waitFor(small.page, (x) => x.tally && x.tally.done, 5000, 'the count to finish');
+  await sleep(800);
+  cg = await cardGeometry(small.page);
+  t = await tallyText(small.page);
+  check('320 x 568, Spanish, all 40 atoms: the card fits without scrolling while counting and once stamped', mid && cardReachable(cg) && t.score === (4000).toLocaleString('es') && t.done, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}; ${t.score}`);
+  await shot(small.page, 'phone-320-tally-es-done');
+  await small.ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -4472,7 +4608,12 @@ async function drawCosts(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, drawCosts];
+  // Pages ask for reduced motion unless a section says otherwise, so the
+  // results card shows its final numbers at once and its buttons answer the
+  // first press. The resultsTally section opens pages with full motion to check the count itself.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

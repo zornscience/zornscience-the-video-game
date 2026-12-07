@@ -15,7 +15,7 @@ import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY } from '../s
 import { STRINGS, type StringKey } from '../src/strings';
 import { ToastLane } from '../src/toasts';
 import { SIM_HZ, TUNE, VIEW } from '../src/tunables';
-import { FLOOR, feet, memoryStorage, record, rig, run } from './helpers';
+import { FLOOR, feet, memoryStorage, record, rig, run, readScene } from './helpers';
 
 const T = VIEW.tile;
 const W = TUNE.playerWidth;
@@ -913,7 +913,7 @@ function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
   for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
   expect(game.phase).toBe('outro');
   game.skipScene();
-  for (let i = 0; i < 60 * 30 && game.phase === 'outro'; i++) game.step(NO_INPUT);
+  if (game.phase === 'outro') readScene(game);
   expect(game.phase).toBe('results');
 }
 
@@ -961,15 +961,14 @@ describe('the campaign up to the cafeteria', () => {
     expect(game.scene).toBeNull();
   });
 
-  it('the scene plays out on its own in the time its panels take', () => {
+  it('the scene waits on each panel until the player turns the page', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 3 });
     expect(game.scene).toMatchObject({ id: 'lunchIntro' });
     const total = SCENES.lunchIntro.reduce((sum, p) => sum + p.seconds, 0);
-    let steps = 0;
-    for (; steps < 60 * 30 && game.phase === 'intro'; steps++) game.step(NO_INPUT);
+    for (let i = 0; i < total * SIM_HZ * 2; i++) game.step(NO_INPUT);
+    expect(game.scene).toMatchObject({ id: 'lunchIntro', panel: 0 });
+    readScene(game);
     expect(game.phase).toBe('play');
-    expect(steps / SIM_HZ).toBeGreaterThan(total - 0.5);
-    expect(steps / SIM_HZ).toBeLessThan(total + 0.5);
   });
 
   it('Restart, Retry and Replay never replay it, and with scenes off it is never shown', () => {

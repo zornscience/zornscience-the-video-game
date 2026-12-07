@@ -12,7 +12,7 @@ import { NO_INPUT, createState, doorFrames, step, type SimEvent, type SimState }
 import { BEST_KEY, HALL_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { TUNE, VIEW, frames } from '../src/tunables';
-import { FLOOR, atBody, feet, floorAtoms, memoryStorage, record, rig, run, tuned } from './helpers';
+import { FLOOR, atBody, feet, floorAtoms, memoryStorage, record, rig, run, tuned, readScene } from './helpers';
 
 const T = VIEW.tile;
 const W = TUNE.playerWidth;
@@ -1156,7 +1156,7 @@ function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
 }
 
 function finishScene(game: Game): void {
-  for (let i = 0; i < 60 * 30 && game.phase === 'outro'; i++) game.step(NO_INPUT);
+  if (game.phase === 'outro') readScene(game);
 }
 
 /** Lose every life where he stands, by putting him in the first wet floor. */
@@ -1330,7 +1330,7 @@ describe('the campaign across levels', () => {
     expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ atoms: 27 });
   });
 
-  it('the hall’s exit scene runs 3 to 8 seconds, then results', () => {
+  it('the hall’s exit scene animates over 3 to 8 seconds, then waits to be read before results', () => {
     const total = SCENES.hallOutro.reduce((n, p) => n + frames(p.seconds), 0);
     expect(total / 60).toBeGreaterThanOrEqual(3);
     expect(total / 60).toBeLessThanOrEqual(8);
@@ -1338,9 +1338,9 @@ describe('the campaign across levels', () => {
     const mem = newBotMemory();
     for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, HALL, TUNE, ROUTES.hall.zero));
     expect(game.scene).toMatchObject({ id: 'hallOutro', panel: 0 });
-    for (let i = 0; i < total - 1; i++) game.step(NO_INPUT);
-    expect(game.phase).toBe('outro');
-    game.step(NO_INPUT);
+    for (let i = 0; i < total * 3; i++) game.step(NO_INPUT);
+    expect(game.scene).toMatchObject({ id: 'hallOutro', panel: 0 });
+    readScene(game);
     expect(game.phase).toBe('results');
   });
 

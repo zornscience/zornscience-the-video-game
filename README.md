@@ -36,7 +36,7 @@ npm run preview:lan
 | --- | --- | --- |
 | Move | Arrow keys or A / D | LEFT and RIGHT pads (slide between them with one thumb) |
 | Jump | Space, W, or Up. Tap for a short hop, hold for a higher jump | JUMP pad |
-| Skip a scene | Skip button, or a fresh Jump press. Right shows the next panel | Skip button or JUMP pad |
+| Story scenes | Jump or Right turns to the next panel; nothing turns by itself. Only the Skip button (⏭) ends a scene early | JUMP or RIGHT pad turns the page; tap Skip to end early |
 | Restart the level | Restart button or R | Restart button |
 | Pause | Pause button, P, or Esc | Pause button |
 | Sound | Mute button or M. The game starts muted | Mute button |

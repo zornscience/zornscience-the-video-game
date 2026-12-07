@@ -5,7 +5,7 @@ import './style.css';
 import './title.css';
 import { Sfx } from './audio';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
-import { Game, formatCountdown, formatTime, type GameEvent } from './game';
+import { Game, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect } from './level';
@@ -55,6 +55,7 @@ const captionBell = document.getElementById('caption-bell')!;
 const overlay = el('overlay');
 const cardTitle = el('card-title');
 const cardBody = el('card-body');
+const cardEl = el('card');
 const cardButton = el<HTMLButtonElement>('card-button');
 const cardNext = el<HTMLButtonElement>('card-next');
 const cardBack = el<HTMLButtonElement>('card-back');
@@ -63,6 +64,7 @@ const btnPause = el<HTMLButtonElement>('btn-pause');
 const btnMute = el<HTMLButtonElement>('btn-mute');
 const btnLang = el<HTMLButtonElement>('btn-lang');
 const btnSkip = el<HTMLButtonElement>('btn-skip');
+const btnSkipLabel = el('btn-skip-label');
 const sceneControls = el('scene-controls');
 const sceneHint = el('scene-hint');
 const zoneMove = el('zone-move');
@@ -159,7 +161,7 @@ function applyLang(): void {
   btnLang.textContent = t('langButton');
   btnLang.setAttribute('aria-label', t('langLabel'));
   btnLang.lang = lang === 'en' ? 'es' : 'en'; // the label is in the language it switches to
-  btnSkip.textContent = t('skip');
+  btnSkipLabel.textContent = t('skip');
   sceneHint.textContent = t('skipHint');
   padLeft.textContent = t('padLeft');
   padRight.textContent = t('padRight');
@@ -263,17 +265,14 @@ function fillCard(kind: CardKind): void {
   if (r.onTime !== null) stamps.append(node('span', t(r.onTime ? 'resultsOnTime' : 'resultsLate'), r.onTime ? 'stamp ontime' : 'stamp late'));
   if (r.gold) stamps.append(node('span', `${t(words.gold)} · ${r.atoms}/${r.total}`, 'stamp'));
   if (stamps.childElementCount > 0) cardBody.append(stamps);
+  cardBody.append(tallyBlock(r));
   const list = document.createElement('dl');
   const row = (label: StringKey, value: string): void => {
     list.append(node('dt', t(label)), node('dd', value));
   };
-  row('resultsScore', r.score.toLocaleString(lang));
-  row('resultsAtoms', `${r.atoms}/${r.total}`);
   row('resultsTime', formatTime(r.timeTicks));
   if (r.spareTicks !== null) row(r.spareTicks >= 0 ? 'resultsSpare' : 'resultsLateBy', formatTime(Math.abs(r.spareTicks)));
   row('resultsWipeouts', String(r.wipeouts));
-  // The run across levels: shown once there is more than one level's score in it.
-  if (r.campaignScore !== null && game.levelIndex > 0) row('resultsCampaign', r.campaignScore.toLocaleString(lang));
   if (r.campaignScore !== null && game.hasNext) row('resultsLivesCarried', String(r.livesLeft));
   cardBody.append(list);
   if (!r.gold) cardBody.append(node('p', t(words.goldHint), 'fine'));
@@ -297,6 +296,187 @@ function fillCard(kind: CardKind): void {
   cardBack.textContent = t('backToLab');
 }
 
+// ---- Results tally -----------------------------------------------------------
+// The results card counts the level's atoms up one at a time, and each one
+// flies into the score, which counts up with it. The score is the player's
+// running total: the campaign's, or this run's alone on a stand-alone replay.
+// When the count is done the score is stamped gold and pulses. A press on the
+// card while it counts finishes the count instead of leaving, so the score is
+// always seen before the next level starts.
+
+interface Tally {
+  atoms: number; // atoms to count
+  points: number; // what each atom adds
+  from: number; // the score before this level
+  bonus: number; // the rest of the level's points (extra-life milestones at the cap), added after the atoms
+  stepMs: number; // between atoms
+  startMs: number;
+  counted: number; // atoms counted so far
+  bonusAdded: boolean;
+  done: boolean;
+}
+
+let tally: Tally | null = null;
+let tallyFrame = 0;
+const TALLY_DELAY_MS = 450; // the card settles before the count starts
+const TALLY_SPAN_MS = 1700; // a full level counts in about this long
+const TALLY_BONUS_GAP_MS = 300;
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+function tallyScore(x: Tally): number {
+  return x.from + x.counted * x.points + (x.bonusAdded ? x.bonus : 0);
+}
+
+/** The tally's part of the results card. It shows the tally's current state, so a refill (a language change) loses nothing. */
+function tallyBlock(r: RunResult): HTMLElement {
+  const box = node('div', '', 'tally');
+  box.id = 'tally';
+  const x = tally;
+  const atomsRow = node('p', '', 'tally-row');
+  const atomsValue = node('b', '', 'tally-atoms');
+  atomsValue.id = 'tally-atoms';
+  const icon = node('span', '', 'atom-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  atomsRow.append(node('span', t('resultsAtoms'), 'tally-label'), node('span', '', 'tally-value'));
+  atomsRow.lastElementChild!.append(icon, atomsValue);
+  // The running total across levels is named for what it is once there is more than one level's score in it.
+  const label: StringKey = r.campaignScore !== null && game.levelIndex > 0 ? 'resultsCampaign' : 'resultsScore';
+  const scoreRow = node('p', '', 'tally-row tally-total');
+  const scoreValue = node('b', '', 'tally-score');
+  scoreValue.id = 'tally-score';
+  const plus = node('span', '', 'tally-plus');
+  plus.id = 'tally-plus';
+  plus.setAttribute('aria-hidden', 'true');
+  scoreRow.append(node('span', t(label), 'tally-label'), node('span', '', 'tally-value'));
+  scoreRow.lastElementChild!.append(plus, scoreValue);
+  box.append(atomsRow, scoreRow);
+  // Read out as the final numbers, not the count on its way up.
+  const finalScore = r.campaignScore ?? r.score;
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', `${t('resultsAtoms')} ${r.atoms}/${r.total}. ${t(label)} ${finalScore.toLocaleString(lang)}`);
+  atomsRow.setAttribute('aria-hidden', 'true');
+  scoreRow.setAttribute('aria-hidden', 'true');
+  atomsValue.textContent = `${x ? x.counted : r.atoms}/${r.total}`;
+  scoreValue.textContent = (x ? tallyScore(x) : finalScore).toLocaleString(lang);
+  if (!x || x.done) box.classList.add('done');
+  return box;
+}
+
+/** Start the count for a results card that has just opened. */
+function startTally(r: RunResult, nowMs: number): void {
+  const points = TUNE.atomPoints;
+  const finalScore = r.campaignScore ?? r.score;
+  tally = {
+    atoms: r.atoms,
+    points,
+    from: finalScore - r.score,
+    bonus: r.score - r.atoms * points,
+    stepMs: Math.max(35, Math.min(110, TALLY_SPAN_MS / Math.max(1, r.atoms))),
+    startMs: nowMs + TALLY_DELAY_MS,
+    counted: 0,
+    bonusAdded: false,
+    done: false,
+  };
+  if (reducedMotion?.matches) {
+    finishTally();
+    return;
+  }
+  cancelAnimationFrame(tallyFrame);
+  tallyFrame = requestAnimationFrame(stepTally);
+}
+
+function stepTally(nowMs: number): void {
+  const x = tally;
+  if (!x || x.done || card !== 'results') return;
+  const t0 = nowMs - x.startMs;
+  const due = Math.max(0, Math.min(x.atoms, Math.floor(t0 / x.stepMs)));
+  while (x.counted < due) {
+    x.counted += 1;
+    sfx.tallyTick(x.counted);
+    flyAtom();
+    popPlus(x.points);
+  }
+  const atomsEndMs = x.atoms * x.stepMs;
+  if (x.counted === x.atoms && !x.bonusAdded && t0 >= atomsEndMs + TALLY_BONUS_GAP_MS) {
+    x.bonusAdded = true;
+    if (x.bonus > 0) popPlus(x.bonus);
+  }
+  showTally();
+  if (x.bonusAdded && t0 >= atomsEndMs + TALLY_BONUS_GAP_MS * (x.bonus > 0 ? 2 : 1)) {
+    finishTally();
+    return;
+  }
+  tallyFrame = requestAnimationFrame(stepTally);
+}
+
+function showTally(): void {
+  const x = tally;
+  if (!x) return;
+  const atoms = document.getElementById('tally-atoms');
+  const score = document.getElementById('tally-score');
+  const r = game.result;
+  if (atoms && r) atoms.textContent = `${x.counted}/${r.total}`;
+  if (score) score.textContent = tallyScore(x).toLocaleString(lang);
+}
+
+/** Jump the count to its end and stamp the score. Returns true if a count was still running. */
+function finishTally(): boolean {
+  const x = tally;
+  if (!x || x.done) return false;
+  cancelAnimationFrame(tallyFrame);
+  x.counted = x.atoms;
+  x.bonusAdded = true;
+  x.done = true;
+  showTally();
+  document.getElementById('tally')?.classList.add('done');
+  sfx.tallyDone();
+  return true;
+}
+
+/** One atom leaves the atom count and lands in the score. */
+function flyAtom(): void {
+  const from = document.querySelector('#tally .atom-icon');
+  const to = document.getElementById('tally-score');
+  if (!from || !to || typeof (from as HTMLElement).animate !== 'function') return;
+  const box = cardEl.getBoundingClientRect();
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const fly = node('span', '', 'atom-icon tally-fly');
+  fly.setAttribute('aria-hidden', 'true');
+  fly.style.left = `${a.left - box.left}px`;
+  fly.style.top = `${a.top - box.top}px`;
+  cardEl.append(fly);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const anim = fly.animate(
+    [
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 14}px) scale(1.3)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.6)`, opacity: 0.2 },
+    ],
+    { duration: 380, easing: 'ease-in' },
+  );
+  anim.onfinish = () => fly.remove();
+  anim.oncancel = () => fly.remove();
+}
+
+/** A "+100" that rises off the score as points land. */
+function popPlus(points: number): void {
+  const plus = document.getElementById('tally-plus');
+  if (!plus) return;
+  plus.textContent = `+${points.toLocaleString(lang)}`;
+  if (typeof plus.animate === 'function') {
+    plus.animate(
+      [
+        { transform: 'translateY(4px)', opacity: 0 },
+        { transform: 'translateY(0)', opacity: 1, offset: 0.25 },
+        { transform: 'translateY(-8px)', opacity: 0 },
+      ],
+      { duration: 420, easing: 'ease-out' },
+    );
+  }
+}
+
 /** The card's buttons that are showing, in reading order. */
 function cardControls(): HTMLButtonElement[] {
   return [cardNext, cardButton, cardBack].filter((b) => !b.hidden);
@@ -311,6 +491,8 @@ function showCard(kind: CardKind): void {
   }
   card = kind;
   cardShownAtMs = performance.now();
+  if (kind === 'results' && game.result) startTally(game.result, cardShownAtMs);
+  else tally = null;
   fillCard(kind);
   overlay.hidden = false;
   cardControls()[0]!.focus({ preventScroll: true });
@@ -323,6 +505,9 @@ function hideCard(): void {
   // Only move focus if it would otherwise be stranded on the hidden card.
   const stranded = pointerActivation || !active || active === document.body || overlay.contains(active);
   card = null;
+  cancelAnimationFrame(tallyFrame);
+  tally = null;
+  for (const fly of cardEl.querySelectorAll('.tally-fly')) fly.remove();
   overlay.hidden = true;
   setBehindCardInert(false); // before moving focus: an inert control cannot take it
   if (stranded) {
@@ -332,9 +517,9 @@ function hideCard(): void {
   returnFocus = null;
 }
 
-/** Where focus rests when no control has it: Skip during a scene, otherwise the playfield. */
+/** Where focus rests when no control has it: the playfield, where Space is Jump (or the next panel during a scene). */
 function sceneTarget(): HTMLElement {
-  return game.scene ? btnSkip : canvas;
+  return canvas;
 }
 
 // ---- Game flow --------------------------------------------------------------
@@ -414,7 +599,11 @@ function syncMuteButton(): void {
   btnMute.setAttribute('aria-label', sfx.muted ? t('mutedLabel') : t('soundOnLabel'));
 }
 
-/** Show or hide the Skip control to match the game, and keep focus somewhere useful. */
+/**
+ * Show or hide the Skip control to match the game, and keep focus somewhere
+ * useful. Skip never takes focus by itself: Space and Enter turn the page, and
+ * only a deliberate click, tap, or Tab to the button ends a scene early.
+ */
 function syncScene(): void {
   const inScene = game.scene !== null;
   if (inScene && captionEl.parentElement !== picture) picture.append(captionEl);
@@ -425,7 +614,7 @@ function syncScene(): void {
   layout();
   const active = document.activeElement;
   if (inScene) {
-    if (!active || active === document.body || active === canvas) btnSkip.focus({ preventScroll: true });
+    if (!active || active === document.body) canvas.focus({ preventScroll: true });
   } else if (!active || active === document.body || active === btnSkip) {
     canvas.focus({ preventScroll: true });
   }
@@ -560,15 +749,16 @@ onButton(cardButton, () => {
   else if (card === 'pause') setPaused(false);
   // Results and Game Over take focus the moment they appear. Ignore presses
   // for a moment so a Jump still in progress cannot restart by accident.
-  else if (cardOpenLongEnough()) newAttempt();
+  else if (cardOpenLongEnough() && !finishTally()) newAttempt();
 });
+// While the results card is still counting, a press finishes the count: the score is always seen before moving on.
 onButton(cardNext, () => {
-  if (card === 'results' && cardOpenLongEnough()) nextLevel();
+  if (card === 'results' && cardOpenLongEnough() && !finishTally()) nextLevel();
 });
 onButton(cardBack, () => {
   if (card === 'loaderror') {
     if (artFor === 'next' && !artLoading) newAttempt(); // Replay, offered when the next level's artwork will not load
-  } else if (card === 'results' && cardOpenLongEnough()) backToStart();
+  } else if (card === 'results' && cardOpenLongEnough() && !finishTally()) backToStart();
 });
 
 function cardOpenLongEnough(): boolean {
@@ -603,7 +793,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat || !started) return;
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
   // R is Replay or Retry on the results and Game Over cards, under the same lockout as their buttons.
-  else if (e.code === 'KeyR' && (card === null || card === 'pause' || cardOpenLongEnough())) newAttempt();
+  else if (e.code === 'KeyR' && (card === null || card === 'pause' || (cardOpenLongEnough() && !finishTally()))) newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
 });
 
@@ -1061,6 +1251,7 @@ if (DEBUG_HOOK) {
         card,
         gags: { ...game.gags, pops: game.gags.pops.length, rolling: eyesRolling(game.gags), thumb: thumbsUp(game.gags, game.sim, game.level, TUNE) },
         cardAgeMs: card ? performance.now() - cardShownAtMs : null,
+        tally: tally ? { counted: tally.counted, atoms: tally.atoms, score: tallyScore(tally), done: tally.done } : null,
         nowMs: performance.now(),
         muted: sfx.muted,
         lang,
