@@ -1798,6 +1798,56 @@ async function hallClock(browser) {
   }
 }
 
+/** The challenge art: needed only where it is drawn, and the lowered beam's deck spans the gap bank to bank. */
+async function challengeArt(browser) {
+  const check = checker('challenge art');
+  // A level without a challenge or a burner does not wait for the challenge atlas.
+  for (const [lv, name] of [['2', 'hall'], ['5', 'office'], ['6', 'gym']]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.route(/\/assets\/challenge-sheet-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&nointro&autostart&level=${lv}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, `the ${name} to start`);
+    check(`with the challenge atlas blocked, the ${name} still starts`, s.phase === 'play' && s.card === null, `phase ${s.phase}, card ${s.card}`);
+    await ctx.close();
+  }
+  // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.
+  const { ctx, page } = await openPage(browser, { width: 960, height: 540, query: '&nointro&level=3' });
+  const deck = await page.evaluate(async () => {
+    const Z = window.__zorn;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const b = Z.level.task.bridge;
+    const T = Z.game.sim.task;
+    T.got = T.got.map(() => true);
+    T.n = T.got.length;
+    T.done = true;
+    T.t = 600;
+    let out = null;
+    for (let i = 0; i < 120; i++) {
+      Z.place((b.x + b.w / 2) / 16, b.y);
+      const c = Z.game.sim.camera;
+      c.x = c.prevX = b.x + b.w / 2 - 240;
+      Z.game.sim.hp = Z.tune.health;
+      Z.game.sim.shieldTimer = 600;
+      await frame();
+      const cam = Z.game.sim.camera;
+      if (i < 90) continue;
+      const canvas = document.getElementById('game');
+      const k = canvas.width / 480;
+      const g = canvas.getContext('2d');
+      const at = (x, y) => Array.from(g.getImageData(Math.round((x - cam.x) * k), Math.round((y - cam.y) * k), 1, 1).data);
+      // Just inside each bank, two px under the deck's top: painted beam, not the pit behind it.
+      out = { left: at(b.x + 2, b.y + 2), right: at(b.x + b.w - 3, b.y + 2) };
+    }
+    return out;
+  });
+  const beam = (p) => p[3] === 255 && p[0] > 120 && p[2] < 110 && p[0] - p[2] > 70; // the beam's orange and its brown shading, not the pit's black
+  check('the lowered beam is painted from bank to bank, where he can walk on it', beam(deck.left) && beam(deck.right), `left rgb ${deck.left.slice(0, 3)}, right rgb ${deck.right.slice(0, 3)}`);
+  await shot(page, 'galleria-beam-lowered');
+  await ctx.close();
+}
+
 async function hallDesktop(browser) {
   const check = checker('hall desktop');
   const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=2' });
@@ -4709,7 +4759,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

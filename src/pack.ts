@@ -256,6 +256,8 @@ const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMas
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom']);
+// The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
+const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -263,7 +265,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
     (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
     (set === 'office' || !OFFICE_ONLY.has(id)) &&
-    (set === 'gym' || !GYM_ONLY.has(id)),
+    (set === 'gym' || !GYM_ONLY.has(id)) &&
+    (id !== 'challenge' || CHALLENGE_SETS.has(set)),
   );
 }
 

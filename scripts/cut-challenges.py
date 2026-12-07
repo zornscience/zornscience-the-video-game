@@ -150,11 +150,27 @@ cells = grid(load('level-3/sprites/construction-hoist.png'), 4, 2)
 beams, levers = cells[:4], cells[4:]
 crop = union([bbox(c) for c in beams])
 orange = lambda p: p[0] > 170 and 80 < p[1] < 190 and p[2] < 90
-top = first_row(beams[0], orange, 0.6)
-b0 = bbox(beams[0])
-k = BEAM_W * ART / (b0[2] - b0[0])
+
+
+def deck(im: Image.Image, share: float) -> tuple[int, int, int]:
+    """The beam's walking surface in one frame: its top row, and its left and right ends (source px)."""
+    top = first_row(im, orange, share)
+    px = im.load()
+    b = bbox(im)
+    xs = [x for y in range(top, min(b[3], top + 40)) for x in range(b[0], b[2]) if px[x, y][3] >= 128 and orange(px[x, y])]
+    return top, min(xs), max(xs) + 1
+
+
+# Each frame gets its own anchor: the top left of its beam, and the beam's
+# width, so the level can line every frame's deck up with the bridge. The
+# slack frame's beam sits a little differently from the still one's.
+still = deck(beams[0], 0.6)
+k = BEAM_W * ART / (still[2] - still[1])
 family('beam', beams, ['still', 'left', 'right', 'slack'], k, crop)
-anchors['beam'] = {'x': r2((b0[0] - crop[0]) * k / ART), 'y': r2((top - crop[1]) * k / ART)}
+anchors['beam'] = {}
+for im, n, share in zip(beams, ['still', 'left', 'right', 'slack'], [0.6, 0.3, 0.3, 0.6]):
+    top, left, right = deck(im, share)
+    anchors['beam'][n] = {'x': r2((left - crop[0]) * k / ART), 'y': r2((top - crop[1]) * k / ART), 'w': r2((right - left) * k / ART)}
 
 crop = union([bbox(c) for c in levers])
 k = LEVER_H * ART / (crop[3] - crop[1])

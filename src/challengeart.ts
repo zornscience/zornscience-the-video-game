@@ -169,7 +169,10 @@ function drawHoist({ ctx, state, level, camX }: Frame, task: TaskDef): void {
   // Hanging, it turns a little in the draught; lowered, its slings go slack.
   const turn = Math.sin(t / 40);
   const frame = down ? 'beam-slack' : state.task.done ? 'beam-still' : turn > 0.6 ? 'beam-left' : turn < -0.6 ? 'beam-right' : 'beam-still';
-  const art = drawChallengeArt(ctx, frame, bx, y, CHALLENGE_ANCHORS.beam);
+  // Each frame has its own deck anchor; the flat ones are fitted to the bridge exactly, bank to bank.
+  const A = CHALLENGE_ANCHORS.beam[frame.slice(5) as keyof typeof CHALLENGE_ANCHORS.beam];
+  const fit = frame === 'beam-slack' || frame === 'beam-still' ? b.w / A.w : 1;
+  const art = drawChallengeArt(ctx, frame, bx, y, A, fit);
   const cx = Math.round(art.x + art.w / 2);
   const from = level.top - 10;
   for (let cy = from; cy < art.y + 2; cy += 4) rect(ctx, (cy - from) % 8 === 0 ? '#8a90a0' : '#5d6372', cx - 1, cy, 2, 3);
