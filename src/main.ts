@@ -792,6 +792,45 @@ function taskChip(middle: number): string {
   return left === null ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n + 1)).replace('{s}', String(Math.ceil(left)));
 }
 
+/**
+ * Keep the big clock off Mr. Zorn. Where it sits on the playfield (top
+ * centre), it moves to the top corner away from him whenever he, or the
+ * space a full jump would take him into, comes under it; it comes back once
+ * he is well clear. In portrait it sits below the playfield and never moves.
+ */
+let bellAside: 'left' | 'right' | null = null;
+function dodgeBellClock(): void {
+  const picW = picture.clientWidth;
+  const picH = picture.clientHeight;
+  const outside = getComputedStyle(bellClock).getPropertyValue('--bell-outside').trim() === '1';
+  if (!picW || outside) return setBellAside(null);
+  const scale = picW / VIEW.width;
+  const w = bellClock.offsetWidth / scale;
+  const h = bellClock.offsetHeight / scale;
+  const s = game.sim;
+  const px = s.player.x - s.camera.x;
+  const py = s.player.y - s.camera.y;
+  // The clock's home: centred, 3% down. Grow it by a margin, more to leave than to come back.
+  const margin = bellAside ? 12 : 4;
+  const homeX = (VIEW.width - w) / 2;
+  const homeY = (0.03 * picH) / scale;
+  const reach = TUNE.jumpHeight; // he can rise this far above where he stands
+  const under =
+    px + TUNE.playerWidth > homeX - margin &&
+    px < homeX + w + margin &&
+    py - reach < homeY + h + margin &&
+    py + TUNE.playerHeight > homeY - margin;
+  // Behind him (the left corner) when there is room, so it never hides what is ahead.
+  const roomBehind = px > 0.02 * VIEW.width + w + margin;
+  setBellAside(under ? (roomBehind ? 'left' : 'right') : null);
+}
+function setBellAside(side: 'left' | 'right' | null): void {
+  if (side === bellAside) return;
+  bellAside = side;
+  bellClock.classList.toggle('aside-left', side === 'left');
+  bellClock.classList.toggle('aside-right', side === 'right');
+}
+
 /** The hall's big countdown on the playfield: it pops and ticks each second, and gets louder towards the bell. */
 function syncBellClock(bellAt: number): void {
   const s = game.sim;
@@ -802,6 +841,7 @@ function syncBellClock(bellAt: number): void {
     bellSecond = -1;
     return;
   }
+  dodgeBellClock();
   const left = Math.max(0, Math.ceil((bellAt - s.run.ticks) / 60));
   if (left === bellSecond) return;
   const ticking = bellSecond !== -1 && s.run.started && game.phase === 'play' && !paused;

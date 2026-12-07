@@ -225,6 +225,32 @@ button[aria-pressed='true'] {
 #bell-clock[hidden] {
   display: none;
 }
+/* Out of his way: main.ts moves it to the top corner away from him when he comes under it. */
+#bell-clock.aside-left {
+  --bell-x: 0;
+  left: 2%;
+  transform: none;
+}
+#bell-clock.aside-right {
+  --bell-x: 0;
+  left: auto;
+  right: 2%;
+  transform: none;
+}
+/* In portrait the playfield is short and the touch deck below it has room: the clock goes there, off the picture. */
+@media (orientation: portrait) {
+  #bell-clock,
+  #bell-clock.aside-left,
+  #bell-clock.aside-right {
+    --bell-outside: 1;
+    --bell-x: -50%;
+    top: calc(100% + 10px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+}
 #bell-clock-label {
   font-size: clamp(9px, 1.5vw, 15px);
   font-weight: 800;
@@ -259,6 +285,18 @@ button[aria-pressed='true'] {
 #bell-clock.panic #bell-clock-time {
   font-size: clamp(32px, 8.5vw, 84px);
 }
+/* A short landscape phone: the picture is small, so the clock is too. */
+@media (orientation: landscape) and (max-height: 460px) {
+  #bell-clock-time {
+    font-size: 26px;
+  }
+  #bell-clock.panic #bell-clock-time {
+    font-size: 32px;
+  }
+  #bell-clock-label {
+    font-size: 9px;
+  }
+}
 #picture.bell-panic::after {
   content: '';
   position: absolute;
@@ -278,10 +316,10 @@ button[aria-pressed='true'] {
 @keyframes bell-shake {
   0%,
   100% {
-    transform: translateX(-50%) rotate(-2deg);
+    transform: translateX(var(--bell-x, -50%)) rotate(-2deg);
   }
   50% {
-    transform: translateX(-50%) rotate(2deg);
+    transform: translateX(var(--bell-x, -50%)) rotate(2deg);
   }
 }
 @keyframes bell-glow {

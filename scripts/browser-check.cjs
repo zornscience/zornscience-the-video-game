@@ -1696,6 +1696,61 @@ const restart = async (page, F) => {
   await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.pass.timer === 0, 2000, 'Restart');
 };
 
+/**
+ * With ten seconds left (the panic clock, at its biggest), hold him for a few frames with his
+ * head at the very top of the view, in its middle: higher than any jump takes him. Returns
+ * whether the clock's box and his collision box overlap on screen, and where the clock went.
+ */
+async function clockOverHim(page) {
+  await setClock(page, 9.5);
+  return page.evaluate(async () => {
+    const Z = window.__zorn;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const clock = document.getElementById('bell-clock');
+    const canvas = document.getElementById('game');
+    let worst = 0;
+    let aside = '';
+    for (let i = 0; i < 20; i++) {
+      const cam = Z.game.sim.camera;
+      Z.place((cam.x + 240) / 16, cam.y + 2 + Z.tune.playerHeight);
+      Z.game.sim.hp = Z.tune.health;
+      await frame();
+      const c = canvas.getBoundingClientRect();
+      const k = c.width / 480;
+      const p = Z.game.sim.player;
+      const me = { l: c.left + (p.x - cam.x) * k, t: c.top + (p.y - cam.y) * k, r: 0, b: 0 };
+      me.r = me.l + Z.tune.playerWidth * k;
+      me.b = me.t + Z.tune.playerHeight * k;
+      const b = clock.getBoundingClientRect();
+      const w = Math.max(0, Math.min(me.r, b.right) - Math.max(me.l, b.left));
+      const h = Math.max(0, Math.min(me.b, b.bottom) - Math.max(me.t, b.top));
+      worst = Math.max(worst, (w * h) / ((me.r - me.l) * (me.b - me.t)));
+      aside = clock.className;
+      if (i === 19) return { worst, aside, panic: clock.classList.contains('panic'), shown: !clock.hidden, below: b.top >= c.bottom - 1 };
+    }
+  });
+}
+
+/** The panic clock and Mr. Zorn on small screens, both ways round, with reduced motion too. */
+async function hallClock(browser) {
+  const check = checker('hall clock');
+  for (const v of [
+    { width: 320, height: 568, name: 'portrait 320x568' },
+    { width: 360, height: 740, name: 'portrait 360x740, reduced motion', reduced: true },
+    { width: 568, height: 320, name: 'landscape 568x320' },
+    { width: 740, height: 360, name: 'landscape 740x360, reduced motion', reduced: true },
+  ]) {
+    const { ctx, page } = await openPage(browser, { width: v.width, height: v.height, touch: true, query: '&nointro&level=2' });
+    if (v.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await settle(page);
+    const over = await clockOverHim(page);
+    const portrait = v.height > v.width;
+    check(`${v.name}: at ten seconds, with his head at the top of the view, the clock covers none of him`, over.shown && over.panic && over.worst === 0 && (portrait ? over.below : /aside-/.test(over.aside)), `${(over.worst * 100).toFixed(0)}% covered; ${over.aside}; below ${over.below}`);
+    await shot(page, `hall-clock-${v.width}x${v.height}`);
+    await ctx.close();
+  }
+}
+
 async function hallDesktop(browser) {
   const check = checker('hall desktop');
   const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=2' });
@@ -1805,6 +1860,12 @@ async function hallDesktop(browser) {
   const rushed = await cartSpeed(page, 0);
   check('in the rush the carts carry riders and keep the same speed (only their animation quickens)', Math.abs(rushed - F.cartSpeed) < 3, `${rushed.toFixed(1)} px/s`);
   await shot(page, 'hall-desktop-cart-rush');
+
+  // The panic clock never sits over him: at the top of the view it moves to the far corner.
+  const over = await clockOverHim(page);
+  check('the ten-second clock moves to a top corner when he rises under it, and never covers him', over.shown && over.panic && /aside-(left|right)/.test(over.aside) && over.worst === 0, `${(over.worst * 100).toFixed(0)}% of him covered; ${over.aside}`);
+  await shot(page, 'hall-desktop-clock-aside');
+  await setClock(page, 60);
 
   // The galleria exit, on time.
   await stand(page, F.exit.x - 200, F.floorY);
@@ -4476,7 +4537,7 @@ async function drawCosts(browser) {
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
   const browser = await chromium.launch();
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
