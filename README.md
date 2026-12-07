@@ -184,6 +184,17 @@ The gymnasium past the office, to the backstage door: seven beats, 44 atoms, 5 b
 
 Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Levels 2, 3 and 4 were built ahead of the student playtest the plan puts before them. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
+### Adding a level
+
+Each of these is required; the type checker stops the build when one of the first four is missing.
+
+1. `src/<room>.ts`: the layout, exporting a `Level` with a new `LevelId` (add it to the union in `src/level.ts`).
+2. `src/levels.ts`: its entry, with its scenes, its best-score key (`src/storage.ts`) and its card words.
+3. `src/looks.ts`: how it draws its room (backdrop, furniture, check-in, exit). Anything left out falls back to the lab's drawing; `src/render.ts` needs no change.
+4. `src/bot.ts`: zero, main-route and all-atom routes, which the unit and browser checks run.
+5. `src/game.ts` `SCENES` and `src/sceneart.ts` for its arrival and exit scenes; `src/strings.ts` for every word in English and Spanish; `src/pack.ts` for its sheets.
+6. A new hazard goes in `src/sim.ts` (stepping and `hazardTouched`) with its timing in `src/tunables.ts`.
+
 ## License
 
 - **Code** is licensed under the [MIT License](LICENSE).

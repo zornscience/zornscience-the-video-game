@@ -71,8 +71,6 @@ export const SCENES: Record<SceneId, Panel[]> = {
   ],
 };
 
-/** Scenes that play before a level. Every other scene is an exit scene and ends on the results card. */
-const ARRIVALS: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'lunchIntro', 'officeIntro', 'gymIntro']);
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
@@ -147,6 +145,8 @@ export class Game {
   private readonly stageCards: boolean;
   private stageCardSteps = 0;
   private readonly stores: BestStore[];
+  /** Scenes that play before a level, read from the levels' own entries. Every other scene is an exit scene and ends on the results card. */
+  private readonly arrivals: ReadonlySet<SceneId>;
   private readonly saves: boolean;
 
   constructor(
@@ -156,6 +156,7 @@ export class Game {
     options: GameOptions,
   ) {
     this.stores = levels.map((entry) => new BestStore(storage, entry.bestKey));
+    this.arrivals = new Set(levels.flatMap((entry) => (entry.intro ? [entry.intro] : [])));
     this.saves = options.saveCampaign ?? false;
     const resume = options.resume;
     this.levelIndex = Math.max(0, Math.min(levels.length - 1, resume ? resume.level : (options.start ?? 0)));
@@ -356,7 +357,7 @@ export class Game {
 
   private startScene(id: SceneId): void {
     this.scene = { id, t: 0, panel: 0, panelT: 0 };
-    this.phase = ARRIVALS.has(id) ? 'intro' : 'outro';
+    this.phase = this.arrivals.has(id) ? 'intro' : 'outro';
     this.events.push('sceneStart');
   }
 

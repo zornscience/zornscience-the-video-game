@@ -141,3 +141,18 @@ describe('the bell time', () => {
     expect(rang).toBe(frames(2));
   });
 });
+
+describe('the level registry', () => {
+  it('every level has its scenes, a look, bot routes and its own records', async () => {
+    const { LOOKS } = await import('../src/looks');
+    const { SCENES } = await import('../src/game');
+    for (const entry of LEVELS) {
+      expect(LOOKS[entry.level.id], entry.level.id).toBeDefined();
+      expect(ROUTES[entry.level.id], entry.level.id).toBeDefined();
+      expect(SCENES[entry.outro].length).toBeGreaterThan(0);
+      if (entry.intro) expect(SCENES[entry.intro].length).toBeGreaterThan(0);
+    }
+    expect(new Set(LEVELS.map((e) => e.level.id)).size).toBe(LEVELS.length);
+    expect(new Set(LEVELS.map((e) => e.bestKey)).size).toBe(LEVELS.length);
+  });
+});

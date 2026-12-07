@@ -13,6 +13,7 @@ import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
 import { ART } from './pix';
+import { LOOKS } from './looks';
 import { render } from './render';
 import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
@@ -879,7 +880,7 @@ function frame(nowMs: number): void {
     drawScene(ctx, game.scene, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
-    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords });
+    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
   }
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
@@ -1114,7 +1115,7 @@ if (DEBUG_HOOK) {
       /** Average milliseconds to issue one frame's drawing commands. */
       drawCost: (n: number) => {
         const t0 = performance.now();
-        for (let i = 0; i < n; i++) render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
+        for (let i = 0; i < n; i++) render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
         return (performance.now() - t0) / n;
       },
       /**
@@ -1126,7 +1127,7 @@ if (DEBUG_HOOK) {
       drawCostFlushed: (n: number) => {
         const t0 = performance.now();
         for (let i = 0; i < n; i++) {
-          render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords });
+          render(ctx, game.sim, game.level, TUNE, 1, { boxes: false, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
           ctx.getImageData(0, 0, 1, 1);
         }
         return (performance.now() - t0) / n;
