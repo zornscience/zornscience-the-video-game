@@ -13,7 +13,7 @@
 // from the Level 3 sprite pack (LIFT_WIDE and GAL_BENCH below, LEDGE_SIZE in
 // level.ts), so what is drawn is exactly what can be stood on.
 
-import { ATOM_HOVER, LEDGE_THICKNESS, roomSolids, type AtomKind, type Caption, type LedgeKind, type Level, type Solid, type SolidKind } from './level';
+import { ATOM_HOVER, LEDGE_THICKNESS, roomSolids, withDrops, type AtomKind, type Caption, type LedgeKind, type Level, type Solid, type SolidKind } from './level';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -216,6 +216,14 @@ const PLAN = {
 
   // Coffee floats over the waiting spot before the three grilles and the lift beyond them.
   coffee: { x: 213, on: G },
+  // Safety Goggles: on the concourse, at the first check-in, and on the last gallery.
+  goggles: [
+    { x: 20, on: 0 },
+    { x: 119.5, on: G },
+    { x: 298.5, on: G },
+  ],
+  // A protein bar over the east gallery's bench.
+  proteins: [{ x: 186.5, on: G }],
 
   // The CAFETERIA doors, on the gallery.
   exit: { x: 339, wide: 3, high: 4 },
@@ -324,10 +332,9 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
       x: px(a.x),
       y: at(a.on) - (a.height ?? ATOM_HOVER),
     })),
-    goggles: null,
+    goggles: plan.goggles.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
+    proteins: plan.proteins.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
     coffee: { x: px(plan.coffee.x), y: at(plan.coffee.on) - ATOM_HOVER },
-    pass: null,
-    puff: null,
     countdown: false,
     bell: false,
     exit: { x: px(plan.exit.x), y: at(G) - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
@@ -354,4 +361,5 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
   };
 }
 
-export const GALLERIA: Level = buildGalleria();
+// Three of the gallery's Staticlings come out of static portals as he nears them.
+export const GALLERIA: Level = withDrops(buildGalleria(), { Z5: 9, Z7: 9, Z10: 9 });

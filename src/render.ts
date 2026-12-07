@@ -18,11 +18,11 @@ import {
   trayRect,
   trayRiderRect,
   ballRect,
-  passRect,
   plumeRect,
-  puffRect,
+  proteinRect,
   riderRect,
   spillRect,
+  DROP_GAP,
   LOCKER,
   type BurnerDef,
   type Level,
@@ -33,7 +33,7 @@ import {
   type StaticlingDef,
   type VentDef,
 } from './level';
-import { burnerFrames, doorFrames, exitLocked, projectorRect, staticlingRect, staticlingTaunting, ventFrames, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
@@ -56,22 +56,19 @@ import {
   door,
   doorMark,
   flame as flameSprite,
-  flameMark,
   furniture,
   goggles as gogglesSprite,
   grate,
   groundMark,
-  hallPass,
   mug,
-  pilot,
   plume as plumeSprite,
   spill as spillSprite,
   staticling as staticlingSprite,
   staticlingAct,
   staticlingGrounded,
   staticlingProp,
+  proteinBar,
   station,
-  wisps,
   type CartPose,
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
@@ -157,13 +154,12 @@ export function drawSolid(ctx: Ctx, s: Solid, floorY: number, camX: number): voi
   put1(ctx, furniture(s.kind, s.w, s.h), x, s.y);
 }
 
-function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunables, camX: number, look: LevelLook): void {
+function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: number, look: LevelLook): void {
   const x = v.x - camX;
   if (x > VIEW.width + 80 || x + v.w < -80) return;
   const floorY = v.baseY ?? level.floorY; // the surface the grille is set in
   const plume = plumeRect(level, v);
   const px = plume.x - camX;
-  const len = ventFrames(tune);
   const { phase, t } = vs;
 
   // Waiting area and hazard markings on the floor. The footprints go in the floor's face, where there is one.
@@ -178,25 +174,12 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, tune: Tunab
   hazardStripe(ctx, x - 16, floorY, 16, 3);
   hazardStripe(ctx, x + v.w, floorY, 16, 3);
 
-  // Grate. It rattles during the warning.
-  const rattle = phase === 'warn' ? (Math.floor(t / 3) % 2 === 0 ? -1 : 1) : 0;
+  // Grate. It gives nothing away before it blows: the warning part of its
+  // cycle looks just like the quiet part, so the rhythm has to be learned.
   const g = grate();
-  put1(ctx, g, x + v.w / 2 - g.width / 2 + rattle, floorY - g.height);
+  put1(ctx, g, x + v.w / 2 - g.width / 2, floorY - g.height);
 
-  if (phase === 'warn') {
-    // Chevrons stack up one by one until they span the plume's full height,
-    // so the warning also shows how much time is left and where it will hit.
-    const count = Math.max(4, Math.round(plume.h / 18));
-    const shown = Math.min(count, 1 + Math.floor((t / len.warn) * count));
-    const rise = Math.floor(t / 4) % 3;
-    const spacing = (plume.h - 14) / (count - 1);
-    const mark = chevron();
-    const cx = px + plume.w / 2;
-    // Wisps of gas curl up from the grate, behind the chevrons.
-    const gas = look.steam ? steamed(wisps(), 'wisps') : wisps();
-    put1(ctx, gas, cx - gas.width / 2, floorY - 4 - gas.height - (Math.floor(t / 10) % 2), Math.floor(t / 20) % 2 === 1);
-    for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, floorY - 14 - i * spacing - rise);
-  } else if (phase === 'active') {
+  if (phase === 'active') {
     const frame = Math.floor(t / 12) % PLUME_FRAMES;
     const cloud = plumeSprite(plume.w, plume.h, frame);
     put1(ctx, look.steam ? steamed(cloud, `plume:${plume.w}:${plume.h}:${frame}`) : cloud, px, plume.y);
@@ -216,17 +199,8 @@ function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX:
     // Draw behind the burner so the flame meets the nozzle.
     put1(ctx, flameSprite(f.w, f.h, Math.floor(t / 6) % FLAME_FRAMES), fx, f.y);
   }
+  // No pilot flame before it flares: the warning part of its cycle looks like the quiet part.
   put1(ctx, body, cx - body.width / 2, b.baseY - body.height);
-  if (phase === 'warn') {
-    // A small blue flame, and marks stacking up to the height the flame will reach.
-    const len = burnerFrames(tune);
-    const small = pilot(Math.floor(t / 5) % 2);
-    put1(ctx, small, cx - small.width / 2, b.baseY - body.height - small.height + 2);
-    const mark = flameMark();
-    const count = 3;
-    const shown = Math.min(count, 1 + Math.floor((t / len.warn) * count));
-    for (let i = 0; i < shown; i++) put1(ctx, mark, cx - mark.width / 2, b.baseY - 22 - i * 9 - (Math.floor(t / 4) % 2));
-  }
 }
 
 function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number, look: LevelLook): void {
@@ -243,6 +217,8 @@ function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: num
 function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune: Tunables, alpha: number, camX: number, tick: number): void {
   const x = Math.round(lerp(st.prevX, st.x, alpha)) - camX;
   if (x > VIEW.width + 20 || x + tune.staticWidth < -20) return;
+  if (def.drop && st.drop !== 'wait') drawDropHole(ctx, def.drop, def.startX - camX, tune, st, tick);
+  if (!staticlingPresent(st)) return;
   if (st.grounded) {
     const flat = staticlingGrounded();
     put1(ctx, flat, x - 3, def.y - flat.height);
@@ -254,7 +230,53 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
   }
   const acting = st.windup > 0 || staticlingTaunting(st) ? def.throws : undefined;
   const s = acting ? staticlingAct(acting, st.windup > 0) : staticlingSprite(Math.floor(tick / 8) % 2);
-  put1(ctx, s, x - (acting ? 7 : 3), def.y - s.height, st.dir === -1);
+  // A falling one is drawn with its feet where they are, a frame of its walk held still.
+  const feet = st.drop === 'fall' ? Math.round(st.feet) : def.y;
+  put1(ctx, s, x - (acting ? 7 : 3), feet - s.height, st.dir === -1);
+}
+
+/**
+ * Where a ceiling Staticling comes through: a ceiling tile that rattles and
+ * sparks for the cue, then hangs open; or, in a tall room, a static portal in
+ * midair that opens for the cue and closes once it has dropped through.
+ */
+function drawDropHole(ctx: Ctx, drop: NonNullable<StaticlingDef['drop']>, left: number, tune: Tunables, st: StaticlingState, tick: number): void {
+  const cx = Math.round(left + tune.staticWidth / 2);
+  const top = drop.from - DROP_GAP;
+  const cue = st.drop === 'cue';
+  if (drop.portal) {
+    if (!cue && st.drop !== 'fall') return;
+    // The ring grows while it cues and shrinks while it lets the Staticling through.
+    const k = cue ? Math.min(1, 0.3 + st.t / frames(tune.dropCue)) : Math.max(0, 1 - st.t / 30);
+    const w = Math.max(4, Math.round(34 * k));
+    const h = Math.max(2, Math.round(12 * k));
+    rect(ctx, C.violetLo, cx - w / 2 - 1, top - h / 2 - 1, w + 2, h + 2);
+    rect(ctx, C.violet, cx - w / 2, top - h / 2, w, h);
+    rect(ctx, C.outline, cx - w / 2 + 2, top - h / 2 + 2, Math.max(0, w - 4), Math.max(0, h - 4));
+    if (Math.floor(tick / 3) % 2 === 0) rect(ctx, C.goldHi, cx - w / 2 + ((tick * 5) % Math.max(1, w)), top - h / 2 - 2, 2, 2);
+    return;
+  }
+  // The ceiling tile: 24 px wide and 6 deep. Rattling, it shifts a pixel each way and sparks
+  // crackle out of its seams with grit falling; open, a dark hole with the tile hanging from its hinge.
+  const w = 24;
+  if (cue) {
+    const jig = Math.floor(st.t / 3) % 2 === 0 ? -1 : 1;
+    rect(ctx, C.outline, cx - w / 2 - 1 + jig, top, w + 2, 7);
+    rect(ctx, C.ceilEdge, cx - w / 2 + jig, top, w, 6);
+    rect(ctx, C.ceilLine, cx - w / 2 + jig, top + 5, w, 1);
+    const k = Math.floor(st.t / 4) % 2;
+    rect(ctx, k ? C.goldHi : C.gold, cx - w / 2 - 4, top + 5 + k, 3, 3);
+    rect(ctx, k ? C.gold : C.goldHi, cx + w / 2 + 1, top + 6 - k, 3, 3);
+    rect(ctx, C.goldHi, cx - 2 + (k ? 5 : -6), top + 8, 2, 2);
+    // Grit sifting down.
+    for (let g = 0; g < 3; g++) rect(ctx, C.ceilEdge, cx - 8 + g * 7, top + 8 + ((st.t * 2 + g * 9) % 24), 1, 2);
+    return;
+  }
+  rect(ctx, C.outline, cx - w / 2 - 1, top, w + 2, 7);
+  rect(ctx, C.grateSlot, cx - w / 2, top, w, 6);
+  // The tile hangs from its left edge.
+  rect(ctx, C.outline, cx - w / 2 - 2, top + 2, 6, 22);
+  rect(ctx, C.ceilEdge, cx - w / 2 - 1, top + 3, 4, 20);
 }
 
 // ---- Locker doors, book carts, the Hall Pass -------------------------------------
@@ -358,15 +380,10 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
   put1(ctx, s, rx - 3, r.y - s.height, cs.dir === -1);
 }
 
-/** The Express Hall Pass, centred on cx, cy. */
-export function drawPass(ctx: Ctx, cx: number, cy: number): void {
-  const s = hallPass();
+/** A protein bar, centred on cx, cy. */
+export function drawProtein(ctx: Ctx, cx: number, cy: number): void {
+  const s = proteinBar();
   put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
-}
-
-/** The Dry-Ice Puff's jar, centred on cx, cy. */
-export function drawJar(ctx: Ctx, cx: number, cy: number): void {
-  put1(ctx, pack('dry-ice-pickup'), cx - ANCHOR.jar.x, cy - ANCHOR.jar.y);
 }
 
 // ---- Atoms and pickups -------------------------------------------------------
@@ -586,7 +603,7 @@ export function render(
     hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
   }
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
-  for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, tune, camX, look);
+  for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
   for (const { shot } of state.staticlings) {
@@ -632,25 +649,14 @@ export function render(
     popRing(ctx, Math.round(pop.x - camX), pop.y, r + 1, C.outline);
     popRing(ctx, Math.round(pop.x - camX), pop.y, r, pop.kind === 'main' ? C.cyan : C.gold);
   }
-  if (level.goggles && state.goggles.available && pickupVisible(level.goggles, camX)) {
-    drawGoggles(ctx, level.goggles.x - camX, level.goggles.y + bob);
-  }
+  level.goggles.forEach((g, i) => {
+    if (state.goggles.available[i] && pickupVisible(g, camX)) drawGoggles(ctx, g.x - camX, g.y + bob);
+  });
+  level.proteins.forEach((g, i) => {
+    if (state.proteins[i] && pickupVisible(g, camX)) drawProtein(ctx, g.x - camX, g.y + bob);
+  });
   if (level.coffee && state.coffee.available && pickupVisible(level.coffee, camX)) {
     drawMug(ctx, level.coffee.x - camX, level.coffee.y + bob);
-  }
-  if (level.pass && state.pass.available && pickupVisible(level.pass, camX)) {
-    drawPass(ctx, level.pass.x - camX, level.pass.y + bob);
-  }
-  if (level.puff && state.puff.available && pickupVisible(level.puff, camX)) {
-    drawJar(ctx, level.puff.x - camX, level.puff.y + bob);
-  }
-  if (gags.burst) {
-    // The Dry-Ice Puff going off: three frames of cloud under where his feet were, trailing behind him.
-    const n = Math.min(2, Math.floor(gags.burst.t / frames(GAG.puffFrame)));
-    const cloud = pack(`dry-ice-burst-${n as 0 | 1 | 2}`);
-    const bx = Math.round(gags.burst.x - camX);
-    const left = gags.burst.dir === 1 ? bx - ANCHOR.burst.x : bx - (cloud.width - 1 - ANCHOR.burst.x);
-    put1(ctx, cloud, left, gags.burst.y - ANCHOR.burst.y, gags.burst.dir === -1);
   }
 
   if (state.mode === 'hit' || state.mode === 'gameover') {
@@ -663,7 +669,7 @@ export function render(
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
     const y = Math.round(lerp(p.prevY, p.y, alpha));
-    const passOn = state.pass.timer > 0;
+    const fast = state.coffee.timer > 0;
     const pose: ZornPose = state.flinch > 0
       ? 'hit'
       : !p.grounded
@@ -671,7 +677,7 @@ export function render(
         ? 'rise'
         : 'fall'
       : Math.abs(p.vx) > 20
-        ? passOn
+        ? fast
           ? 'sprint'
           : 'run'
         : thumbsUp(gags, state, level, tune)
@@ -680,10 +686,10 @@ export function render(
     // Run frames follow distance covered, so the feet match the ground speed.
     const running = pose === 'run' || pose === 'sprint';
     const frame = running ? Math.floor(Math.abs(p.x) / 16) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
-    if (passOn && Math.abs(p.vx) > tune.maxSpeed * 0.75) {
-      // Speed lines trail behind him for as long as the Hall Pass lasts. They thin out in its last two seconds.
+    if (fast && Math.abs(p.vx) > tune.maxSpeed * 0.75) {
+      // Speed lines trail behind him for as long as the Coffee lasts. They thin out in its last two seconds.
       const back = p.facing === 1 ? x - 4 : x + tune.playerWidth + 4;
-      const count = state.pass.timer <= 120 ? 2 : 4;
+      const count = state.coffee.timer <= 120 ? 2 : 4;
       for (let i = 0; i < count; i++) {
         const len = 16 - ((i * 5) % 9);
         const off = (state.tick * 2 + i * 7) % 8;
@@ -691,7 +697,7 @@ export function render(
         edged(ctx, C.signYellow, lx, y + 10 + i * 11, len, 1, C.goldLo);
       }
     }
-    const rim = state.coffee.timer > 0 ? C.warm : state.shieldTimer > 0 ? C.shield : undefined;
+    const rim = state.shieldTimer > 0 ? C.shield : undefined;
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn, rim);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
@@ -735,7 +741,10 @@ export function render(
     const hurts = [
       ...level.burners.map((b) => flameRect(tune, b)),
       ...level.spills.map((sp) => spillRect(level, tune, sp)),
-      ...level.staticlings.map((def, i) => staticlingRect(def, tune, state.staticlings[i]!.x)),
+      ...level.staticlings.filter((_, i) => staticlingPresent(state.staticlings[i]!)).map((def) => {
+        const st = state.staticlings[level.staticlings.indexOf(def)]!;
+        return staticlingRect(def, tune, st.x, st.feet);
+      }),
       ...level.doors.filter((_, i) => state.doors[i]!.phase === 'active').map((d) => doorRect(level, tune, d)),
       ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
       ...state.carts.map((c) => bookCartRect(level, tune, c.x)),
@@ -758,7 +767,7 @@ export function render(
       const a = level.atoms[i]!;
       ctx.strokeRect(a.x - half - camX + 0.5, a.y - half + 0.5, half * 2 - 1, half * 2 - 1);
     }
-    for (const r of [level.goggles && gogglesRect(level.goggles), level.coffee && coffeeRect(level.coffee), level.pass && passRect(level.pass), level.puff && puffRect(level.puff)]) {
+    for (const r of [...level.goggles.map(gogglesRect), ...level.proteins.map(proteinRect), level.coffee && coffeeRect(level.coffee)]) {
       if (r) ctx.strokeRect(r.x - camX + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     }
     ctx.strokeStyle = '#ffffff';

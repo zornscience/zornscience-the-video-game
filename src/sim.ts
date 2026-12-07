@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
-import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, passRect, plumeRect, puffRect, riderRect, spillRect } from './level';
+import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface SimInput {
@@ -26,7 +26,6 @@ export type SimEvent =
   | 'jump'
   | 'land'
   | 'bonk'
-  | 'ventWarn'
   | 'ventActive'
   | 'projWarn'
   | 'projCharge'
@@ -39,14 +38,12 @@ export type SimEvent =
   | 'shield'
   | 'hurt'
   | 'stomp'
-  | 'burnerWarn'
   | 'burnerActive'
   | 'doorWarn'
   | 'doorOpen'
-  | 'pass'
-  | 'passEnd'
-  | 'puffGet' // picked up the Dry-Ice Puff
-  | 'puff' // spent it on a jump in midair
+  | 'protein' // a protein bar: the life bar is full again
+  | 'dropCue' // a ceiling tile rattles: a Staticling is about to drop through it
+  | 'dropLand' // a dropped Staticling lands
   | 'notice' // the two-minute announcement
   | 'rush' // one minute left: the late rush starts
   | 'coffee'
@@ -104,8 +101,14 @@ export interface StaticlingShot extends Rect {
   ticks: number;
 }
 
+/** A ceiling Staticling: still up there, rattling its tile, falling, or down and walking (as every other Staticling is: 'none'). */
+export type DropPhase = 'none' | 'wait' | 'cue' | 'fall';
+
 export interface StaticlingState {
   x: number; // left edge
+  drop: DropPhase;
+  feet: number; // y of its feet: its surface, except while it falls
+  vy: number; // px/s while it falls
   prevX: number;
   dir: -1 | 1;
   grounded: boolean; // landed on: discharged and harmless until the next respawn
@@ -169,8 +172,6 @@ export interface SimState {
   jets: JetState[]; // paper bursts, same order as level.jets
   latch: number; // how many of the shared copier's latches are closed. Like atoms, they stay closed after a wipeout.
   rush: boolean; // the late rush has started
-  pass: { available: boolean; timer: number }; // timer = frames of extra speed left
-  puff: { available: boolean; charged: boolean }; // charged = he carries the one extra jump
   atoms: boolean[]; // collected flags, same order as level.atoms
   atomCount: number;
   score: number;
@@ -179,10 +180,11 @@ export interface SimState {
   wipeouts: number;
   checkpoint: boolean; // the attendance station has been stamped
   checkpointAt: number; // index of the last checkpoint stamped, -1 before any
-  goggles: { available: boolean; worn: boolean };
+  goggles: { available: boolean[]; worn: boolean }; // available: same order as level.goggles
+  proteins: boolean[]; // still there, same order as level.proteins
   shieldTimer: number; // frames of protection left after a hit: one the goggles absorbed, or one that cost a segment
   flinch: number; // frames left of the hit pose after losing a segment
-  coffee: { available: boolean; timer: number }; // timer = frames of invincibility left
+  coffee: { available: boolean; timer: number }; // timer = frames of extra speed left
   bellRung: boolean;
   hitTimer: number; // frames until respawn
   hitAt: { x: number; y: number }; // where the last wipeout happened (for drawing)
@@ -256,7 +258,24 @@ function ventStart(def: VentDef, tune: Tunables): VentState {
 }
 
 function staticlingStart(def: StaticlingDef): StaticlingState {
-  return { x: def.startX, prevX: def.startX, dir: def.dir, grounded: false, t: 0, windup: 0, cooldown: 0, shot: null };
+  return {
+    x: def.startX,
+    prevX: def.startX,
+    drop: def.drop ? 'wait' : 'none',
+    feet: def.drop ? def.drop.from : def.y,
+    vy: 0,
+    dir: def.dir,
+    grounded: false,
+    t: 0,
+    windup: 0,
+    cooldown: 0,
+    shot: null,
+  };
+}
+
+/** True while a Staticling is in the room and can be touched: not still up in the ceiling. */
+export function staticlingPresent(st: StaticlingState): boolean {
+  return st.drop === 'none' || st.drop === 'fall';
 }
 
 /** Vents, carts, burners and Staticlings as they are at the start of an attempt and after every respawn. */
@@ -410,8 +429,6 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     jets: [],
     latch: 0,
     rush: false,
-    pass: { available: level.pass !== null, timer: 0 },
-    puff: { available: level.puff !== null, charged: false },
     atoms: level.atoms.map(() => false),
     atomCount: 0,
     score: 0,
@@ -420,7 +437,8 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     wipeouts: 0,
     checkpoint: false,
     checkpointAt: -1,
-    goggles: { available: level.goggles !== null, worn: false },
+    goggles: { available: level.goggles.map(() => true), worn: false },
+    proteins: level.proteins.map(() => true),
     shieldTimer: 0,
     flinch: 0,
     coffee: { available: level.coffee !== null, timer: 0 },
@@ -520,7 +538,8 @@ function stepVents(state: SimState, level: Level, tune: Tunables): void {
     })) continue;
     const entered = stepCycle(state.vents[i]!, len);
     if (!entered || entered === 'safe' || !inEarshot(state, level.vents[i]!.x)) continue;
-    state.events.push(entered === 'warn' ? 'ventWarn' : 'ventActive');
+    // No sound for the warning: the grille gives nothing away. He learns the rhythm.
+    if (entered === 'active') state.events.push('ventActive');
   }
 }
 
@@ -529,7 +548,7 @@ function stepBurners(state: SimState, level: Level, tune: Tunables): void {
   for (let i = 0; i < state.burners.length; i++) {
     const entered = stepCycle(state.burners[i]!, len);
     if (!entered || entered === 'safe' || !inEarshot(state, level.burners[i]!.x)) continue;
-    state.events.push(entered === 'warn' ? 'burnerWarn' : 'burnerActive');
+    if (entered === 'active') state.events.push('burnerActive'); // the warning is silent too
   }
 }
 
@@ -654,8 +673,8 @@ function stepLifts(state: SimState, level: Level, tune: Tunables): void {
 }
 
 /** Body of a Staticling at left edge x. */
-export function staticlingRect(def: StaticlingDef, tune: Tunables, x: number): Rect {
-  return { x, y: def.y - tune.staticHeight, w: tune.staticWidth, h: tune.staticHeight };
+export function staticlingRect(def: StaticlingDef, tune: Tunables, x: number, feet: number = def.y): Rect {
+  return { x, y: feet - tune.staticHeight, w: tune.staticWidth, h: tune.staticHeight };
 }
 
 const STATIC_THROW_COOLDOWN = 2.25;
@@ -688,6 +707,10 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
     const def = level.staticlings[i]!;
     st.prevX = st.x;
     stepStaticlingShot(st, level);
+    if (def.drop && st.drop !== 'none') {
+      stepDrop(state, st, def, def.drop, tune);
+      continue;
+    }
     if (st.grounded) {
       st.t += 1;
       continue;
@@ -732,6 +755,37 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
     }
     st.x = next;
   }
+}
+
+// A ceiling Staticling waits until he reaches its trigger, rattles its tile,
+// drops, and from the step it lands walks its beat like any other.
+function stepDrop(state: SimState, st: StaticlingState, def: StaticlingDef, drop: { from: number; trigger: number }, tune: Tunables): void {
+  if (st.drop === 'wait') {
+    const centre = state.player.x + tune.playerWidth / 2;
+    if (state.mode !== 'play' || centre < drop.trigger) return;
+    st.drop = 'cue';
+    st.t = 0;
+    if (inEarshot(state, st.x)) state.events.push('dropCue');
+    return;
+  }
+  if (st.drop === 'cue') {
+    st.t += 1;
+    if (st.t < frames(tune.dropCue)) return;
+    st.drop = 'fall';
+    st.t = 0;
+    st.vy = 0;
+    return;
+  }
+  // Falling, with the same exact constant-acceleration step as his own.
+  st.t += 1;
+  st.feet += st.vy * DT + 0.5 * tune.dropGravity * DT * DT;
+  st.vy += tune.dropGravity * DT;
+  if (st.feet < def.y) return;
+  st.feet = def.y;
+  st.vy = 0;
+  st.drop = 'none';
+  st.t = 0;
+  if (inEarshot(state, st.x)) state.events.push('dropLand');
 }
 
 export function staticlingTaunting(st: StaticlingState): boolean {
@@ -1002,11 +1056,6 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   if (p.buffer > 0 && (p.grounded || p.coyote > 0)) {
     launch(state, v0);
-  } else if (input.jumpPressed && state.puff.charged && !p.grounded) {
-    // The Dry-Ice Puff: a fresh press in midair is one more jump, from wherever he is.
-    state.puff.charged = false;
-    launch(state, v0 * tune.puffBoost);
-    state.events.push('puff');
   } else if (!p.grounded && p.coyote > 0) {
     p.coyote -= 1;
   }
@@ -1020,8 +1069,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     : input.dir !== 0
       ? tune.airAccel
       : tune.airDecel;
-  // The Express Hall Pass raises the top speed and nothing else.
-  const top = state.pass.timer > 0 ? tune.passSpeed : tune.maxSpeed;
+  // Coffee raises the top speed and nothing else.
+  const top = state.coffee.timer > 0 ? tune.coffeeSpeed : tune.maxSpeed;
   p.vx = approach(p.vx, input.dir * top, accel * DT);
 
   const box: Rect = { x: p.x + p.vx * DT, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
@@ -1160,20 +1209,18 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   collectAtoms(state, level, tune, body);
 
-  if (level.goggles && state.goggles.available && !state.goggles.worn && overlaps(body, gogglesRect(level.goggles))) {
-    state.goggles.available = false;
+  // A spare pair of goggles is left where it is while he already wears one, and so is a protein bar while his bar is full.
+  for (let i = 0; i < level.goggles.length; i++) {
+    if (state.goggles.worn || !state.goggles.available[i] || !overlaps(body, gogglesRect(level.goggles[i]!))) continue;
+    state.goggles.available[i] = false;
     state.goggles.worn = true;
     state.events.push('goggles');
   }
-  if (level.pass && state.pass.available && overlaps(body, passRect(level.pass))) {
-    state.pass.available = false;
-    state.pass.timer = frames(tune.passTime);
-    state.events.push('pass');
-  }
-  if (level.puff && state.puff.available && overlaps(body, puffRect(level.puff))) {
-    state.puff.available = false;
-    state.puff.charged = true;
-    state.events.push('puffGet');
+  for (let i = 0; i < level.proteins.length; i++) {
+    if (state.hp >= tune.health || !state.proteins[i] || !overlaps(body, proteinRect(level.proteins[i]!))) continue;
+    state.proteins[i] = false;
+    state.hp = tune.health;
+    state.events.push('protein');
   }
   if (level.coffee && state.coffee.available && overlaps(body, coffeeRect(level.coffee))) {
     state.coffee.available = false;
@@ -1208,7 +1255,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     stompStaticlings(state, level, tune, body);
     stompRiders(state, level, tune, body);
     const hazard = hazardTouched(state, level, tune, body);
-    if (!hazard || state.coffee.timer > 0 || state.shieldTimer > 0) {
+    if (!hazard || state.shieldTimer > 0) {
       // Nothing touched, or protected: the contact is ignored and nothing is spent.
     } else if (state.goggles.worn) {
       state.goggles.worn = false;
@@ -1235,13 +1282,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   // Protection timers count this step, then run out.
   if (state.mode === 'play') {
-    if (state.coffee.timer > 0) {
+    if (state.coffee.timer > 0 && !state.events.includes('coffee')) {
       state.coffee.timer -= 1;
       if (state.coffee.timer === 0) state.events.push('coffeeEnd');
-    }
-    if (state.pass.timer > 0 && !state.events.includes('pass')) {
-      state.pass.timer -= 1;
-      if (state.pass.timer === 0) state.events.push('passEnd');
     }
     if (state.shieldTimer > 0 && !state.events.includes('shield') && !state.events.includes('hurt')) state.shieldTimer -= 1;
     if (state.flinch > 0 && !state.events.includes('hurt')) state.flinch -= 1;
@@ -1304,10 +1347,12 @@ function stompStaticlings(state: SimState, level: Level, tune: Tunables, body: R
   const prevFeet = p.prevY + tune.playerHeight;
   for (let i = 0; i < state.staticlings.length; i++) {
     const st = state.staticlings[i]!;
-    if (st.grounded) continue;
-    const r = staticlingRect(level.staticlings[i]!, tune, st.x);
+    if (st.grounded || !staticlingPresent(st)) continue;
+    const r = staticlingRect(level.staticlings[i]!, tune, st.x, st.feet);
     if (!overlaps(body, r) || prevFeet > r.y + 4) continue;
     st.grounded = true;
+    st.drop = 'none';
+    st.feet = level.staticlings[i]!.y; // one landed on in midair comes down flat on its surface
     st.windup = 0;
     st.t = 0;
     p.vy = -tune.stompBounce;
@@ -1354,8 +1399,8 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   }
   for (let i = 0; i < state.staticlings.length; i++) {
     const st = state.staticlings[i]!;
-    const r = staticlingRect(level.staticlings[i]!, tune, st.x);
-    if (!st.grounded && overlaps(body, r)) return r;
+    const r = staticlingRect(level.staticlings[i]!, tune, st.x, st.feet);
+    if (!st.grounded && staticlingPresent(st) && overlaps(body, r)) return r;
     if (st.shot && overlaps(body, st.shot)) return st.shot;
   }
   for (const spill of level.spills) {
@@ -1403,8 +1448,7 @@ function wipeout(state: SimState, tune: Tunables): void {
   const p = state.player;
   state.wipeouts += 1;
   state.hitAt = { x: p.x, y: p.y };
-  state.coffee.timer = 0;
-  state.pass.timer = 0; // the Hall Pass ends with the wipeout
+  state.coffee.timer = 0; // the Coffee ends with the wipeout
   p.vx = 0;
   p.vy = 0;
   p.jumping = false;
@@ -1440,17 +1484,16 @@ export function respawnX(state: SimState, level: Level): number {
 
 function respawn(state: SimState, level: Level, tune: Tunables): void {
   placePlayer(state, level, tune, respawnX(state, level), level.checkpoints[state.checkpointAt]?.surfaceY ?? level.floorY);
-  // Hazards and the goggles go back to their starting state and the life bar
-  // is full again. Atoms, score, extra lives already earned, the checkpoints,
-  // the coffee mug and the Hall Pass (once used, it stays gone) do not change.
-  // A Dry-Ice Puff he was still carrying stays with him.
+  // Hazards, the goggles and the protein bars go back to their starting state
+  // and the life bar is full again. Atoms, score, extra lives already earned,
+  // the checkpoints and the coffee mug (once drunk, it stays gone) do not change.
   resetThreats(state, level, tune);
   state.hp = tune.health;
-  state.goggles = { available: level.goggles !== null, worn: false };
+  state.goggles = { available: level.goggles.map(() => true), worn: false };
+  state.proteins = level.proteins.map(() => true);
   state.shieldTimer = 0;
   state.flinch = 0;
   state.coffee.timer = 0;
-  state.pass.timer = 0;
   state.mode = 'play';
   state.events.push('respawn');
 }

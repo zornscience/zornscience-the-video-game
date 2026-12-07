@@ -88,6 +88,13 @@ export interface StaticlingDef {
   startX: number; // left edge at the start of an attempt
   dir: -1 | 1;
   throws?: StaticlingThrow;
+  /**
+   * A Staticling that is not there at the start. When his centre first reaches
+   * `trigger` (px), a ceiling tile over its `startX` rattles for `tune.dropCue`,
+   * then it drops from `from` (the y of its feet as it leaves the ceiling) to
+   * its surface `y`, and walks its beat from there like any other.
+   */
+  drop?: { from: number; trigger: number; portal: boolean }; // portal: it comes out of a static portal in midair, not a ceiling tile
 }
 
 /** A puddle on the floor. */
@@ -427,10 +434,9 @@ export interface Level {
   lifts: LiftDef[];
   ledges: TimedLedgeDef[];
   atoms: AtomDef[];
-  goggles: Point | null; // centre of the pickup
-  coffee: Point | null;
-  pass: Point | null; // the Express Hall Pass
-  puff: Point | null; // the Dry-Ice Puff jar
+  goggles: Point[]; // centres of the Safety Goggles pickups
+  proteins: Point[]; // centres of the protein bars: each refills the life bar
+  coffee: Point | null; // the mug: a burst of speed
   /** The clock counts down to the bell, with an announcement, a late rush, and an On Time stamp. */
   countdown: boolean;
   /** The tardy bell rings here: at the exit, or at its time limit. Past the passing period there is no bell. */
@@ -640,7 +646,14 @@ const LAB = {
   ] as { id: string; kind: AtomKind; beat: number; x: number; above: number }[],
 
   // Safety Goggles sit at chest height on the table before the first cart.
-  goggles: { x: 130.5, above: 2, hover: 38 },
+  // More pairs further on: he walks into them at chest height. One is worn at a time; a spare waits.
+  goggles: [
+    { x: 130.5, above: 2, hover: 38 },
+    { x: 210, above: 0, hover: 38 },
+    { x: 439.5, above: 0, hover: 38 },
+  ],
+  // A protein bar refills the life bar. It stays where it is while the bar is full.
+  proteins: [{ x: 362, above: 0, hover: 38 }] as { x: number; above: number; hover: number }[],
   // Coffee sits a short hop above the counter before the vent-and-cart lane.
   coffee: { x: 169.75, above: 3, hover: 74 },
 
@@ -767,8 +780,6 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     bookCarts: [],
     lifts: [],
     ledges: [],
-    pass: null,
-    puff: null,
     countdown: false,
     bell: true,
     hall: null,
@@ -797,7 +808,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       x: px(a.x),
       y: floorY - px(a.above) - ATOM_HOVER,
     })),
-    goggles: { x: px(lab.goggles.x), y: floorY - px(lab.goggles.above) - lab.goggles.hover },
+    goggles: lab.goggles.map((g) => ({ x: px(g.x), y: floorY - px(g.above) - g.hover })),
+    proteins: lab.proteins.map((g) => ({ x: px(g.x), y: floorY - px(g.above) - g.hover })),
     coffee: { x: px(lab.coffee.x), y: floorY - px(lab.coffee.above) - lab.coffee.hover },
     exit: {
       x: px(lab.exit.x),
@@ -821,7 +833,6 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
   };
 }
 
-export const LEVEL: Level = buildLevel();
 
 export function solidById(level: Level, id: string): Solid {
   const s = level.solids.find((x) => x.id === id);
@@ -950,13 +961,9 @@ export function captionAt(level: Level, centre: number, feetY: number): Caption 
   return level.lowCaptions?.find((c) => inside(c) && feetY >= (c.atOrBelow ?? -Infinity)) ?? level.captions.find(inside);
 }
 
-/** Pickup boxes for the goggles, the coffee mug, the hall pass and the dry-ice jar, centred on their points. */
-export function passRect(p: Point): Rect {
-  return { x: p.x - 8, y: p.y - 6, w: 16, h: 12 };
-}
-
-export function puffRect(p: Point): Rect {
-  return { x: p.x - 6, y: p.y - 10, w: 12, h: 20 };
+/** Pickup boxes for the goggles, the coffee mug and the protein bar, centred on their points. */
+export function proteinRect(p: Point): Rect {
+  return { x: p.x - 8, y: p.y - 5, w: 16, h: 10 };
 }
 
 export function gogglesRect(p: Point): Rect {
@@ -966,3 +973,50 @@ export function gogglesRect(p: Point): Rect {
 export function coffeeRect(p: Point): Rect {
   return { x: p.x - 6, y: p.y - 7, w: 12, h: 14 };
 }
+
+/** How far a dropping Staticling's feet are below the ceiling or deck it comes through, as it lets go: its own height and a couple of px. */
+export const DROP_GAP = 18;
+
+/** How far below the top of the view a portal opens, px, when the ceiling over a dropper is out of sight. */
+export const PORTAL_DROP = 24;
+
+/**
+ * Turn some of a level's Staticlings into ceiling droppers. `leads` maps a
+ * Staticling's id to how many tiles before the left end of its beat his centre
+ * sets it off. It comes through the underside of whatever is over its start
+ * (a deck or a shelf more than a body's height up), or through the ceiling.
+ */
+export function withDrops(level: Level, leads: Record<string, number>): Level {
+  for (const id of Object.keys(leads)) {
+    const def = level.staticlings.find((z) => z.id === id);
+    if (!def) throw new Error(`No Staticling named ${id}`);
+    if (def.throws) throw new Error(`${id} throws: a dropper only walks`);
+  }
+  const staticlings = level.staticlings.map((def): StaticlingDef => {
+    const lead = leads[def.id];
+    if (lead === undefined) return def;
+    const over = dropCeiling(level, def);
+    // In a tall room the ceiling may be out of sight from its surface: there it comes out of a portal near the top of the view.
+    const viewTop = Math.max(level.top, Math.min(0, def.y - level.floorY));
+    const portal = over < viewTop;
+    return { ...def, drop: { from: (portal ? viewTop + PORTAL_DROP : over) + DROP_GAP, trigger: def.xMin - lead * T, portal } };
+  });
+  return { ...level, staticlings };
+}
+
+/** The y a dropper over `def`'s start comes through: the lowest underside over it with room for a fall, or the room's top. */
+export function dropCeiling(level: Level, def: StaticlingDef): number {
+  const x0 = def.startX;
+  const x1 = def.startX + 18;
+  let y = level.top;
+  for (const s of level.solids) {
+    if (s.kind === 'wall' || s.kind === 'floor') continue;
+    if (s.x >= x1 || s.x + s.w <= x0) continue;
+    const under = s.y + s.h;
+    if (under <= def.y - 60 && under > y) y = under;
+  }
+  return y;
+}
+
+// Two of the floor Staticlings come down through the ceiling tiles as he nears them.
+export const LEVEL: Level = withDrops(buildLevel(), { Z1: 9, Z4: 10 });

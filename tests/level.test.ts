@@ -295,7 +295,7 @@ describe('Level 1 layout', () => {
   });
 
   it('Safety Goggles sit on the table before the first cart; Coffee on the counter before the combined lane', () => {
-    const g = gogglesRect(LEVEL.goggles!);
+    const g = gogglesRect(LEVEL.goggles[0]!);
     const c = coffeeRect(LEVEL.coffee!);
     const t5 = solidById(LEVEL, 'T5');
     const c1 = solidById(LEVEL, 'C1');

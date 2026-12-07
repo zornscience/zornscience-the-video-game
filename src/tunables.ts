@@ -122,12 +122,9 @@ export interface Tunables {
   ballPeriod: number; // s between shots; one ball per launcher is in the air at a time
   ballWarn: number; // s the launcher's amber triangle shows before a shot, and a reticle lights before its landing
 
-  // Express Hall Pass
-  passTime: number; // s of extra speed
-  passSpeed: number; // px/s top speed while it lasts
-
-  // Dry-Ice Puff: one extra jump in midair
-  puffBoost: number; // the extra jump's launch speed, as a share of a normal jump's
+  // Staticlings that drop through the ceiling
+  dropCue: number; // s the ceiling tile rattles before it lets go
+  dropGravity: number; // px/s^2 while it falls
 
   // Countdown levels
   noticeTime: number; // s before the bell when the announcement is made
@@ -135,7 +132,8 @@ export interface Tunables {
 
   // Pickups and rules
   goggleRecovery: number; // s of protection after the goggles absorb a hit
-  coffeeTime: number; // s of invincibility
+  coffeeTime: number; // s of extra speed
+  coffeeSpeed: number; // px/s top speed while it lasts
   startLives: number; // extra lives in reserve at the start of an attempt
   atomPoints: number;
   atomsPerLife: number;
@@ -245,16 +243,15 @@ export const TUNE: Tunables = {
   ballPeriod: 3.0,
   ballWarn: 0.6,
 
-  passTime: 6,
-  passSpeed: 210,
-
-  puffBoost: 1,
+  dropCue: 0.45,
+  dropGravity: 900,
 
   noticeTime: 120,
   rushTime: 60,
 
   goggleRecovery: 1.0,
-  coffeeTime: 8,
+  coffeeTime: 6,
+  coffeeSpeed: 210,
   startLives: 3,
   atomPoints: 100,
   atomsPerLife: 10,

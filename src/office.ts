@@ -17,7 +17,7 @@
 // Level 5 sprite pack as cut for the game (see scripts/cut-level5.py and
 // pack.ts), so what is drawn is what can be stood on or what hurts.
 
-import { ATOM_HOVER, roomSolids, type AtomKind, type Caption, type Level, type LatchDef, type PaperJetDef, type Solid, type TopDef } from './level';
+import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type Caption, type Level, type LatchDef, type PaperJetDef, type Solid, type TopDef } from './level';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -184,7 +184,14 @@ const PLAN = {
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
 
   // Coffee floats over the desk before the first copier room: `x` is its tile.
-  coffee: { x: 144, on: ON.desk },
+  coffee: { x: 145, on: ON.desk },
+  // Safety Goggles along the floor, and a protein bar: it refills the life bar.
+  goggles: [
+    { x: 31, on: ON.floor },
+    { x: 139, on: ON.floor },
+    { x: 312, on: ON.floor },
+  ],
+  proteins: [{ x: 250, on: ON.floor }],
 
   // The service door out to the gymnasium corridor.
   exit: { x: 378, wide: 3, high: 5 },
@@ -307,10 +314,9 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
       x: px(a.x),
       y: at(a.on) - (a.height ?? ATOM_HOVER),
     })),
-    goggles: null,
+    goggles: plan.goggles.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
+    proteins: plan.proteins.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
     coffee: { x: px(plan.coffee.x), y: at(plan.coffee.on) - ATOM_HOVER },
-    pass: null,
-    puff: null,
     countdown: false,
     bell: false,
     exit: { x: px(plan.exit.x), y: floorY - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
@@ -338,4 +344,5 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
   };
 }
 
-export const OFFICE: Level = buildOffice();
+// Some of the floor Staticlings come down through the ceiling as he nears them.
+export const OFFICE: Level = withDrops(buildOffice(), { Z4: 9, Z6: 9 });

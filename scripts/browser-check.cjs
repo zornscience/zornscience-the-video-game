@@ -121,7 +121,7 @@ function levelFacts(page) {
       checkpointX: L.checkpoint.x,
       checkpointSpawnX: L.checkpoint.spawnX,
       ventTile: (L.vents[0].x + L.vents[0].w / 2) / T,
-      gogglesTile: L.goggles.x / T,
+      gogglesTile: L.goggles[0].x / T,
       gogglesFeet: solid('T5').y,
       coffeeTile: L.coffee.x / T,
       coffeeFeet: L.coffee.y + 12,
@@ -734,7 +734,7 @@ async function desktopRules(browser) {
   s = await waitFor(page, (x) => x.coffee.timer > 0, 1500, 'the Coffee');
   await sleep(60);
   const chip = await page.textContent('#chip-coffee');
-  check('Coffee starts an 8 second countdown shown in the HUD', s.coffee.timer > 440 && s.coffee.available === false && /Coffee [78] s/.test(chip), `timer ${s.coffee.timer} steps, chip "${chip}"`);
+  check('Coffee starts a 6 second countdown shown in the HUD', s.coffee.timer > 320 && s.coffee.available === false && /Coffee [56] s/.test(chip), `timer ${s.coffee.timer} steps, chip "${chip}"`);
   await shot(page, 'desktop-coffee');
   await page.keyboard.press('KeyP');
   const q1 = await snap(page);
@@ -760,16 +760,14 @@ async function desktopRules(browser) {
   check('resuming runs at normal pace, with no catch-up burst', !s.paused && s.tick > h2.tick && s.tick - h2.tick <= stepsIn(resumedMs, 3) && s.maxStepsInFrame <= 3, `${s.tick - h2.tick} steps in at most ${resumedMs.toFixed(0)} ms, max ${s.maxStepsInFrame} in a frame`);
 
   await place(page, F.ventTile, F.floorY);
-  s = await waitFor(page, (x) => (x.vents[0].phase === 'active' && x.vents[0].t >= 10) || x.coffee.timer === 0, 9000, 'the plume during Coffee');
-  check('Coffee: standing in the plume spends no life and keeps the goggles', s.coffee.timer > 0 && s.lives === 3 && s.wipeouts === 0 && s.goggles.worn, `coffee ${s.coffee.timer}, lives ${s.lives}, goggles ${s.goggles.worn}`);
-  s = await waitFor(page, (x) => x.coffee.timer === 0, 10000, 'the Coffee to run out');
-  check('Coffee runs out', s.coffee.timer === 0 && s.lives === 3);
-  s = await waitFor(page, (x) => !x.goggles.worn, 6000, 'the next plume');
+  s = await waitFor(page, (x) => !x.goggles.worn || x.coffee.timer === 0, 9000, 'the plume during Coffee');
   await place(page, 10, F.floorY);
-  check('after Coffee, the goggles take the next hit: no life lost, brief recovery', s.shieldTimer > 0 && s.lives === 3 && s.wipeouts === 0, `recovery ${s.shieldTimer} steps, lives ${s.lives}`);
+  check('Coffee does not protect: the plume knocks the goggles off while it lasts, and no life is lost', s.coffee.timer > 0 && !s.goggles.worn && s.shieldTimer > 0 && s.lives === 3 && s.wipeouts === 0, `coffee ${s.coffee.timer}, recovery ${s.shieldTimer}, lives ${s.lives}`);
   await sleep(80);
   s = await snap(page);
   check('the shielded hit is captioned', s.caption === F.en.toastShield, s.caption);
+  s = await waitFor(page, (x) => x.coffee.timer === 0, 10000, 'the Coffee to run out');
+  check('Coffee runs out', s.coffee.timer === 0 && s.lives === 3);
   await place(page, F.coffeeTile, F.coffeeFeet);
   await sleep(500);
   s = await snap(page);
@@ -778,7 +776,7 @@ async function desktopRules(browser) {
   s = await wipeoutOnVent(page, F);
   await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
   s = await snap(page);
-  check('after a respawn the goggles pickup is back, the mug is not', s.lives === 2 && s.goggles.available && !s.goggles.worn && s.coffee.available === false, JSON.stringify({ goggles: s.goggles, coffee: s.coffee }));
+  check('after a respawn the goggles pickup is back, the mug is not', s.lives === 2 && s.goggles.available.every(Boolean) && !s.goggles.worn && s.coffee.available === false, JSON.stringify({ goggles: s.goggles, coffee: s.coffee }));
   await page.click('#btn-restart');
   s = await snap(page);
   check('mouse: Restart is a new attempt with the mug back; focus does not stay on the button', s.coffee.available && s.lives === 3 && s.runTicks < 5 && s.focus !== 'btn-restart', `focus "${s.focus}"`);
@@ -1557,7 +1555,7 @@ function hallFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, puff: L.puff, pass: L.pass, spills: L.spills, exit: L.exit, total: L.atoms.length,
+      id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, coffee: L.coffee, proteins: L.proteins, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
       bell: Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -1657,12 +1655,12 @@ async function reachExit(page, F, hold, release) {
 }
 
 /**
- * Hop for the Hall Pass with Right held and never let go, as a player in a hurry
+ * Hop for the Coffee with Right held and never let go, as a player in a hurry
  * does: what the caption lane says from the pickup until the first wet floor
  * costs a segment.
  */
-async function passToWetFloor(page, F, right, jump) {
-  await stand(page, F.pass.x - 50, F.floorY);
+async function coffeeToWetFloor(page, F, right, jump) {
+  await stand(page, F.coffee.x - 50, F.floorY);
   await settle(page);
   await page.evaluate(() => {
     const lane = (window.__lane = { on: true, rows: [] });
@@ -1670,26 +1668,26 @@ async function passToWetFloor(page, F, right, jump) {
     const loop = () => {
       if (!lane.on) return;
       const z = window.__zorn.snapshot();
-      lane.rows.push({ tick: z.tick, caption: z.caption, hp: z.hp, pass: z.pass.timer, clipped: el.scrollHeight > el.clientHeight + 1 });
+      lane.rows.push({ tick: z.tick, caption: z.caption, hp: z.hp, coffee: z.coffee.timer, clipped: el.scrollHeight > el.clientHeight + 1 });
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   });
   await right.hold();
   await jump.hold();
-  await waitFor(page, (x) => x.pass.timer > 0, 2500, 'the Hall Pass');
+  await waitFor(page, (x) => x.coffee.timer > 0, 2500, 'the Coffee');
   await jump.release();
   const hit = await waitFor(page, (x) => x.hp < F.hp, 5000, 'the first wet floor');
   await right.release();
   const rows = await page.evaluate(() => { window.__lane.on = false; return window.__lane.rows; });
-  const from = rows.findIndex((r) => r.pass > 0);
+  const from = rows.findIndex((r) => r.coffee > 0);
   const to = rows.findIndex((r) => r.hp < F.hp);
-  const spill = F.spills.filter((sp) => sp.x > F.pass.x).sort((a, b) => a.x - b.x)[0];
+  const spill = F.spills.filter((sp) => sp.x > F.coffee.x).sort((a, b) => a.x - b.x)[0];
   return { steps: rows[to].tick - rows[from].tick, between: rows.slice(from, to), atSpill: hit.x + F.w > spill.x && hit.x < spill.x + spill.w };
 }
 const restart = async (page, F) => {
   await page.tap('#btn-restart');
-  await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.pass.timer === 0, 2000, 'Restart');
+  await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.coffee.timer === 0, 2000, 'Restart');
 };
 
 async function hallDesktop(browser) {
@@ -1754,34 +1752,23 @@ async function hallDesktop(browser) {
   const rim = await cartRim(page, 1);
   check('a book cart has a pale rim along its whole top, exactly at the height he lands on, with a dark line over it', rim.onScreen && rim.pale === rim.across && rim.darkAbove === rim.across, JSON.stringify(rim));
 
-  // The Dry-Ice Puff: picked up with a jump, spent with a second press in midair.
-  await stand(page, F.puff.x, F.floorY);
+  // The protein bar: left where it is at a full bar, eaten when he is hurt.
+  await stand(page, F.proteins[0].x, F.floorY);
   await settle(page);
-  s = await snap(page);
-  check('the Dry-Ice Puff jar waits in the doorway after the check-in', s.puff.available && !s.puff.charged && !s.hud.chips.includes(F.en.hudPuff));
-  await shot(page, 'hall-desktop-puff-jar');
+  await shot(page, 'hall-desktop-protein');
   await page.keyboard.down('KeyW');
-  s = await waitFor(page, (x) => x.puff.charged, 2000, 'the jar to be picked up');
+  await sleep(450);
   await page.keyboard.up('KeyW');
-  check('jumping into the jar charges one air jump: a HUD chip and a caption say so', !s.puff.available && s.hud.chips.includes(F.en.hudPuff) && s.caption === F.en.toastPuffGet, `${s.hud.chips.join(' | ')}; ${s.caption}`);
   await waitFor(page, (x) => x.grounded, 2000, 'landing');
-  await sleep(150);
-  await trackTop(page);
-  await page.evaluate(() => { window.__top = Infinity; });
-  await page.keyboard.down('KeyW');
-  await waitFor(page, (x) => !x.grounded && x.vy > -60, 2000, 'the top of the first jump');
-  const single = F.floorY - ((await readTop(page)) + F.h);
-  await page.keyboard.up('KeyW');
-  await page.keyboard.down('KeyW');
-  await sleep(50);
-  await shot(page, 'hall-desktop-puff-burst');
-  s = await waitFor(page, (x) => !x.puff.charged, 1000, 'the puff to be spent');
-  await waitFor(page, (x) => x.grounded, 3000, 'landing');
-  await page.keyboard.up('KeyW');
-  const double = F.floorY - ((await readTop(page)) + F.h);
   s = await snap(page);
-  check('keys: a second Jump in midair spends the Puff for a second full jump', single > 55 && single < 72 && double > single + 50, `one jump ${single.toFixed(0)} px, with the Puff ${double.toFixed(0)} px`);
-  check('the chip goes and the jar does not come back', !s.puff.charged && !s.puff.available && !s.hud.chips.includes(F.en.hudPuff), s.hud.chips.join(' | '));
+  check('at a full life bar a jump through the protein bar leaves it where it is', s.proteins[0] === true && s.hp === F.hp, JSON.stringify(s.proteins));
+  await page.evaluate(() => { window.__zorn.game.sim.hp = 1; });
+  await page.keyboard.down('KeyW');
+  s = await waitFor(page, (x) => !x.proteins[0], 2000, 'the protein bar');
+  await page.keyboard.up('KeyW');
+  await sleep(80);
+  s = await snap(page);
+  check('hurt, a jump into the protein bar refills the life bar and the caption says so', s.hp === F.hp && s.caption === F.en.toastProtein, `${s.hp}; ${s.caption}`);
 
   // The late rush, with sound muted: the caption carries the music cue, the notes are on the wall.
   await stand(page, F.doors[1].x - 40, F.floorY);
@@ -1847,7 +1834,6 @@ async function hallDesktop(browser) {
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   check('bot, keys: clears the hall on time without a hit, touching no atom', run.atExit.phase === 'outro' && s.result.atoms === 0 && s.result.wipeouts === 0 && s.result.onTime === true && s.hp === F.hp, `${secs(s.result.timeTicks)}`);
   check('the real run matches the same route simulated without a page', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
-  check('the scripted player never needs the Dry-Ice Puff', s.puff.available && !s.puff.charged);
 
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
@@ -1988,31 +1974,6 @@ async function hallPhone(browser) {
   await settle(page);
   await shot(page, 'hall-phone-cart');
 
-  // The Puff by thumb.
-  await stand(page, F.puff.x, F.floorY);
-  await settle(page);
-  await shot(page, 'hall-phone-puff-jar');
-  await rig.down(2, J);
-  s = await waitFor(page, (x) => x.puff.charged, 2000, 'the jar to be picked up');
-  await rig.up(2);
-  g = await pageGeometry(page);
-  check('with the Puff chip showing, the page still fits and the caption is not clipped', g.sw <= g.vw && g.sh <= g.vh && !g.captionClipped && s.hud.chips.includes(F.en.hudPuff), s.hud.chips.join(' | '));
-  await waitFor(page, (x) => x.grounded, 2000, 'landing');
-  await sleep(150);
-  await trackTop(page);
-  await page.evaluate(() => { window.__top = Infinity; });
-  await rig.down(2, J);
-  await waitFor(page, (x) => !x.grounded && x.vy > -60, 2000, 'the top of the first jump');
-  await rig.up(2);
-  await rig.down(2, J);
-  await sleep(50);
-  await shot(page, 'hall-phone-puff-burst');
-  await waitFor(page, (x) => !x.puff.charged, 1000, 'the puff to be spent');
-  await waitFor(page, (x) => x.grounded, 3000, 'landing');
-  await rig.up(2);
-  const top = F.floorY - ((await readTop(page)) + F.h);
-  check('multi-touch: a second JUMP touch in midair spends the Puff', top > 110, `${top.toFixed(0)} px above the floor`);
-
   // The rush on a phone, muted.
   await stand(page, F.doors[1].x - 40, F.floorY);
   await settle(page);
@@ -2047,13 +2008,13 @@ async function hallPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
-  // The Hall Pass taken in a hurry: the caption lane must say to jump before the first wet floor arrives.
+  // The Coffee taken in a hurry: the caption lane must say it does not protect before the first wet floor arrives.
   const jumpPad = { hold: () => rig.down(2, J), release: () => rig.up(2) };
-  let dash = await passToWetFloor(page, F, thumb, jumpPad);
+  let dash = await coffeeToWetFloor(page, F, thumb, jumpPad);
   const cued = (d, text) => d.between.length > 30 && d.between.slice(3).every((r) => r.caption === text && !r.clipped);
-  check('multi-touch: hopping for the Hall Pass with RIGHT held, the first wet floor costs a segment within two seconds', dash.atSpill && dash.steps > 60 && dash.steps < 120, `${dash.steps} steps after the pickup`);
-  check('from the pickup to that wet floor the caption lane tells him to jump the wet floors, and the line fits at 360 px', /Jump the wet floors/.test(F.en.toastPass) && cued(dash, F.en.toastPass), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
-  await shot(page, 'hall-phone-pass-dash');
+  check('multi-touch: hopping for the Coffee with RIGHT held, the first wet floor costs a segment within two seconds', dash.atSpill && dash.steps > 60 && dash.steps < 120, `${dash.steps} steps after the pickup`);
+  check('from the pickup to that wet floor the caption lane says the Coffee does not protect, and the line fits at 360 px', /No protection/.test(F.en.toastCoffee) && cued(dash, F.en.toastCoffee), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  await shot(page, 'hall-phone-coffee-dash');
   await restart(page, F);
 
   // Spanish.
@@ -2063,14 +2024,14 @@ async function hallPhone(browser) {
   check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
-  dash = await passToWetFloor(page, F, thumb, jumpPad);
-  check('Spanish: the same hurried run is told to jump the wet floors all the way, and the line fits at 360 px', /Salta los charcos/.test(F.es.toastPass) && cued(dash, F.es.toastPass), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  dash = await coffeeToWetFloor(page, F, thumb, jumpPad);
+  check('Spanish: the same hurried run is told the Coffee does not protect, all the way, and the line fits at 360 px', /Sin protección/.test(F.es.toastCoffee) && cued(dash, F.es.toastCoffee), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
   await restart(page, F);
-  await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.puff.available = false; sim.puff.charged = true; });
+  await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.coffee.timer = 300; sim.goggles.worn = true; });
   await sleep(120);
   g = await pageGeometry(page);
   s = await snap(page);
-  check('Spanish: with the Puff chip showing the page still fits', g.sw <= g.vw && g.sh <= g.vh && s.hud.chips.includes(F.es.hudPuff), s.hud.chips.join(' | '));
+  check('Spanish: with the Goggles and Coffee chips showing the page still fits', g.sw <= g.vw && g.sh <= g.vh && s.hud.chips.length === 2, s.hud.chips.join(' | '));
   await shot(page, 'hall-phone-es');
   await reachExit(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
@@ -3874,8 +3835,8 @@ async function reachOfficeDoor(page, F, hold, release) {
 
 const latchChip = (page) => page.evaluate(() => { const c = document.getElementById('chip-latch'); return c.hidden ? '' : c.textContent; });
 const jetPhase = (page, id) => page.evaluate((j) => { const Z = window.__zorn; return Z.game.sim.jets[Z.level.jets.findIndex((d) => d.id === j)].phase; }, id);
-/** Keep him safe from everything for a while (the Coffee's invincibility), so a check can watch without being knocked about. */
-const safeFor = (page, s) => page.evaluate((n) => { window.__zorn.game.sim.coffee.timer = Math.round(n * 60); }, s);
+/** Keep him safe from everything for a while (the protection after a hit, stretched), so a check can watch without being knocked about. Call it after stand(), which clears it. */
+const safeFor = (page, s) => page.evaluate((n) => { window.__zorn.game.sim.shieldTimer = Math.round(n * 60); }, s);
 
 async function officeDesktop(browser) {
   const check = checker('office desktop');
@@ -3943,8 +3904,8 @@ async function officeDesktop(browser) {
   const chip1 = await latchChip(page);
   check('in the shared copier’s room the HUD says which latch is next', chip1 === F.en.hudLatch.replace('{n}', '1'), chip1);
   await capStart(page);
-  await safeFor(page, 30);
   await stand(page, L[1].x + 3, L[1].y - 1);
+  await safeFor(page, 30);
   await sleep(400);
   s = await snap(page);
   check('landing on latch 2 before latch 1 does nothing', s.latch === 0, `latch ${s.latch}`);

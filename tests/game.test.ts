@@ -358,7 +358,7 @@ describe('Replay and Retry Level', () => {
     s.score = 1200;
     s.checkpoint = true;
     s.coffee.available = false;
-    s.goggles = { available: false, worn: false };
+    s.goggles = { available: s.goggles.available.map(() => false), worn: false };
     s.lives = 0;
     s.hp = 1;
     s.wipeouts = 4;

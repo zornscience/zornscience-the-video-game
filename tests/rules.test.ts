@@ -8,7 +8,6 @@ import { atBody, floorAtoms, record, rig, run, tuned, vent } from './helpers';
 // one segment. The bar itself is covered in health.test.ts.
 const TUNE = tuned({ health: 1 });
 
-const W = TUNE.playerWidth;
 const count = (log: { event: string }[], event: string): number => log.filter((e) => e.event === event).length;
 
 describe('atoms, score and extra lives', () => {
@@ -181,7 +180,7 @@ describe('Safety Goggles', () => {
     const state = createState(level, tune);
     const log = record(state, level, tune, 60, () => ({ dir: 1 }));
     expect(count(log, 'goggles')).toBe(1);
-    expect(state.goggles).toEqual({ available: false, worn: true });
+    expect(state.goggles).toEqual({ available: [false], worn: true });
   });
 
   it('absorb one hit without spending a life, then protect for the recovery window', () => {
@@ -206,8 +205,60 @@ describe('Safety Goggles', () => {
   it('the pickup is back after a wipeout', () => {
     const state = createState(level, tune);
     run(state, level, tune, 900, intoPlume, (s) => s.events.includes('respawn'));
-    expect(state.goggles).toEqual({ available: true, worn: false });
+    expect(state.goggles).toEqual({ available: [true], worn: false });
     expect(state.shieldTimer).toBe(0);
+  });
+});
+
+describe('more than one pair of Safety Goggles', () => {
+  const tune = tuned({ health: 1, ventSafe: 0.5, ventWarn: 0.5, ventActive: 20 });
+
+  it('a spare pair is left where it is while he wears one, and taken once the first pair is lost', () => {
+    const level = rig({ goggles: [atBody(140), atBody(200)], vents: [vent(300)] });
+    const plume = plumeRect(level, level.vents[0]!);
+    const state = createState(level, tune);
+    run(state, level, tune, 120, (_, s) => ({ dir: s.player.x < 230 ? 1 : 0 }));
+    expect(state.goggles).toEqual({ available: [false, true], worn: true }); // walked through the spare: still there
+    // Into the plume: the first pair takes the hit. Back to the spare, and it goes on.
+    run(state, level, tune, 600, (_, s) => ({ dir: s.player.x < plume.x + 4 ? 1 : 0 }), (s) => s.events.includes('shield'));
+    expect(state.goggles.worn).toBe(false);
+    const back = record(state, level, tune, 240, (_, s) => ({ dir: s.player.x > 190 ? -1 : 0 }), (s) => s.events.includes('goggles'));
+    expect(count(back, 'goggles')).toBe(1);
+    expect(state.goggles).toEqual({ available: [false, false], worn: true });
+  });
+});
+
+describe('protein bar', () => {
+  const tune = tuned({ health: 3, ventSafe: 0.5, ventWarn: 0.5, ventActive: 20 });
+  const level = rig({ proteins: [atBody(140)], vents: [vent(300)] });
+
+  it('is left where it is while the life bar is full', () => {
+    const state = createState(level, tune);
+    const log = record(state, level, tune, 60, () => ({ dir: 1 }));
+    expect(count(log, 'protein')).toBe(0);
+    expect(state.proteins).toEqual([true]);
+  });
+
+  it('refills the bar after a hit, once, and is gone until a respawn', () => {
+    const state = createState(level, tune);
+    state.hp = 1;
+    const log = record(state, level, tune, 60, () => ({ dir: 1 }));
+    expect(count(log, 'protein')).toBe(1);
+    expect(state.hp).toBe(3);
+    expect(state.proteins).toEqual([false]);
+    state.hp = 1;
+    const again = record(state, level, tune, 120, (i) => ({ dir: i < 60 ? -1 : 1 }));
+    expect(count(again, 'protein')).toBe(0);
+    expect(state.hp).toBe(1);
+  });
+
+  it('is back after a wipeout, like the goggles', () => {
+    const one = tuned({ health: 1, ventSafe: 0.5, ventWarn: 0.5, ventActive: 20 });
+    const state = createState(level, one);
+    state.proteins = [false];
+    const plume = plumeRect(level, level.vents[0]!);
+    run(state, level, one, 900, (_, s) => ({ dir: s.player.x < plume.x + 4 ? 1 : 0 }), (s) => s.events.includes('respawn'));
+    expect(state.proteins).toEqual([true]);
   });
 });
 
@@ -218,37 +269,33 @@ describe('Coffee', () => {
   const intoPlume = (_: number, s: { player: { x: number } }) => ({ dir: s.player.x < plume.x + 4 ? (1 as const) : (0 as const) });
   const COFFEE = frames(TUNE.coffeeTime);
 
-  it('gives eight seconds of protection, to the step', () => {
-    expect(COFFEE).toBe(480);
+  it('lasts six seconds, to the step', () => {
+    expect(COFFEE).toBe(360);
+    const state = createState(level, tune);
+    const log = record(state, level, tune, 900, () => ({ dir: 0 as const }), () => false);
+    expect(count(log, 'coffee')).toBe(0); // standing still at the spawn, the mug is not reached
+    const moving = createState(rig({ coffee: atBody(140) }), tune);
+    const got = record(moving, rig({ coffee: atBody(140) }), tune, 900, () => ({ dir: 1 }), (s) => s.events.includes('coffeeEnd'));
+    const sip = got.find((e) => e.event === 'coffee')!;
+    const end = got.find((e) => e.event === 'coffeeEnd')!;
+    expect(end.tick - sip.tick).toBe(COFFEE);
+  });
+
+  it('does not protect: a plume still empties the bar while it lasts', () => {
     const state = createState(level, tune);
     const log = record(state, level, tune, 900, intoPlume, (s) => s.mode === 'hit');
     const sip = log.find((e) => e.event === 'coffee')!;
-    const end = log.find((e) => e.event === 'coffeeEnd')!;
     const wipe = log.find((e) => e.event === 'wipeout')!;
-    expect(end.tick - sip.tick).toBe(COFFEE - 1); // the pickup step is the first protected step
-    expect(wipe.tick).toBe(end.tick + 1); // the very next step is unprotected
+    expect(wipe.tick - sip.tick).toBeLessThan(COFFEE);
     expect(state.wipeouts).toBe(1);
-    expect(state.lives).toBe(2);
   });
 
-  it('protected contact spends nothing', () => {
-    const state = createState(level, tune);
-    run(state, level, tune, 900, intoPlume, (s) => s.events.includes('coffee'));
-    run(state, level, tune, COFFEE - 2, intoPlume);
-    expect(state.player.x + W).toBeGreaterThan(plume.x);
-    expect(state.vents[0]!.phase).toBe('active');
-    expect(state).toMatchObject({ mode: 'play', lives: 3, wipeouts: 0 });
-    expect(state.coffee.timer).toBe(1);
-  });
-
-  it('keeps the Safety Goggles for after it wears off', () => {
+  it('the Safety Goggles still take a hit while it lasts', () => {
     const both = rig({ goggles: atBody(110), coffee: atBody(140), vents: [vent(300)] });
     const state = createState(both, tune);
     const log = record(state, both, tune, 900, intoPlume, (s) => s.events.includes('shield'));
-    const end = log.find((e) => e.event === 'coffeeEnd')!;
-    const shield = log.find((e) => e.event === 'shield')!;
-    expect(shield.tick).toBe(end.tick + 1);
-    expect(count(log, 'wipeout')).toBe(0);
+    expect(count(log, 'shield')).toBe(1);
+    expect(state.coffee.timer).toBeGreaterThan(0);
     expect(state.lives).toBe(3);
   });
 

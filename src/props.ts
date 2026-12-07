@@ -467,19 +467,21 @@ export function doorMark(w: number): Sprite {
   });
 }
 
-/** The Express Hall Pass: a yellow card on a lanyard, with a double arrow. 18 x 14. */
-export function hallPass(): Sprite {
-  return sprite('hallPass', () => {
-    const g = blank(18, 14);
-    px(g, C.strap, 7, 1, 4, 3);
-    px(g, C.signYellow, 1, 3, 16, 10);
-    px(g, C.goldHi, 1, 3, 16, 1);
-    px(g, C.goldLo, 1, 12, 16, 1);
-    // Two arrowheads pointing the way.
-    for (const x of [4, 9]) {
-      limb(g, C.outline, [x, 5], [x + 3, 8], 0.6);
-      limb(g, C.outline, [x + 3, 8], [x, 11], 0.6);
-    }
+/** A protein bar: a wrapped bar with a bite of the bar showing at one end. 18 x 9. */
+export function proteinBar(): Sprite {
+  return sprite('proteinBar', () => {
+    const g = blank(18, 9);
+    px(g, C.red, 1, 1, 13, 7);
+    px(g, C.redHi, 1, 1, 13, 1);
+    px(g, C.redLo, 1, 7, 13, 1);
+    // A crimped end, and the bar itself showing where the wrapper is torn back.
+    px(g, C.steelHi, 0, 2, 1, 5);
+    px(g, C.woodLo, 14, 2, 3, 5);
+    px(g, C.wood, 14, 2, 3, 2);
+    // A white band with a strong-arm mark.
+    px(g, C.white, 4, 3, 7, 3);
+    px(g, C.redLo, 5, 4, 2, 1);
+    px(g, C.redLo, 8, 4, 2, 1);
     outline(g, C.outline);
     return g;
   });

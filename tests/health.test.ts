@@ -85,12 +85,13 @@ describe('life bar', () => {
     expect(state.hp).toBe(2);
   });
 
-  it('Coffee protects the bar as well', () => {
+  it('Coffee does not protect the bar', () => {
     const both = rig({ coffee: atBody(140), vents: [vent(300)] });
     const state = createState(both, tune);
     run(state, both, tune, 900, intoPlume, (s) => s.events.includes('coffee'));
-    run(state, both, tune, frames(tune.coffeeTime) - 2, intoPlume);
-    expect(state).toMatchObject({ hp: 3, mode: 'play' });
+    run(state, both, tune, frames(tune.coffeeTime) - 2, intoPlume, (s) => s.events.includes('hurt'));
+    expect(state.coffee.timer).toBeGreaterThan(0);
+    expect(state.hp).toBe(2);
   });
 
   it('a checkpoint refills the bar when it is stamped, once', () => {
@@ -144,11 +145,11 @@ describe('Bunsen burner', () => {
   level.burners = [burner];
   const flame = flameRect(TUNE, burner);
 
-  it('runs safe, warning, lit for the tuned durations and repeats', () => {
+  it('runs safe, a silent warning, lit for the tuned durations and repeats: only the flare makes a sound', () => {
     const state = createState(level, TUNE);
     const log = record(state, level, TUNE, (LEN.safe + LEN.warn + LEN.active) * 2);
     const ticks = (event: string): number[] => log.filter((e) => e.event === event).map((e) => e.tick);
-    expect(ticks('burnerWarn')).toEqual([LEN.safe, LEN.safe * 2 + LEN.warn + LEN.active]);
+    expect(ticks('burnerWarn')).toEqual([]);
     expect(ticks('burnerActive')).toEqual([LEN.safe + LEN.warn, LEN.safe * 2 + LEN.warn * 2 + LEN.active]);
   });
 

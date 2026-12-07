@@ -16,7 +16,7 @@
 // highest a ball goes, so they are a high road over a launcher's span.
 // Pull-out bleachers come and go as in the galleria.
 
-import { ATOM_HOVER, roomSolids, type AtomKind, type BallLauncherDef, type Caption, type Level, type TopDef } from './level';
+import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BallLauncherDef, type Caption, type Level, type TopDef } from './level';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -182,6 +182,12 @@ const PLAN = {
 
   // Coffee on the last step of the equipment room.
   coffee: { x: 232, on: ON.high },
+  // Safety Goggles along the floor, and a protein bar: it refills the life bar.
+  goggles: [
+    { x: 20, on: ON.floor },
+    { x: 150, on: ON.floor },
+  ],
+  proteins: [{ x: 198, on: ON.floor }],
 
   // The backstage door, on the high tier at the far end.
   exit: { x: 340, on: ON.high, wide: 3, high: 6 },
@@ -278,10 +284,9 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
       x: px(a.x),
       y: at(a.on) - (a.height ?? ATOM_HOVER),
     })),
-    goggles: null,
+    goggles: plan.goggles.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
+    proteins: plan.proteins.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
     coffee: { x: px(plan.coffee.x), y: at(plan.coffee.on) - ATOM_HOVER },
-    pass: null,
-    puff: null,
     countdown: false,
     bell: false,
     exit: { x: px(plan.exit.x), y: at(plan.exit.on) - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
@@ -303,4 +308,5 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
   };
 }
 
-export const GYM: Level = buildGym();
+// Some of the floor Staticlings come down through the ceiling as he nears them.
+export const GYM: Level = withDrops(buildGym(), { Z4: 9, Z7: 9 });

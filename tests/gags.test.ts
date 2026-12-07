@@ -257,7 +257,7 @@ describe('wall art placement', () => {
         expect(hit(r, lane), `${name} over ${p.id}`).toBe(false);
       }
       for (const a of LEVEL.atoms) expect(hit(r, { x: a.x - 10, y: a.y - 10, w: 20, h: 20 }), `${name} over ${a.id}`).toBe(false);
-      for (const p of [LEVEL.goggles!, LEVEL.coffee!]) expect(hit(r, { x: p.x - 10, y: p.y - 12, w: 20, h: 24 }), name).toBe(false);
+      for (const p of [...LEVEL.goggles, ...LEVEL.proteins, LEVEL.coffee!]) expect(hit(r, { x: p.x - 10, y: p.y - 12, w: 20, h: 24 }), name).toBe(false);
     }
   });
 

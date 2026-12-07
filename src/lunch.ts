@@ -13,7 +13,7 @@
 // pack as it is cut for the game (see pack.ts), so what is drawn is exactly
 // what can be stood on.
 
-import { ATOM_HOVER, roomSolids, type AtomKind, type BeltDef, type Caption, type Level, type Solid, type TopDef, type TrayDef } from './level';
+import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BeltDef, type Caption, type Level, type Solid, type TopDef, type TrayDef } from './level';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -215,6 +215,12 @@ const PLAN = {
 
   // Coffee floats over the steel counter between the first two belts: `x` is its tile.
   coffee: { x: 171.8, on: ON.belt },
+  // Safety Goggles past the practice table and after the first check-in; a protein bar before the last tables.
+  goggles: [
+    { x: 32, on: ON.floor },
+    { x: 106, on: ON.floor },
+  ],
+  proteins: [{ x: 320, on: ON.floor }],
 
   // The service door.
   exit: { x: 385.5, wide: 3, high: 5 },
@@ -337,10 +343,9 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       x: px(a.x),
       y: at(a.on) - (a.height ?? ATOM_HOVER),
     })),
-    goggles: null,
+    goggles: plan.goggles.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
+    proteins: plan.proteins.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
     coffee: { x: px(plan.coffee.x), y: at(plan.coffee.on) - ATOM_HOVER },
-    pass: null,
-    puff: null,
     countdown: false,
     bell: false,
     exit: { x: px(plan.exit.x), y: floorY - px(plan.exit.high), w: px(plan.exit.wide), h: px(plan.exit.high) },
@@ -368,4 +373,5 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
   };
 }
 
-export const LUNCH: Level = buildLunch();
+// Three of the aisle's Staticlings come down through the ceiling tiles as he nears them.
+export const LUNCH: Level = withDrops(buildLunch(), { Z1: 9, Z4: 9, Z9: 9 });
