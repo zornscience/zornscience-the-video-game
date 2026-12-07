@@ -4,11 +4,12 @@ import { FONT_CHARS } from '../src/font';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
 import { HALL } from '../src/hall';
-import { bookCartRect, type Rect } from '../src/level';
+import { HR_POSTERS, POSTER_KINDS, bookCartRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
-import { BIG, COPIER, DESK, FILER, OFFICE, OFFICE_WORDS } from '../src/office';
-import { OFFICE_ANCHORS } from '../src/officepack';
+import { BIG, COPIER, DESK, FILER, OFFICE, OFFICE_WORDS, posterLines } from '../src/office';
+import { POSTER, ROOM, overCartLane, posterWidth } from '../src/officeart';
+import { OFFICE_ANCHORS, OFFICE_FRAMES } from '../src/officepack';
 import { frameSize } from '../src/pack';
 import { NO_INPUT, cartCueing, cartLoop, createState, exitLocked, hazardTouched, jamCleared, jetFrames, step, type SimEvent, type SimState } from '../src/sim';
 import { OFFICE_BEST_KEY } from '../src/storage';
@@ -463,6 +464,56 @@ describe('Level 5 captions and words', () => {
       for (const k of ['wordStaffOnly', 'wordPaperJam', 'wordCard', 'wordCapsule', 'wordReturnStation'] as const) words.push(STRINGS[lang][k]);
     }
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
+  });
+
+  it('every poster has a title and two lines in both languages, inside the pixel font, and half are HR notices', () => {
+    expect(HR_POSTERS).toHaveLength(POSTER_KINDS.length / 2);
+    for (const lang of ['en', 'es'] as const) {
+      const lines = posterLines(lang);
+      for (const k of POSTER_KINDS) {
+        expect(lines[k], `${lang} ${k}`).toHaveLength(3);
+        for (const line of lines[k]) for (const ch of line) expect(FONT_CHARS.includes(ch), `${lang} ${k} "${line}" "${ch}"`).toBe(true);
+        expect(posterWidth(lines[k]), `${lang} ${k}`).toBeLessThanOrEqual(84);
+      }
+    }
+    // Every kind is on a wall somewhere.
+    for (const k of POSTER_KINDS) expect(OFFICE.office!.posters.some((p) => p.kind === k), k).toBe(true);
+  });
+
+  it('nothing on the walls overlaps anything else on the walls, in either language, or the tall machines and the door in front of them', () => {
+    const d = OFFICE.office!;
+    const half = (id: keyof typeof OFFICE_FRAMES): { w: number; h: number } => ({ w: OFFICE_FRAMES[id][3] / 2, h: OFFICE_FRAMES[id][4] / 2 });
+    const board = half('bulletin-board');
+    const keys = half('keys-and-pa-speaker');
+    for (const lang of ['en', 'es'] as const) {
+      const lines = posterLines(lang);
+      const pieces: (Rect & { id: string })[] = [
+        ...d.boards.map((x, i) => ({ id: `board ${i}`, x, y: FLOOR - ROOM.board, ...board })),
+        ...d.keys.map((x, i) => ({ id: `keys ${i}`, x, y: FLOOR - ROOM.keys, ...keys })),
+        ...d.slots.map((s, i) => ({ id: `slots ${i}`, x: s.x, y: FLOOR - ROOM.slots.top, w: Math.floor((s.w - 2) / ROOM.slotCol) * ROOM.slotCol + 2, h: ROOM.slots.rows * ROOM.slotRow + 5 })),
+        ...d.windows.map((x, i) => ({ id: `window ${i}`, x, y: ROOM.window.top, w: ROOM.window.w, h: ROOM.window.h })),
+        ...d.posters.map((p, i) => {
+          const w = posterWidth(lines[p.kind]);
+          return { id: `poster ${i} ${p.kind}`, x: p.x - w / 2, y: FLOOR - POSTER.top, w, h: POSTER.h + 2 };
+        }),
+      ];
+      const gap = 4; // px of wall showing between neighbours
+      for (let i = 0; i < pieces.length; i++) {
+        for (let j = i + 1; j < pieces.length; j++) {
+          const a = pieces[i]!;
+          const b = pieces[j]!;
+          expect(overlaps({ ...a, x: a.x - gap, w: a.w + 2 * gap }, b), `${lang}: ${a.id} and ${b.id}`).toBe(false);
+        }
+      }
+      // In front of them: the shared copier is the only machine that reaches the wall pieces, and the door.
+      const tall = [...OFFICE.solids.filter((s) => s.kind !== 'wall' && s.kind !== 'floor' && FLOOR - s.y > 80), { ...OFFICE.exit, kind: 'door' }];
+      for (const p of pieces) for (const t of tall) expect(overlaps(p, t), `${lang}: ${p.id} behind ${t.kind}`).toBe(false);
+    }
+  });
+
+  it('a desk over a cart lane is drawn as an open work table, so the cart rolls under it; the rest are desks', () => {
+    const tables = desks.filter((t) => overCartLane(OFFICE, t)).map((t) => t.id);
+    expect(tables).toEqual(['D6', 'D7', 'D8', 'D16']);
   });
 
   it('its page title, results and Game Over have their own lines, and the cafeteria points to it', () => {

@@ -4410,13 +4410,14 @@ async function gymDesktop(browser) {
     if (i === 1) await shot(page, 'gym-desktop-box');
   }
 
-  // The pull-outs over the Staticlings, the balcony, the high road over B2.
+  // The pull-outs over the Staticlings, the balcony, the running track over B2, the upper row.
   for (const [name, x, y] of [
     ['pullouts', F.ledges.find((l) => l.id === 'X2').x - 40, F.floorY],
     ['balcony', top('BAL').x + 20, top('BAL').y],
-    ['high-road', top('T5').x + 10, top('T5').y],
+    ['upper-row', top('U1').x + 10, top('U1').y],
+    ['track', top('R1').x + 60, top('R1').y],
     ['equipment', top('E3').x + 10, top('E3').y],
-    ['rally', top('T11').x + 30, top('T11').y],
+    ['rally', top('R3').x + 30, top('R3').y],
   ]) {
     await stand(page, x, y);
     await safeFor(page, 3);
@@ -4424,11 +4425,11 @@ async function gymDesktop(browser) {
     await sleep(400);
     await shot(page, `gym-desktop-${name}`);
   }
-  // On a top tier over the span through two shots: the ball never reaches it.
-  await stand(page, top('T6').x + 20, top('T6').y);
+  // On the running track over the span through two shots: the ball never reaches it.
+  await stand(page, top('R1').x + 160, top('R1').y);
   await sleep(6200);
   s = await snap(page);
-  check('up on the high road over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('T6').y, `hp ${s.hp}, feet ${s.y + F.h}`);
+  check('up on the running track over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('R1').y, `hp ${s.hp}, feet ${s.y + F.h}`);
 
   // The twins share a span; their boxes are still safe.
   const B4 = L('B4');

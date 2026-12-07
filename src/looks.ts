@@ -9,7 +9,7 @@ import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
-import { drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
+import { drawCartRimsOverTables, drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor, drawDark } from './challengeart';
 import { drawDoorways, drawPrepArea } from './prepart';
 import { GALLERIA_WORDS } from './galleria';
@@ -85,13 +85,18 @@ const LUNCH: LevelLook = {
 
 /** Level 5, the staff office. */
 const OFFICE: LevelLook = {
-  backdrop: ({ ctx, level, camX, state }) => {
-    drawOfficeWall(ctx, level, camX, state.tick);
+  backdrop: ({ ctx, level, camX, state, words }) => {
+    drawOfficeWall(ctx, level, camX, state.tick, words.office.posters);
     drawOfficeFloor(ctx, level, camX);
   },
   furniture: ({ ctx, level, state, camX }) => {
     for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
     drawOfficeTops(ctx, level, state, camX);
+  },
+  // The work tables over the cart lanes stand in front of the carts that roll under them.
+  front: ({ ctx, level, state, tune, alpha, camX }) => {
+    drawLaneTables(ctx, level, camX);
+    drawCartRimsOverTables(ctx, level, state, tune, alpha, camX);
   },
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawOfficeCheckpoint(ctx, x, floorY, stamped),
   exit: (ctx, x, level, _open, locked, tick) => drawOfficeDoor(ctx, x, level.floorY, locked, tick),
@@ -99,8 +104,8 @@ const OFFICE: LevelLook = {
 
 /** Level 6, the gymnasium. */
 const GYM: LevelLook = {
-  backdrop: ({ ctx, level, tune, camX, state }) => {
-    drawGymWall(ctx, level, camX);
+  backdrop: ({ ctx, level, tune, camX, camY, state }) => {
+    drawGymWall(ctx, level, camX, camY);
     drawGymFloor(ctx, level, camX);
     drawWallCues(ctx, level, tune, camX, state.tick);
   },

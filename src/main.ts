@@ -19,6 +19,7 @@ import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
+import { posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
 import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
@@ -191,7 +192,14 @@ function applyLang(): void {
     brainBreak: [t('ventSignTop'), t('ventSignBottom')],
     champion: [t('championTop'), t('championBottom')],
     lunch: { special: t('wordSpecial'), bread: t('wordBread'), tag: t('wordLunchTag'), please: t('wordTrayPlease'), archive: t('wordArchive') },
-    office: { staffOnly: t('wordStaffOnly'), jam: t('wordPaperJam'), card: t('wordCard'), capsule: t('wordCapsule'), station: t('wordReturnStation') },
+    office: {
+      staffOnly: t('wordStaffOnly'),
+      jam: t('wordPaperJam'),
+      card: t('wordCard'),
+      capsule: t('wordCapsule'),
+      station: t('wordReturnStation'),
+      posters: posterLines(lang),
+    },
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
   };
   lastCaption = '';

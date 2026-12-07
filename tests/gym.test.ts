@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { FONT_CHARS } from '../src/font';
+import { FONT_CHARS, textWidth } from '../src/font';
+import { ROOM } from '../src/gymart';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
-import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, SAFE_BOX, SPAN_TILES, TIER } from '../src/gym';
+import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, SAFE_BOX, SPAN_TILES, TIER, TRACK } from '../src/gym';
 import { GYM_FRAMES } from '../src/gympack';
 import { WALL_LAMP_OFF, drawWallCues, wallLamps } from '../src/gymart';
 import {
@@ -218,8 +219,12 @@ describe('the outline’s layout rules', () => {
     expect(hurt.some((h) => h.startsWith('B4'))).toBe(true);
   });
 
-  it('rule 4: no Staticling patrol overlaps a ring, a safe box or a check-in', () => {
+  it('rule 4: no Staticling patrol on the floor overlaps a ring, a safe box or a check-in (joggers run on the track, over them)', () => {
     for (const z of GYM.staticlings) {
+      if (z.y !== FLOOR) {
+        expect(FLOOR - z.y, `${z.id} runs on the track`).toBe(TRACK.on);
+        continue;
+      }
       const patrol = { x: z.xMin, w: z.xMax + TUNE.staticWidth - z.xMin };
       const across = (x: number, w: number): boolean => patrol.x < x + w && patrol.x + patrol.w > x;
       for (const r of rings) expect(across(r.x, r.w), `${z.id} ring`).toBe(false);
@@ -241,33 +246,67 @@ describe('the outline’s layout rules', () => {
       put(state, s.x + s.w - W - 2, s.y);
       state.player.vx = TUNE.maxSpeed;
       let left = false;
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 300; i++) {
         step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
         if (!state.player.grounded) left = true;
         if (left && state.player.grounded) break;
       }
-      expect(left && state.player.grounded, s.id).toBe(true);
+      if (!left) continue; // its end meets the next piece at the same height: he walks on
+      expect(state.player.grounded, `${s.id} ${state.player.x / T} ${state.player.y + H}`).toBe(true);
       const feet = state.player.y + H;
       if (feet !== FLOOR) continue; // onto the next step
       for (const r of rings) expect(state.player.x < r.x + r.w && state.player.x + W > r.x, `${s.id} lands at ${(state.player.x / T).toFixed(1)}`).toBe(false);
     }
   });
 
-  it('rule 5: walking off the high roads comes down in the safe boxes', () => {
+  it('the running track: its gap is a jump, its ends come down clear of the rings, and nothing on the floor is under its joggers’ reach', () => {
     const level = bare();
-    const land = (id: string): number => {
-      const t = tops.find((o) => o.id === id)!;
-      const state = createState(level, TUNE);
-      put(state, t.x + t.w - W - 2, t.y);
-      state.player.vx = TUNE.maxSpeed;
-      for (let i = 0; i < 120 && !(state.player.grounded && state.player.y + H === FLOOR); i++) step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
-      return state.player.x + W / 2;
-    };
-    const [near2, far2] = boxCentres(launchers.find((l) => l.id === 'B2')!);
-    const [, far3] = boxCentres(launchers.find((l) => l.id === 'B3')!);
-    expect(Math.abs(land('T5') - far2!)).toBeLessThanOrEqual(8);
-    expect(Math.abs(land('T6') - near2!)).toBeLessThanOrEqual(8);
-    expect(Math.abs(land('T11') - far3!)).toBeLessThanOrEqual(8);
+    const track = tops.filter((t) => t.kind === 'track');
+    expect(track.map((t) => t.id)).toEqual(['R1', 'R2', 'R3', 'R4']);
+    for (const t of track) expect(FLOOR - t.y).toBe(TRACK.on);
+    // R1 to R2: a running jump from R1's end lands on R2.
+    const r1 = track[0]!;
+    const state = createState(level, TUNE);
+    put(state, r1.x + r1.w - W - 4, r1.y);
+    state.player.vx = TUNE.maxSpeed;
+    let pressed = false;
+    for (let i = 0; i < 120; i++) {
+      const jump = !pressed;
+      pressed = true;
+      step(state, { dir: 1, jumpHeld: i < 30, jumpPressed: jump }, level, TUNE);
+      if (i > 5 && state.player.grounded) break;
+    }
+    expect(state.player.y + H).toBe(r1.y);
+    expect(state.player.x).toBeGreaterThan(track[1]!.x);
+    // Off each end of each piece, at full speed, letting go of Right the moment his feet leave it:
+    // he comes down clear of every ring and every floor Staticling's beat (or on the next surface).
+    // (A pull-out's own ends are the timed crossing the outline designs, between the boxes, and are not in this check.)
+    for (const t of tops.filter((o) => o.kind === 'track' || o.kind === 'tier')) {
+      if (GYM.ledges.some((l) => Math.abs(l.x - (t.x + t.w)) < T)) continue; // its end meets a pull-out
+      const st = createState(level, TUNE);
+      st.ledges.forEach((l) => Object.assign(l, { phase: 3, t: 0 }));
+      put(st, t.x + t.w - W - 2, t.y);
+      st.player.vx = TUNE.maxSpeed;
+      let off = false;
+      for (let i = 0; i < 400; i++) {
+        step(st, { dir: off ? 0 : 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+        if (!st.player.grounded) off = true;
+        if (off && st.player.grounded) break;
+      }
+      if (!off || st.player.y + H !== FLOOR) continue;
+      const feet = { x: st.player.x, w: W };
+      for (const r of rings) expect(feet.x < r.x + r.w && feet.x + feet.w > r.x, `${t.id}: a short fall lands on a ring at ${(feet.x / T).toFixed(2)}`).toBe(false);
+      if (t.id.startsWith('E') || t.id.startsWith('T')) continue; // the equipment room's steps are over its Staticlings by design
+      for (const z of GYM.staticlings.filter((o) => o.y === FLOOR)) {
+        expect(feet.x < z.xMax + TUNE.staticWidth && feet.x + feet.w > z.xMin, `${t.id}: a short fall lands in ${z.id}'s beat`).toBe(false);
+      }
+    }
+    // A body on a step under the track has its head clear of the deck.
+    for (const t of tops.filter((o) => o.kind === 'tier')) {
+      for (const r of track) {
+        if (t.x < r.x + r.w && t.x + t.w > r.x) expect(t.y - H, `${t.id} under ${r.id}`).toBeGreaterThan(r.y + TRACK.thick);
+      }
+    }
   });
 
   it('rule 6 (as built): each pull-out over a span is centred over a safe box, and above the ball', () => {
@@ -280,7 +319,7 @@ describe('the outline’s layout rules', () => {
     }
     // Top tiers and high pull-outs are over the highest a ball goes.
     expect(PULL.top).toBeGreaterThan(TUNE.ballHeight + TUNE.ballSize);
-    expect(TIER.top).toBeGreaterThan(TUNE.ballHeight + TUNE.ballSize);
+    expect(TRACK.on).toBeGreaterThan(TUNE.ballHeight + TUNE.ballSize);
   });
 
   it('rule 7: standing in a box, the launcher’s barrel, the rings and the next box are in view', () => {
@@ -324,12 +363,45 @@ describe('the outline’s layout rules', () => {
   it('the tiers, balcony and pull-outs are where the outline puts them', () => {
     expect(BALCONY).toMatchObject({ w: 96, high: 52 });
     const heights = new Set(tops.map((t) => FLOOR - t.y));
-    expect([...heights].sort((a, b) => a - b)).toEqual([TIER.low, TIER.high, TIER.top]);
+    expect([...heights].sort((a, b) => a - b)).toEqual([TIER.low, TIER.high, TIER.upper, TRACK.on]);
     const bal = tops.find((t) => t.id === 'BAL')!;
     const cp = GYM.checkpoints[0]!;
     expect(cp.x).toBeGreaterThanOrEqual(bal.x);
     expect(cp.x).toBeLessThanOrEqual(bal.x + bal.w);
     expect(cp.surfaceY).toBe(bal.y);
+  });
+
+  it('the scenery on the walls is clear of every tier, the track, the launchers, the nets, the pull-outs and each other', () => {
+    const d = GYM.gym!;
+    const half = (id: keyof typeof GYM_FRAMES): { w: number; h: number } => ({ w: GYM_FRAMES[id][3] / 2, h: GYM_FRAMES[id][4] / 2 });
+    const sign = (words: readonly string[]): { w: number; h: number } => ({ w: Math.max(...words.map((w) => textWidth(w))) + 10, h: 23 });
+    const ceil = GYM.ceiling!;
+    const hoop = half('basketball-hoop');
+    const score = half('scoreboard');
+    const scenery: (Rect & { id: string })[] = [
+      ...d.hoops.map((x, i) => ({ id: `hoop ${i}`, x: x - hoop.w / 2, y: FLOOR - ROOM.hoop, ...hoop })),
+      ...d.scoreboards.map((x, i) => ({ id: `scoreboard ${i}`, x: x - score.w / 2, y: FLOOR - ROOM.scoreboard, ...score })),
+      ...d.banners.map((x, i) => ({ id: `pennant ${i}`, x: x - ROOM.pennant.w / 2, y: ceil + 6, ...ROOM.pennant })),
+      ...d.lapSigns.map((x, i) => ({ id: `laps ${i}`, x: x - sign(GYM_WORDS.laps).w / 2, y: FLOOR - ROOM.lapSign, ...sign(GYM_WORDS.laps) })),
+      { id: 'school sign', x: d.school - sign(GYM_WORDS.school).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.school) },
+      { id: 'gym sign', x: d.entry + 80 - sign(GYM_WORDS.gym).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.gym) },
+      { id: 'PA', x: d.pa - 8, y: FLOOR - 190, w: 16, h: 18 },
+    ];
+    for (let i = 0; i < scenery.length; i++) {
+      for (let j = i + 1; j < scenery.length; j++) expect(overlaps(scenery[i]!, scenery[j]!), `${scenery[i]!.id} and ${scenery[j]!.id}`).toBe(false);
+    }
+    const net = half('basketball-hoop');
+    const things: (Rect & { id: string })[] = [
+      // A bleacher row stands on its grandstand, down to the floor; the track has its rail over it and its gussets under it.
+      ...tops.filter((t) => t.kind === 'tier').map((t) => ({ id: t.id, x: t.x, y: t.y, w: t.w, h: FLOOR - t.y })),
+      ...tops.filter((t) => t.kind === 'track').map((t) => ({ id: t.id, x: t.x, y: t.y - ROOM.rail - 3, w: t.w, h: ROOM.rail + 3 + 24 })),
+      ...tops.filter((t) => t.kind === 'balcony').map((t) => ({ id: t.id, x: t.x, y: t.y - 60, w: t.w, h: FLOOR - t.y + 60 })),
+      ...[...new Set(launchers.map((l) => l.x))].map((x) => ({ id: `launcher ${x / T}`, x, y: FLOOR - 160, w: 62, h: 160 })),
+      ...[...new Set(launchers.map((l) => l.x + l.dir * SPAN_TILES * T))].map((x) => ({ id: `net ${x / T}`, x: x - 51, y: FLOOR - 160, w: net.w, h: 160 })),
+      ...GYM.ledges.map((l) => ({ id: l.id, x: l.x - 12, y: l.y - 12, w: 76, h: 40 })),
+      { id: 'exit', ...GYM.exit },
+    ];
+    for (const a of scenery) for (const b of things) expect(overlaps(a, b), `${a.id} over ${b.id}`).toBe(false);
   });
 
   it('44 atoms: 32 on the main route and 12 gold, each labelled with its beat, and the gold stamp line says so', () => {

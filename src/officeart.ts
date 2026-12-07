@@ -11,7 +11,7 @@
 // Fair Verona High School.
 
 import { drawText, drawTextCentred, textWidth } from './font';
-import { bookCartRect, type BookCartDef, type Level, type PaperJetDef, type Solid, type TopDef } from './level';
+import { HR_POSTERS, bookCartRect, type BookCartDef, type Level, type PaperJetDef, type PosterKind, type Solid, type TopDef } from './level';
 import { BIG, COPIER, DESK, OFFICE_WORDS } from './office';
 import { OFFICE_ANCHORS } from './officepack';
 import { pack } from './pack';
@@ -112,6 +112,171 @@ function slots(w: number): Sprite {
   });
 }
 
+// ---- Posters ------------------------------------------------------------------------
+
+/** A poster's height, and its top, in px above the floor. Its width follows its longest line. */
+export const POSTER = { h: 64, top: 150, minW: 56 } as const;
+
+/** How wide a poster with these lines is. */
+export function posterWidth(lines: readonly string[]): number {
+  return Math.max(POSTER.minW, ...lines.map((l, i) => textWidth(l, i === 2 && lines[2] === '0' ? 2 : 1) + 10));
+}
+
+const HR_HEADER: Partial<Record<PosterKind, string>> = {
+  wash: '#2f7fbf',
+  rights: '#b33a3a',
+  jam: '#2e8b57',
+  lift: '#d08a18',
+  lunch: '#6a5acd',
+  cuts: '#c0504d',
+};
+
+/** A poster: an HR notice on white with a coloured header, or a black-framed "inspirational" print. */
+export function poster(kind: PosterKind, lines: readonly string[]): Sprite {
+  return sprite(`office:poster:${kind}:${lines.join('|')}`, () => {
+    const w = posterWidth(lines);
+    const h = POSTER.h;
+    const g = blank(w, h + 2);
+    const [title = '', one = '', two = ''] = lines;
+    if (HR_POSTERS.includes(kind)) {
+      rect(g, K.ink, 0, 0, w, h);
+      rect(g, '#f7f4ea', 1, 1, w - 2, h - 2);
+      rect(g, HR_HEADER[kind] ?? K.teal, 1, 1, w - 2, 11);
+      drawTextCentred(g, title, w / 2, 3, '#ffffff');
+      hrIcon(g, kind, w, two);
+      drawTextCentred(g, one, w / 2, 37, K.ink);
+      if (kind !== 'jam') drawTextCentred(g, two, w / 2, 46, K.ink); // the jam count is the big number in its icon
+      // The fine print nobody reads.
+      for (let y = 56; y < h - 3; y += 3) rect(g, '#b9b4a6', 5, y, w - 10 - ((y * 7) % 9), 1);
+    } else {
+      rect(g, K.ink, 0, 0, w, h);
+      rect(g, '#151a26', 2, 2, w - 4, h - 4);
+      rect(g, '#3a4152', 4, 4, w - 8, 26);
+      inspiringPicture(g, kind, 5, 5, w - 10, 24);
+      drawTextCentred(g, title, w / 2, 34, '#f2d27a');
+      drawTextCentred(g, one, w / 2, 45, '#d9dde3');
+      drawTextCentred(g, two, w / 2, 54, '#d9dde3');
+    }
+    // A strip of tape at the top corners, and its shadow on the wall.
+    rect(g, 'rgba(255, 250, 220, 0.75)', 2, 0, 8, 3);
+    rect(g, 'rgba(255, 250, 220, 0.75)', w - 10, 0, 8, 3);
+    rect(g, 'rgba(60, 50, 30, 0.18)', 2, h, w - 2, 2);
+    return g;
+  });
+}
+
+/** The picture on an "inspirational" poster, in the box at (x, y), w by h. */
+function inspiringPicture(g: Ctx, kind: PosterKind, x: number, y: number, w: number, h: number): void {
+  const cx = Math.round(x + w / 2);
+  if (kind === 'teamwork') {
+    rect(g, '#3b5b8a', x, y, w, h);
+    rect(g, '#2a3f5f', x, y + h - 5, w, 5);
+    // Four office workers; three point at the fourth.
+    for (let i = 0; i < 4; i++) {
+      const px = cx - 21 + i * 12;
+      rect(g, '#f0c9a0', px, y + 6, 4, 4);
+      rect(g, i === 3 ? '#c0504d' : '#dfe3e8', px - 1, y + 10, 6, 9);
+      if (i < 3) rect(g, '#dfe3e8', px + 5, y + 12, 4 + (2 - i) * 4, 1);
+    }
+  } else if (kind === 'persevere') {
+    const bands = ['#f5b06b', '#e88a5a', '#c76b5e', '#8e5a6e'];
+    bands.forEach((c, i) => rect(g, c, x, y + i * 6, w, 6));
+    // A mountain, a summit, a tiny flag.
+    for (let r = 0; r < 18; r++) rect(g, r < 4 ? '#f4f4f4' : '#5b6170', cx - r, y + h - 18 + r, 2 * r + 1, 1);
+    rect(g, K.ink, cx, y + h - 24, 1, 6);
+    rect(g, '#c0504d', cx + 1, y + h - 24, 4, 3);
+  } else if (kind === 'hang') {
+    rect(g, '#5f8a5a', x, y, w, h);
+    rect(g, '#6b4a2f', x, y + 3, w, 3); // the branch
+    // A cat hanging on by its front paws.
+    rect(g, '#9aa1ab', cx - 1, y + 6, 2, 4);
+    rect(g, '#9aa1ab', cx + 3, y + 6, 2, 4);
+    rect(g, '#9aa1ab', cx - 2, y + 10, 8, 7);
+    rect(g, '#9aa1ab', cx - 1, y + 16, 6, 4);
+    rect(g, '#9aa1ab', cx - 2, y + 9, 2, 2);
+    rect(g, '#9aa1ab', cx + 4, y + 9, 2, 2);
+    rect(g, K.ink, cx, y + 12, 1, 1);
+    rect(g, K.ink, cx + 3, y + 12, 1, 1);
+    rect(g, '#9aa1ab', cx + 5, y + 18, 5, 1); // tail
+  } else if (kind === 'synergy') {
+    rect(g, '#22304a', x, y, w, h);
+    const disc = (ox: number, color: string): void => {
+      for (let r = -8; r <= 8; r++) {
+        const half = Math.round(Math.sqrt(64 - r * r));
+        rect(g, color, ox - half, y + 12 + r, 2 * half, 1);
+      }
+    };
+    disc(cx - 5, 'rgba(87, 199, 227, 0.8)');
+    disc(cx + 5, 'rgba(255, 182, 55, 0.7)');
+  } else if (kind === 'believe') {
+    rect(g, '#4b3a6b', x, y, w, h);
+    rect(g, '#ffd75e', cx - 1, y + 3, 3, 18);
+    rect(g, '#ffd75e', cx - 9, y + 10, 19, 3);
+    for (let k = 0; k < 6; k++) {
+      rect(g, '#ffd75e', cx - 6 + k, y + 5 + k, 2, 2);
+      rect(g, '#ffd75e', cx + 5 - k, y + 5 + k, 2, 2);
+      rect(g, '#ffd75e', cx - 6 + k, y + 18 - k, 2, 2);
+      rect(g, '#ffd75e', cx + 5 - k, y + 18 - k, 2, 2);
+    }
+  } else {
+    // inbox: a night sky and one envelope, still waiting.
+    rect(g, '#141c33', x, y, w, h);
+    for (let k = 0; k < 7; k++) rect(g, '#e8e6d8', x + ((k * 13) % (w - 2)) + 1, y + ((k * 7) % 9) + 1, 1, 1);
+    rect(g, K.ink, cx - 9, y + 10, 18, 12);
+    rect(g, '#f3ecda', cx - 8, y + 11, 16, 10);
+    for (let k = 0; k < 8; k++) {
+      rect(g, '#b9b4a6', cx - 8 + k, y + 11 + Math.floor(k / 1.5), 1, 1);
+      rect(g, '#b9b4a6', cx + 7 - k, y + 11 + Math.floor(k / 1.5), 1, 1);
+    }
+  }
+}
+
+/** The icon on an HR notice, between its header and its words. */
+function hrIcon(g: Ctx, kind: PosterKind, w: number, two: string): void {
+  const cx = Math.round(w / 2);
+  const y = 14;
+  if (kind === 'wash') {
+    rect(g, '#8a98a8', cx - 2, y, 10, 3); // the tap
+    rect(g, '#8a98a8', cx - 2, y + 3, 3, 3);
+    rect(g, '#57c7e3', cx - 1, y + 7, 1, 2);
+    rect(g, '#57c7e3', cx, y + 10, 1, 2);
+    rect(g, '#f0c9a0', cx - 9, y + 13, 8, 5); // two hands
+    rect(g, '#f0c9a0', cx + 1, y + 13, 8, 5);
+    rect(g, '#ffffff', cx - 4, y + 11, 3, 3); // bubbles
+    rect(g, '#ffffff', cx + 3, y + 10, 2, 2);
+  } else if (kind === 'rights') {
+    for (let r = 0; r < 6; r++) rect(g, '#7d786c', 6, y + r * 3, w - 12 - ((r * 5) % 7), 1);
+  } else if (kind === 'jam') {
+    rect(g, K.ink, cx - 10, y - 1, 20, 21);
+    rect(g, '#c0392b', cx - 9, y, 18, 19);
+    drawTextCentred(g, two, cx, y + 3, '#ffffff', 2);
+  } else if (kind === 'lift') {
+    // A stick figure squatting to lift a box, the right way.
+    rect(g, K.ink, cx - 8, y + 1, 4, 4);
+    rect(g, K.ink, cx - 7, y + 5, 2, 7);
+    rect(g, K.ink, cx - 7, y + 12, 6, 2);
+    rect(g, K.ink, cx - 2, y + 12, 2, 7);
+    rect(g, K.ink, cx - 5, y + 7, 6, 1);
+    rect(g, '#b07a45', cx + 1, y + 6, 9, 8);
+    rect(g, '#7b5636', cx + 1, y + 9, 9, 1);
+    rect(g, '#2e8b57', cx + 12, y + 2, 2, 7); // a check mark
+    rect(g, '#2e8b57', cx + 10, y + 8, 3, 2);
+  } else if (kind === 'lunch') {
+    rect(g, '#7b5636', cx - 7, y + 2, 14, 16);
+    rect(g, '#b07a45', cx - 6, y + 3, 12, 15);
+    rect(g, '#9b6d3e', cx - 6, y + 3, 12, 3);
+    rect(g, '#ffffff', cx - 4, y + 9, 8, 5); // the label, blank
+    rect(g, '#c0392b', cx - 3, y + 11, 6, 1);
+  } else {
+    // cuts: a sheet of paper, a red nick, a bandage.
+    rect(g, '#b9b4a6', cx - 9, y, 14, 18);
+    rect(g, '#ffffff', cx - 8, y + 1, 12, 16);
+    rect(g, '#c0392b', cx + 2, y + 6, 3, 1);
+    rect(g, '#e7b58b', cx - 1, y + 10, 12, 5);
+    rect(g, '#f3d3b0', cx + 3, y + 11, 4, 3);
+  }
+}
+
 /** A window onto the corridor that runs to the gymnasium. */
 function windowPane(): Sprite {
   return sprite('office:window', () => {
@@ -150,7 +315,7 @@ function latchPlate(n: number, state: 'dark' | 'lit' | 'closed', w: number): Spr
 
 // ---- The room ------------------------------------------------------------------------
 
-export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number): void {
+export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>): void {
   const d = level.office;
   if (!d) return;
   const floorY = level.floorY;
@@ -189,6 +354,14 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
   for (const x of d.boards) if (on(x - camX, notice.width / 2)) put(ctx, notice, x - camX, floorY - ROOM.board);
   const keys = pack('keys-and-pa-speaker');
   for (const x of d.keys) if (on(x - camX, keys.width / 2)) put(ctx, keys, x - camX, floorY - ROOM.keys);
+  // Posters, in the player's language.
+  for (const p of d.posters) {
+    const lines = posters?.[p.kind];
+    if (!lines) continue;
+    const art = poster(p.kind, lines);
+    const x = Math.round(p.x - art.width / 2 - camX);
+    if (on(x, art.width)) put1(ctx, art, x, floorY - POSTER.top);
+  }
   for (const s of d.signs) {
     const sign = board(OFFICE_WORDS[s.words], s.words === 'jam' ? K.maroon : K.teal);
     const x = Math.round(s.x - sign.width / 2 - camX);
@@ -267,12 +440,66 @@ export function drawOfficeTops(ctx: Ctx, level: Level, state: SimState, camX: nu
   for (const t of level.tops ?? []) {
     const x = t.x - camX;
     if (!on(x - DESK.inset, DESK.w)) continue;
+    if (t.kind === 'desk' && overCartLane(level, t)) continue; // a work table, drawn in front of the cart that rolls under it
     if (t.kind === 'desk') {
       rect(ctx, K.shade, x - DESK.inset, level.floorY - 1, DESK.w, 3);
       put(ctx, desk, x - DESK.inset, t.y);
     } else if (t.kind === 'latch') drawLatch(ctx, level, state, t, x);
   }
 }
+
+/** True for a desk that stands over a file cart's lane: the cart rolls under it. */
+export function overCartLane(level: Level, t: TopDef): boolean {
+  return level.bookCarts.some((c) => c.stops && t.x < c.xMax && t.x + t.w > c.xMin);
+}
+
+/**
+ * The desks over a cart lane are open work tables: the desk's top on steel legs, with nothing under it,
+ * drawn after the carts so a cart reads as rolling under the table, not through a desk.
+ */
+export function drawLaneTables(ctx: Ctx, level: Level, camX: number): void {
+  const desk = pack('staff-desk');
+  for (const t of level.tops ?? []) {
+    if (t.kind !== 'desk' || !overCartLane(level, t)) continue;
+    const x = t.x - camX - DESK.inset;
+    if (!on(x, DESK.w)) continue;
+    // The top: the desk picture's top, cut off under its edge band.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, t.y - 1, DESK.w, TABLE_TOP);
+    ctx.clip();
+    put(ctx, desk, x, t.y);
+    ctx.restore();
+    // Legs at each end, a foot on the floor, and a brace across the back at knee height.
+    const legTop = t.y + TABLE_TOP - 1;
+    for (const lx of [x + 3, x + DESK.w - 7]) {
+      rect(ctx, K.ink, lx, legTop, 4, level.floorY - legTop);
+      rect(ctx, K.tealHi, lx + 1, legTop, 2, level.floorY - legTop - 1);
+      rect(ctx, K.ink, lx - 1, level.floorY - 2, 6, 2);
+    }
+    rect(ctx, K.ink, x + 6, legTop + 2, DESK.w - 12, 3);
+    rect(ctx, K.teal, x + 7, legTop + 3, DESK.w - 14, 1);
+  }
+}
+
+/**
+ * A cart passing under a work table keeps its landing rim in view: the rim is drawn again over the table's top,
+ * so what he can stand on is always visible.
+ */
+export function drawCartRimsOverTables(ctx: Ctx, level: Level, state: SimState, tune: Tunables, alpha: number, camX: number): void {
+  const tables = (level.tops ?? []).filter((t) => t.kind === 'desk' && overCartLane(level, t));
+  for (let i = 0; i < state.carts.length; i++) {
+    if (!level.bookCarts[i]!.stops) continue;
+    const cs = state.carts[i]!;
+    const wx = Math.round(cs.prevX + (cs.x - cs.prevX) * alpha);
+    const r = bookCartRect(level, tune, wx);
+    if (!tables.some((t) => r.x < t.x + t.w + DESK.inset && r.x + r.w > t.x - DESK.inset)) continue;
+    rim(ctx, wx - camX, r.y, r.w);
+  }
+}
+
+/** How much of the desk picture's top a work table keeps, px. */
+const TABLE_TOP = 8;
 
 function drawLatch(ctx: Ctx, level: Level, state: SimState, t: TopDef, x: number): void {
   const i = level.latches!.findIndex((l) => l.id === t.id);

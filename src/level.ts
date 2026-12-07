@@ -221,7 +221,14 @@ export interface OfficeDecor {
   keys: number[]; // left edge of each key rack and PA speaker
   slots: { x: number; w: number }[]; // banks of mail slots on the wall
   windows: number[]; // left edge of each window onto the gymnasium corridor
+  posters: { x: number; kind: PosterKind }[]; // centre of each poster: HR notices and not-quite-inspirational ones
 }
+
+/** The posters on the staff office's walls. Each has a line of words in strings.ts (poster + its name). */
+export const POSTER_KINDS = ['teamwork', 'persevere', 'hang', 'synergy', 'believe', 'inbox', 'wash', 'rights', 'jam', 'lift', 'lunch', 'cuts'] as const;
+export type PosterKind = (typeof POSTER_KINDS)[number];
+/** HR notices are printed on white with a coloured header; the rest are black-framed "inspirational" prints. */
+export const HR_POSTERS: readonly PosterKind[] = ['wash', 'rights', 'jam', 'lift', 'lunch', 'cuts'];
 
 /**
  * A ball launcher (Level 6). It is mounted on the wall with its barrel's mouth
@@ -245,6 +252,9 @@ export interface GymDecor {
   banks: { x: number; w: number }[]; // folded bleacher banks against the wall
   scoreboards: number[]; // centre of each scoreboard on the wall (not the check-ins)
   pa: number; // centre of the PA horn over the equipment room
+  banners: number[]; // centre of each pennant hanging from the roof beams
+  lapSigns: number[]; // centre of each laps-to-a-mile sign over the running track
+  school: number; // centre of the FAIR VERONA sign
 }
 
 /** The phases of a ball's flight, all from the same clock. */
@@ -432,7 +442,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony';
+  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -480,6 +490,8 @@ export interface Level {
   top: number;
   /** y of the ceiling he bonks on, when it is not the top of the view: the gymnasium's is out of sight, over the top tiers. */
   ceiling?: number;
+  /** In a tall room, how far his feet may rise above the floor before the view climbs with him. 0 by default. */
+  cameraLift?: number;
   floorY: number;
   solids: Solid[];
   spawn: Point; // feet position at the entrance
@@ -1113,7 +1125,7 @@ export function withDrops(level: Level, leads: Record<string, number>): Level {
     if (lead === undefined) return def;
     const over = dropCeiling(level, def);
     // In a tall room the ceiling may be out of sight from its surface: there it comes out of a portal near the top of the view.
-    const viewTop = Math.max(level.top, Math.min(0, def.y - level.floorY));
+    const viewTop = Math.max(level.top, Math.min(0, def.y - level.floorY + (level.cameraLift ?? 0)));
     const portal = over < viewTop;
     return { ...def, drop: { from: (portal ? viewTop + PORTAL_DROP : over) + DROP_GAP, trigger: def.xMin - lead * T, portal } };
   });
