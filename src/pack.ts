@@ -256,6 +256,8 @@ const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMas
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom']);
+// Only Level 1 draws the prep area and its doorways: no later level waits for that sheet.
+const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -263,7 +265,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
     (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
     (set === 'office' || !OFFICE_ONLY.has(id)) &&
-    (set === 'gym' || !GYM_ONLY.has(id)),
+    (set === 'gym' || !GYM_ONLY.has(id)) &&
+    (set === 'lab' || !LAB_ONLY.has(id)),
   );
 }
 

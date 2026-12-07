@@ -2181,6 +2181,22 @@ async function hallPhone(browser) {
 // it. The step into Level 2 is where the missing sheet matters: the artwork card
 // opens there, with Replay beside Try again.
 
+// The prep area's sheet belongs to Level 1 alone: a level started directly must not wait for it.
+async function prepArtFails(browser) {
+  const check = checker('prep art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  await page.route(/\/assets\/prep-sheet-[^/]*\.png/, (route) => route.abort());
+  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=2`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the hall to start or the artwork card');
+  const c = await cardText(page);
+  check('with the prep area sheet blocked, the hall started directly plays: no artwork card', s.phase === 'play' && s.levelId === 'hall' && s.card === null && !c.open, `phase ${s.phase}, level ${s.levelId}, card ${s.card}`);
+  await ctx.close();
+}
+
 async function hallArtFails(browser) {
   const check = checker('hall art fails');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -4743,7 +4759,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
