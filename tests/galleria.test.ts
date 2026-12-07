@@ -12,7 +12,7 @@ import { NO_INPUT, createState, ledgeFrames, step, type SimEvent, type SimState 
 import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { TUNE, VIEW, frames } from '../src/tunables';
-import { FLOOR, feet, floorAtoms, memoryStorage, record, rig, run } from './helpers';
+import { FLOOR, feet, floorAtoms, memoryStorage, record, rig, run, readScene } from './helpers';
 
 const T = VIEW.tile;
 const W = TUNE.playerWidth;
@@ -929,7 +929,7 @@ function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
   for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
   expect(game.phase).toBe('outro');
   game.skipScene();
-  for (let i = 0; i < 60 * 30 && game.phase === 'outro'; i++) game.step(NO_INPUT);
+  if (game.phase === 'outro') readScene(game);
   expect(game.phase).toBe('results');
 }
 

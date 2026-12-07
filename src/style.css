@@ -351,16 +351,51 @@ button[aria-pressed='true'] {
 
 #btn-skip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 72px;
   line-height: normal;
   border-color: var(--accent);
 }
 
+/* The skip icon: two arrows and a bar, the usual sign for "to the end". */
+#btn-skip .skip-icon {
+  flex: none;
+  width: 18px;
+  height: 15px;
+  fill: currentColor;
+}
+
 #scene-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   margin: 0;
   font-size: 12px;
   line-height: 1.3;
   color: var(--dim);
+}
+
+/* Page-turn cue: hidden while a new panel ignores presses, then lit and blinking. */
+#scene-ready {
+  visibility: hidden;
+  padding: 1px 8px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+#scene-controls.ready #scene-ready {
+  visibility: visible;
+  animation: scene-ready-blink 1s steps(2, jump-none) infinite;
+}
+
+@keyframes scene-ready-blink {
+  50% { opacity: 0.35; }
 }
 
 /* Pause, results and Game Over cover the whole page, touch deck included. */
@@ -409,6 +444,104 @@ button[aria-pressed='true'] {
   font-size: 16px;
   font-variant-numeric: tabular-nums;
   text-align: left;
+}
+
+/* The tally: atoms counted into the score, then the score stamped gold. */
+#card {
+  position: relative;
+}
+
+#card .tally {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  font-variant-numeric: tabular-nums;
+}
+
+#card .tally-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  text-align: left;
+}
+
+#card .tally-label {
+  color: var(--dim);
+}
+
+#card .tally-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+#card .tally-atoms {
+  font-size: 18px;
+}
+
+#card .tally-total {
+  margin-top: 4px;
+}
+
+#card .tally-total .tally-label {
+  font-weight: 700;
+  color: var(--text);
+}
+
+#card .tally-score {
+  display: inline-block;
+  font-size: 26px;
+  line-height: 1.15;
+  transform-origin: right center;
+}
+
+#card .tally.done .tally-score {
+  color: var(--gold);
+  text-shadow: 0 0 10px rgba(242, 193, 78, 0.55);
+  animation: tally-stamp 700ms ease-out;
+}
+
+#card .tally.done {
+  border-color: var(--gold);
+}
+
+@keyframes tally-stamp {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+#card .tally-plus {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--good);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* An atom: a bright nucleus with an orbit ring, in the game's atom blue. */
+.atom-icon {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 2px, var(--accent) 3px 4px, transparent 5px);
+}
+
+.tally-fly {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
 }
 
 #card dt {
@@ -526,6 +659,28 @@ button[aria-pressed='true'] {
     margin-right: 22px;
   }
 
+  /* Atoms and score side by side, so the tally takes one line. */
+  #card .tally {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 22px;
+    margin-bottom: 5px;
+    padding: 3px 10px;
+  }
+
+  #card .tally-row {
+    flex: 1;
+  }
+
+  #card .tally-total {
+    margin-top: 0;
+  }
+
+  #card .tally-score {
+    font-size: 21px;
+  }
+
   #card .stamp {
     margin: 0 0 6px;
     padding: 3px 10px;
@@ -564,6 +719,19 @@ button[aria-pressed='true'] {
     gap: 1px 12px;
     margin-bottom: 6px;
     font-size: 14px;
+  }
+
+  #card .tally {
+    margin-bottom: 6px;
+    padding: 4px 8px;
+  }
+
+  #card .tally-atoms {
+    font-size: 16px;
+  }
+
+  #card .tally-score {
+    font-size: 22px;
   }
 
   #card .fine {
@@ -746,5 +914,10 @@ button[aria-pressed='true'] {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+
+  #card .tally.done .tally-score,
+  #scene-controls.ready #scene-ready {
+    animation: none;
   }
 }

@@ -118,7 +118,8 @@ const en = {
   toastInput: 'The cart’s screen now reads INPUT?',
 
   skip: 'Skip',
-  skipHint: 'Jump skips. Right shows the next panel.',
+  skipHint: 'Jump or Right: next panel.',
+  sceneReady: 'Next ▶',
 
   intro1: 'Friday at Fair Verona High. Mr. Zorn packs his lunch and gets the lab ready.',
   intro2: 'He finds a 1958 science demonstrator with a sealed plutonium capsule.',
@@ -508,7 +509,8 @@ const es: Strings = {
   toastInput: 'La pantalla del carrito ahora dice ¿ENTRADA?',
 
   skip: 'Saltar escena',
-  skipHint: 'Saltar omite la escena. Derecha pasa al siguiente panel.',
+  skipHint: 'Saltar o Derecha: siguiente panel.',
+  sceneReady: 'Siguiente ▶',
 
   intro1: 'Es viernes en la preparatoria Fair Verona. El Sr. Zorn guarda su almuerzo y prepara el laboratorio.',
   intro2: 'Encuentra un equipo de demostración de 1958 con una cápsula sellada de plutonio.',

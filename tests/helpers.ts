@@ -1,8 +1,9 @@
 import type { AtomDef, Level, Point, ProjectorDef, Solid, VentDef } from '../src/level';
 import { testLevel } from '../src/measure';
-import { step, type SimEvent, type SimInput, type SimState } from '../src/sim';
+import { PANEL_HOLD, type Game } from '../src/game';
+import { NO_INPUT, step, type SimEvent, type SimInput, type SimState } from '../src/sim';
 import type { StorageLike } from '../src/storage';
-import { TUNE, type Tunables } from '../src/tunables';
+import { TUNE, frames, type Tunables } from '../src/tunables';
 
 export type InputFn = (frame: number, state: SimState) => Partial<SimInput>;
 
@@ -121,4 +122,24 @@ export function blockedStorage(): StorageLike {
       throw new Error('storage is blocked');
     },
   };
+}
+
+/**
+ * Read a scene to its end the way a player does: wait on each panel for
+ * `wait` steps, then turn the page with a fresh Jump press. Scenes never
+ * advance by themselves. Returns the number of steps taken.
+ */
+export function readScene(game: Game, wait = frames(PANEL_HOLD) + 1): number {
+  let steps = 0;
+  for (let guard = 0; guard < 50 && game.scene; guard++) {
+    for (let i = 0; i < wait && game.scene; i++, steps++) game.step(NO_INPUT);
+    if (!game.scene) break;
+    game.step({ dir: 0, jumpHeld: true, jumpPressed: true });
+    steps++;
+    if (game.scene) {
+      game.step(NO_INPUT); // let go
+      steps++;
+    }
+  }
+  return steps;
 }

@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { Game, OUTRO_LOCKOUT, SCENES, STAGE_CARD_SECONDS, formatTime } from '../src/game';
+import { Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { LEVELS, soloEntry } from '../src/levels';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
 import { BEST_KEY, OLD_BEST_KEYS, type StorageLike } from '../src/storage';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
-import { blockedStorage, memoryStorage, rig, tuned, vent } from './helpers';
+import { blockedStorage, memoryStorage, readScene, rig, tuned, vent } from './helpers';
 
 const sceneFrames = (id: 'intro' | 'outro'): number => SCENES[id].reduce((n, p) => n + frames(p.seconds), 0);
+const HOLD = frames(PANEL_HOLD);
 const PRESS: SimInput = { dir: 0, jumpHeld: true, jumpPressed: true };
 const HELD: SimInput = { dir: 0, jumpHeld: true, jumpPressed: false };
 
@@ -80,18 +81,42 @@ describe('stage cards', () => {
 });
 
 describe('opening scene', () => {
-  it('gives the five story beats about 20 to 25 seconds and then hands over control', () => {
+  it('animates its five story beats over about 20 to 25 seconds, then waits for the reader', () => {
     const total = sceneFrames('intro');
     expect(SCENES.intro).toHaveLength(5);
     expect(total / 60).toBeGreaterThanOrEqual(20);
     expect(total / 60).toBeLessThanOrEqual(25);
     const game = newGame(true);
     expect(game.phase).toBe('intro');
-    for (let i = 0; i < total - 1; i++) game.step(NO_INPUT);
+    // Left alone for a whole minute, the first caption stays up.
+    for (let i = 0; i < 60 * 60; i++) game.step(NO_INPUT);
     expect(game.phase).toBe('intro');
-    game.step(NO_INPUT);
+    expect(game.scene!.panel).toBe(0);
+    expect(game.events).not.toContain('panel');
+  });
+
+  it('each panel turns on a fresh Jump press, and the last press hands over control', () => {
+    const game = newGame(true);
+    for (let p = 0; p < SCENES.intro.length; p++) {
+      expect(game.scene!.panel).toBe(p);
+      for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
+      game.step(PRESS);
+      if (p + 1 < SCENES.intro.length) expect(game.events).toContain('panel');
+    }
     expect(game.phase).toBe('play');
     expect(game.events).toContain('sceneEnd');
+  });
+
+  it('a press while a panel is new does nothing, so mashing cannot flip past a caption unread', () => {
+    const game = newGame(true);
+    for (let i = 0; i < HOLD; i++) game.step(i % 2 === 0 ? PRESS : NO_INPUT);
+    expect(game.scene!.panel).toBe(0);
+    game.step(NO_INPUT);
+    game.step(PRESS);
+    expect(game.scene!.panel).toBe(1);
+    game.step(NO_INPUT);
+    game.step(PRESS); // straight away on the new panel
+    expect(game.scene!.panel).toBe(1);
   });
 
   it('nothing in the level moves during the scene', () => {
@@ -101,15 +126,20 @@ describe('opening scene', () => {
     expect(game.sim).toEqual(before);
   });
 
-  it('a fresh Jump press skips it, even on the first step', () => {
+  it('a Jump press does not skip it, even when held or repeated; only the Skip button does', () => {
     const game = newGame(true);
     game.step(PRESS);
+    expect(game.phase).toBe('intro');
+    for (let i = 0; i < 30; i++) game.step(HELD);
+    expect(game.phase).toBe('intro');
+    expect(game.skipScene()).toBe(true);
     expect(game.phase).toBe('play');
   });
 
-  it('the press that skips does not also jump, and neither does holding it', () => {
+  it('the press that ends it does not also jump, and neither does holding it', () => {
     const game = newGame(true);
-    game.step(PRESS);
+    readScene(game, HOLD + 1);
+    expect(game.phase).toBe('play');
     for (let i = 0; i < 30; i++) {
       game.step(HELD);
       expect(game.events).not.toContain('jump');
@@ -128,11 +158,13 @@ describe('opening scene', () => {
   it('Right shows the next panel once per press; the Skip button ends it', () => {
     const game = newGame(true);
     const right: SimInput = { dir: 1, jumpHeld: false, jumpPressed: false };
+    for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
     game.step(right);
     expect(game.scene!.panel).toBe(1);
     for (let i = 0; i < 20; i++) game.step(right); // still held: no further advance
     expect(game.scene!.panel).toBe(1);
-    game.step(NO_INPUT);
+    for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
+    expect(game.scene!.panel).toBe(1); // Right held across the hold, then let go: still no turn
     game.step(right);
     expect(game.scene!.panel).toBe(2);
     game.skipScene();
@@ -142,9 +174,9 @@ describe('opening scene', () => {
 
   it('watching and skipping start play from the identical state', () => {
     const watched = newGame(true);
-    for (let i = 0; i < sceneFrames('intro'); i++) watched.step(NO_INPUT);
+    readScene(watched, 90);
     const skipped = newGame(true);
-    skipped.step(PRESS);
+    skipped.skipScene();
     expect(watched.phase).toBe('play');
     expect(skipped.sim).toEqual(watched.sim);
     expect(skipped.sim).toEqual(createState(LEVEL, TUNE));
@@ -181,14 +213,15 @@ describe('clearing the level', () => {
     expect(game.result).toMatchObject({ score: 0, atoms: 0, gold: false, wipeouts: 0, livesLeft: 3 });
   });
 
-  it('the exit scene runs 3 to 8 seconds, then results', () => {
+  it('the exit scene animates over 3 to 8 seconds, waits for the reader, then results', () => {
     const total = sceneFrames('outro');
     expect(total / 60).toBeGreaterThanOrEqual(3);
     expect(total / 60).toBeLessThanOrEqual(8);
     const game = clearWith(ROUTE_ZERO);
-    for (let i = 0; i < total - 1; i++) game.step(NO_INPUT);
+    for (let i = 0; i < total * 4; i++) game.step(NO_INPUT);
     expect(game.phase).toBe('outro');
-    game.step(NO_INPUT);
+    expect(game.scene!.panel).toBe(0);
+    readScene(game);
     expect(game.phase).toBe('results');
   });
 
@@ -197,7 +230,8 @@ describe('clearing the level', () => {
     expect(game.events).toContain('bell');
     expect(game.bellAtExit).toBe(true);
     expect(game.sceneCaption()).toEqual({ key: 'outro1', bell: true });
-    for (let i = 0; i < frames(SCENES.outro[0]!.seconds); i++) game.step(NO_INPUT);
+    for (let i = 0; i < HOLD + 1; i++) game.step(NO_INPUT);
+    game.step(PRESS);
     expect(game.sceneCaption()).toEqual({ key: 'outro2', bell: false });
   });
 
@@ -238,12 +272,11 @@ describe('clearing the level', () => {
   it('watched and skipped exits land in the same state, counted once', () => {
     const watchedStore = memoryStorage();
     const watched = clearWith(ROUTE_ALL, newGame(false, watchedStore));
-    for (let i = 0; i < sceneFrames('outro'); i++) watched.step(NO_INPUT);
+    readScene(watched, 120);
 
     const skippedStore = memoryStorage();
     const skipped = clearWith(ROUTE_ALL, newGame(false, skippedStore));
-    for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) skipped.step(NO_INPUT);
-    skipped.step(PRESS);
+    readScene(skipped);
 
     const button = clearWith(ROUTE_ALL);
     passLockout(button);
@@ -302,13 +335,14 @@ describe('clearing the level', () => {
     }
   });
 
-  it('a press in the first quarter second after the exit is ignored', () => {
+  it('a press in the first moments after the exit is ignored', () => {
     const game = clearWith(ROUTE_ZERO);
-    for (let i = 0; i < frames(OUTRO_LOCKOUT); i++) game.step(PRESS);
+    for (let i = 0; i < Math.max(frames(OUTRO_LOCKOUT), HOLD); i++) game.step(PRESS);
     expect(game.phase).toBe('outro');
+    expect(game.scene!.panel).toBe(0);
     game.step(NO_INPUT);
     game.step(PRESS);
-    expect(game.phase).toBe('results');
+    expect(game.scene!.panel).toBe(1);
   });
 
   it('the level, the clock and the Coffee countdown are frozen during the exit scene', () => {

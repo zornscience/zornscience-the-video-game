@@ -42,6 +42,20 @@ export class Sfx {
     }
   }
 
+  /** One atom counted on the results card: a blip that climbs as the count goes on. */
+  tallyTick(n: number): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const f = 660 + Math.min(n, 50) * 14;
+    this.tone('sine', f, f * 1.25, 0.05, 0.035);
+  }
+
+  /** The count is done and the score is stamped. */
+  tallyDone(): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    this.tone('square', 523, 523, 0.09, 0.04);
+    this.tone('square', 784, 784, 0.16, 0.04, 0.09);
+  }
+
   play(event: GameEvent): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     switch (event) {
