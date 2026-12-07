@@ -12,6 +12,7 @@
 
 import { drawTextCentred, textWidth } from './font';
 import { BARREL_UP, GYM_WORDS, RETICLE, SAFE_BOX, TIER } from './gym';
+import { GYM_EXTRA_ANCHORS } from './gymextrapack';
 import { GYM_ANCHORS } from './gympack';
 import {
   ballLandings,
@@ -27,7 +28,7 @@ import {
 } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put, put1, sprite, wash, type Sprite } from './pix';
+import { ART, blank, put, put1, sprite, wash, type Sprite } from './pix';
 import type { LedgeState } from './sim';
 import { VIEW, type Tunables } from './tunables';
 
@@ -263,10 +264,9 @@ function post(ctx: Ctx, x: number, y: number, floorY: number): void {
 export function drawGymTops(ctx: Ctx, level: Level, camX: number): void {
   const balcony = pack('balcony');
   const tops = level.tops ?? [];
-  // The grandstand behind the bleacher rows first, the highest row's at the back, so a lower row stands in front of a higher one.
+  // The bleacher stands, the highest at the back, so a lower one stands in front of a higher one.
   const rows = tops.filter((t) => t.kind === 'tier' && on(t.x - camX, t.w)).sort((a, b) => a.y - b.y);
   for (const t of rows) drawStand(ctx, t, t.x - camX, level.floorY);
-  for (const t of rows) drawSeat(ctx, t, t.x - camX);
   for (const t of tops) {
     const x = t.x - camX;
     if (t.kind === 'track' && on(x - 8, t.w + 16)) drawTrack(ctx, t, x);
@@ -278,74 +278,52 @@ export function drawGymTops(ctx: Ctx, level: Level, camX: number): void {
   }
 }
 
-/** The grandstand under a bleacher row: rows of wooden seats stepping down to the floor, behind him, as gym bleachers look pulled out. */
-function drawStand(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
-  const top = t.y + TIER.thick;
-  rect(ctx, K.ink, x, top, t.w, floorY - top);
-  rect(ctx, K.stand, x + 1, top, t.w - 2, floorY - top);
-  // A seat plank and the footboard under it every 12 px down, the lower rows a shade darker (further from the lights).
-  for (let y = top + 6, k = 0; y < floorY - 6; y += 12, k++) {
-    rect(ctx, K.ink, x + 1, y - 1, t.w - 2, 6);
-    rect(ctx, k % 2 === 0 ? K.wood : K.seat, x + 2, y, t.w - 4, 3);
-    rect(ctx, K.amberHi, x + 2, y, t.w - 4, 1);
-    rect(ctx, K.seatLo, x + 2, y + 3, t.w - 4, 1);
-    rect(ctx, K.standLo, x + 2, y + 5, t.w - 4, 6);
-  }
-  // Steel aisle rails at each end, and the mid-row support.
-  rect(ctx, K.steel, x + 2, top, 3, floorY - top);
-  rect(ctx, K.steel, x + t.w - 5, top, 3, floorY - top);
-  if (t.w >= 64) rect(ctx, K.steelHi, x + Math.round(t.w / 2) - 1, top, 2, floorY - top);
-}
-
-/** The bleacher row he stands on: a wooden seat plank on a steel nosing. */
-function drawSeat(ctx: Ctx, t: TopDef, x: number): void {
-  rect(ctx, K.ink, x - 1, t.y - 1, t.w + 2, TIER.thick + 2);
-  rect(ctx, K.wood, x, t.y, t.w, 3);
-  rect(ctx, K.amberHi, x, t.y, t.w, 1);
-  rect(ctx, K.steelHi, x, t.y + 3, t.w, TIER.thick - 3);
-  for (let s = 8; s < t.w - 4; s += 16) rect(ctx, K.ink, x + s, t.y + 4, 1, 1); // bolts
+/** Stamp the columns [sx, sx + w) of a sheet frame (logical px) at x, y. */
+function slice(ctx: Ctx, s: Sprite, sx: number, w: number, x: number, y: number): void {
+  if (w <= 0) return;
+  const px = Math.round(x * ART) / ART;
+  const py = Math.round(y * ART) / ART;
+  ctx.drawImage(s, Math.round(sx * ART), 0, Math.round(w * ART), s.height, px, py, Math.round(w * ART) / ART, s.height / ART);
 }
 
 /**
- * A piece of the running track: a red rubber deck with a lane line, a steel fascia, a rail behind him
- * and knee braces back to the wall. Its ends get a post; a gap between pieces is open.
+ * A pulled-out bleacher stand (art prompt 19): the tier he stands on is its top plank, and rows of
+ * seats step down to the floor behind him. The art is 64 px wide; a narrower tier keeps both its
+ * ends and loses the middle, a wider one repeats the middle.
+ */
+function drawStand(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
+  const up = floorY - t.y;
+  const name = up <= (TIER.low + TIER.high) / 2 ? 'low' : up <= (TIER.high + TIER.upper) / 2 ? 'high' : 'upper';
+  const id = `gym-stand-${name}` as const;
+  const s = pack(id);
+  const y = t.y - GYM_EXTRA_ANCHORS[id];
+  const W = s.width / ART;
+  const side = Math.min(W / 2, t.w / 2);
+  // Both ends, then the middle from the art's middle half, as many times as it takes.
+  slice(ctx, s, 0, side, x, y);
+  for (let m = x + side; m < x + t.w - side; m += W / 2) slice(ctx, s, W / 4, Math.min(W / 2, x + t.w - side - m), m, y);
+  slice(ctx, s, W - side, side, x + t.w - side, y);
+}
+
+/**
+ * A piece of the running track (art prompt 20): a red rubber deck with a lane line, a steel fascia and
+ * brackets under it, and a rail behind him. Its ends get a gold post; a gap between pieces is open.
  */
 function drawTrack(ctx: Ctx, t: TopDef, x: number): void {
-  const w = t.w;
-  const y = t.y;
-  // Steel gussets under the deck, bolted to the wall.
-  for (let b = 24; b < w - 12; b += 64) {
-    for (let k = 0; k < 10; k++) rect(ctx, K.ink, x + b - 5 + Math.floor(k / 2), y + 14 + k, 11 - k, 1);
-    for (let k = 0; k < 8; k++) rect(ctx, K.steel, x + b - 4 + Math.floor(k / 2), y + 14 + k, 9 - k, 1);
-  }
-  // The rail, behind him: posts every 32 px, a top rail and a mid rail.
-  const R = ROOM.rail;
-  for (let p = 2; p < w; p += 32) {
-    rect(ctx, K.ink, x + p - 1, y - R, 4, R);
-    rect(ctx, K.steelHi, x + p, y - R, 2, R);
-  }
-  rect(ctx, K.ink, x, y - R - 1, w, 4);
-  rect(ctx, K.steelHi, x, y - R, w, 2);
-  rect(ctx, K.steel, x, y - R / 2, w, 2);
-  // End posts, so a gap reads as a gap.
-  for (const ex of [x, x + w - 4]) {
-    rect(ctx, K.ink, ex, y - R - 3, 4, R + 3);
-    rect(ctx, K.courtGold, ex + 1, y - R - 2, 2, R + 1);
-  }
-  // The deck and its fascia.
-  rect(ctx, K.ink, x - 1, y - 1, w + 2, 16);
-  rect(ctx, K.trackRed, x, y, w, 5);
-  rect(ctx, K.trackHi, x, y, w, 1);
-  for (let d = 4; d < w - 8; d += 12) rect(ctx, '#f4efe6', x + d, y + 2, 6, 1); // the lane line, dashed
-  rect(ctx, K.steel, x, y + 5, w, 9);
-  rect(ctx, K.steelHi, x, y + 5, w, 1);
-  // Chevrons on the fascia: the way the joggers run.
-  for (let c = 20; c < w - 20; c += 64) {
-    for (let k = 0; k < 3; k++) {
-      rect(ctx, K.courtGold, x + c + k, y + 7 + k, 2, 1);
-      rect(ctx, K.courtGold, x + c + k, y + 11 - k, 2, 1);
-    }
-  }
+  const A = GYM_EXTRA_ANCHORS.track;
+  const left = pack('gym-track-left');
+  const mid = pack('gym-track-middle');
+  const right = pack('gym-track-right');
+  const y = t.y - A.deck;
+  const lw = left.width / ART;
+  const mw = mid.width / ART;
+  const rw = right.width / ART;
+  // The middle, tiled from the left cap to the right cap; the last tile is cut short.
+  const from = x - A.leftIn + lw;
+  const to = x + t.w + A.rightIn - rw;
+  for (let m = from; m < to; m += mw) slice(ctx, mid, 0, Math.min(mw, to - m), m, y);
+  put(ctx, left, x - A.leftIn, y);
+  put(ctx, right, to, y);
 }
 
 const SEAT_STAND = 8; // px the mount box is wide

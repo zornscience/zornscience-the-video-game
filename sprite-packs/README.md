@@ -61,5 +61,7 @@ Read each sheet left to right, then top to bottom.
 | `level-9/sheets/basement-mechanisms.png` | 3 rows | hatch shut, rattling, open; station empty, capsule in, needle at HOME with green lamp; relay dark, relay lit, arrow, target, blank plaque | Rows split at y = 336, 653. Row 3 splits at x = 343, 679, 1004, 1290. The game adds the plaque's date and any words. |
 | `level-9/sheets/brassman.png` | 3 × 3 | stand, turn, boot scrape, lean, dash A, dash B, stomp, recover, frozen | The stand and recover frames face front. The turn, lean, dash and stomp frames face **left** (visor and leading boot on the left, motion trail on the right); mirror them for rightward moves. |
 | `level-9/sheets/basement-small-props.png` | 5 × 1 | capsule in chest, loose capsule, capsule held in a brass hand, pointing Staticling, paper slip | Splits at x = 550, 920, 1310, 1785. |
+| `level-6/bleacher-stand.png` | 3 × 1 | stands of 4, 7 and 10 planks | Round 2 (prompt 19). About half as tall as asked; `scripts/cut-gym-extras.py` rebuilds them to the tier heights. |
+| `level-6/running-track.png` | 4 × 1 | left end, middle, right end, bracket | Round 2 (prompt 20). Note the order. Cut by `scripts/cut-gym-extras.py`. |
 
 Every sheet carries a faint haze of nearly transparent pixels (alpha below 16) around the art, up to a quarter of the canvas on `brassman.png`. It is invisible at full size, but the cutter should clear alpha below 16 before trimming, or the trimmed frames will be far larger than the art.

@@ -42,6 +42,8 @@ import { OFFICE_FRAMES } from './officepack';
 import gymPlayUrl from './assets/gym-play-sheet.png';
 import gymRoomUrl from './assets/gym-room-sheet.png';
 import { GYM_FRAMES } from './gympack';
+import gymExtraUrl from './assets/gym-extra-sheet.png';
+import { GYM_EXTRA_FRAMES } from './gymextrapack';
 import sharedUrl from './assets/shared-sheet.png';
 import { SHARED_FRAMES } from './sharedpack';
 import { blank, sprite, type Sprite } from './pix';
@@ -75,6 +77,8 @@ const SHEETS = {
   officeRoom: officeRoomUrl,
   gymPlay: gymPlayUrl,
   gymRoom: gymRoomUrl,
+  // The bleacher stands and running track (art prompts 19 and 20), cut by scripts/cut-gym-extras.py.
+  gymExtra: gymExtraUrl,
   // The shared pack, for every level: Staticlings, ceiling tiles, portals, the protein bar. Cut by scripts/cut-shared.py at twice logical density.
   shared: sharedUrl,
 } as const;
@@ -232,6 +236,7 @@ const FRAMES = {
   ...OFFICE_FRAMES,
   // Level 6, the same way (gympack.ts).
   ...GYM_FRAMES,
+  ...GYM_EXTRA_FRAMES,
   ...SHARED_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
@@ -250,7 +255,7 @@ const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallSc
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
-const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom']);
+const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
