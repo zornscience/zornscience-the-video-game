@@ -104,6 +104,9 @@ export function memoryStorage(): StorageLike & { data: Map<string, string> } {
     setItem: (key, value) => {
       data.set(key, value);
     },
+    removeItem: (key) => {
+      data.delete(key);
+    },
   };
 }
 

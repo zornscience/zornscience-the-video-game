@@ -8,8 +8,8 @@
 import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
-import { createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import { BestStore, type RecordOutcome, type StorageLike } from './storage';
+import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
+import { BestStore, writeCampaign, type CampaignSave, type RecordOutcome, type StorageLike } from './storage';
 import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
@@ -107,6 +107,10 @@ export interface GameOptions {
   intro: boolean; // play a level's arrival scene: before the first attempt of the visit, and on Next level
   start?: number; // index of the level to begin on
   stageCards?: boolean; // present a timed title before each new stage visit
+  /** Pick the campaign up where a save left it: overrides `start`. */
+  resume?: CampaignSave | null;
+  /** Save the campaign on each clear, for Continue. Off for a tester's direct ?level= launch. */
+  saveCampaign?: boolean;
 }
 
 export class Game {
@@ -143,17 +147,22 @@ export class Game {
   private readonly stageCards: boolean;
   private stageCardSteps = 0;
   private readonly stores: BestStore[];
+  private readonly saves: boolean;
 
   constructor(
     readonly levels: readonly LevelEntry[],
     readonly tune: Tunables,
-    storage: StorageLike | null,
+    private readonly storage: StorageLike | null,
     options: GameOptions,
   ) {
     this.stores = levels.map((entry) => new BestStore(storage, entry.bestKey));
-    this.levelIndex = Math.max(0, Math.min(levels.length - 1, options.start ?? 0));
-    this.campaign = { banked: 0, carry: tune.startLives };
-    this.entryLives = tune.startLives;
+    this.saves = options.saveCampaign ?? false;
+    const resume = options.resume;
+    this.levelIndex = Math.max(0, Math.min(levels.length - 1, resume ? resume.level : (options.start ?? 0)));
+    const carry = resume ? Math.min(resume.carry, tune.maxLives) : tune.startLives;
+    this.campaign = { banked: resume ? resume.banked : 0, carry };
+    this.entryLives = carry;
+    this.bankedAtEntry = this.campaign.banked;
     this.sim = createState(this.level, tune, this.entryLives);
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
@@ -269,6 +278,7 @@ export class Game {
 
   /** Start over from the first level: a new campaign with nothing banked. The opening scene is not replayed. */
   restartCampaign(): void {
+    if (this.saves) writeCampaign(this.storage, null);
     this.levelIndex = 0;
     this.standalone = false;
     this.campaign = { banked: 0, carry: this.tune.startLives };
@@ -276,6 +286,17 @@ export class Game {
     this.bankedAtEntry = 0;
     this.begin();
     this.startStageCard();
+  }
+
+  /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */
+  resumeCampaign(save: CampaignSave): void {
+    this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
+    this.standalone = false;
+    this.campaign = { banked: save.banked, carry: Math.min(save.carry, this.tune.maxLives) };
+    this.entryLives = this.campaign.carry;
+    this.bankedAtEntry = this.campaign.banked;
+    this.begin();
+    this.arrive();
   }
 
   private arrive(): void {
@@ -312,6 +333,8 @@ export class Game {
       // The level's points are banked once, here, and its unused extra lives go on to the next level.
       this.campaign.banked = this.bankedAtEntry + s.score;
       this.campaign.carry = s.lives;
+      // Continue picks up at the next level. Past the last one there is nothing to continue.
+      if (this.saves) writeCampaign(this.storage, this.hasNext ? { level: this.levelIndex + 1, ...this.campaign } : null);
     }
     this.result = {
       score: s.score,
@@ -322,7 +345,7 @@ export class Game {
       gold: s.atomCount === this.level.atoms.length,
       livesLeft: s.lives,
       onTime: countdown ? !s.bellRung : null,
-      spareTicks: countdown ? frames(this.tune.bellTime) - s.run.ticks : null,
+      spareTicks: countdown ? bellTicks(this.level, this.tune) - s.run.ticks : null,
       campaignScore: this.standalone ? null : this.campaign.banked,
     };
     this.outcome = this.store.record(this.result);

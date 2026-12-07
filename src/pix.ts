@@ -19,7 +19,10 @@ export function blank(w: number, h: number): Ctx {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
-  const g = c.getContext('2d', { willReadFrequently: true })!;
+  // Not willReadFrequently: that keeps a canvas in main memory, and every stamp of
+  // it onto the playfield would then be uploaded again. A sprite is read back at
+  // most once, while it is built.
+  const g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   return g;
 }

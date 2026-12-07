@@ -25,6 +25,23 @@ export class Sfx {
     }
   }
 
+  /**
+   * Bring sound back after the system took it away. iOS suspends (or marks
+   * "interrupted") the audio context when the app is switched away or a call
+   * comes in, and it stays that way until resumed. Called on the way back to
+   * the page and on every press, since some browsers only allow a resume from
+   * a press.
+   */
+  wake(): void {
+    const ctx = this.ctx;
+    if (this.muted || !ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    try {
+      void ctx.resume().catch(() => {});
+    } catch {
+      // Still not allowed: the next press tries again.
+    }
+  }
+
   play(event: GameEvent): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     switch (event) {
@@ -53,6 +70,7 @@ export class Sfx {
         this.tone('sine', 880, 1320, 0.08, 0.05);
         break;
       case 'extraLife':
+      case 'lifeBonus':
         this.tone('square', 659, 659, 0.1, 0.05);
         this.tone('square', 988, 988, 0.16, 0.05, 0.11);
         break;

@@ -44,9 +44,10 @@ npm run preview:lan
 
 ### Rules in short
 
-- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
+- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life, up to 9 in reserve; at 9, the milestone pays 500 points instead. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
 - The life bar has three segments. A hit costs one segment, knocks you back, and nothing can hurt you for the next 1.5 seconds. The hit that empties the bar is a wipeout.
 - Some yellow Staticlings hold up a prop and grin before tossing it. In the lab they lob rubber stoppers. In the hall they glide paper planes down the corridor. They only throw at a player who has not passed them yet. Jump over the throw, or land on the Staticling to stop it.
+- Each level cleared in the campaign is saved on the device: the title screen then leads with Continue (the next level, with the score and extra lives carried), and Start becomes New Game. Clearing the last level ends the save.
 - You start with 3 extra lives. A wipeout spends one, refills the bar, and puts you back at the entrance or at the last attendance station you stamped. With none left, the next wipeout is Game Over, and Retry Level starts the level over.
 - There are two attendance stations. Walking past one stamps it, refills the life bar, and makes it the place you come back to.
 - Safety Goggles show as a fourth, round segment on the life bar and take the next hit. Coffee gives 8 seconds of invincibility, once per attempt.
@@ -62,9 +63,9 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=6` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, or Level 6, the gymnasium, as a stand-alone run. There is no level select yet |
+| `?level=2` to `?level=6` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, or Level 6, the gymnasium, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
-| `?debug=1` | Inspection hook used by the browser check script. Not for play |
+| `?debug=1` | Inspection hook used by the browser check script. It exists only in the check's own build (`npm run build:check`), never in `npm run build` |
 
 Combine them with `&`, for example `?nointro&boxes`.
 
@@ -84,7 +85,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 | `npm test` | Deterministic tests for movement, hazards, rules, scenes, storage, jokes and art placement, and three scripted full clears of each level |
 | `npm run measure` | Jump and reach table |
 | `npm run build` | Typecheck plus production build into `dist/` |
-| `npm run check:browser` | Optional. Plays the built game in headless Chromium with keyboard and emulated touch. Needs Playwright installed separately; see the top of `scripts/browser-check.cjs` |
+| `npm run check:browser` | Builds the check's own copy in `dist-check/` and plays it in headless Chromium with keyboard and emulated touch (about 6 minutes). Needs Playwright installed separately; see the top of `scripts/browser-check.cjs`. `CHECK_PORT` picks another port so two runs can share a machine. CI runs it on every pull request and before every deploy |
 
 [LEVEL-1-NOTES.md](LEVEL-1-NOTES.md) has the choices made in this build, the measured jumps, what was verified and how, and the device checklist.
 

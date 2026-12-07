@@ -5,6 +5,9 @@ interface TitleMenuOptions {
   language: () => Lang;
   soundOn: () => boolean;
   start: () => void;
+  /** The Continue button's words when there is a saved campaign, or null for none. */
+  continueText: () => string | null;
+  resume: () => void;
   toggleSound: () => void;
   toggleLanguage: () => void;
 }
@@ -15,6 +18,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   const find = <T extends HTMLElement = HTMLElement>(id: string): T => root.querySelector<T>(`#title-${id}`)!;
   const panels = { main: find('main'), about: find('about-panel'), options: find('options-panel') };
   const start = find<HTMLButtonElement>('start');
+  const resume = find<HTMLButtonElement>('continue');
   const about = find<HTMLButtonElement>('about');
   const settings = find<HTMLButtonElement>('options');
   const sound = find<HTMLButtonElement>('sound');
@@ -46,6 +50,12 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
 
   function refresh(): void {
     for (const [id, key] of Object.entries(labels)) find(id).textContent = options.text(key);
+    // With a saved campaign, Continue leads and Start becomes New Game.
+    const saved = options.continueText();
+    resume.hidden = saved === null;
+    resume.textContent = saved ?? '';
+    if (saved !== null) start.textContent = options.text('menuNewGame');
+    start.classList.toggle('title-primary', saved === null);
     toggle(sound, find('sound-value'), options.soundOn());
     const language = find('language-value');
     language.textContent = options.language() === 'en' ? 'English' : 'Español';
@@ -67,6 +77,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   }
 
   start.addEventListener('click', options.start);
+  resume.addEventListener('click', options.resume);
   about.addEventListener('click', () => showPanel('about', find('about-heading')));
   settings.addEventListener('click', () => showPanel('options', find('options-heading')));
   find('about-back').addEventListener('click', () => showPanel('main', about));
@@ -96,7 +107,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const buttons = Array.from(panels[panel].querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const buttons = Array.from(panels[panel].querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([hidden])'));
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const offset = event.key === 'ArrowDown' ? 1 : -1;
     const next = index < 0 ? (offset > 0 ? 0 : buttons.length - 1) : (index + offset + buttons.length) % buttons.length;
@@ -107,7 +118,8 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     refresh,
     show(): void {
       root.hidden = false;
-      showPanel('main', start);
+      refresh();
+      showPanel('main', resume.hidden ? start : resume);
     },
     hide(): void {
       root.hidden = true;

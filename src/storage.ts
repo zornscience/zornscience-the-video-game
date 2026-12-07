@@ -23,6 +23,7 @@ export interface RecordOutcome {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 // Records belong to one course. Changing a layout starts a fresh time record.
@@ -163,5 +164,44 @@ export function writeSetting(storage: StorageLike | null, key: string, value: st
     storage?.setItem(key, value);
   } catch {
     // Not saved; the choice still holds for this visit.
+  }
+}
+
+// ---- Campaign progress --------------------------------------------------------
+// The run across levels, saved each time a level is cleared as part of it: the
+// level to go on to, the score banked so far, and the extra lives carried. The
+// title screen offers Continue from here. A save past the last level, or one
+// that does not parse, is ignored.
+
+export const CAMPAIGN_KEY = 'zornscience.campaign.v1';
+
+export interface CampaignSave {
+  level: number; // index of the next level to play
+  banked: number;
+  carry: number;
+}
+
+export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {
+  const raw = readSetting(storage, CAMPAIGN_KEY);
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<CampaignSave> | null;
+    if (!v || typeof v !== 'object') return null;
+    const { level, banked, carry } = v;
+    if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return null;
+    if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return null;
+    return { level: level!, banked: banked!, carry: carry! };
+  } catch {
+    return null;
+  }
+}
+
+export function writeCampaign(storage: StorageLike | null, save: CampaignSave | null): void {
+  try {
+    if (!storage) return;
+    if (save) storage.setItem(CAMPAIGN_KEY, JSON.stringify(save));
+    else storage.removeItem?.(CAMPAIGN_KEY);
+  } catch {
+    // Not saved: Continue simply will not be offered next visit.
   }
 }

@@ -1,0 +1,143 @@
+// Saving the campaign for Continue, the cap on extra lives, and each level's own bell time.
+import { describe, expect, it } from 'vitest';
+import { ROUTES, botStep, newBotMemory } from '../src/bot';
+import { Game } from '../src/game';
+import type { AtomDef } from '../src/level';
+import { LEVELS } from '../src/levels';
+import { NO_INPUT, bellTicks, createState, step } from '../src/sim';
+import { CAMPAIGN_KEY, readCampaign, writeCampaign } from '../src/storage';
+import { STRINGS } from '../src/strings';
+import { TUNE, frames } from '../src/tunables';
+import { FLOOR, blockedStorage, memoryStorage, rig } from './helpers';
+
+function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
+  const mem = newBotMemory();
+  const route = ROUTES[game.level.id][pick];
+  for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
+  expect(game.phase).toBe('outro');
+  for (let i = 0; i < 60 && !game.skipScene(); i++) game.step(NO_INPUT); // Skip works once the exit scene's lockout is over
+  expect(game.phase).toBe('results');
+}
+
+describe('the extra-life cap', () => {
+  const row = (n: number): AtomDef[] => Array.from({ length: n }, (_, i) => ({ id: `a${i}`, kind: 'main', beat: 1, x: 300 + i * 14, y: FLOOR - 20 }));
+
+  it('a milestone below the cap is an extra life; at the cap it is the bonus points instead', () => {
+    const level = rig({});
+    level.atoms = row(TUNE.atomsPerLife * 2);
+    const state = createState(level, TUNE, TUNE.maxLives - 1);
+    const seen: string[] = [];
+    for (let i = 0; i < 400; i++) {
+      step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+      seen.push(...state.events.filter((e) => e === 'extraLife' || e === 'lifeBonus'));
+    }
+    expect(state.atomCount).toBe(TUNE.atomsPerLife * 2);
+    expect(seen).toEqual(['extraLife', 'lifeBonus']);
+    expect(state.lives).toBe(TUNE.maxLives);
+    expect(state.score).toBe(TUNE.atomsPerLife * 2 * TUNE.atomPoints + TUNE.lifeBonus);
+  });
+
+  it('a level is never entered with more than the cap', () => {
+    expect(createState(rig({}), TUNE, 40).lives).toBe(TUNE.maxLives);
+    expect(TUNE.maxLives).toBeGreaterThan(TUNE.startLives);
+  });
+
+  it('the toast names the same bonus as the tunable, in both languages', () => {
+    expect(STRINGS.en.toastLifeBonus).toContain(String(TUNE.lifeBonus));
+    expect(STRINGS.es.toastLifeBonus).toContain(String(TUNE.lifeBonus));
+  });
+});
+
+describe('the campaign save', () => {
+  it('a clear saves the next level, the banked score and the lives carried', () => {
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    expect(storage.data.has(CAMPAIGN_KEY)).toBe(false);
+    botClear(game, 'main');
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry });
+  });
+
+  it('Continue starts the saved level with the saved score and lives, and its arrival scene', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 3, banked: 12345, carry: 6 });
+    const save = readCampaign(storage, LEVELS.length)!;
+    const game = new Game(LEVELS, TUNE, storage, { intro: true, saveCampaign: true });
+    game.resumeCampaign(save);
+    expect(game.level.id).toBe('lunch');
+    expect(game.phase).toBe('intro');
+    expect(game.shownScore).toBe(12345);
+    expect(game.sim.lives).toBe(6);
+    expect(game.standalone).toBe(false);
+    game.skipScene();
+    expect(game.phase).toBe('play');
+    // Restart keeps the place in the campaign.
+    game.newAttempt();
+    expect(game.sim.lives).toBe(6);
+    expect(game.shownScore).toBe(12345);
+  });
+
+  it('a saved carry over the cap is brought down to it', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false });
+    game.resumeCampaign({ level: 2, banked: 0, carry: 30 });
+    expect(game.sim.lives).toBe(TUNE.maxLives);
+  });
+
+  it('a stand-alone replay and a tester launch save nothing', () => {
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    botClear(game, 'zero');
+    const saved = storage.data.get(CAMPAIGN_KEY);
+    game.newAttempt(); // Replay from the results card
+    botClear(game, 'all');
+    expect(storage.data.get(CAMPAIGN_KEY)).toBe(saved);
+
+    const tester = memoryStorage();
+    const direct = new Game(LEVELS, TUNE, tester, { intro: false, start: 1 });
+    botClear(direct, 'zero');
+    expect(tester.data.has(CAMPAIGN_KEY)).toBe(false);
+  });
+
+  it('clearing the last level ends the save: there is nothing left to continue', () => {
+    const storage = memoryStorage();
+    const last = LEVELS.length - 1;
+    writeCampaign(storage, { level: last, banked: 100, carry: 3 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    botClear(game, 'zero');
+    expect(storage.data.has(CAMPAIGN_KEY)).toBe(false);
+  });
+
+  it('a damaged or impossible save is ignored, and blocked storage is harmless', () => {
+    const storage = memoryStorage();
+    for (const raw of ['{', 'null', '[]', '{"level":0,"banked":0,"carry":3}', `{"level":${LEVELS.length},"banked":0,"carry":3}`, '{"level":2,"banked":-1,"carry":3}', '{"level":2,"banked":0,"carry":1.5}', '{"level":"2","banked":0,"carry":3}']) {
+      storage.data.set(CAMPAIGN_KEY, raw);
+      expect(readCampaign(storage, LEVELS.length), raw).toBeNull();
+    }
+    expect(readCampaign(blockedStorage(), LEVELS.length)).toBeNull();
+    expect(() => writeCampaign(blockedStorage(), { level: 1, banked: 0, carry: 3 })).not.toThrow();
+    expect(readCampaign(null, LEVELS.length)).toBeNull();
+  });
+});
+
+describe('the bell time', () => {
+  it('is the shared tunable unless a level sets its own', () => {
+    const level = rig({});
+    expect(bellTicks(level, TUNE)).toBe(frames(TUNE.bellTime));
+    level.bellTime = 90;
+    expect(bellTicks(level, TUNE)).toBe(frames(90));
+  });
+
+  it('a level with its own time rings its bell then', () => {
+    const level = rig({});
+    level.bell = true;
+    level.bellTime = 2;
+    const state = createState(level, TUNE);
+    step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+    let rang = -1;
+    for (let i = 1; i < 300 && rang < 0; i++) {
+      step(state, NO_INPUT, level, TUNE);
+      if (state.events.includes('bell')) rang = state.run.ticks;
+    }
+    expect(rang).toBe(frames(2));
+  });
+});

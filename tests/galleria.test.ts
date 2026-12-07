@@ -961,13 +961,14 @@ describe('the campaign as far as the galleria', () => {
     expect(game.hasNext).toBe(true); // the cafeteria is next: tests/lunch.test.ts takes it from here
 
     botClear(game, 'all');
-    expect(game.result).toMatchObject({ score: 4100, atoms: 41, total: 41, gold: true, livesLeft: 13, onTime: null, spareTicks: null, campaignScore: 10800 });
-    expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
+    // Entered with the cap of 9: each extra-life milestone pays the bonus points instead of a life.
+    expect(game.result).toMatchObject({ score: 4100 + 4 * TUNE.lifeBonus, atoms: 41, total: 41, gold: true, livesLeft: TUNE.maxLives, onTime: null, spareTicks: null, campaignScore: 6700 + 4100 + 4 * TUNE.lifeBonus });
+    expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100 + 4 * TUNE.lifeBonus, atoms: 41 });
     expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ score: 2700, atoms: 27 });
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('lunch');
-    expect(game.shownScore).toBe(10800);
-    expect(game.sim.lives).toBe(13);
+    expect(game.shownScore).toBe(6700 + 4100 + 4 * TUNE.lifeBonus);
+    expect(game.sim.lives).toBe(TUNE.maxLives);
   });
 
   it('starting at the galleria directly: no scene, three extra lives, an empty campaign', () => {
