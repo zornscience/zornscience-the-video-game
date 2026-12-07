@@ -41,7 +41,7 @@ Per `CLAUDE.md`, reference photos, personal information and credentials do not b
 
 ## December 7 additions
 
-Fourteen sheets made for the December 7 playtest feedback (new level challenges, falling Staticlings, the dark classroom, the protein bar) and for Level 9. None is cut into `src/assets` yet: the thread that builds each feature cuts the frames it uses, as described above. All are RGBA with real transparency and no metadata.
+Fourteen sheets made for the December 7 playtest feedback (new level challenges, falling Staticlings, the dark classroom, the protein bar) and for Level 9. The four shared sheets are cut by `scripts/cut-shared.py`, and the six Level 1, 3 and 4 challenge sheets by `scripts/cut-challenges.py` (into `src/assets/challenge-sheet.png`; the Level 3 dust sheet, caution strip and hard hat, and the Level 4 spill, are not used yet). The Level 9 sheets are not cut yet. All are RGBA with real transparency and no metadata.
 
 Read each sheet left to right, then top to bottom.
 

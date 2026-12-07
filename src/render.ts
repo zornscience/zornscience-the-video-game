@@ -34,7 +34,8 @@ import {
   type VentDef,
 } from './level';
 import { DROP_SETTLE, doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
-import { drawTask } from './challengeart';
+import { drawChallengeArt, drawTask } from './challengeart';
+import { CHALLENGE_ANCHORS } from './challengepack';
 import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
@@ -47,17 +48,14 @@ import { cartOsdRect, drawCartOsd, type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
 import { put1 } from './pix';
 import {
-  FLAME_FRAMES,
   PLUME_FRAMES,
   SPILL_FRAMES,
   atom,
-  burner as burnerSprite,
   cart,
   chargeMark,
   chevron,
   door,
   doorMark,
-  flame as flameSprite,
   furniture,
   goggles as gogglesSprite,
   grate,
@@ -188,19 +186,17 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: numbe
 
 // ---- Burner, Staticling, spill ------------------------------------------------
 
-function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX: number): void {
+function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, camX: number): void {
   const cx = Math.round(b.x - camX);
   if (cx > VIEW.width + 20 || cx < -20) return;
-  const f = flameRect(tune, b);
-  const fx = f.x - camX;
-  const body = burnerSprite();
   const { phase, t } = bs;
-  if (phase === 'active') {
-    // Draw behind the burner so the flame meets the nozzle.
-    put1(ctx, flameSprite(f.w, f.h, Math.floor(t / 6) % FLAME_FRAMES), fx, f.y);
-  }
+  // Nick's burner (scripts/cut-challenges.py): the burner and its tall flame together fill the flame box.
   // No pilot flame before it flares: the warning part of its cycle looks like the quiet part.
-  put1(ctx, body, cx - body.width / 2, b.baseY - body.height);
+  const top = drawChallengeArt(ctx, 'burner-body', b.x - camX, b.baseY, CHALLENGE_ANCHORS.burner).y;
+  if (phase === 'active') {
+    const frame = t < 8 ? 'flame-tall' : Math.floor(t / 6) % 2 ? 'flame-left' : 'flame-right';
+    drawChallengeArt(ctx, frame, b.x - camX, top + 1, CHALLENGE_ANCHORS.flame);
+  }
 }
 
 function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number, look: LevelLook): void {
@@ -609,7 +605,7 @@ export function render(
   }
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
-  for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
+  for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
   for (const { shot } of state.staticlings) {
     if (!shot) continue;
