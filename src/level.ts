@@ -207,8 +207,8 @@ export interface TaskDef {
   room: { from: number; to: number }; // px, player centre: where the task's chip shows
 }
 
-/** A stretch of a level where the lights are out (Level 1's burners): px, with soft edges. */
-export interface DarkZone {
+/** A stretch of a level whose room is drawn in the cool palette (Level 1's dark classroom, see tint.ts): px. */
+export interface CoolZone {
   from: number;
   to: number;
 }
@@ -541,7 +541,7 @@ export interface Level {
   /** The unlock challenge (Levels 1, 3 and 4). */
   task?: TaskDef;
   /** Where the lights go out. */
-  dark?: DarkZone;
+  cool?: CoolZone;
   /** Ball launchers (Level 6). */
   launchers?: BallLauncherDef[];
   gym?: GymDecor; // the gymnasium's scenery
@@ -754,9 +754,11 @@ const LAB = {
     room: 104, // the chip shows from the first switch on
   },
 
-  // The second classroom has its lights out, from just inside its door to the
-  // front of the room by the exit, where the one bank that works is on.
-  dark: { from: 289, to: 437 },
+  // The second classroom has its lights out, from its doorway's wall to the
+  // front of the room by the exit, where the one bank that works is on. The
+  // unlit stretch is drawn in a cool palette: black walls, teal room (tint.ts).
+  // Its edges fall on bare wall: the doorway's side and the gap between two windows.
+  cool: { from: 291.25, to: 440 },
 
   // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
   doorways: [215, 287.5],
@@ -901,7 +903,7 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
       targets: lab.hdmi.switches.map((sw, i) => ({ id: `H${i + 1}`, where: sw.where, ...taskBox(px(sw.x), floorY - sw.on) })),
       room: { from: px(lab.hdmi.room), to: width },
     },
-    dark: { from: px(lab.dark.from), to: px(lab.dark.to) },
+    cool: { from: px(lab.cool.from), to: px(lab.cool.to) },
     vents: lab.vents.map((v) => ({
       id: v.id,
       x: px(v.x),

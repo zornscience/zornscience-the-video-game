@@ -7,6 +7,7 @@
 // No words for the player are drawn here: captions and status live in the
 // page so they stay legible when the playfield is scaled down on a phone.
 
+import { drawCool } from './tint';
 import {
   bookCartRect,
   coffeeRect,
@@ -114,8 +115,8 @@ export interface LevelLook {
   steam?: boolean;
   /** In front of the hazards and behind the pickups, such as balls in flight. */
   front?(f: Frame): void;
-  /** Over everything in play, such as the lab's lights going out. */
-  lighting?(f: Frame): void;
+  /** In front of Mr. Zorn and everything in play, such as the frames of the doorways he walks through. */
+  over?(f: Frame): void;
 }
 
 const H = 1; // edge width: one logical pixel, the sprite art's own pixel size
@@ -567,13 +568,16 @@ export function render(
   const gags = options.gags;
   const look = options.look;
   const f: Frame = { ctx, state, level, tune, camX, camY, alpha, gags, words: options.words };
-  look.backdrop(f);
+  // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
+  drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   const centreX = p.x + tune.playerWidth / 2;
   drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level), look);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
-  if (look.furniture) look.furniture(f);
-  else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
+  drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {
+    if (look.furniture) look.furniture({ ...f, ctx: c });
+    else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
+  });
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
@@ -709,7 +713,7 @@ export function render(
     if (k > 0.3 && k < 0.6) rect(ctx, C.white, fx - 3, fy - 12, 1, 5);
   }
 
-  look.lighting?.(f);
+  look.over?.(f);
 
   if (options.boxes) {
     ctx.lineWidth = 1;

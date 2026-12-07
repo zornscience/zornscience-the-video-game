@@ -1926,7 +1926,7 @@ async function challengeArt(browser) {
           for (let dy = 0; dy < 12 * k; dy++) {
             const d = g.getImageData(x0, Math.round((box.y - c.y) * k) + dy, w, 1).data;
             let hit = false;
-            for (let j = 0; j < d.length; j += 4) if (d[j] > 200 && d[j + 1] > 80 && d[j + 2] < 60) hit = true; // flame orange and yellow, not the beige wall
+            for (let j = 0; j < d.length; j += 4) if (d[j] > 150 && d[j] > d[j + 1] && d[j + 2] < 60) hit = true; // flame red, orange and yellow: not the beige wall, nor the dark room's teal
             if (hit) { row = Math.min(row, dy / k); break; }
           }
         }
@@ -1935,6 +1935,33 @@ async function challengeArt(browser) {
       return out;
     });
     check('each lit burner frame reaches the top of the flame box (within a px), so the flame is as tall as what hurts', Object.values(tips).every((r) => r <= 1), JSON.stringify(tips));
+
+    // The dark classroom is drawn in its cool palette, with no overlay: black wall, teal floor, and a
+    // lit flame in its own warm colours. Outside the stretch the lab keeps its beige wall.
+    const room = await page.evaluate(async () => {
+      const Z = window.__zorn;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const L = Z.level;
+      const at = async (wx) => {
+        for (let i = 0; i < 12; i++) {
+          Z.place(wx / 16, L.floorY);
+          const c = Z.game.sim.camera;
+          c.x = c.prevX = wx - 240;
+          await frame();
+        }
+        const canvas = document.getElementById('game');
+        const k = canvas.width / 480;
+        const g = canvas.getContext('2d');
+        const px = (x, y) => Array.from(g.getImageData(Math.round(x * k), Math.round((y - Z.game.sim.camera.y) * k), 1, 1).data.slice(0, 3));
+        // Bare wall high up, between the windows' tops and the ceiling; floor just below where he stands.
+        return { wall: px(40, 52), floor: px(40, L.floorY + 6) };
+      };
+      return { cool: await at((L.cool.from + L.cool.to) / 2), lab: await at(L.cool.from - 600) };
+    });
+    const [wr, wg, wb] = room.cool.wall;
+    const [fr, fg, fb] = room.cool.floor;
+    check('the dark classroom has a black wall and a teal floor, and the lab outside it keeps its beige wall',
+      wr + wg + wb < 60 && fg > fr + 40 && fb > fr + 40 && room.lab.wall[0] > 200 && room.lab.wall[2] < room.lab.wall[0], JSON.stringify(room));
     await ctx.close();
   }
   // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.

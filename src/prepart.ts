@@ -68,6 +68,32 @@ const ROOMS = ['215', '216'];
  * with the partition carried on up to the ceiling above it. He walks straight
  * through; nothing here is collision.
  */
+// The doorway art's blue frame, in its own art px: the two posts and the head
+// over the opening. It is drawn again in front of Mr. Zorn, so he walks through
+// the doorway rather than past a picture of one. The posts are narrow, so he
+// and anything near him stay in sight.
+const FRAME = { left: [48, 68], right: [175, 196], top: [46, 64] } as const;
+
+/** The doorway frames again, over Mr. Zorn and everything in play. */
+export function drawDoorwayFrames(ctx: Ctx, level: Level, camX: number): void {
+  const d = level.decor;
+  if (!d) return;
+  const A = PREP_ANCHORS.doorway;
+  const art = pack('prep-doorway');
+  const top = level.floorY - FLOOR_BACK - A.openBottom;
+  for (const cx of d.doorways) {
+    const left = cx - camX - (A.openL + A.openR) / 2;
+    if (left + art.width / ART < 0 || left > VIEW.width) continue;
+    const x0 = Math.round(left * ART) / ART;
+    const y0 = Math.round(top * ART) / ART;
+    const part = (sx: number, sy: number, sw: number, sh: number): void =>
+      ctx.drawImage(art, sx, sy, sw, sh, x0 + sx / ART, y0 + sy / ART, sw / ART, sh / ART);
+    const [ty0, ty1] = FRAME.top;
+    for (const [a, b] of [FRAME.left, FRAME.right]) part(a, ty0, b - a, art.height - ty0);
+    part(FRAME.left[0], ty0, FRAME.right[1] - FRAME.left[0], ty1 - ty0);
+  }
+}
+
 export function drawDoorways(ctx: Ctx, level: Level, camX: number): void {
   const d = level.decor;
   if (!d) return;
