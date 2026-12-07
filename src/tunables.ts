@@ -246,8 +246,8 @@ export const TUNE: Tunables = {
   dropCue: 0.45,
   dropGravity: 900,
 
-  noticeTime: 120,
-  rushTime: 60,
+  noticeTime: 60,
+  rushTime: 25,
 
   goggleRecovery: 1.0,
   coffeeTime: 6,

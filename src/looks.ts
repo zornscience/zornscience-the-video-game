@@ -10,6 +10,8 @@ import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
 import { drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
+import { drawConstructionDecor, drawDark } from './challengeart';
+import { GALLERIA_WORDS } from './galleria';
 import { pack } from './pack';
 import { put1 } from './pix';
 import { hazardStripe, type LevelLook } from './render';
@@ -22,6 +24,8 @@ const LAB: LevelLook = {
     drawDecor(ctx, level, gags, words, camX);
     drawFloorTiles(ctx, level.floorY, camX);
   },
+  // The lights go out over the burners: the flames glow in the dark.
+  lighting: drawDark,
 };
 
 /** Level 2, the locker hall. */
@@ -42,6 +46,8 @@ const GALLERIA: LevelLook = {
   backdrop: ({ ctx, level, camX, camY, state, gags }) => {
     drawGalleriaWall(ctx, level, camX, camY, state.tick, gags.brass);
     drawGalleriaFloor(ctx, level, camX, camY);
+    // The school is under construction.
+    drawConstructionDecor(ctx, level, camX, { sign: GALLERIA_WORDS.dust });
   },
   furniture: ({ ctx, level, state, tune, camX, camY, alpha }) => {
     for (const s of level.solids) drawGalleriaSolid(ctx, s, level, camX, camY);

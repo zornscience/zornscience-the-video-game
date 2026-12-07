@@ -34,6 +34,7 @@ import {
   type VentDef,
 } from './level';
 import { DROP_SETTLE, doorFrames, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { drawTask } from './challengeart';
 import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
@@ -115,6 +116,8 @@ export interface LevelLook {
   footprints?: boolean;
   /** In front of the hazards and behind the pickups, such as balls in flight. */
   front?(f: Frame): void;
+  /** Over everything in play, such as the lab's lights going out. */
+  lighting?(f: Frame): void;
 }
 
 const H = 1; // edge width: one logical pixel, the sprite art's own pixel size
@@ -596,6 +599,7 @@ export function render(
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   if (look.furniture) look.furniture(f);
   else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
+  drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
   // Floor warning stripes sit above furniture shadows, even in narrow gaps.
   for (const sp of level.spills) {
     const x = sp.x - camX;
@@ -726,6 +730,8 @@ export function render(
     drawGoggles(ctx, fx, fy);
     if (k > 0.3 && k < 0.6) rect(ctx, C.white, fx - 3, fy - 12, 1, 5);
   }
+
+  look.lighting?.(f);
 
   if (options.boxes) {
     ctx.lineWidth = 1;

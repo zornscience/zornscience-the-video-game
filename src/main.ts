@@ -8,14 +8,14 @@ import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, PANEL_HOLD, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { captionAt, ledgeRect, trayRect, trayRiderRect } from './level';
+import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
 import { LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
-import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
+import { bellTicks, exitLocked, jamCleared, placePlayer, taskWindowLeft } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
@@ -81,6 +81,10 @@ const hudTime = el('hud-time');
 const lblTime = el('lbl-time');
 const statLives = el('stat-lives');
 const statTime = el('stat-time');
+const bellClock = el('bell-clock');
+const bellClockLabel = el('bell-clock-label');
+const bellClockTime = el('bell-clock-time');
+let bellSecond = -1; // the whole second the playfield clock last showed
 const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
 const chipLatch = el('chip-latch');
@@ -113,7 +117,7 @@ let touchSeen = false;
 // whichever input the player last used.
 let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
 
-type CardKind = 'pause' | 'results' | 'gameover' | 'loaderror';
+type CardKind = 'pause' | 'results' | 'gameover' | 'tardy' | 'loaderror';
 let card: CardKind | null = null;
 let cardShownAtMs = 0;
 let started = false; // true once the artwork is in and the first frame is on its way
@@ -189,6 +193,7 @@ function applyLang(): void {
   lastChips = '';
   lastHealth = '';
   lastTimeLabel = '';
+  bellSecond = -1;
 }
 
 function setLang(next: Lang): void {
@@ -247,6 +252,12 @@ function fillCard(kind: CardKind): void {
     cardTitle.textContent = t('pausedTitle');
     cardBody.append(node('p', t('pausedText')));
     cardButton.textContent = t('resume');
+    return;
+  }
+  if (kind === 'tardy') {
+    cardTitle.textContent = t('tardyTitle');
+    cardBody.append(node('p', t('tardyText')));
+    cardButton.textContent = t('tardyRetry');
     return;
   }
   if (kind === 'gameover') {
@@ -652,6 +663,7 @@ type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
 
 const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' }, // arrives with the last wipeout and replaces its caption
+  tardy: { key: 'toastTardy', rank: 9, cancels: 'all' },
   bell: { key: 'toastBell', rank: 8 },
   gagScalp: { key: 'toastScalp', rank: 7 }, // a spoken line: the attendance stamp waits for it
   extraLife: { key: 'toastExtraLife', rank: 7 },
@@ -680,6 +692,19 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   latch: { key: 'toastLatch', rank: 5 },
   jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
 };
+/** Each level's challenge says its own lines. */
+const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
+  hdmi: {
+    taskStep: { key: 'toastHdmiStep', rank: 5 },
+    taskReset: { key: 'toastHdmiReset', rank: 6, cancels: ['toastHdmiStep'] },
+    taskDone: { key: 'toastHdmiDone', rank: 7, cancels: ['toastHdmiStep'] },
+  },
+  hoist: { taskDone: { key: 'toastHoistDone', rank: 7 } },
+  soup: {
+    taskStep: { key: 'toastSoupStep', rank: 5 },
+    taskDone: { key: 'toastSoupDone', rank: 7, cancels: ['toastSoupStep'] },
+  },
+};
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
 const BELL_LATE: ToastSpec = { key: 'toastBellLate', rank: 8 };
 
@@ -701,14 +726,16 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         ? { key: 'toastCheckpoint2', rank: 6 }
         : event === 'bell' && game.level.countdown && game.phase === 'play'
           ? BELL_LATE
-          : TOASTS[event];
+          : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
+            ? TASK_TOASTS[game.level.task.kind][event]
+            : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
       else if (toast.cancels) toasts.dropWaiting(toast.cancels);
       toasts.push(toast, laneMs);
     }
     if (event === 'extraLife') livesBumpUntilMs = nowMs + 1500;
-    if (event === 'gameover') gameOverAtMs = nowMs;
+    if (event === 'gameover' || event === 'tardy') gameOverAtMs = nowMs;
   }
 }
 
@@ -942,6 +969,84 @@ function setText(target: HTMLElement, value: string, last: string): string {
   return value;
 }
 
+/** The level's challenge, in its room: what is next, and for the HDMI switches how long is left. Empty once it is done. */
+function taskChip(middle: number): string {
+  const task = game.level.task;
+  const s = game.sim;
+  if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
+  if (task.kind === 'hoist') return t('hudHoist');
+  if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
+  const left = taskWindowLeft(s, game.level);
+  return left === null ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n + 1)).replace('{s}', String(Math.ceil(left)));
+}
+
+/**
+ * Keep the big clock off Mr. Zorn. Where it sits on the playfield (top
+ * centre), it moves to the top corner away from him whenever he, or the
+ * space a full jump would take him into, comes under it; it comes back once
+ * he is well clear. In portrait it sits below the playfield and never moves.
+ */
+let bellAside: 'left' | 'right' | null = null;
+function dodgeBellClock(): void {
+  const picW = picture.clientWidth;
+  const picH = picture.clientHeight;
+  const outside = getComputedStyle(bellClock).getPropertyValue('--bell-outside').trim() === '1';
+  if (!picW || outside) return setBellAside(null);
+  const scale = picW / VIEW.width;
+  const w = bellClock.offsetWidth / scale;
+  const h = bellClock.offsetHeight / scale;
+  const s = game.sim;
+  const px = s.player.x - s.camera.x;
+  const py = s.player.y - s.camera.y;
+  // The clock's home: centred, 3% down. Grow it by a margin, more to leave than to come back.
+  const margin = bellAside ? 12 : 4;
+  const homeX = (VIEW.width - w) / 2;
+  const homeY = (0.03 * picH) / scale;
+  const reach = TUNE.jumpHeight; // he can rise this far above where he stands
+  const under =
+    px + TUNE.playerWidth > homeX - margin &&
+    px < homeX + w + margin &&
+    py - reach < homeY + h + margin &&
+    py + TUNE.playerHeight > homeY - margin;
+  // Behind him (the left corner) when there is room, so it never hides what is ahead.
+  const roomBehind = px > 0.02 * VIEW.width + w + margin;
+  setBellAside(under ? (roomBehind ? 'left' : 'right') : null);
+}
+function setBellAside(side: 'left' | 'right' | null): void {
+  if (side === bellAside) return;
+  bellAside = side;
+  bellClock.classList.toggle('aside-left', side === 'left');
+  bellClock.classList.toggle('aside-right', side === 'right');
+}
+
+/** The hall's big countdown on the playfield: it pops and ticks each second, and gets louder towards the bell. */
+function syncBellClock(bellAt: number): void {
+  const s = game.sim;
+  const show = game.level.countdown && (game.phase === 'play' || game.phase === 'stage' || game.phase === 'tardy') && !game.scene;
+  bellClock.hidden = !show;
+  if (!show) {
+    picture.classList.remove('bell-panic');
+    bellSecond = -1;
+    return;
+  }
+  dodgeBellClock();
+  const left = Math.max(0, Math.ceil((bellAt - s.run.ticks) / 60));
+  if (left === bellSecond) return;
+  const ticking = bellSecond !== -1 && s.run.started && game.phase === 'play' && !paused;
+  bellSecond = left;
+  bellClockLabel.textContent = t('hudBellLoud');
+  bellClockTime.textContent = formatCountdown(bellAt - s.run.ticks);
+  bellClock.classList.toggle('warn', left <= 30 && left > 10);
+  bellClock.classList.toggle('panic', left <= 10);
+  picture.classList.toggle('bell-panic', left <= 10 && left > 0);
+  if (!ticking) return;
+  // Start the pop over: take the class off, let the browser see it gone, put it back.
+  bellClock.classList.remove('tick');
+  void bellClock.offsetWidth;
+  bellClock.classList.add('tick');
+  sfx.clockTick(left);
+}
+
 function updatePage(nowMs: number): void {
   const s = game.sim;
   const level = game.level;
@@ -951,7 +1056,7 @@ function updatePage(nowMs: number): void {
   // The clock: time taken, or on a countdown level the time left before the
   // bell and, after it, how late he is. The countdown's label is always shown.
   const bellAt = bellTicks(level, TUNE);
-  const late = level.countdown && s.run.ticks >= bellAt;
+  const late = level.countdown && s.run.ticks > bellAt; // only ever true after a tardy, and then the clock reads 0:00
   const timeLabel = !level.countdown ? 'hudTime' : late ? 'hudLate' : 'hudBellIn';
   if (timeLabel !== lastTimeLabel) {
     lastTimeLabel = timeLabel;
@@ -961,6 +1066,7 @@ function updatePage(nowMs: number): void {
   const timeText = !level.countdown ? formatTime(s.run.ticks) : late ? `+${formatTime(s.run.ticks - bellAt)}` : formatCountdown(bellAt - s.run.ticks);
   lastTime = setText(hudTime, timeText, lastTime);
   statTime.classList.toggle('rush', level.countdown && s.rush);
+  syncBellClock(bellAt);
   statLives.classList.toggle('bump', nowMs < livesBumpUntilMs);
   drawHealth(s.hp, s.goggles.worn);
 
@@ -971,7 +1077,7 @@ function updatePage(nowMs: number): void {
   // The jam: in the shared copier's room, which latch is next, until all three are closed.
   const middle = s.player.x + TUNE.playerWidth / 2;
   const inJamRoom = !!level.jam && middle >= level.jam.room.from && middle < level.jam.room.to;
-  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : '';
+  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : taskChip(middle);
   const chips = `${gogglesText}|${coffeeText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
@@ -1033,7 +1139,7 @@ let lastSteps = 0;
 
 /** True once the attempt has ended and a card is due. */
 function finished(): boolean {
-  return game.phase === 'results' || game.phase === 'gameover';
+  return game.phase === 'results' || game.phase === 'gameover' || game.phase === 'tardy';
 }
 let beforeStep: (() => void) | null = null; // set by the check script's bot (?debug=1)
 
@@ -1048,6 +1154,7 @@ function frame(nowMs: number): void {
     clock.reset();
     input.dropQueuedJump();
     if (game.phase === 'gameover' && card !== 'gameover' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('gameover');
+    if (game.phase === 'tardy' && card !== 'tardy' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('tardy');
   } else {
     const steps = clock.advance(nowMs);
     lastSteps = steps;

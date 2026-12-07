@@ -21,7 +21,7 @@ export const NO_INPUT: SimInput = { dir: 0, jumpHeld: false, jumpPressed: false 
 
 export type VentPhase = 'safe' | 'warn' | 'active';
 export type ProjectorPhase = 'idle' | 'roll' | 'wait' | 'warn' | 'charge' | 'recover';
-export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover';
+export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover' | 'tardy'; // tardy: a countdown level's bell rang before the exit
 export type SimEvent =
   | 'jump'
   | 'land'
@@ -53,6 +53,10 @@ export type SimEvent =
   | 'cartCue' // a stopped file cart rattles: it is about to set off
   | 'latch' // landed on the lit latch: it closes
   | 'jamCleared' // the last latch: the jam is cleared and the exit opens
+  | 'taskStep' // touched one of the challenge's targets
+  | 'taskReset' // the challenge's window ran out: its targets go dark again
+  | 'taskDone' // the challenge is done and the exit unlocks
+  | 'tardy' // the bell rang on a countdown level before he reached the exit: the level starts over
   | 'ballWarn' // a ball launcher shows its amber triangle: a shot is coming
   | 'ballLaunch' // a ball leaves the barrel
   | 'ballBounce' // a ball touches the floor
@@ -171,6 +175,8 @@ export interface SimState {
   belt: number; // index of the tray belt under his feet, -1 when not on one
   jets: JetState[]; // paper bursts, same order as level.jets
   latch: number; // how many of the shared copier's latches are closed. Like atoms, they stay closed after a wipeout.
+  /** The level's unlock challenge: which targets are done, how many, steps since the first (for its window) or since it was done. */
+  task: { got: boolean[]; n: number; t: number; done: boolean };
   rush: boolean; // the late rush has started
   atoms: boolean[]; // collected flags, same order as level.atoms
   atomCount: number;
@@ -235,9 +241,67 @@ export function jamCleared(state: SimState, level: Level): boolean {
   return !!level.latches && level.latches.length > 0 && state.latch >= level.latches.length;
 }
 
-/** The exit is locked while the shared copier still has a latch open. */
+/** The exit is locked while the shared copier still has a latch open, or the level's challenge is not done. */
 export function exitLocked(state: SimState, level: Level): boolean {
+  if (level.task && !state.task.done) return true;
   return !!level.latches && level.latches.length > 0 && state.latch < level.latches.length;
+}
+
+/** The challenge's next target: the lit one when they go in order, or null when none is left. */
+export function taskNext(state: SimState, level: Level): number {
+  const task = level.task;
+  if (!task || state.task.done) return -1;
+  if (task.ordered) return state.task.n < task.targets.length ? state.task.n : -1;
+  return state.task.got.findIndex((g) => !g);
+}
+
+/** Seconds left in the challenge's window, or null when it has none or it has not started. */
+export function taskWindowLeft(state: SimState, level: Level): number | null {
+  const w = level.task?.window;
+  if (w === undefined || state.task.done || state.task.n === 0) return null;
+  return Math.max(0, w - state.task.t / SIM_HZ);
+}
+
+/** The galleria's beam, once it is down: a floor from above. */
+export function taskBridge(state: SimState, level: Level): Rect | null {
+  const task = level.task;
+  if (!task?.bridge || !state.task.done || state.task.t < frames(task.bridgeAfter ?? 0)) return null;
+  return task.bridge;
+}
+
+function stepTask(state: SimState, level: Level, body: Rect): void {
+  const task = level.task;
+  if (!task) return;
+  const ts = state.task;
+  if (ts.done) {
+    ts.t += 1;
+    return;
+  }
+  if (task.window !== undefined && ts.n > 0) {
+    ts.t += 1;
+    if (ts.t >= frames(task.window)) {
+      ts.got = ts.got.map(() => false);
+      ts.n = 0;
+      ts.t = 0;
+      state.events.push('taskReset');
+      return;
+    }
+  }
+  if (state.mode !== 'play') return;
+  for (let i = 0; i < task.targets.length; i++) {
+    if (ts.got[i] || (task.ordered && i !== ts.n) || !overlaps(body, task.targets[i]!)) continue;
+    ts.got[i] = true;
+    ts.n += 1;
+    if (ts.n === 1) ts.t = 0;
+    state.events.push('taskStep');
+    break;
+  }
+  const all = ts.n >= task.targets.length;
+  if (all && (!task.finish || overlaps(body, task.finish))) {
+    ts.done = true;
+    ts.t = 0;
+    state.events.push('taskDone');
+  }
 }
 
 /** A burst the cleared jam has switched off for good. */
@@ -428,6 +492,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     belt: -1,
     jets: [],
     latch: 0,
+    task: { got: (level.task?.targets ?? []).map(() => false), n: 0, t: 0, done: false },
     rush: false,
     atoms: level.atoms.map(() => false),
     atomCount: 0,
@@ -957,7 +1022,7 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
 /** Advance the simulation by exactly one 1/60 s step. */
 export function step(state: SimState, input: SimInput, level: Level, tune: Tunables): void {
   state.events.length = 0;
-  if (state.mode === 'cleared' || state.mode === 'gameover') return;
+  if (state.mode === 'cleared' || state.mode === 'gameover' || state.mode === 'tardy') return;
 
   state.tick += 1;
   const p = state.player;
@@ -974,6 +1039,12 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   if (level.bell && !state.bellRung && state.run.ticks >= bellTicks(level, tune)) {
     state.bellRung = true;
     state.events.push('bell');
+    if (level.countdown) {
+      // Late is not good enough: the passing period starts over from the lab door.
+      state.mode = 'tardy';
+      state.events.push('tardy');
+      return;
+    }
   }
 
   stepProjectors(state, level, tune);
@@ -1140,6 +1211,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       if (p.grounded) break;
       lands(top);
     }
+    const bridge = taskBridge(state, level);
+    if (bridge && !p.grounded) lands(bridge);
   }
   // Standing on the lit latch closes it, and the next one lights. Standing on any other does nothing.
   const lit = level.latches?.[state.latch];
@@ -1213,6 +1286,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   const centre = p.x + tune.playerWidth / 2;
 
   collectAtoms(state, level, tune, body);
+  stepTask(state, level, body);
 
   // A spare pair of goggles is left where it is while he already wears one, and so is a protein bar while his bar is full.
   for (let i = 0; i < level.goggles.length; i++) {
@@ -1256,6 +1330,10 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       state.events.push('bell');
     }
     state.events.push('clear');
+  } else if (level.task?.pits?.some((r) => overlaps(body, r))) {
+    // A fall into the construction pit: no life bar, goggles or Coffee saves him from that.
+    state.hp = 0;
+    wipeout(state, tune);
   } else {
     stompStaticlings(state, level, tune, body);
     stompRiders(state, level, tune, body);
