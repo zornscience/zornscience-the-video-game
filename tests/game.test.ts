@@ -3,6 +3,7 @@ import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../
 import { Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { LEVELS, soloEntry } from '../src/levels';
+import { OBJECTIVES } from '../src/objectives';
 import { NO_INPUT, createState, type SimInput } from '../src/sim';
 import { BEST_KEY, OLD_BEST_KEYS, type StorageLike } from '../src/storage';
 import { STRINGS } from '../src/strings';
@@ -36,8 +37,10 @@ function passLockout(game: Game): void {
 describe('stage cards', () => {
   const showFor = frames(STAGE_CARD_SECONDS);
 
-  it('freezes the whole level and ignores controls for the full card duration', () => {
-    const game = new Game(LEVELS, TUNE, null, { intro: false, start: 1, stageCards: true });
+  it('a stage without an objective freezes the whole level and ignores controls for the full card duration', () => {
+    const start = LEVELS.findIndex((e) => !OBJECTIVES[e.level.id]);
+    const game = new Game(LEVELS, TUNE, null, { intro: false, start, stageCards: true });
+    expect(game.goal).toBeNull();
     const before = structuredClone(game.sim);
     const move: SimInput = { ...PRESS, dir: 1 };
     for (let i = 0; i < showFor - 1; i++) game.step(move);
@@ -51,6 +54,41 @@ describe('stage cards', () => {
     expect(game.sim.player.x).toBeGreaterThan(before.player.x);
   });
 
+  it('a stage with an objective shows it and waits, however long, for a fresh press after a short hold', () => {
+    const game = new Game(LEVELS, TUNE, null, { intro: false, start: 1, stageCards: true });
+    expect(game.goal).toBe('goalBell');
+    const before = structuredClone(game.sim);
+    // A held direction does nothing, nor does a minute of waiting.
+    for (let i = 0; i < 60 * 60; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
+    expect(game.phase).toBe('stage');
+    expect(game.sim).toEqual(before);
+    game.step(NO_INPUT);
+    game.step(PRESS);
+    expect(game.phase).toBe('play');
+    expect(game.sim).toEqual(before); // the press is used up: no jump, and the bell clock has not started
+    expect(game.sim.run.started).toBe(false);
+  });
+
+  it('an objective card ignores a press, or a tap, in its first moments', () => {
+    const game = new Game(LEVELS, TUNE, null, { intro: false, start: 0, stageCards: true });
+    expect(game.goal).toBe('goalHdmi');
+    game.step(PRESS);
+    expect(game.phase).toBe('stage');
+    expect(game.dismissStageCard()).toBe(false);
+    for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
+    expect(game.dismissStageCard()).toBe(true);
+    expect(game.phase).toBe('play');
+    expect(game.dismissStageCard()).toBe(false);
+  });
+
+  it('every stage with a challenge or a bell has an objective, in both languages', () => {
+    for (const entry of LEVELS) {
+      const key = OBJECTIVES[entry.level.id];
+      if (entry.level.task || entry.level.latches || entry.level.countdown) expect(key, entry.level.id).toBeDefined();
+      if (key) for (const lang of ['en', 'es'] as const) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(20);
+    }
+  });
+
   it('shows after arrival scenes and between stages, while a replay starts straight away', () => {
     const game = new Game(LEVELS, TUNE, null, { intro: true, stageCards: true });
     for (const entry of LEVELS) {
@@ -60,7 +98,12 @@ describe('stage cards', () => {
         expect(game.skipScene()).toBe(true);
       }
       expect(game.phase).toBe('stage');
-      for (let i = 0; i < showFor; i++) game.step(NO_INPUT);
+      if (game.goal) {
+        for (let i = 0; i <= HOLD; i++) game.step(NO_INPUT);
+        game.step(PRESS);
+      } else {
+        for (let i = 0; i < showFor; i++) game.step(NO_INPUT);
+      }
       expect(game.phase).toBe('play');
       // The office door is locked until the jam is cleared.
       if (game.level.latches) game.sim.latch = game.level.latches.length;

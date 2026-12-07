@@ -484,6 +484,9 @@ export interface Level {
   bell: boolean;
   /** Seconds of play before this level's bell rings on its own. Absent: the shared `bellTime` tunable. */
   bellTime?: number;
+  /** Seconds before the bell for the announcement and the late rush. Absent: the shared `noticeTime` and `rushTime` tunables. */
+  noticeTime?: number;
+  rushTime?: number;
   exit: Rect;
   beats: number[]; // px where each beat starts, plus the level's right edge
   captions: Caption[];

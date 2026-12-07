@@ -72,13 +72,6 @@ function wrap(x: number, period: number): number {
   return ((x % period) + period) % period;
 }
 
-/** Hazard stripes along the floor line, as in the other levels. */
-function stripe(ctx: Ctx, x: number, y: number, w: number, h: number): void {
-  rect(ctx, C.hazardB, x, y, w, h);
-  ctx.fillStyle = C.hazardA;
-  for (let i = 0; i < w; i += 8) ctx.fillRect(x + i, y, Math.min(4, w - i), h);
-}
-
 // ---- Pieces drawn in code -----------------------------------------------------------
 
 /** A sign board with one line in each language. */
@@ -295,14 +288,11 @@ function drawLatch(ctx: Ctx, level: Level, state: SimState, t: TopDef, x: number
 // ---- Paper bursts -----------------------------------------------------------------------
 
 /** Cue, burst, spent sheets: what a burst looks like at each moment. The burst is drawn inside the band that hurts, and only while it hurts. */
-export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables, camX: number, tick: number, floorY: number): void {
+export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables, camX: number, tick: number, _floorY: number): void {
   const x = def.x - camX;
   if (x > W + 20 || x + def.w < -20) return;
   const len = jetFrames(tune);
   const mid = def.y + def.h / 2;
-  // Where its reach ends, marked on the floor the whole time.
-  const end = def.dir < 0 ? x : x + def.w - 8;
-  stripe(ctx, end, floorY, 8, 3);
   const mouth = def.dir < 0 ? x + def.w : x; // the tray it comes out of
   if (js.phase === 'warn') {
     // The tray's lamp is amber, and the sheets stick out and shiver.
@@ -387,16 +377,11 @@ function rim(ctx: Ctx, x: number, top: number, w: number): void {
   rect(ctx, C.white, x, top, w, 1);
 }
 
-export function drawFileCart(ctx: Ctx, cs: BookCartState, def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, tick: number): void {
+export function drawFileCart(ctx: Ctx, cs: BookCartState, _def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, tick: number): void {
   const wx = Math.round(cs.prevX + (cs.x - cs.prevX) * alpha);
   const x = wx - camX;
   if (x > W + 40 || x + tune.bookCartWidth < -40) return;
   const r = bookCartRect(level, tune, wx);
-  // Its patrol's ends are striped on the floor.
-  if (def.xMax - camX > -16 && def.xMin - camX < W + 16) {
-    stripe(ctx, def.xMin - camX, level.floorY, 16, 3);
-    stripe(ctx, def.xMax - camX - 16, level.floorY, 16, 3);
-  }
   rect(ctx, K.shade, x - 2, level.floorY - 1, r.w + 4, 3);
   const cue = cartCueing(cs, tune);
   const art = pack(cs.stopped ? 'file-cart-stopped' : cs.dir < 0 ? 'file-cart-left' : 'file-cart-right');

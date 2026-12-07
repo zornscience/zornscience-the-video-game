@@ -118,6 +118,15 @@ const en = {
   toastInput: 'The cart’s screen now reads INPUT?',
 
   skip: 'Skip',
+  // Stage cards: the objective, shown before a stage that has one.
+  goalLabel: 'Objective',
+  goalHdmi: 'The projector is on the wrong input. Find HDMI switches 1, 2 and 3 and jump to hit them in order. The door stays locked until the demo is on screen.',
+  goalBell: 'Reach the galleria doors before the tardy bell. You have 60 seconds. If the bell rings first, the hall starts over.',
+  goalHoist: 'The floor ends at a construction pit. Climb the scaffold and throw the hoist switch to lower a beam, then walk it across. Falling in costs a life.',
+  goalSoup: 'Make the soup: collect a carrot, cheese, a meatball and a tomato, then bring them to the pot. The kitchen door stays shut until the soup is made.',
+  goalLatches: 'The shared copier is jammed. Land on its three latches in the order they light: 1, 2, 3. That clears the jam and unlocks the door.',
+  goalStartKeys: 'Press Jump to start',
+  goalStartTouch: 'Tap to start',
   skipHint: 'Jump or Right: next panel.',
   sceneReady: 'Next ▶',
 
@@ -164,7 +173,7 @@ const en = {
   hudBellIn: 'Bell in',
   hudLate: 'Late',
 
-  hintHallStart: 'The demo ate half the passing period. Ninety seconds to the galleria, or start over.',
+  hintHallStart: 'The demo ate most of the passing period. Sixty seconds to the galleria, or start over.',
   hintHallJump: 'Benches and bins are safe to stand on. Atoms are still optional.',
   hintHallStatic: 'Staticlings got into the hall too. Jump over one, or land on it to ground it.',
   hintDoor: 'A locker is furniture: jump onto it. When it rattles, its door is about to swing out.',
@@ -188,8 +197,8 @@ const en = {
   hintHallSprint: 'Nearly there. Staticlings either side of a wet floor, then two lockers out of step.',
   hintGalleria: 'The galleria doors are the exit. Through them before the bell!',
 
-  toastNotice: '[ANNOUNCEMENT] One minute to class. Tardies start over.',
-  toastRush: '[MUSIC] Twenty-five seconds! Staticlings are riding the book carts.',
+  toastNotice: '[ANNOUNCEMENT] Thirty seconds to class. Tardies start over.',
+  toastRush: '[MUSIC] Fifteen seconds! Staticlings are riding the book carts.',
   toastBellLate: '[TARDY BELL] Late. The hall stays open: keep going.',
   toastRide: 'Riding the book cart. Its top is safe; its sides are not.',
 
@@ -537,6 +546,14 @@ const es: Strings = {
   toastInput: 'La pantalla del carrito ahora dice ¿ENTRADA?',
 
   skip: 'Saltar escena',
+  goalLabel: 'Objetivo',
+  goalHdmi: 'El proyector está en la entrada equivocada. Encuentra los interruptores HDMI 1, 2 y 3 y salta para pulsarlos en orden. La puerta sigue cerrada hasta que la demo esté en pantalla.',
+  goalBell: 'Llega a las puertas de la galería antes del timbre. Tienes 60 segundos. Si el timbre suena antes, el pasillo empieza de nuevo.',
+  goalHoist: 'El piso termina en un foso de obra. Sube al andamio y baja la palanca del polipasto para bajar una viga; luego crúzala. Caer cuesta una vida.',
+  goalSoup: 'Prepara la sopa: junta una zanahoria, queso, una albóndiga y un tomate, y llévalos a la olla. La puerta de la cocina sigue cerrada hasta que la sopa esté lista.',
+  goalLatches: 'La copiadora compartida está atascada. Cae sobre sus tres seguros en el orden en que se encienden: 1, 2, 3. Así se quita el atasco y se abre la puerta.',
+  goalStartKeys: 'Pulsa Saltar para empezar',
+  goalStartTouch: 'Toca para empezar',
   skipHint: 'Saltar o Derecha: siguiente panel.',
   sceneReady: 'Siguiente ▶',
 
@@ -583,7 +600,7 @@ const es: Strings = {
   hudBellIn: 'Timbre en',
   hudLate: 'Tarde',
 
-  hintHallStart: 'La demo se comió medio receso. Noventa segundos a la galería, o a empezar de nuevo.',
+  hintHallStart: 'La demo se comió casi todo el receso. Sesenta segundos a la galería, o a empezar de nuevo.',
   hintHallJump: 'Puedes pararte en bancas y botes. Los átomos siguen siendo opcionales.',
   hintHallStatic: 'Los Staticlings también llegaron al pasillo. Sáltalos, o cae encima para descargarlos.',
   hintDoor: 'Un casillero es un mueble: súbete de un salto. Si tiembla, su puerta está por abrirse.',
@@ -607,8 +624,8 @@ const es: Strings = {
   hintHallSprint: 'Ya casi. Staticlings a cada lado de un piso mojado y dos casilleros a destiempo.',
   hintGalleria: 'Las puertas de la galería son la salida. ¡Crúzalas antes del timbre!',
 
-  toastNotice: '[ANUNCIO] Un minuto para la clase. Quien llegue tarde vuelve a empezar.',
-  toastRush: '[MÚSICA] ¡Veinticinco segundos! Los Staticlings van en los carritos de libros.',
+  toastNotice: '[ANUNCIO] Treinta segundos para la clase. Quien llegue tarde vuelve a empezar.',
+  toastRush: '[MÚSICA] ¡Quince segundos! Los Staticlings van en los carritos de libros.',
   toastBellLate: '[TIMBRE DE ENTRADA] Tarde. El pasillo sigue abierto: continúa.',
   toastRide: 'Vas sobre el carrito de libros. Arriba es seguro; sus lados no.',
 

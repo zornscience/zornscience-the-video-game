@@ -214,23 +214,16 @@ button[aria-pressed='true'] {
 #bell-clock[hidden] {
   display: none;
 }
-/* Out of his way: main.ts moves it to the top corner away from him when he comes under it. */
-#bell-clock.aside-left {
-  --bell-x: 0;
-  left: 2%;
-  transform: none;
+/* It never moves. When he is right under it, main.ts lets him show through. */
+#bell-clock {
+  transition: opacity 0.2s;
 }
-#bell-clock.aside-right {
-  --bell-x: 0;
-  left: auto;
-  right: 2%;
-  transform: none;
+#bell-clock.see-through {
+  opacity: 0.35;
 }
 /* In portrait the playfield is short and the touch deck below it has room: the clock goes there, off the picture. */
 @media (orientation: portrait) {
-  #bell-clock,
-  #bell-clock.aside-left,
-  #bell-clock.aside-right {
+  #bell-clock {
     --bell-outside: 1;
     --bell-x: -50%;
     top: calc(100% + 10px);
@@ -241,6 +234,8 @@ button[aria-pressed='true'] {
   }
 }
 #bell-clock-label {
+  margin-bottom: 0.25em;
+  line-height: 1.1;
   font-size: clamp(9px, 1.5vw, 15px);
   font-weight: 800;
   letter-spacing: 0.2em;
@@ -459,6 +454,83 @@ button[aria-pressed='true'] {
   font-size: clamp(16px, 4.2vw, 36px);
   letter-spacing: 0.04em;
   text-wrap: balance;
+}
+
+/* A stage with an objective: the card says what to do, and waits for Jump or a tap. */
+#stage-card.has-goal {
+  cursor: pointer;
+}
+#stage-card.has-goal .stage-card-label {
+  width: min(94%, 44rem);
+}
+#stage-card.has-goal #stage-name {
+  font-size: clamp(14px, 3.2vw, 30px);
+}
+#stage-goal:not([hidden]) {
+  display: block;
+  margin-top: 0.9em;
+  padding-top: 0.8em;
+  border-top: 1px dashed #425464;
+  text-transform: none;
+}
+#stage-goal-label {
+  display: block;
+  margin-bottom: 0.35em;
+  color: #f2b632;
+  font-size: clamp(11px, 2vw, 17px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+#stage-goal-text {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: clamp(12px, 2.3vw, 20px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+#stage-goal-start {
+  display: inline-block;
+  margin-top: 0.9em;
+  padding: 0.35em 1em;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: clamp(11px, 1.9vw, 16px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: goal-breathe 1.6s ease-in-out infinite alternate;
+}
+@keyframes goal-breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stage-goal-start {
+    animation: none;
+  }
+}
+/* A short landscape phone: the card is small, so it says it more tightly. */
+@media (orientation: landscape) and (max-height: 460px) {
+  #stage-card:not([hidden]) {
+    padding: 2%;
+  }
+  #stage-card.has-goal .stage-card-label {
+    padding: 8px 4%;
+  }
+  #stage-card.has-goal #stage-number {
+    margin-bottom: 0.3em;
+  }
+  #stage-goal:not([hidden]) {
+    margin-top: 0.5em;
+    padding-top: 0.5em;
+  }
 }
 
 #picture #caption {
@@ -919,28 +991,98 @@ button[aria-pressed='true'] {
 }
 
 .pad {
+  position: relative;
   display: flex;
+  flex-direction: column;
+  gap: 2px;
   align-items: center;
   justify-content: center;
   width: clamp(64px, 22vw, 104px);
   height: clamp(72px, 14vh, 104px);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--text);
-  background: var(--pad);
-  border: 2px solid var(--line);
-  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #d8eef5;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 55%);
+  /* A chunky arcade key: lit from above, a bevelled rim, and a solid base it sits on. */
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 18%), transparent 60%),
+    linear-gradient(#34506a, #22364a);
+  border: 2px solid #7fd9ea;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 22%),
+    inset 0 -3px 0 rgb(0 0 0 / 25%),
+    0 5px 0 #0b5566,
+    0 7px 12px rgb(0 0 0 / 45%);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out, background 60ms;
+}
+
+/* The arrow (or the jump chevron) above the word, in the key's text colour. */
+.pad::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  background: currentColor;
+  -webkit-mask: var(--pad-icon) center / contain no-repeat;
+  mask: var(--pad-icon) center / contain no-repeat;
+}
+
+#pad-left {
+  --pad-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 3 5 12l11 9z' fill='%23000' stroke='%23000' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+#pad-right {
+  --pad-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 3l11 9-11 9z' fill='%23000' stroke='%23000' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 #pad-jump {
+  --pad-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13 12 4l9 9M3 21l9-9 9 9' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   width: clamp(88px, 30vw, 136px);
+  color: #3a2200;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 35%);
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 45%), transparent 60%),
+    linear-gradient(#ffd45e, #f2a516);
+  border-color: #fff0b8;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 45%),
+    inset 0 -3px 0 rgb(120 60 0 / 30%),
+    0 5px 0 #9a5b00,
+    0 7px 14px rgb(0 0 0 / 45%);
 }
 
+#pad-jump::before {
+  width: 30px;
+  height: 30px;
+}
+
+/* Held: the key goes down onto its base and lights up. */
 .pad.on {
-  background: var(--pad-on);
-  border-color: var(--pad-on);
-  color: #06222a;
+  transform: translateY(4px);
+  color: #04232b;
+  text-shadow: none;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 45%), transparent 60%),
+    linear-gradient(#9ff0ff, #57c7e3);
+  border-color: #e6fbff;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 40%),
+    0 1px 0 #0b5566,
+    0 0 18px rgb(105 210 231 / 65%);
+}
+
+#pad-jump.on {
+  color: #3a2200;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 60%), transparent 60%),
+    linear-gradient(#ffe48f, #ffc23a);
+  border-color: #fffbe8;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 50%),
+    0 1px 0 #9a5b00,
+    0 0 20px rgb(255 196 60 / 70%);
 }
 
 /* ---- Landscape ---------------------------------------------------------- */
@@ -1014,6 +1156,8 @@ button[aria-pressed='true'] {
   .pad {
     width: 56px;
     height: clamp(64px, 30vh, 96px);
+    font-size: 10px;
+    letter-spacing: 0.06em;
   }
 
   #pad-jump {
@@ -1042,6 +1186,8 @@ button[aria-pressed='true'] {
   body.touch .pad {
     width: 56px;
     height: clamp(64px, 30vh, 96px);
+    font-size: 10px;
+    letter-spacing: 0.06em;
   }
 
   body.touch #pad-jump {

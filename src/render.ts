@@ -112,8 +112,6 @@ export interface LevelLook {
   spill?(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void;
   /** Vents breathe steam instead of gas. */
   steam?: boolean;
-  /** Footprints in the floor's face beside a vent's waiting zone. Default true. */
-  footprints?: boolean;
   /** In front of the hazards and behind the pickups, such as balls in flight. */
   front?(f: Frame): void;
   /** Over everything in play, such as the lab's lights going out. */
@@ -131,12 +129,6 @@ function lerp(a: number, b: number, t: number): number {
 function edged(ctx: Ctx, color: string, x: number, y: number, w: number, h: number, edge: string = C.outline): void {
   rect(ctx, edge, x - H, y - H, w + 2 * H, h + 2 * H);
   rect(ctx, color, x, y, w, h);
-}
-
-export function hazardStripe(ctx: Ctx, x: number, y: number, w: number, h: number): void {
-  rect(ctx, C.hazardB, x, y, w, h);
-  ctx.fillStyle = C.hazardA;
-  for (let i = 0; i < w; i += 8) ctx.fillRect(x + i, y, Math.min(4, w - i), h);
 }
 
 export function drawSolid(ctx: Ctx, s: Solid, floorY: number, camX: number): void {
@@ -162,18 +154,7 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: numbe
   const px = plume.x - camX;
   const { phase, t } = vs;
 
-  // Waiting area and hazard markings on the floor. The footprints go in the floor's face, where there is one.
-  const z = v.waitZone;
-  if (z) {
-    edged(ctx, C.wait, z.x - camX, floorY, z.w, 3);
-    if (floorY === level.floorY && look.footprints !== false) {
-      edged(ctx, C.wait, z.x - camX + z.w / 2 - 7, floorY + 17, 5, 8, C.cyanLo);
-      edged(ctx, C.wait, z.x - camX + z.w / 2 + 2, floorY + 17, 5, 8, C.cyanLo);
-    }
-  }
-  hazardStripe(ctx, x - 16, floorY, 16, 3);
-  hazardStripe(ctx, x + v.w, floorY, 16, 3);
-
+  // No marks on the floor around it: where to wait, and how far it reaches, are learned by watching it.
   // Grate. It gives nothing away before it blows: the warning part of its
   // cycle looks just like the quiet part, so the rhythm has to be learned.
   const g = grate();
@@ -303,8 +284,6 @@ function drawLocker(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tun
   const fy = floorY - ANCHOR.locker.y;
   const dx = r.x - camX;
 
-  // The floor under the door's swing is marked the whole time, like the floor beside a vent.
-  hazardStripe(ctx, dx, floorY, r.w, 3);
   rect(ctx, SHADE, x - 2, floorY - 1, LOCKER.w + 4, 3);
 
   // The half-open frame is only ever shown while the door cannot hurt: at the
@@ -432,8 +411,6 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number, 
     if (x > VIEW.width + 30 || x < -30) continue;
     const stamped = i <= reached;
     const surface = c.surfaceY ?? floorY;
-    // Floor marker so the respawn spot is obvious once it is stamped.
-    if (stamped) edged(ctx, C.stamp, c.spawnX - camX - 4, surface, 22, 3);
     if (look.checkpoint) {
       look.checkpoint(ctx, x, surface, floorY, stamped, i);
       continue;
@@ -552,11 +529,6 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   }
 }
 
-function drawStart(ctx: Ctx, level: Level, camX: number): void {
-  const m = level.startMat;
-  edged(ctx, C.exitSign, m.x - camX, m.y, m.w, 3);
-}
-
 /** A four-point glint, growing then shrinking. k runs 0 to 1. */
 function sparkle(ctx: Ctx, cx: number, cy: number, k: number): void {
   const r = Math.max(1, Math.round(Math.sin(Math.min(1, k) * Math.PI) * 5));
@@ -594,19 +566,11 @@ export function render(
   look.backdrop(f);
   const centreX = p.x + tune.playerWidth / 2;
   drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level), look);
-  drawStart(ctx, level, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   if (look.furniture) look.furniture(f);
   else for (const s of level.solids) drawSolid(ctx, s, level.floorY, camX);
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
-  // Floor warning stripes sit above furniture shadows, even in narrow gaps.
-  for (const sp of level.spills) {
-    const x = sp.x - camX;
-    if (x > VIEW.width + 8 || x + sp.w < -8) continue;
-    hazardStripe(ctx, x - 8, level.floorY, 8, 3);
-    hazardStripe(ctx, x + sp.w, level.floorY, 8, 3);
-  }
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);

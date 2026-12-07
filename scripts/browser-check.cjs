@@ -1609,7 +1609,7 @@ function hallFacts(page) {
     return {
       id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, coffee: L.coffee, proteins: L.proteins, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
-      bell: L.bellTime ?? Z.tune.bellTime, rushTime: Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
+      bell: L.bellTime ?? Z.tune.bellTime, rushTime: L.rushTime ?? Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
     };
   });
@@ -1746,7 +1746,8 @@ const restart = async (page, F) => {
 /**
  * With ten seconds left (the panic clock, at its biggest), hold him for a few frames with his
  * head at the very top of the view, in its middle: higher than any jump takes him. Returns
- * whether the clock's box and his collision box overlap on screen, and where the clock went.
+ * whether the clock's box and his collision box overlap on screen, how far the clock moved
+ * (it never should), and whether it let him show through.
  */
 async function clockOverHim(page) {
   await setClock(page, 9.5);
@@ -1757,6 +1758,11 @@ async function clockOverHim(page) {
     const canvas = document.getElementById('game');
     let worst = 0;
     let aside = '';
+    await frame();
+    const home = clock.getBoundingClientRect();
+    const homeX = (home.left + home.right) / 2;
+    const homeY = home.top;
+    let moved = 0;
     for (let i = 0; i < 20; i++) {
       const cam = Z.game.sim.camera;
       Z.place((cam.x + 240) / 16, cam.y + 2 + Z.tune.playerHeight);
@@ -1773,7 +1779,12 @@ async function clockOverHim(page) {
       const h = Math.max(0, Math.min(me.b, b.bottom) - Math.max(me.t, b.top));
       worst = Math.max(worst, (w * h) / ((me.r - me.l) * (me.b - me.t)));
       aside = clock.className;
-      if (i === 19) return { worst, aside, panic: clock.classList.contains('panic'), shown: !clock.hidden, below: b.top >= c.bottom - 1 };
+      moved = Math.max(moved, Math.abs((b.left + b.right) / 2 - homeX), Math.abs(b.top - homeY));
+      if (i === 19) {
+        await new Promise((r) => setTimeout(r, 300)); // let the fade finish
+        const faded = Number(getComputedStyle(clock).opacity) < 0.5;
+        return { worst, aside, moved, faded, panic: clock.classList.contains('panic'), shown: !clock.hidden, below: b.top >= c.bottom - 1 };
+      }
     }
   });
 }
@@ -1792,7 +1803,11 @@ async function hallClock(browser) {
     await settle(page);
     const over = await clockOverHim(page);
     const portrait = v.height > v.width;
-    check(`${v.name}: at ten seconds, with his head at the top of the view, the clock covers none of him`, over.shown && over.panic && over.worst === 0 && (portrait ? over.below : /aside-/.test(over.aside)), `${(over.worst * 100).toFixed(0)}% covered; ${over.aside}; below ${over.below}`);
+    check(
+      `${v.name}: at ten seconds, with his head at the top of the view, the clock stays put and ${portrait ? 'sits below the picture, covering none of him' : 'fades so he shows through'}`,
+      over.shown && over.panic && over.moved < 4 && (portrait ? over.below && over.worst === 0 : over.faded),
+      `moved ${over.moved.toFixed(1)} px; ${(over.worst * 100).toFixed(0)}% covered; ${over.aside}; faded ${over.faded}; below ${over.below}`,
+    );
     await shot(page, `hall-clock-${v.width}x${v.height}`);
     await ctx.close();
   }
@@ -1807,7 +1822,7 @@ async function hallDesktop(browser) {
   // The opening: straight into play, the countdown showing, sound off.
   let s = await snap(page);
   check('?level=2 opens the locker hall, in play, with its own page title', s.levelId === F.id && s.levelIndex === 1 && s.phase === 'play' && s.title === F.en.titleHall, `${s.levelId}, ${s.title}`);
-  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:30|1:2\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:00|0:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
   check('the first caption says what the clock means', s.caption === F.en.hintHallStart, s.caption);
   await settle(page);
   await shot(page, 'hall-desktop-opening');
@@ -1818,7 +1833,7 @@ async function hallDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(1300);
   const later = await snap(page);
-  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '1:30' && later.runTicks > 60 && later.hud.time !== '1:30', `${waiting.hud.time} then ${later.hud.time}`);
+  check('the countdown waits for his first move, then runs whether he moves or not', waiting.runTicks === 0 && waiting.hud.time === '1:00' && later.runTicks > 60 && later.hud.time !== '1:00', `${waiting.hud.time} then ${later.hud.time}`);
 
   // A locker: shut, rattling, open.
   await lockerStates(page, F, check, 'hall-desktop');
@@ -1887,8 +1902,8 @@ async function hallDesktop(browser) {
   await sleep(700);
   const heard = await capStop(page);
   s = await snap(page);
-  check('twenty-five seconds left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
-  check('the countdown reads twenty-five seconds or less', /^0:2[0-5]/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
+  check('fifteen seconds left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
+  check('the countdown reads fifteen seconds or less', /^0:(1[0-5]|0\d)/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
   await shot(page, 'hall-desktop-rush-notes');
   await stand(page, c.xMin - 90, F.floorY);
   await settle(page);
@@ -1897,10 +1912,10 @@ async function hallDesktop(browser) {
   check('in the rush the carts carry riders and keep the same speed (only their animation quickens)', Math.abs(rushed - F.cartSpeed) < 3, `${rushed.toFixed(1)} px/s`);
   await shot(page, 'hall-desktop-cart-rush');
 
-  // The panic clock never sits over him: at the top of the view it moves to the far corner.
+  // The panic clock never moves: with him right under it, it fades so he shows through.
   const over = await clockOverHim(page);
-  check('the ten-second clock moves to a top corner when he rises under it, and never covers him', over.shown && over.panic && /aside-(left|right)/.test(over.aside) && over.worst === 0, `${(over.worst * 100).toFixed(0)}% of him covered; ${over.aside}`);
-  await shot(page, 'hall-desktop-clock-aside');
+  check('the ten-second clock stays at the top centre when he rises under it, and fades so he shows through', over.shown && over.panic && over.moved < 4 && over.faded, `moved ${over.moved.toFixed(1)} px; faded ${over.faded}; ${over.aside}`);
+  await shot(page, 'hall-desktop-clock-see-through');
   await setClock(page, 60);
 
   // The galleria exit, on time.
@@ -1938,7 +1953,7 @@ async function hallDesktop(browser) {
   await sleep(600);
   await page.click('#card-button');
   s = await waitFor(page, (x) => x.card === null && x.phase === 'play' && x.hud.time !== '0:00', 3000, 'the hall again');
-  check('Try again starts the hall over from the lab door, with the full ninety seconds', s.levelIndex === 1 && s.runTicks === 0 && !s.bellRung && /^1:30/.test(s.hud.time), `${s.hud.time} ${s.runTicks}`);
+  check('Try again starts the hall over from the lab door, with the full sixty seconds', s.levelIndex === 1 && s.runTicks === 0 && !s.bellRung && /^1:00/.test(s.hud.time), `${s.hud.time} ${s.runTicks}`);
 
   // A whole run by the scripted player, with real key events.
   const want = await dryRun(page, 'zero');
@@ -2080,7 +2095,7 @@ async function hallPhone(browser) {
   let g = await pageGeometry(page);
   check('the hall fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   let s = await snap(page);
-  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:30|1:2\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
+  check('the countdown is on the phone HUD, labelled', s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:00|0:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
   await settle(page);
   await shot(page, 'hall-phone-opening');
   await lockerStates(page, F, check, 'hall-phone');

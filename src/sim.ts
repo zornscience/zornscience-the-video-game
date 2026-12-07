@@ -1382,8 +1382,8 @@ const CART_STEP_UP = 4;
 // The announcement and the late rush, counted back from the bell.
 function stepCountdown(state: SimState, level: Level, tune: Tunables): void {
   const left = bellTicks(level, tune) - state.run.ticks;
-  if (left === frames(tune.noticeTime)) state.events.push('notice');
-  if (!state.rush && left <= frames(tune.rushTime)) {
+  if (left === frames(level.noticeTime ?? tune.noticeTime)) state.events.push('notice');
+  if (!state.rush && left <= frames(level.rushTime ?? tune.rushTime)) {
     state.rush = true;
     state.events.push('rush');
     for (let i = 0; i < state.carts.length; i++) {

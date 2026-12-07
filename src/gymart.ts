@@ -1,26 +1,23 @@
 // The gymnasium (Level 6): a painted block wall over blue wall padding,
 // a hardwood court, bleacher tiers, pull-out seats, the scoreboard balcony,
-// ball launchers, their catch nets, rings and painted safe boxes. The
+// ball launchers, and their catch nets. The floor carries no safe boxes or landing rings. The
 // launchers, ball, rings, tiers, seats, balcony, scoreboard, hoops, padding,
 // floor and backstage door are the Level 6 sprite pack's frames, cut for the
 // game at art density (two sprite pixels to a logical pixel, so they are
 // stamped with put) by scripts/cut-level6.py. What the pack has no art for is
-// drawn in code here, in the pack's colours: the wall, the safe boxes, the
+// drawn in code here, in the pack's colours: the wall, the
 // stands under the nets and launchers, the seat mounts and their lamps, the
 // signs and the scene backdrop. All of it is original art for the fictional
 // Fair Verona High School; no real team, mascot or banner.
 
 import { drawTextCentred, textWidth } from './font';
-import { BARREL_UP, GYM_WORDS, RETICLE, SAFE_BOX, TIER } from './gym';
+import { BARREL_UP, GYM_WORDS, TIER } from './gym';
 import { GYM_ANCHORS } from './gympack';
 import {
-  ballLandings,
   ballRect,
   ballSpan,
   launcherWarning,
   ledgeRect,
-  reticleLit,
-  safeBoxes,
   type BallLauncherDef,
   type Level,
   type TopDef,
@@ -50,8 +47,6 @@ export const K = {
   wood: '#d79a52',
   amber: '#ffb637',
   amberHi: '#fff0b0',
-  safe: '#57c7e3', // the painted boxes: the game's cyan, which means "here is safe"
-  safeLo: '#2f8aa3',
   steel: '#5d6b77',
   steelHi: '#8a98a3',
   spent: '#8a98a8',
@@ -267,46 +262,6 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
 }
 
 // ---- Launchers, nets, rings, boxes, balls -------------------------------------------------------
-
-/** Paint on the floor first: the safe boxes and the rings, lit when a landing is coming. */
-export function drawCourtMarks(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
-  const floorY = level.floorY;
-  const ring = pack('reticle');
-  const seen = new Set<number>();
-  for (const def of level.launchers ?? []) {
-    const first = !seen.has(def.x);
-    seen.add(def.x);
-    if (!on(Math.min(def.x, def.x + def.dir * ballSpan(tune)) - camX, ballSpan(tune))) continue;
-    if (first) {
-      for (const at of safeBoxes(tune)) {
-        const cx = Math.round(def.x + def.dir * at - camX);
-        // The box: a cyan outline painted on the boards, and a pale wash so it reads at a glance.
-        rect(ctx, 'rgba(87, 199, 227, 0.22)', cx - SAFE_BOX / 2, floorY - 1, SAFE_BOX, 5);
-        rect(ctx, K.safe, cx - SAFE_BOX / 2, floorY - 1, SAFE_BOX, 2);
-        rect(ctx, K.safe, cx - SAFE_BOX / 2, floorY - 1, 2, 6);
-        rect(ctx, K.safe, cx + SAFE_BOX / 2 - 2, floorY - 1, 2, 6);
-        // Chevrons up the wall behind it: the column over the box is where the ball goes over.
-        for (let k = 0; k < 3; k++) {
-          const y = floorY - 14 - k * 10;
-          rect(ctx, 'rgba(87, 199, 227, 0.35)', cx - 6 + k, y, 12 - 2 * k, 2);
-        }
-      }
-    }
-    ballLandings(tune).forEach((land, i) => {
-      const cx = def.x + def.dir * land.at - camX;
-      const lit = reticleLit(def, tune, tick, i);
-      ctx.save();
-      ctx.globalAlpha = lit ? 1 : 0.4;
-      put(ctx, ring, Math.round(cx - RETICLE / 2), floorY - ring.height / 4);
-      ctx.restore();
-      if (lit) {
-        // Lit: a steady amber rim around the ring, for the whole warning (no flashing).
-        rect(ctx, K.ink, Math.round(cx - RETICLE / 2) - 3, floorY - 5, RETICLE + 6, 4);
-        rect(ctx, K.amber, Math.round(cx - RETICLE / 2) - 2, floorY - 4, RETICLE + 4, 2);
-      }
-    });
-  }
-}
 
 /** The catch net at the end of each span: a hoop on a post, its ring where the ball comes in at the top of its last arc. Drawn behind the tiers. */
 export function drawNets(ctx: Ctx, level: Level, tune: Tunables, camX: number): void {
