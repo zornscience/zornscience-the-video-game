@@ -10,12 +10,12 @@ import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
 import { drawCartRimsOverTables, drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
-import { drawConstructionDecor, drawDark } from './challengeart';
-import { drawDoorways, drawPrepArea } from './prepart';
+import { drawConstructionDecor } from './challengeart';
+import { drawDoorwayWalls, drawDoorways, drawPrepArea } from './prepart';
 import { GALLERIA_WORDS } from './galleria';
 import { pack } from './pack';
 import { put1 } from './pix';
-import type { LevelLook } from './render';
+import { drawAtom, type LevelLook } from './render';
 
 /** Level 1, the lab. Every part it leaves out is render.ts's own lab drawing. */
 const LAB: LevelLook = {
@@ -27,8 +27,17 @@ const LAB: LevelLook = {
     drawDecor(ctx, level, gags, words, camX);
     drawFloorTiles(ctx, level.floorY, camX);
   },
-  // The lights go out over the burners: the flames glow in the dark.
-  lighting: drawDark,
+  // A wall stands between the rooms, with an open doorway he walks through: it is
+  // drawn in front of him. Atoms by a doorway are drawn again over it, so none is hidden.
+  over: ({ ctx, level, state, camX }) => {
+    drawDoorwayWalls(ctx, level, camX);
+    const bob = Math.floor(state.tick / 20) % 2;
+    for (let i = 0; i < level.atoms.length; i++) {
+      const a = level.atoms[i]!;
+      if (state.atoms[i] || !level.decor?.doorways.some((d) => Math.abs(a.x - d) < 72)) continue;
+      drawAtom(ctx, a.x - camX, a.y + ((i + bob) % 2), a.kind);
+    }
+  },
 };
 
 /** Level 2, the locker hall. */

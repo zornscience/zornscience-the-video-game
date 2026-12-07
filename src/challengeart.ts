@@ -1,21 +1,20 @@
-// The unlock challenges and the lights-out stretch. The objects are Nick's
+// The unlock challenges. The objects are Nick's
 // December 7 art, cut by scripts/cut-challenges.py; the tags, words, cables,
-// chains, pit, timer bar, signs and the dark itself are drawn here:
+// chains, pit, timer bar, signs are drawn here:
 //   Level 1  three HDMI input switches on the wall, and the projector screen by the door
 //   Level 3  the construction zone: scaffold, hoist switch, beam, pit and site dressing
 //   Level 4  the four soup ingredients and the pot by the service door
-//   Level 1  the dark stretch over the burners, with the flames glowing in it
 // Nothing here is collision. What can be touched is in the level's task (level.ts).
 
 import { CHALLENGE_ANCHORS } from './challengepack';
 import { drawTextCentred, textWidth } from './font';
-import { flameRect, plumeRect, type Level, type Rect, type TaskDef } from './level';
+import type { Level, Rect, TaskDef } from './level';
 import { pack, type PackId } from './pack';
 import { rect, type Ctx } from './palette';
 import { ART } from './pix';
 import type { Frame } from './render';
-import { projectorRect, staticlingRect, taskBridge, taskWindowLeft, type SimState } from './sim';
-import { VIEW, frames, type Tunables } from './tunables';
+import { taskBridge, taskWindowLeft, type SimState } from './sim';
+import { VIEW, frames } from './tunables';
 
 const W = VIEW.width;
 const INK = '#1b1d2a';
@@ -294,118 +293,4 @@ function drawSoup({ ctx, state, camX }: Frame, task: TaskDef): void {
   for (let i = 0; i < task.targets.length; i++) {
     drawFood(ctx, task.targets[i]!.id as Food, px + pot.w / 2 - 21 + i * 14, icons, !state.task.got[i], 0.7);
   }
-}
-
-// ---- Level 1: lights out over the burners ----------------------------------------------
-
-let shade: HTMLCanvasElement | null = null;
-
-/**
- * The dark stretch: everything in it is dimmed nearly to black, except round
- * the lit flames, the pilot lights, Mr. Zorn himself, the atoms, the
- * Staticlings' own crackle and a charging projector's lamp. Its edges fade
- * over a few tiles, so the dark is seen coming.
- */
-export function drawDark(f: Frame): void {
-  const { ctx, level, state, tune, camX, camY } = f;
-  const z = level.dark;
-  if (!z) return;
-  const FADE = 56;
-  const from = z.from - camX;
-  const to = z.to - camX;
-  if (to + FADE < 0 || from - FADE > W) return;
-  const canvas = ctx.canvas;
-  if (!shade) shade = document.createElement('canvas');
-  if (shade.width !== canvas.width || shade.height !== canvas.height) {
-    shade.width = canvas.width;
-    shade.height = canvas.height;
-  }
-  const g = shade.getContext('2d')!;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, shade.width, shade.height);
-  g.setTransform(ctx.getTransform());
-  g.globalCompositeOperation = 'source-over';
-  const DARK = 'rgba(6, 8, 22, 0.9)';
-  const grad = g.createLinearGradient(from - FADE, 0, to + FADE, 0);
-  const span = to - from + 2 * FADE;
-  grad.addColorStop(0, 'rgba(6, 8, 22, 0)');
-  grad.addColorStop(FADE / span, DARK);
-  grad.addColorStop(1 - FADE / span, DARK);
-  grad.addColorStop(1, 'rgba(6, 8, 22, 0)');
-  g.fillStyle = grad;
-  g.fillRect(from - FADE, camY - 20, span, VIEW.height + 40);
-
-  // Holes in the dark where there is light.
-  g.globalCompositeOperation = 'destination-out';
-  const hole = (x: number, y: number, r: number, k = 1): void => {
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, `rgba(0,0,0,${k})`);
-    rg.addColorStop(0.55, `rgba(0,0,0,${k * 0.6})`);
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = rg;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-  };
-  const flames = litFlames(level, state, tune);
-  for (const fl of flames) hole(fl.x - camX, fl.y, fl.r, fl.k);
-  const p = state.player;
-  hole(p.x + tune.playerWidth / 2 - camX, p.y + tune.playerHeight / 2, 44, 0.75);
-  for (let i = 0; i < level.atoms.length; i++) {
-    if (state.atoms[i]) continue;
-    const a = level.atoms[i]!;
-    hole(a.x - camX, a.y, 12, 0.8);
-  }
-  for (let i = 0; i < level.staticlings.length; i++) {
-    const st = state.staticlings[i]!;
-    if (st.grounded) continue;
-    const r = staticlingRect(level.staticlings[i]!, tune, st.x);
-    hole(r.x + r.w / 2 - camX, r.y + r.h / 2, 18, 0.7);
-  }
-  // The vent gas glows while it pours out, so the whole plume that hurts can be seen. Nothing shows before it does.
-  for (let i = 0; i < level.vents.length; i++) {
-    if (state.vents[i]!.phase !== 'active') continue;
-    const r = plumeRect(level, level.vents[i]!);
-    for (let y = r.y + 8; y < r.y + r.h; y += 16) hole(r.x + r.w / 2 - camX, y, 22, 0.75);
-  }
-  // Spills glow faintly where they lie, so a jump can be judged.
-  for (const sp of level.spills) {
-    for (let x = sp.x + 8; x < sp.x + sp.w; x += 12) hole(x - camX, level.floorY - 2, 14, 0.6);
-  }
-  for (const pr of state.projectors) {
-    if (pr.phase === 'idle') continue;
-    const r = projectorRect(level, tune, pr.x);
-    hole(r.x + r.w / 2 - camX, r.y + 8, pr.phase === 'warn' || pr.phase === 'charge' ? 30 : 16, 0.8);
-  }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(shade, 0, 0);
-  ctx.restore();
-
-  // The flames glow: a warm halo over the dark, added on.
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (const fl of flames) {
-    if (fl.warm <= 0) continue;
-    const x = fl.x - camX;
-    const rg = ctx.createRadialGradient(x, fl.y, 0, x, fl.y, fl.r * 0.8);
-    rg.addColorStop(0, `rgba(255, 150, 40, ${0.45 * fl.warm})`);
-    rg.addColorStop(0.5, `rgba(255, 90, 20, ${0.18 * fl.warm})`);
-    rg.addColorStop(1, 'rgba(255, 60, 0, 0)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(x - fl.r, fl.y - fl.r, fl.r * 2, fl.r * 2);
-  }
-  ctx.restore();
-}
-
-/** Where the burners give light: a lit flame brightly, with a warm glow; a burner between flames, faintly. */
-function litFlames(level: Level, state: SimState, tune: Tunables): { x: number; y: number; r: number; k: number; warm: number }[] {
-  const out: { x: number; y: number; r: number; k: number; warm: number }[] = [];
-  for (let i = 0; i < level.burners.length; i++) {
-    const b = level.burners[i]!;
-    const phase = state.burners[i]!.phase;
-    const fr = flameRect(tune, b);
-    const flicker = ((state.tick * 7 + i * 13) % 5) - 2;
-    if (phase === 'active') out.push({ x: b.x, y: fr.y + fr.h / 2, r: 78 + flicker, k: 1, warm: 1 });
-    else out.push({ x: b.x, y: b.baseY - 6, r: 14, k: 0.45, warm: 0 });
-  }
-  return out;
 }
