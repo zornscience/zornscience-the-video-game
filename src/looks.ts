@@ -9,7 +9,7 @@ import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
-import { drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
+import { drawCartRimsOverTables, drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor, drawDark } from './challengeart';
 import { GALLERIA_WORDS } from './galleria';
 import { pack } from './pack';
@@ -96,7 +96,10 @@ const OFFICE: LevelLook = {
     drawOfficeTops(ctx, level, state, camX);
   },
   // The work tables over the cart lanes stand in front of the carts that roll under them.
-  front: ({ ctx, level, camX }) => drawLaneTables(ctx, level, camX),
+  front: ({ ctx, level, state, tune, alpha, camX }) => {
+    drawLaneTables(ctx, level, camX);
+    drawCartRimsOverTables(ctx, level, state, tune, alpha, camX);
+  },
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawOfficeCheckpoint(ctx, x, floorY, stamped),
   exit: (ctx, x, level, _open, locked, tick) => drawOfficeDoor(ctx, x, level.floorY, locked, tick),
 };

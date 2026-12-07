@@ -118,8 +118,8 @@ const PLAN = {
   // The running track: x and the end in tiles. Gaps between its pieces are jumps (or, in beat 6, the pull-outs).
   // It starts over the observation tier and the climb in beat 6, so the upper row is the step up to it.
   track: [
-    { id: 'R1', x: 140.5, to: 158 }, // beat 4: over B2's span
-    { id: 'R2', x: 161, to: 176 }, // past a 3-tile gap; its end drops him past B2's barrel
+    { id: 'R1', x: 140.5, to: 173 }, // beat 4: over all of B2's span
+    { id: 'R2', x: 176, to: 181 }, // past a 3-tile gap just past B2's barrel, where a fall at any speed lands on safe floor
     { id: 'R3', x: 250, to: 263.5 }, // beat 6: up to the first pull-out
     { id: 'R4', x: 276, to: 294 }, // after the second; its end drops him before the twins
   ],
@@ -143,9 +143,9 @@ const PLAN = {
     { id: 'Z4', on: ON.floor, from: 204, to: 210, start: 206, dir: 1 },
     { id: 'Z5', on: ON.floor, from: 216, to: 222, start: 220, dir: -1 },
     { id: 'Z6', on: ON.floor, from: 228, to: 234, start: 231, dir: 1 },
-    { id: 'Z7', on: ON.floor, from: 288.5, to: 294, start: 291, dir: -1 },
+    { id: 'Z7', on: ON.floor, from: 286.5, to: 291.5, start: 289, dir: -1 }, // clear of where a short fall off R4's end lands
     // Joggers: Staticlings running laps on the track.
-    { id: 'Z8', on: ON.track, from: 164, to: 172, start: 168, dir: -1 },
+    { id: 'Z8', on: ON.track, from: 157, to: 166, start: 162, dir: -1 },
     { id: 'Z9', on: ON.track, from: 281, to: 292, start: 286, dir: -1 },
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
@@ -179,11 +179,11 @@ const PLAN = {
     { kind: 'main', beat: 4, x: 138.5, on: ON.low },
     { kind: 'main', beat: 4, x: 143, on: ON.high, height: UNDER_TRACK }, // on the observation tier, on both ways across
     { kind: 'bonus', beat: 4, x: 150, on: ON.track, height: TOP_ATOM },
-    { kind: 'bonus', beat: 4, x: 159.5, on: ON.track, height: TOP_ATOM + 14 }, // over the gap: the jump across takes it
-    { kind: 'bonus', beat: 4, x: 174.5, on: ON.track, height: TOP_ATOM }, // past the jogger, at the end of the track
-    { kind: 'main', beat: 4, x: 183, on: ON.floor }, // where the track comes down past the launcher
-    { kind: 'main', beat: 4, x: 186.5, on: ON.floor },
+    { kind: 'bonus', beat: 4, x: 168.5, on: ON.track, height: TOP_ATOM }, // past the jogger
+    { kind: 'bonus', beat: 4, x: 174.5, on: ON.track, height: TOP_ATOM + 14 }, // over the gap: the jump across takes it
+    { kind: 'main', beat: 4, x: 186, on: ON.floor }, // where the track comes down, past the launcher
     { kind: 'main', beat: 4, x: 190, on: ON.floor },
+    { kind: 'main', beat: 4, x: 194, on: ON.floor },
 
     { kind: 'main', beat: 5, x: 203, on: ON.low },
     { kind: 'bonus', beat: 5, x: 210, on: ON.high }, // at the far end of each high step, clear of the jump up to it

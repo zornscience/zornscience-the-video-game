@@ -358,7 +358,7 @@ export const GYM_ALL: BotRoute = {
     // across its gap, over the jogger, and off its end on to the equipment room's first step.
     { at: 143.5, on: HIGH, aim: 138.5, stop: true },
     { at: 138.5, on: UPPER, aim: 142.5, stop: true },
-    { at: 157, on: TRACK, aim: 162.5 },
+    { at: 172, on: TRACK, aim: 177.5 },
     ...GYM_STEPS.beat5,
     ...GYM_STEPS.beat6,
     // Beat 6: up and back to the upper row, on to the track, and over the span on the pull-outs.

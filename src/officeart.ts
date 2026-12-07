@@ -489,6 +489,22 @@ export function drawLaneTables(ctx: Ctx, level: Level, camX: number): void {
   }
 }
 
+/**
+ * A cart passing under a work table keeps its landing rim in view: the rim is drawn again over the table's top,
+ * so what he can stand on is always visible.
+ */
+export function drawCartRimsOverTables(ctx: Ctx, level: Level, state: SimState, tune: Tunables, alpha: number, camX: number): void {
+  const tables = (level.tops ?? []).filter((t) => t.kind === 'desk' && overCartLane(level, t));
+  for (let i = 0; i < state.carts.length; i++) {
+    if (!level.bookCarts[i]!.stops) continue;
+    const cs = state.carts[i]!;
+    const wx = Math.round(cs.prevX + (cs.x - cs.prevX) * alpha);
+    const r = bookCartRect(level, tune, wx);
+    if (!tables.some((t) => r.x < t.x + t.w + DESK.inset && r.x + r.w > t.x - DESK.inset)) continue;
+    rim(ctx, wx - camX, r.y, r.w);
+  }
+}
+
 /** How much of the desk picture's top a work table keeps, px. */
 const TABLE_TOP = 8;
 

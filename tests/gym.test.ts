@@ -277,6 +277,29 @@ describe('the outline’s layout rules', () => {
     }
     expect(state.player.y + H).toBe(r1.y);
     expect(state.player.x).toBeGreaterThan(track[1]!.x);
+    // Off each end of each piece, at full speed, letting go of Right the moment his feet leave it:
+    // he comes down clear of every ring and every floor Staticling's beat (or on the next surface).
+    // (A pull-out's own ends are the timed crossing the outline designs, between the boxes, and are not in this check.)
+    for (const t of tops.filter((o) => o.kind === 'track' || o.kind === 'tier')) {
+      if (GYM.ledges.some((l) => Math.abs(l.x - (t.x + t.w)) < T)) continue; // its end meets a pull-out
+      const st = createState(level, TUNE);
+      st.ledges.forEach((l) => Object.assign(l, { phase: 3, t: 0 }));
+      put(st, t.x + t.w - W - 2, t.y);
+      st.player.vx = TUNE.maxSpeed;
+      let off = false;
+      for (let i = 0; i < 400; i++) {
+        step(st, { dir: off ? 0 : 1, jumpHeld: false, jumpPressed: false }, level, TUNE);
+        if (!st.player.grounded) off = true;
+        if (off && st.player.grounded) break;
+      }
+      if (!off || st.player.y + H !== FLOOR) continue;
+      const feet = { x: st.player.x, w: W };
+      for (const r of rings) expect(feet.x < r.x + r.w && feet.x + feet.w > r.x, `${t.id}: a short fall lands on a ring at ${(feet.x / T).toFixed(2)}`).toBe(false);
+      if (t.id.startsWith('E') || t.id.startsWith('T')) continue; // the equipment room's steps are over its Staticlings by design
+      for (const z of GYM.staticlings.filter((o) => o.y === FLOOR)) {
+        expect(feet.x < z.xMax + TUNE.staticWidth && feet.x + feet.w > z.xMin, `${t.id}: a short fall lands in ${z.id}'s beat`).toBe(false);
+      }
+    }
     // A body on a step under the track has its head clear of the deck.
     for (const t of tops.filter((o) => o.kind === 'tier')) {
       for (const r of track) {
