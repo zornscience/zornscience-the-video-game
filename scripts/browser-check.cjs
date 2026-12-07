@@ -1964,6 +1964,43 @@ async function challengeArt(browser) {
       wr + wg + wb < 60 && fg > fr + 40 && fb > fr + 40 && room.lab.wall[0] > 200 && room.lab.wall[2] < room.lab.wall[0], JSON.stringify(room));
     await ctx.close();
   }
+  // The walls between the rooms stand in front of him. Stopped behind one, on a portrait phone, he still shows:
+  // the wall fades where it covers him. Compare his box with him there and with him away, same camera.
+  {
+    const { ctx, page } = await openPage(browser, { width: 390, height: 844, touch: true, query: '&nointro' });
+    const seen = await page.evaluate(async () => {
+      const Z = window.__zorn;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const L = Z.level;
+      const door = L.decor.doorways[0];
+      const w = Z.tune.playerWidth;
+      const h = Z.tune.playerHeight;
+      const x = door - 43 - w / 2; // his centre 43 px left of the doorway's centre: behind the wall's side
+      const read = async (px) => {
+        for (let i = 0; i < 20; i++) {
+          Z.place((px + w / 2) / 16, L.floorY);
+          Z.game.sim.shieldTimer = 0;
+          const c = Z.game.sim.camera;
+          c.x = c.prevX = door - 240;
+          await frame();
+        }
+        const canvas = document.getElementById('game');
+        const k = canvas.width / 480;
+        const g = canvas.getContext('2d');
+        const c = Z.game.sim.camera;
+        return { at: Z.game.sim.player.x, data: Array.from(g.getImageData(Math.round((x - c.x) * k), Math.round((L.floorY - h - c.y) * k), Math.round(w * k), Math.round(h * k)).data) };
+      };
+      const here = await read(x);
+      const away = await read(door - 200);
+      let differ = 0;
+      for (let i = 0; i < here.data.length; i += 4) {
+        if (Math.abs(here.data[i] - away.data[i]) + Math.abs(here.data[i + 1] - away.data[i + 1]) + Math.abs(here.data[i + 2] - away.data[i + 2]) > 60) differ++;
+      }
+      return { standing: here.at === x, differ, of: here.data.length / 4 };
+    });
+    check('portrait: stopped behind a doorway wall, he still shows through it', seen.standing && seen.differ > seen.of * 0.2, JSON.stringify(seen));
+    await ctx.close();
+  }
   // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.
   const { ctx, page } = await openPage(browser, { width: 960, height: 540, query: '&nointro&level=3' });
   const deck = await page.evaluate(async () => {

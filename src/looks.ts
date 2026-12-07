@@ -29,8 +29,13 @@ const LAB: LevelLook = {
   },
   // A wall stands between the rooms, with an open doorway he walks through: it is
   // drawn in front of him. Atoms by a doorway are drawn again over it, so none is hidden.
-  over: ({ ctx, level, state, camX }) => {
-    drawDoorwayWalls(ctx, level, camX);
+  over: ({ ctx, level, state, tune, camX, alpha }) => {
+    // Where the wall covers him, it fades, so he never vanishes behind it.
+    const p = state.player;
+    const at = state.mode === 'hit' || state.mode === 'gameover' ? state.hitAt : { x: p.prevX + (p.x - p.prevX) * alpha, y: p.prevY + (p.y - p.prevY) * alpha };
+    const padX = 8; // his coat and arms reach past his 20 px box
+    const padY = 4;
+    drawDoorwayWalls(ctx, level, camX, { x: Math.round(at.x) - camX - padX, y: Math.round(at.y) - padY, w: tune.playerWidth + 2 * padX, h: tune.playerHeight + 2 * padY });
     const bob = Math.floor(state.tick / 20) % 2;
     for (let i = 0; i < level.atoms.length; i++) {
       const a = level.atoms[i]!;
