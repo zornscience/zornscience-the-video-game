@@ -244,32 +244,46 @@ function student(look: number, cover: boolean): Sprite {
   });
 }
 
-/** The strip curtain at a belt's far end that its trays go in through: a steel arch over the belt, dark inside, hung with rubber strips. */
-export const CURTAIN = { w: 24, h: 38 } as const;
+/**
+ * The strip curtain at a belt's far end that its trays go in through: a steel arch, dark inside, hung
+ * with rubber strips. The arch's opening is the belt's last `w` px; its outer post stands just past the
+ * belt's end, where a tray and its rider are cut off, so they go in behind the post and nothing that can
+ * still be touched is ever hidden.
+ */
+export const CURTAIN = { w: 20, h: 38, post: 4 } as const;
 
+/** The arch's back: lintel, inner post, the dark opening and its strips. Drawn behind the trays. Faces left (inner post at the left). */
 function curtain(): Sprite {
   return sprite('lunch:curtain', () => {
     const { w, h } = CURTAIN;
     const g = blank(w, h);
-    // Two posts and a lintel, in the belt's steel.
-    px(g, K.ink, 0, 0, w, 6);
-    px(g, K.steel, 1, 1, w - 2, 4);
-    px(g, K.steelHi, 1, 1, w - 2, 1);
-    for (const x of [0, w - 4]) {
-      px(g, K.ink, x, 0, 4, h);
-      px(g, K.steel, x + 1, 1, 2, h - 1);
-      px(g, K.steelHi, x + 1, 1, 1, h - 1);
-    }
-    // A small TRAYS plate on the lintel: an arrow into the arch.
-    px(g, K.lampOn, 8, 2, 8, 2);
-    px(g, K.lampOn, 7, 1, 1, 4);
-    // Dark inside, hung with rubber strips.
-    px(g, '#1d2130', 4, 6, w - 8, h - 8);
+    px(g, '#1d2130', 4, 6, w - 4, h - 8);
     for (let i = 0; i < 5; i++) {
-      const x = 4 + i * 3;
+      const x = 5 + i * 3;
       px(g, '#3a3f52', x, 6, 2, h - 8);
       px(g, '#6c7490', x, 6, 1, h - 8);
     }
+    px(g, K.ink, 0, 0, w, 6);
+    px(g, K.steel, 1, 1, w - 1, 4);
+    px(g, K.steelHi, 1, 1, w - 1, 1);
+    px(g, K.lampOn, 9, 2, 7, 2); // an arrow plate on the lintel, pointing in
+    px(g, K.lampOn, 15, 1, 1, 4);
+    px(g, K.ink, 0, 0, 4, h);
+    px(g, K.steel, 1, 1, 2, h - 1);
+    px(g, K.steelHi, 1, 1, 1, h - 1);
+    return g;
+  });
+}
+
+/** The arch's outer post and the end of its lintel, drawn over the trays just outside the belt. */
+function curtainPost(): Sprite {
+  return sprite('lunch:curtain-post', () => {
+    const { h, post } = CURTAIN;
+    const g = blank(post, h);
+    px(g, K.ink, 0, 0, post, h);
+    px(g, K.steel, 0, 1, post - 1, 4);
+    px(g, K.steel, 1, 6, post - 2, h - 7);
+    px(g, K.steelHi, 0, 1, post - 1, 1);
     return g;
   });
 }
@@ -536,12 +550,9 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     const arrow = pack(b.dir > 0 ? 'arrow-right' : 'arrow-left');
     for (let ax = x + 22; ax + 30 <= x + b.w - 20; ax += 76) put(ctx, arrow, ax, b.y + 13);
   }
-  // A strip curtain over the far end of each belt with trays, that they go in through. It is drawn
-  // behind them and inside the belt's own length: a tray and its rider pass in front of it up to the
-  // step they are gone, so what is seen of them is still exactly what can be touched.
-  for (let i = 0; i < belts.length; i++) {
-    const b = belts[i]!;
-    if (!(level.trays ?? []).some((t) => t.belt === i)) continue;
+  // The back of the strip curtain over the far end of each belt with trays: behind them, inside the belt.
+  const outlets = belts.filter((_, i) => (level.trays ?? []).some((t) => t.belt === i));
+  for (const b of outlets) {
     const cx = (b.dir < 0 ? b.x : b.x + b.w - CURTAIN.w) - camX;
     if (on(cx, CURTAIN.w)) put1(ctx, curtain(), cx, b.y - CURTAIN.h + 2, b.dir < 0);
   }
@@ -549,6 +560,11 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     const b = belts[def.belt]!;
     const tray = trayRect(b, tune, def, tick);
     if (tray) drawTray(ctx, b, tray, tune, def.rider, tick, camX);
+  }
+  // Its outer post, in front, just past the belt's end where a tray and its rider are cut off.
+  for (const b of outlets) {
+    const px0 = (b.dir < 0 ? b.x - CURTAIN.post : b.x + b.w) - camX;
+    if (on(px0, CURTAIN.post)) put1(ctx, curtainPost(), px0, b.y - CURTAIN.h + 2, b.dir > 0);
   }
   // One hatch per belt that has trays, at the end they come out of. Its lamp is lit for the second before one does.
   for (let i = 0; i < belts.length; i++) {
