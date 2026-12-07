@@ -1812,6 +1812,45 @@ async function challengeArt(browser) {
     check(`with the challenge atlas blocked, the ${name} still starts`, s.phase === 'play' && s.card === null, `phase ${s.phase}, card ${s.card}`);
     await ctx.close();
   }
+  // The lab's burner: every lit frame (the tall one, then the two that lean) reaches the top of the flame box.
+  {
+    const { ctx, page } = await openPage(browser, { width: 960, height: 540, query: '&nointro' });
+    const tips = await page.evaluate(async () => {
+      const Z = window.__zorn;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const b = Z.level.burners[0];
+      const box = { x: b.x - Z.tune.burnerFlameWidth / 2, y: b.baseY - Z.tune.burnerFlameHeight, w: Z.tune.burnerFlameWidth };
+      const out = {};
+      for (const [name, t] of [['tall', 2], ['left', 9], ['right', 14]]) {
+        let row = 99;
+        for (let i = 0; i < 40; i++) {
+          Z.place(b.x / 16 - 4, Z.level.floorY);
+          const c = Z.game.sim.camera;
+          c.x = c.prevX = b.x - 240;
+          Z.game.sim.burners[0].phase = 'active';
+          Z.game.sim.burners[0].t = t;
+          await frame();
+          if (i < 30) continue;
+          const canvas = document.getElementById('game');
+          const k = canvas.width / 480;
+          const g = canvas.getContext('2d');
+          // The first canvas row, down from the box's top, with flame in it.
+          const x0 = Math.round((box.x - 4 - c.x) * k);
+          const w = Math.round((box.w + 8) * k);
+          for (let dy = 0; dy < 12 * k; dy++) {
+            const d = g.getImageData(x0, Math.round((box.y - c.y) * k) + dy, w, 1).data;
+            let hit = false;
+            for (let j = 0; j < d.length; j += 4) if (d[j] > 200 && d[j + 1] > 80 && d[j + 2] < 60) hit = true; // flame orange and yellow, not the beige wall
+            if (hit) { row = Math.min(row, dy / k); break; }
+          }
+        }
+        out[name] = row;
+      }
+      return out;
+    });
+    check('each lit burner frame reaches the top of the flame box (within a px), so the flame is as tall as what hurts', Object.values(tips).every((r) => r <= 1), JSON.stringify(tips));
+    await ctx.close();
+  }
   // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.
   const { ctx, page } = await openPage(browser, { width: 960, height: 540, query: '&nointro&level=3' });
   const deck = await page.evaluate(async () => {

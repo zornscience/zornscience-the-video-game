@@ -138,12 +138,18 @@ tb = bbox(tube)
 tube_mid = unlit[0] + (tb[0] + tb[2]) / 2
 anchors['burner'] = {'x': r2((tube_mid - body[0]) * kb / ART), 'y': r2((body[3] - body[1]) * kb / ART)}
 flames = [c.crop((crop[0], crop[1], crop[2], nozzle + 2)) for c in cells[1:]]
-fcrop = union([bbox(f) for f in flames])
+# Each lit frame is cut to its own tip, so the level can stretch every one of
+# them from the nozzle to the top of the flame box: the flame is always as tall
+# as what it hurts. The tall frame sets the scale.
 body_h = (body[3] - body[1]) * kb / ART
-kf = (FLAME_BOX_H - body_h) * ART / (bbox(flames[2])[3] - bbox(flames[2])[1])
+tall = bbox(flames[2])
+kf = (FLAME_BOX_H - body_h) * ART / (tall[3] - tall[1])
+anchors['flame'] = {}
 for f, n in zip(flames, ['left', 'right', 'tall']):
-    frames[f'flame-{n}'] = scaled(f.crop(fcrop), kf)
-anchors['flame'] = {'x': r2((tube_mid - crop[0] - fcrop[0]) * kf / ART), 'y': r2((fcrop[3] - fcrop[1]) * kf / ART)}
+    fb = bbox(f)
+    box = (fb[0], fb[1], fb[2], f.height)
+    frames[f'flame-{n}'] = scaled(f.crop(box), kf)
+    anchors['flame'][n] = {'x': r2((tube_mid - crop[0] - fb[0]) * kf / ART), 'y': r2((f.height - fb[1]) * kf / ART)}
 
 # ---- Level 3 ----
 cells = grid(load('level-3/sprites/construction-hoist.png'), 4, 2)

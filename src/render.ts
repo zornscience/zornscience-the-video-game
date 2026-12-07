@@ -186,16 +186,18 @@ function drawVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: numbe
 
 // ---- Burner, Staticling, spill ------------------------------------------------
 
-function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, camX: number): void {
+function drawBurner(ctx: Ctx, b: BurnerDef, bs: VentState, tune: Tunables, camX: number): void {
   const cx = Math.round(b.x - camX);
   if (cx > VIEW.width + 20 || cx < -20) return;
   const { phase, t } = bs;
-  // Nick's burner (scripts/cut-challenges.py): the burner and its tall flame together fill the flame box.
-  // No pilot flame before it flares: the warning part of its cycle looks like the quiet part.
+  // Nick's burner (scripts/cut-challenges.py). No pilot flame before it flares: the warning part of its cycle looks like the quiet part.
   const top = drawChallengeArt(ctx, 'burner-body', b.x - camX, b.baseY, CHALLENGE_ANCHORS.burner).y;
   if (phase === 'active') {
-    const frame = t < 8 ? 'flame-tall' : Math.floor(t / 6) % 2 ? 'flame-left' : 'flame-right';
-    drawChallengeArt(ctx, frame, b.x - camX, top + 1, CHALLENGE_ANCHORS.flame);
+    // Every lit frame reaches from the nozzle to the top of the flame box, so the flame is as tall as what hurts.
+    const frame = t < 8 ? 'tall' : Math.floor(t / 6) % 2 ? 'left' : 'right';
+    const A = CHALLENGE_ANCHORS.flame[frame];
+    const nozzle = top + 1;
+    drawChallengeArt(ctx, `flame-${frame}`, b.x - camX, nozzle, A, (nozzle - flameRect(tune, b).y) / A.y);
   }
 }
 
@@ -605,7 +607,7 @@ export function render(
   }
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
   for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
-  for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, camX);
+  for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
   for (const { shot } of state.staticlings) {
     if (!shot) continue;
