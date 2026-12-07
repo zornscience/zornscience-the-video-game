@@ -43,6 +43,8 @@ import gymPlayUrl from './assets/gym-play-sheet.png';
 import gymRoomUrl from './assets/gym-room-sheet.png';
 import { GYM_FRAMES } from './gympack';
 import sharedUrl from './assets/shared-sheet.png';
+import prepUrl from './assets/prep-sheet.png';
+import { PREP_FRAMES } from './preppack';
 import { SHARED_FRAMES } from './sharedpack';
 import { blank, sprite, type Sprite } from './pix';
 
@@ -77,6 +79,8 @@ const SHEETS = {
   gymRoom: gymRoomUrl,
   // The shared pack, for every level: Staticlings, ceiling tiles, portals, the protein bar. Cut by scripts/cut-shared.py at twice logical density.
   shared: sharedUrl,
+  // Level 1's prep area and doorways, cut by scripts/cut-prep.py at twice logical density.
+  prep: prepUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -233,6 +237,7 @@ const FRAMES = {
   // Level 6, the same way (gympack.ts).
   ...GYM_FRAMES,
   ...SHARED_FRAMES,
+  ...PREP_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;

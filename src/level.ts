@@ -743,7 +743,7 @@ const LAB = {
 
   // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
   doorways: [215, 287.5],
-  prep: { from: 216.5, to: 286, hood: 218, printers: 227, chem: 234, pegs: 258.5, desk: 263 },
+  prep: { from: 216.5, to: 286, hood: 219, printers: 227.5, chem: 234, pegs: 258.5, desk: 264 },
 
   // Wall art for the jokes, in tiles across and px down the wall. All of it
   // sits above head height and clear of every ledge, atom and plume.
