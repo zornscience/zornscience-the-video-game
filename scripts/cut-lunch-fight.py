@@ -12,8 +12,12 @@ lists where each frame is on the sheet and the sizes the drawing code lines the
 art up by. Running it again gives the same files.
 
 - Students: a 4 x 2 grid (peeking, then ducking), one scale for all eight, the
-  tallest peeking student 22 px. Each frame is trimmed on its own; the game
-  stands it on the floor by its bottom middle.
+  tallest peeking student 26 px. Each frame is trimmed on its
+  own; the game stands it on the floor by its bottom middle. Unlike the rest of
+  the sheet they are drawn at Mr. Zorn's density, one sprite pixel per logical
+  pixel (box-filtered down, so colours average the way his stand-in frames
+  did), with his 1 px near-black outline, then doubled pixel for pixel so the
+  sheet stays at art density. At art density they had twice his detail.
 - Food: six pieces in a row. The meatballs are 8 px across, the jello cubes
   10 px wide, the splats 14 px wide.
 - Curtain: only the first frame (strips hanging still). The strip curtain must
@@ -41,7 +45,8 @@ SRC = os.path.join(ROOT, 'sprite-packs', 'level-4')
 OUT = os.path.join(ROOT, 'src', 'assets')
 ART = 2
 
-STUDENT_H = 22
+STUDENT_H = 26  # logical px; the outline is painted on its edge pixels, so it adds none
+ZORN_OUTLINE = (8, 7, 8, 255)  # the edge colour of src/assets/zorn-sheet-60.png
 MEATBALL_W = 8
 JELLO_W = 10
 SPLAT_W = 14
@@ -72,17 +77,32 @@ def trim(im: Image.Image) -> Image.Image:
     return im.crop(bbox(im))
 
 
-def scaled(part: Image.Image, k: float) -> Image.Image:
-    """Scale by k (art px per source px), keep alpha hard-edged."""
+def scaled(part: Image.Image, k: float, method: int = Image.LANCZOS) -> Image.Image:
+    """Scale by k (sheet px per source px), keep alpha hard-edged."""
     w = max(1, round(part.width * k))
     h = max(1, round(part.height * k))
-    out = part.convert('RGBa').resize((w, h), Image.LANCZOS).convert('RGBA')
+    out = part.convert('RGBa').resize((w, h), method).convert('RGBA')
     px = out.load()
     for y in range(h):
         for x in range(w):
             r, g, b, a = px[x, y]
             px[x, y] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
     return out
+
+
+def outlined(im: Image.Image, colour: tuple[int, int, int, int]) -> Image.Image:
+    """Paint every solid pixel on the edge of im's silhouette `colour`, as Mr. Zorn's frames are edged."""
+    w, h = im.width + 2, im.height + 2
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    out.paste(im, (1, 1))
+    src = out.copy().load()
+    px = out.load()
+    solid = lambda x, y: 0 <= x < w and 0 <= y < h and src[x, y][3] > 0
+    for y in range(h):
+        for x in range(w):
+            if solid(x, y) and not all(solid(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                px[x, y] = colour
+    return trim(out)
 
 
 def row_diff(im: Image.Image, y: int) -> int:
@@ -119,9 +139,10 @@ for row, pose in ((0, 'peek'), (1, 'cover')):
     for i in range(4):
         y0, y1 = (0, STUDENT_ROW) if row == 0 else (STUDENT_ROW, kids.height)
         cells[(i, pose)] = trim(kids.crop((STUDENT_COLS[i], y0, STUDENT_COLS[i + 1], y1)))
-k = STUDENT_H * ART / max(c.height for (i, pose), c in cells.items() if pose == 'peek')
+k = STUDENT_H / max(c.height for (i, pose), c in cells.items() if pose == 'peek')
 for (i, pose), c in sorted(cells.items(), key=lambda kv: (kv[0][1] != 'peek', kv[0][0])):
-    frames[f'student-{i}-{pose}'] = scaled(c, k)
+    small = outlined(scaled(c, k, Image.BOX), ZORN_OUTLINE)
+    frames[f'student-{i}-{pose}'] = small.resize((small.width * ART, small.height * ART), Image.NEAREST)
 sizes['student'] = {
     'w': max(f.width for n, f in frames.items() if n.startswith('student')) / ART,
     'h': max(f.height for n, f in frames.items() if n.startswith('student')) / ART,
