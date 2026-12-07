@@ -54,7 +54,7 @@ describe('the campaign save', () => {
     const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
     expect(storage.data.has(CAMPAIGN_KEY)).toBe(false);
     botClear(game, 'main');
-    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry });
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry, rev: 1 });
   });
 
   it('Continue starts the saved level with the saved score and lives, and its arrival scene', () => {
@@ -104,12 +104,55 @@ describe('the campaign save', () => {
     const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
     game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
     botClear(game, 'zero');
-    expect(storage.data.has(CAMPAIGN_KEY)).toBe(false);
+    expect(readCampaign(storage, LEVELS.length)).toBeNull();
+    expect(JSON.parse(storage.data.get(CAMPAIGN_KEY)!)).toEqual({ done: true, rev: 2 });
+  });
+
+  it('an older tab cannot roll the save back', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 1, banked: 0, carry: 3 });
+    // Two tabs both Continue at Stage 2.
+    const a = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    const b = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    a.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    b.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    botClear(a, 'zero');
+    expect(a.nextLevel()).toBe(true);
+    botClear(a, 'zero');
+    expect(readCampaign(storage, LEVELS.length)!.level).toBe(3);
+    botClear(b, 'zero'); // B is behind: its clear of Stage 2 is not saved
+    expect(readCampaign(storage, LEVELS.length)!.level).toBe(3);
+    expect(b.nextLevel()).toBe(true);
+    botClear(b, 'zero'); // nor anything after it
+    expect(readCampaign(storage, LEVELS.length)!.level).toBe(3);
+    // A, still current, goes on saving.
+    expect(a.nextLevel()).toBe(true);
+    botClear(a, 'zero');
+    expect(readCampaign(storage, LEVELS.length)!.level).toBe(4);
+  });
+
+  it('a New Game replaces whatever is stored, then guards its own save the same way', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 4, banked: 9000, carry: 7 });
+    const fresh = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    botClear(fresh, 'zero');
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 1, banked: fresh.campaign.banked });
+  });
+
+  it('a save from before revisions still continues and saves', () => {
+    const storage = memoryStorage();
+    storage.data.set(CAMPAIGN_KEY, JSON.stringify({ level: 1, banked: 50, carry: 3 }));
+    const save = readCampaign(storage, LEVELS.length)!;
+    expect(save.rev).toBe(0);
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(save);
+    botClear(game, 'zero');
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 2, rev: 1 });
   });
 
   it('a damaged or impossible save is ignored, and blocked storage is harmless', () => {
     const storage = memoryStorage();
-    for (const raw of ['{', 'null', '[]', '{"level":0,"banked":0,"carry":3}', `{"level":${LEVELS.length},"banked":0,"carry":3}`, '{"level":2,"banked":-1,"carry":3}', '{"level":2,"banked":0,"carry":1.5}', '{"level":"2","banked":0,"carry":3}']) {
+    for (const raw of ['{', 'null', '[]', '{"done":true,"rev":4}', '{"level":0,"banked":0,"carry":3}', `{"level":${LEVELS.length},"banked":0,"carry":3}`, '{"level":2,"banked":-1,"carry":3}', '{"level":2,"banked":0,"carry":1.5}', '{"level":"2","banked":0,"carry":3}']) {
       storage.data.set(CAMPAIGN_KEY, raw);
       expect(readCampaign(storage, LEVELS.length), raw).toBeNull();
     }

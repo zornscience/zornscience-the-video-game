@@ -179,29 +179,58 @@ export interface CampaignSave {
   level: number; // index of the next level to play
   banked: number;
   carry: number;
+  /**
+   * Counts every write. A tab writes only over the revision it last read or
+   * wrote, so an older tab cannot roll back progress made in another one.
+   * Absent in a save from before revisions: read as 0.
+   */
+  rev?: number;
 }
 
-export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {
+/** What is stored once the last level is cleared: nothing to continue, but the revision goes on. */
+interface CampaignDone {
+  done: true;
+  rev: number;
+}
+
+function parseStored(storage: StorageLike | null): Partial<CampaignSave & CampaignDone> | null {
   const raw = readSetting(storage, CAMPAIGN_KEY);
   if (!raw) return null;
   try {
-    const v = JSON.parse(raw) as Partial<CampaignSave> | null;
-    if (!v || typeof v !== 'object') return null;
-    const { level, banked, carry } = v;
-    if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return null;
-    if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return null;
-    return { level: level!, banked: banked!, carry: carry! };
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Partial<CampaignSave & CampaignDone>) : null;
   } catch {
     return null;
   }
 }
 
-export function writeCampaign(storage: StorageLike | null, save: CampaignSave | null): void {
+/** The revision of whatever is stored, finished campaigns included. 0 when there is nothing. */
+export function campaignRev(storage: StorageLike | null): number {
+  const rev = parseStored(storage)?.rev;
+  return Number.isInteger(rev) && rev! > 0 ? rev! : 0;
+}
+
+export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {
+  const v = parseStored(storage);
+  if (!v || v.done) return null;
+  const { level, banked, carry } = v;
+  if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return null;
+  if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return null;
+  return { level: level!, banked: banked!, carry: carry!, rev: campaignRev(storage) };
+}
+
+/**
+ * Write the campaign, or mark it finished (null). `rev` is the revision being
+ * replaced. Returns the new revision, or null when nothing was saved.
+ */
+export function writeCampaign(storage: StorageLike | null, save: Omit<CampaignSave, 'rev'> | null, rev = campaignRev(storage)): number | null {
   try {
-    if (!storage) return;
-    if (save) storage.setItem(CAMPAIGN_KEY, JSON.stringify(save));
-    else storage.removeItem?.(CAMPAIGN_KEY);
+    if (!storage) return null;
+    const next = rev + 1;
+    storage.setItem(CAMPAIGN_KEY, JSON.stringify(save ? { ...save, rev: next } : { done: true, rev: next }));
+    return next;
   } catch {
     // Not saved: Continue simply will not be offered next visit.
+    return null;
   }
 }

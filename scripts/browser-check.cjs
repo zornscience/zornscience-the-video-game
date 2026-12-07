@@ -4359,6 +4359,43 @@ async function continueSave(browser) {
     check(`a lab cleared from ?autostart${query} leaves a Stage 5 save as it was`, kept === later, kept);
     await direct.ctx.close();
   }
+
+  // Two tabs on one device both Continue at Stage 2. The one that gets further keeps its save:
+  // the other tab's older clear does not roll it back.
+  const shared = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const tabA = await shared.newPage();
+  const url = `${PAGE}?debug=1&nostagecard`;
+  await tabA.goto(url, { waitUntil: 'load' });
+  await tabA.evaluate(() => localStorage.setItem('zornscience.campaign.v1', JSON.stringify({ level: 1, banked: 0, carry: 3, rev: 1 })));
+  const tabB = await shared.newPage();
+  for (const tab of [tabA, tabB]) {
+    await tab.goto(url, { waitUntil: 'load' });
+    await tab.click('#title-continue');
+    await tab.waitForFunction(() => window.__zorn);
+    await installRecorder(tab);
+  }
+  const clearHere = async (tab) => {
+    await waitFor(tab, (x) => x.phase === 'play', 3000, 'play');
+    const e = await tab.evaluate(() => window.__zorn.level.exit);
+    await stand(tab, e.x - 40, e.y + e.h);
+    await tab.keyboard.down('ArrowRight');
+    await waitFor(tab, (x) => x.phase === 'outro', 5000, 'the exit');
+    await tab.keyboard.up('ArrowRight');
+    await pastLockout(tab);
+    await tab.click('#btn-skip');
+    await waitFor(tab, (x) => x.card === 'results', 1500, 'results');
+    await sleep(600); // the card's lockout
+  };
+  const stage = (tab) => tab.evaluate(() => JSON.parse(localStorage.getItem('zornscience.campaign.v1')).level + 1);
+  await clearHere(tabA);
+  await tabA.click('#card-next');
+  await clearHere(tabA);
+  check('tab A clears Stages 2 and 3: the save is at Stage 4', (await stage(tabA)) === 4, `Stage ${await stage(tabA)}`);
+  await clearHere(tabB);
+  check('tab B, still on its Stage 2 run, clears it: the save stays at Stage 4', (await stage(tabB)) === 4, `Stage ${await stage(tabB)}`);
+  await tabB.goto(PAGE, { waitUntil: 'load' });
+  check('the title offers Continue: Stage 4', (await tabB.textContent('#title-continue')) === 'Continue: Stage 4');
+  await shared.close();
 }
 
 // ---- Drawing cost on every level -------------------------------------------------

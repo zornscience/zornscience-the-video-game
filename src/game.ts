@@ -9,7 +9,7 @@ import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
 import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import { BestStore, writeCampaign, type CampaignSave, type RecordOutcome, type StorageLike } from './storage';
+import { BestStore, campaignRev, writeCampaign, type CampaignSave, type RecordOutcome, type StorageLike } from './storage';
 import type { StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
@@ -148,6 +148,12 @@ export class Game {
   /** Scenes that play before a level, read from the levels' own entries. Every other scene is an exit scene and ends on the results card. */
   private readonly arrivals: ReadonlySet<SceneId>;
   private readonly saves: boolean;
+  /**
+   * The save revision this run continues from or last wrote, or null for a
+   * New Game, which replaces whatever is stored on its first write. A run whose
+   * revision is no longer the stored one stops saving: another tab has moved on.
+   */
+  private saveRev: number | null = null;
 
   constructor(
     readonly levels: readonly LevelEntry[],
@@ -279,7 +285,7 @@ export class Game {
 
   /** Start over from the first level: a new campaign with nothing banked. The opening scene is not replayed. */
   restartCampaign(): void {
-    if (this.saves) writeCampaign(this.storage, null);
+    this.saveRev = null; // a new campaign, chosen by the player
     this.levelIndex = 0;
     this.standalone = false;
     this.campaign = { banked: 0, carry: this.tune.startLives };
@@ -289,8 +295,20 @@ export class Game {
     this.startStageCard();
   }
 
+  /** Save the campaign, unless another tab has saved over the revision this run holds. */
+  private saveProgress(save: Omit<CampaignSave, 'rev'> | null): void {
+    const stored = campaignRev(this.storage);
+    if (this.saveRev !== null && stored !== this.saveRev) {
+      this.saveRev = -1; // stale for good: this run never saves again
+      return;
+    }
+    const rev = writeCampaign(this.storage, save, stored);
+    if (rev !== null) this.saveRev = rev;
+  }
+
   /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */
   resumeCampaign(save: CampaignSave): void {
+    this.saveRev = save.rev ?? 0;
     this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
     this.standalone = false;
     this.campaign = { banked: save.banked, carry: Math.min(save.carry, this.tune.maxLives) };
@@ -335,7 +353,7 @@ export class Game {
       this.campaign.banked = this.bankedAtEntry + s.score;
       this.campaign.carry = s.lives;
       // Continue picks up at the next level. Past the last one there is nothing to continue.
-      if (this.saves) writeCampaign(this.storage, this.hasNext ? { level: this.levelIndex + 1, ...this.campaign } : null);
+      if (this.saves) this.saveProgress(this.hasNext ? { level: this.levelIndex + 1, ...this.campaign } : null);
     }
     this.result = {
       score: s.score,
