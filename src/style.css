@@ -249,6 +249,7 @@ button[aria-pressed='true'] {
 }
 #bell-clock.tick #bell-clock-time {
   animation: bell-pop 0.35s ease-out;
+  transform-origin: center bottom; /* the pop grows upward, never down over the signs */
 }
 #bell-clock.warn {
   border-color: #ff5a4a;
@@ -269,16 +270,27 @@ button[aria-pressed='true'] {
 #bell-clock.panic #bell-clock-time {
   font-size: clamp(32px, 8.5vw, 84px);
 }
-/* A short landscape phone: the picture is small, so the clock is too. */
-@media (orientation: landscape) and (max-height: 460px) {
-  #bell-clock-time {
-    font-size: 26px;
-  }
-  #bell-clock.panic #bell-clock-time {
-    font-size: 32px;
+/*
+ * Over the picture (landscape), the clock is sized in the picture's own pixels
+ * (--lp: CSS px per logical px, set by main.ts layout), so at any window size it
+ * stays in the top band of the hall, above the hanging GALLERIA signs (they
+ * start at logical y 56), even at its panic size and mid-pop. The caps keep
+ * the desktop sizes it had before.
+ */
+@media (orientation: landscape) {
+  #bell-clock {
+    top: calc(var(--lp, 2px) * 3);
+    padding: calc(var(--lp, 2px) * 0.6) calc(var(--lp, 2px) * 4) calc(var(--lp, 2px) * 1);
+    border-width: clamp(1px, calc(var(--lp, 2px) * 1), 3px);
   }
   #bell-clock-label {
-    font-size: 9px;
+    font-size: clamp(7px, calc(var(--lp, 2px) * 4.5), 15px);
+  }
+  #bell-clock-time {
+    font-size: min(64px, calc(var(--lp, 2px) * 23));
+  }
+  #bell-clock.panic #bell-clock-time {
+    font-size: min(84px, calc(var(--lp, 2px) * 27));
   }
 }
 #picture.bell-panic::after {

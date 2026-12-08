@@ -343,12 +343,8 @@ export function drawLunchFloor(ctx: Ctx, level: Level, camX: number): void {
   // The frame's outer columns are ragged, so each length of boards laps the last by a pixel.
   const boards = pack('caf-floor');
   const w = boards.width / 2 - 1;
+  // No markings on the floor (Dec 7): the belts' own arrows show the way they run.
   for (let x = -wrap(camX, w) - w; x < W; x += w) put(ctx, boards, x, level.floorY);
-  // Arrows painted on the floor before a belt, pointing the way it runs.
-  for (const a of level.lunch?.arrows ?? []) {
-    const s = pack(a.dir > 0 ? 'arrow-right' : 'arrow-left');
-    for (const dx of [0, 34]) if (on(a.x + dx - camX, 30)) put(ctx, s, a.x + dx - camX, level.floorY + 9);
-  }
 }
 
 /** The still end of the cafeteria, as a cutscene backdrop with its floor line at `floorY`. */

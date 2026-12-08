@@ -102,7 +102,7 @@ export const ROUTE_ALL: BotRoute = {
 // Two of them are on furniture beside a cart lane: the trophy case and the last bin.
 const HALL_GATES = tiles([
   25.5, 56.5, 71, 93.5, 111.75, 120, 139, 156, 162, 182, 200, 206.5, 218, 226.5, 233, 250, 255, 276, 282.5, 295.5, 304.5, 312.5, 330, 348, 360, 365.75,
-  369, 389.5, 396.25, 407.25, 415, 420, 426,
+  389.5, 407.25, 415, 420, 426,
 ]);
 
 /** Hall, ground route. No atoms; rides the first wide wet floor and takes the Coffee into the long hall. */
@@ -761,6 +761,7 @@ function decideRaw(
   // A book cart ahead, with its top (or its rider) at or above his feet: jump
   // so as to come down on the middle of it. From higher furniture he walks off
   // onto it instead, and the rehearsal picks the moment.
+  let ferryAim = -1;
   if (hold === 0) {
     const g = gravity(tune);
     const v0 = jumpSpeed(tune);
@@ -778,7 +779,14 @@ function decideRaw(
       // Furniture between him and the cart comes first.
       if (level.solids.some((s) => s.kind !== 'floor' && s.kind !== 'wall' && s.kind !== 'ledge' && s.x >= right - 1 && s.x < r.x && s.y < feet)) continue;
       const air = (v0 + Math.sqrt(v0 * v0 - 2 * g * rise)) / g; // seconds until a full jump comes back down to that height
-      if (gap <= (tune.maxSpeed - c.dir * tune.bookCartSpeed) * air) hold = FULL;
+      // A ferry waiting at its left end for him is not going anywhere until he lands.
+      const def = level.bookCarts[i]!;
+      const still = def.waits && c.dir === 1 && c.x <= def.xMin;
+      if (still) {
+        // Jump now and steer for the middle of its top: it is too short to land on at a run.
+        hold = FULL;
+        ferryAim = r.x + r.w / 2;
+      } else if (gap <= (tune.maxSpeed - c.dir * tune.bookCartSpeed) * air) hold = FULL;
     }
   }
 
@@ -827,6 +835,10 @@ function decideRaw(
   if (hold > 0) {
     mem.hold = hold - 1;
     mem.holdDir = stand ? 0 : 1;
+    if (ferryAim >= 0 && hold === FULL) {
+      mem.aim = ferryAim;
+      return { dir: steer(centre, ferryAim), jump: true };
+    }
     return { dir: mem.holdDir, jump: true };
   }
   return { dir: 1, jump: false };

@@ -151,6 +151,12 @@ export interface BookCartDef {
    * stop-roll-stop-roll loop it is at that moment.
    */
   stops?: { offset: number };
+  /**
+   * A ferry (Level 2's wide wet floors): it waits at its left end, `xMin`,
+   * until he is standing on it, then carries him across and comes back for
+   * the next time. A late player is never sent round a whole extra lap.
+   */
+  waits?: boolean;
 }
 
 /**
@@ -459,8 +465,6 @@ export interface LunchDecor {
   hiding: { x: number; dir: -1 | 1; look: number }[];
   /** TRAY RETURN signs on the wall over each line of belts, by their centre. */
   signs: number[];
-  /** Arrows painted on the floor before a belt, pointing the way it runs. */
-  arrows: { x: number; dir: -1 | 1 }[];
   speakers: number[];
   /** The double doors he came in by, by their centre. */
   entry: number;

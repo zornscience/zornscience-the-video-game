@@ -449,8 +449,12 @@ function itemSprite(it: Item, tick: number, rush: boolean): Sprite {
 const CEIL_TILE = 24;
 const LIGHT_W = 2 * CEIL_TILE;
 const LIGHT_X0 = 2 * CEIL_TILE;
-/** Where a hanging sign's board starts, below its two rods. */
-const SIGN_Y = HALL_CEIL + 3;
+/**
+ * Where a hanging sign's board starts, below its two rods. Long rods: the bell
+ * clock never moves and covers the top 50 px or so of the middle of the view
+ * (more on a phone held sideways), so the board hangs below it and stays readable.
+ */
+const SIGN_Y = HALL_CEIL + 36;
 
 const LIGHT_SPACING = 144;
 

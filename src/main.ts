@@ -965,6 +965,8 @@ function layout(): void {
   frameEl.style.width = width;
   canvas.style.width = width;
   canvas.style.height = `${VIEW.height * scale}px`;
+  // CSS px per logical px, for overlays sized in the picture's own pixels (the bell clock).
+  document.documentElement.style.setProperty('--lp', `${scale}px`);
   // The sprite art is one pixel per logical pixel and is shown with hard
   // pixel edges. Only on a very small screen, where a logical pixel is under
   // two screen pixels and not a whole number of them, does the browser's

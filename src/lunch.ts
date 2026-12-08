@@ -421,10 +421,6 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
         return { x: px(t.x) + size.w / 2 + h.side * (t.kind === 'round' ? 19 : 13), dir: (-h.side) as -1 | 1, look: h.look };
       }),
       signs: plan.lines.map((line) => px(line.x) + 90),
-      arrows: plan.lines.flatMap((line) => {
-        const first = line.parts.find((part): part is Extract<LinePart, { belt: string }> => 'belt' in part)!;
-        return [{ x: px(line.x) - 44, dir: first.dir }];
-      }),
       speakers: d.speakers.map(px),
     },
   };

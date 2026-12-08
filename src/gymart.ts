@@ -166,11 +166,22 @@ export function drawGymWall(ctx: Ctx, level: Level, camX: number, camY = 0): voi
   const pad = bluePadding();
   const step = pad.width / 2 - 1;
   for (const p of d.pads) {
-    rect(ctx, K.courtGold, p.x - camX, floorY - ROOM.padding - 3, p.w, 3);
+    const left = Math.round(p.x - camX);
+    if (!on(left, p.w)) continue;
+    rect(ctx, K.courtGold, left, floorY - ROOM.padding - 3, p.w, 3);
+    // The run stops square at its end: the last panel is cut to fit, not left hanging past the gold rail.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, floorY - ROOM.padding, p.w, ROOM.padding);
+    ctx.clip();
     for (let x = p.x; x < p.x + p.w; x += step) {
       const sx = x - camX;
       if (on(sx, step)) put(ctx, pad, sx, floorY - ROOM.padding);
     }
+    ctx.restore();
+    // A dark edge closes each end of the run.
+    rect(ctx, K.ink, left, floorY - ROOM.padding - 3, 1, ROOM.padding + 3);
+    rect(ctx, K.ink, left + p.w - 1, floorY - ROOM.padding - 3, 1, ROOM.padding + 3);
   }
   // Folded bleacher banks: what the pull-out seats come out of.
   for (const b of d.banks) {

@@ -280,16 +280,32 @@ describe('the late rush and the riders', () => {
 
   it('riders board only the carts marked for them, and gather for 1.2 s before they can hurt', () => {
     const state = createState(level, TUNE);
-    stand(state, 312, top); // standing right where the rider will be
+    stand(state, 100);
     startRush(state);
     expect(state.rush).toBe(true);
     expect(state.carts.map((c) => c.rider)).toEqual(['gather', 'none']);
-    const log = record(state, level, TUNE, frames(TUNE.riderGather) - 2);
-    expect(names(log)).not.toContain('hurt');
+    expect(names(record(state, level, TUNE, frames(TUNE.riderGather) - 8))).not.toContain('hurt');
     expect(state.carts[0]!.rider).toBe('gather');
-    const after = record(state, level, TUNE, 4);
+    record(state, level, TUNE, 8);
     expect(state.carts[0]!.rider).toBe('live');
-    expect(names(after)).toContain('hurt');
+    // Live, it hurts whoever walks into it.
+    const live = riderRect(level, TUNE, state.carts[0]!.x);
+    state.player.x = live.x - TUNE.playerWidth + 4;
+    state.player.y = live.y + live.h - TUNE.playerHeight;
+    expect(names(record(state, level, TUNE, 2))).toContain('hurt');
+  });
+
+  it('a rider does not board, or finish gathering on, a cart he is standing on', () => {
+    const state = createState(level, TUNE);
+    stand(state, 312, top);
+    record(state, level, TUNE, 1);
+    expect(state.riding).toBe(0);
+    startRush(state);
+    expect(state.carts[0]!.rider).toBe('none');
+    const log = record(state, level, TUNE, frames(TUNE.riderGather) + 30);
+    expect(state.riding).toBe(0);
+    expect(state.carts[0]!.rider).toBe('none');
+    expect(names(log)).not.toContain('hurt');
   });
 
   it('a live rider is grounded by a landing from above, and then the cart is his to ride', () => {
@@ -936,6 +952,78 @@ function play(route: BotRoute, startTicks = 0, tune: Tunables = TUNE, hall: Leve
   }
   return { state, events, longestWait };
 }
+
+describe('the carts over the wide wet floors wait for him', () => {
+  const ferries = HALL.bookCarts.map((c, i) => [c, i] as const).filter(([c]) => c.waits);
+
+  it('K2 and K4 are the ferries, and they start at their left ends', () => {
+    expect(ferries.map(([c]) => c.id)).toEqual(['K2', 'K4']);
+    for (const [c] of ferries) expect(c.startX).toBe(c.xMin);
+  });
+
+  it('a ferry stands at its left end however long nobody boards it, and sets off once he does', () => {
+    const s = createState(HALL, TUNE);
+    for (let t = 0; t < 60 * 20; t++) step(s, NO_INPUT, HALL, TUNE);
+    for (const [c, i] of ferries) expect(s.carts[i]!.x).toBe(c.xMin);
+    const [k2, i2] = ferries[0]!;
+    const top = bookCartRect(HALL, TUNE, s.carts[i2]!.x);
+    s.player.x = top.x + top.w / 2 - TUNE.playerWidth / 2;
+    s.player.y = top.y - TUNE.playerHeight;
+    s.player.vy = 0;
+    for (let t = 0; t < 60; t++) step(s, NO_INPUT, HALL, TUNE);
+    expect(s.riding).toBe(i2);
+    expect(s.carts[i2]!.x).toBeGreaterThan(k2.xMin + 30);
+  });
+
+  it('in the rush a rider does not board the cart he is standing on', () => {
+    const s = createState({ ...HALL, rushTime: 59 }, TUNE);
+    const [, i2] = ferries[0]!;
+    const top = bookCartRect(HALL, TUNE, s.carts[i2]!.x);
+    s.player.x = top.x + top.w / 2 - TUNE.playerWidth / 2;
+    s.player.y = top.y - TUNE.playerHeight;
+    for (let t = 0; t < 30; t++) step(s, NO_INPUT, { ...HALL, rushTime: 59 }, TUNE);
+    expect(s.riding).toBe(i2);
+    s.run.started = true;
+    s.run.ticks = bellTicks(HALL, TUNE) - frames(59) - 1;
+    for (let t = 0; t < 30; t++) step(s, NO_INPUT, { ...HALL, rushTime: 59 }, TUNE);
+    expect(s.rush).toBe(true);
+    expect(s.carts[i2]!.rider).toBe('none');
+    expect(s.carts.filter((_c, i) => i !== i2 && HALL.bookCarts[i]!.rider).every((c) => c.rider !== 'none')).toBe(true);
+  });
+
+  it('a rider still gathering when he boards gives up: he rides the whole way unhurt, and it boards again once he is off', () => {
+    const rushHall = { ...HALL, rushTime: 59 };
+    const s = createState(rushHall, TUNE);
+    const [k2, i2] = ferries[0]!;
+    s.run.started = true;
+    s.run.ticks = bellTicks(HALL, TUNE) - frames(59) - 1;
+    for (let t = 0; t < 10; t++) step(s, NO_INPUT, rushHall, TUNE);
+    expect(s.rush).toBe(true);
+    expect(s.carts[i2]!.rider).toBe('gather');
+    // He lands on the cart while its rider is still a warning.
+    const top = bookCartRect(HALL, TUNE, s.carts[i2]!.x);
+    s.player.x = top.x;
+    s.player.y = top.y - TUNE.playerHeight - 2;
+    s.player.vy = 0;
+    const hp = s.hp;
+    let rode = 0;
+    for (let t = 0; t < 60 * 8 && s.carts[i2]!.x < k2.xMax - TUNE.bookCartWidth - 1; t++) {
+      step(s, NO_INPUT, rushHall, TUNE);
+      if (s.riding === i2) {
+        rode += 1;
+        expect(s.carts[i2]!.rider).toBe('none');
+      }
+    }
+    expect(rode).toBeGreaterThan(frames(TUNE.riderGather) + 60);
+    expect(s.hp).toBe(hp);
+    // Off the cart, its rider gathers again.
+    s.player.x = k2.xMax + 40;
+    s.player.y = HALL.floorY - TUNE.playerHeight;
+    for (let t = 0; t < 5; t++) step(s, NO_INPUT, rushHall, TUNE);
+    expect(s.riding).toBe(-1);
+    expect(s.carts[i2]!.rider).not.toBe('none');
+  });
+});
 
 describe('scripted clears of the hall', () => {
   const R = ROUTES.hall;
