@@ -58,6 +58,12 @@ import { BASEMENT_FRAMES } from './basementpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
+import openingStudentsUrl from './assets/opening-class-students.png';
+import openingZornUrl from './assets/opening-zorn-poses.png';
+import openingBasementUrl from './assets/opening-basement-kit.png';
+import openingStaticlingsUrl from './assets/opening-staticlings-brassman.png';
+import openingSchoolFXUrl from './assets/opening-school-fx.png';
+import { OPENING_FRAMES } from './openingpack';
 import prepUrl from './assets/prep-sheet.png';
 import { PREP_FRAMES } from './preppack';
 import { SHARED_FRAMES } from './sharedpack';
@@ -91,6 +97,11 @@ const SHEETS = {
   lunchScene: lunchSceneUrl,
   // The food fight (art prompts 16 to 18): students, thrown food, the tray curtain. Cut by scripts/cut-lunch-fight.py.
   lunchFight: lunchFightUrl,
+  openingStudents: openingStudentsUrl,
+  openingZorn: openingZornUrl,
+  openingBasement: openingBasementUrl,
+  openingStaticlings: openingStaticlingsUrl,
+  openingSchoolFX: openingSchoolFXUrl,
   // The Level 5 pack, cut and scaled to twice logical density by scripts/cut-level5.py (see LEVEL-5-NOTES.md).
   officePlay: officePlayUrl,
   officeRoom: officeRoomUrl,
@@ -275,6 +286,7 @@ const FRAMES = {
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
+  ...OPENING_FRAMES,
   ...PREP_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
@@ -291,8 +303,7 @@ export type PackId = keyof typeof FRAMES;
 export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse' | 'basement';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
-// The students sheet (lunchFight) is in every set: the opening scene seats them in Mr. Zorn's class.
-const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene']);
+const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom']);
@@ -302,8 +313,10 @@ const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom'
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep']);
-// Later levels' sheets the opening scene borrows. They are not part of Level 1's set: a failure here skips the opening, it never stops the game.
-const OPENING_SHEETS: readonly SheetId[] = ['galArch', 'bsPlay', 'bsRoom'];
+// The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
+// set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
+const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingBasement', 'openingStaticlings', 'openingSchoolFX']);
+const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'galArch', 'bsPlay', 'bsRoom'];
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -316,7 +329,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
     (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
-    (set === 'lab' || !LAB_ONLY.has(id)),
+    (set === 'lab' || !LAB_ONLY.has(id)) &&
+    !OPENING_ONLY.has(id),
   );
 }
 
@@ -358,12 +372,12 @@ export function loadPack(set: ArtSet): Promise<boolean> {
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
 }
 
-/** Load the later levels' sheets the opening scene draws from, beside Level 1's own. Resolves to false if any failed. */
+/** Load the opening scene's sheets (its own and the later levels' it borrows), beside Level 1's. Resolves to false if any failed. */
 export function loadOpening(): Promise<boolean> {
   return Promise.all(OPENING_SHEETS.map(loadSheet)).then((all) => all.every(Boolean));
 }
 
-/** True when the opening scene can be drawn: Level 1's sheets and the ones it borrows. */
+/** True when the opening scene can be drawn: Level 1's sheets and every opening sheet. */
 export function openingReady(): boolean {
   return packReady('lab') && OPENING_SHEETS.every((id) => images.has(id));
 }

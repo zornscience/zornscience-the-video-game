@@ -1,6 +1,7 @@
 // The Fair Verona establishing shot. The limestone front is drawn at the
 // game's logical pixel size so its smaller details hold up on a phone.
 import { drawTextCentred, textWidth } from './font';
+import { openingSprite } from './openingart';
 import { C, rect, type Ctx } from './palette';
 import { blank, poly, put1, sprite } from './pix';
 import { VIEW } from './tunables';
@@ -174,30 +175,19 @@ function facade(): Ctx {
   return ctx;
 }
 
-function cloud(ctx: Ctx, x: number, y: number, w: number): void {
-  x = Math.floor((x + w) % (W + w + 30)) - w;
-  poly(ctx, '#cadfea', [[x, y + 5], [x + 8, y + 2], [x + 21, y + 2], [x + 27, y - 2], [x + w - 8, y - 1], [x + w, y + 7], [x + 4, y + 7]]);
-  rect(ctx, '#e2edf2', x + 13, y + 3, w - 25, 2);
-}
-
 export function drawSchoolExterior(ctx: Ctx, tick: number, name: string): void {
   rect(ctx, '#426fa8', 0, 0, W, GROUND);
   rect(ctx, '#527fb6', 0, 45, W, GROUND - 45);
   rect(ctx, '#6792c1', 0, 69, W, GROUND - 69);
-  cloud(ctx, 24 + tick * 0.12, 37, 93);
-  cloud(ctx, 290 + tick * 0.08, 28, 110);
+  openingSprite(ctx, 'opening-cloud-a', (72 + tick * 0.12) % (W + 116) - 58, 44);
+  openingSprite(ctx, 'opening-cloud-b', (402 + tick * 0.08) % (W + 116) - 58, 35);
   put1(ctx, sprite('scene:school-facade', facade), 0, 0);
 
   const pole = 399;
   rect(ctx, C.steelDark, pole, 53, 3, 122);
   rect(ctx, C.steelHi, pole, 53, 1, 121);
   rect(ctx, '#ecd08a', pole - 1, 51, 4, 3);
-  for (let i = 0; i < 25; i++) {
-    const wave = Math.round(Math.sin(tick / 10 - i / 4) * (i / 13));
-    rect(ctx, '#b64e43', pole + i + 2, 56 + wave, 1, 13);
-    for (const stripe of [2, 6, 10]) rect(ctx, '#f1e5ce', pole + i + 2, 56 + wave + stripe, 1, 2);
-    if (i < 9) rect(ctx, '#435d88', pole + i + 2, 56 + wave, 1, 7);
-  }
+  openingSprite(ctx, Math.floor(tick / 11) % 2 ? 'opening-flag-a' : 'opening-flag-b', pole + 14, 71);
 
   const sign = textWidth(name) + 12;
   rect(ctx, STONE.dark, 20, 164, 5, 13);
@@ -210,8 +200,7 @@ export function drawSchoolExterior(ctx: Ctx, tick: number, name: string): void {
   for (let i = 0; i < 2; i++) {
     const x = Math.floor((tick * 0.65 + i * 19 + 25) % (W + 16)) - 8;
     const y = 27 + i * 6 + Math.round(Math.sin(tick / 14 + i) * 2);
-    const wing = Math.floor(tick / 7 + i) % 2;
-    rect(ctx, '#2f4565', x, y + wing, 3, 1);
-    rect(ctx, '#2f4565', x + 3, y + 1 - wing, 3, 1);
+    const up = Math.floor(tick / 7 + i) % 2 === 0;
+    openingSprite(ctx, up ? 'opening-bird-up' : 'opening-bird-down', x, y);
   }
 }

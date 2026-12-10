@@ -2517,12 +2517,12 @@ async function openingArtFails(browser) {
     const page = await ctx.newPage();
     const log = { console: [], failed: [], responses: [] };
     watch(page, log);
-    await page.route(/\/assets\/(basement-play-sheet|basement-room-sheet|galleria-architecture-sheet)-[^/]*\.png/, (route) => route.abort());
+    await page.route(/\/assets\/(basement-play-sheet|basement-room-sheet|galleria-architecture-sheet|opening-[a-z-]*)-[^/]*\.png/, (route) => route.abort());
     await page.goto(`${PAGE}?debug=1&nostagecard&autostart${query}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
     const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'Level 1 to start or the artwork card');
     const c = await cardText(page);
-    check(`${label}: with the basement and galleria sheets blocked, Level 1 plays and no artwork card opens`, s.phase === 'play' && s.levelId === 'lab' && s.card === null && !c.open && s.scene === null, `phase ${s.phase}, level ${s.levelId}, card ${s.card}`);
+    check(`${label}: with the opening's sheets and the basement and galleria sheets it borrows blocked, Level 1 plays and no artwork card opens`, s.phase === 'play' && s.levelId === 'lab' && s.card === null && !c.open && s.scene === null, `phase ${s.phase}, level ${s.levelId}, card ${s.card}`);
     const other = log.console.filter((m) => !/Failed to load resource/.test(m));
     check(`${label}: no console errors but the blocked requests`, other.length === 0, other.join(' | '));
     await ctx.close();
