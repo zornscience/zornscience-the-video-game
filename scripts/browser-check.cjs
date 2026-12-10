@@ -598,6 +598,26 @@ async function titleMusic(browser) {
   check('starting the game fades the theme out and keeps the sound on', m.track === null && !s.muted && s.phase === 'intro', JSON.stringify(m));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
+
+  // A cold visit with the sound saved on: a first press that mutes or leaves the title must not download the theme.
+  for (const [name, act] of [
+    ['M', (p) => p.keyboard.press('KeyM')],
+    ['a click on Start', (p) => p.click('#title-start')],
+    ['Enter on Start', (p) => p.keyboard.press('Enter')],
+  ]) {
+    const cold = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await cold.addInitScript(() => localStorage.setItem('zornscience.sound', 'on'));
+    const p = await cold.newPage();
+    const l = { console: [], failed: [], responses: [] };
+    watch(p, l);
+    await p.goto(`${PAGE}?debug=1`);
+    await p.waitForSelector('#title-start', { state: 'visible' });
+    await act(p);
+    await sleep(800);
+    const fetched = l.responses.filter((r) => /title-theme.*\.mp3$/.test(r.url)).length + (await p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /title-theme/.test(e.name)).length));
+    check(`sound saved on, first press is ${name}: the theme is never downloaded`, fetched === 0, `${fetched} requests`);
+    await cold.close();
+  }
 }
 
 // ---- Desktop: opening scene -----------------------------------------------------

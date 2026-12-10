@@ -107,7 +107,15 @@ const input = new InputState();
 const clock = new FixedStepClock();
 const sfx = new Sfx();
 const music = new Music(() => sfx.context);
-sfx.onChange = () => music.sync();
+// A press can unlock the sound and, in the same gesture, mute it again or leave
+// the title (M, Start). So the music waits until the press is over and its
+// action has been applied before deciding whether to fetch and start a track.
+let pressing = false;
+const syncMusicSoon = (): void => {
+  if (!sfx.context) music.sync(); // sound off: stopping fetches nothing, so it can happen at once
+  else if (!pressing) setTimeout(() => music.sync(), 0);
+};
+sfx.onChange = syncMusicSoon;
 // A player who turned the sound on last time gets it back. The browser lets it start only at the first press (see wake()).
 if (readSetting(storage, SOUND_KEY) === 'on') sfx.muted = false;
 const TITLE_THEME: LoopTrack = { url: titleThemeUrl, ...TITLE_THEME_TIMING, volume: 0.5 };
@@ -976,8 +984,20 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 // Sound that the system suspended while the page was away comes back with the first press.
-window.addEventListener('pointerdown', () => sfx.wake(true), { capture: true, passive: true });
-window.addEventListener('keydown', () => sfx.wake(true), { capture: true });
+// The effects unlock inside the press; the music decides once the press (and the click or key action it makes) is done.
+const pressStart = (): void => {
+  pressing = true;
+  sfx.wake(true);
+};
+const pressEnd = (): void => {
+  if (!pressing) return;
+  pressing = false;
+  syncMusicSoon();
+};
+window.addEventListener('pointerdown', pressStart, { capture: true, passive: true });
+window.addEventListener('keydown', pressStart, { capture: true });
+for (const type of ['pointerup', 'pointercancel', 'keyup']) window.addEventListener(type, pressEnd, { capture: true, passive: true });
+window.addEventListener('blur', pressEnd);
 window.addEventListener('blur', interrupt);
 window.addEventListener('pagehide', interrupt);
 window.addEventListener('pageshow', () => {
