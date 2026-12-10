@@ -5346,9 +5346,12 @@ async function bsDesktop(browser) {
     await shot(arrive.page, `bs-desktop-awake-${k}`);
   }
   const x0 = (await snap(arrive.page)).x;
-  await arrive.page.click('#btn-skip');
-  await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play again');
-  s = await snap(arrive.page);
+  // Click Skip and read the state in the same task, before any frame can step the game: play resumes where he
+  // stood. (Read a frame later, a busy runner may already have stepped him on with the speed he had going in.)
+  s = await arrive.page.evaluate(() => {
+    document.getElementById('btn-skip').click();
+    return window.__zorn.snapshot();
+  });
   check('Skip goes back to play where he stood, without a stage card', s.phase === 'play' && s.x === x0 && s.scene === null, `${s.phase}, x ${s.x} vs ${x0}`);
   check('no console errors or warnings in the scenes', arrive.log.console.length === 0, arrive.log.console.join(' | '));
   await arrive.ctx.close();
