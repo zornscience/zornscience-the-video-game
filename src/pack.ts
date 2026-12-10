@@ -5,14 +5,12 @@
 // sprite pixel per logical pixel of the 480 x 270 view) and is used as shipped;
 // the rectangles below come from the pack's manifest.
 //
-// The exception is Mr. Zorn's gameplay sheet. He stands 60 px tall in play and
-// the pack has him at 30 and 90, so zorn-sheet-60.png is a stand-in made from
-// the pack's own frames (see zorn.ts). It keeps the pack's layout at twice the
-// size: a 4 x 3 grid of 96 x 80 tiles in the same order, feet at (48, 70). A
-// sheet of real 60 px frames in that layout drops in with no code change.
-//
+// Mr. Zorn's gameplay sheet is a 4 x 4 grid of 96 x 80 tiles drawn at
+// gameplay scale. The last row holds the dedicated Coffee sprint cycle.
 // A level's sheets load before its first frame, and the level waits for all of
-// them. No level waits for another level's sheets (see ArtSet below).
+// them. No level waits for another level's sheets (see ArtSet below). The
+// opening borrows a few sheets from later levels; those load beside Level 1
+// but never gate it (see loadOpening).
 // Each frame is then cut into its own small canvas and cached, so the rest of
 // the code treats it like any other sprite.
 
@@ -56,6 +54,12 @@ import { BASEMENT_FRAMES } from './basementpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
+import openingStudentsUrl from './assets/opening-class-students.png';
+import openingZornUrl from './assets/opening-zorn-poses.png';
+import openingBasementUrl from './assets/opening-basement-kit.png';
+import openingStaticlingsUrl from './assets/opening-staticlings-brassman.png';
+import openingSchoolFXUrl from './assets/opening-school-fx.png';
+import { OPENING_FRAMES } from './openingpack';
 import prepUrl from './assets/prep-sheet.png';
 import { PREP_FRAMES } from './preppack';
 import { SHARED_FRAMES } from './sharedpack';
@@ -89,6 +93,11 @@ const SHEETS = {
   lunchScene: lunchSceneUrl,
   // The food fight (art prompts 16 to 18): students, thrown food, the tray curtain. Cut by scripts/cut-lunch-fight.py.
   lunchFight: lunchFightUrl,
+  openingStudents: openingStudentsUrl,
+  openingZorn: openingZornUrl,
+  openingBasement: openingBasementUrl,
+  openingStaticlings: openingStaticlingsUrl,
+  openingSchoolFX: openingSchoolFXUrl,
   // The Level 5 pack, cut and scaled to twice logical density by scripts/cut-level5.py (see LEVEL-5-NOTES.md).
   officePlay: officePlayUrl,
   officeRoom: officeRoomUrl,
@@ -129,6 +138,10 @@ const FRAMES = {
   thumb: ['zorn', 96, 160, 96, 80],
   selfie: ['zorn', 192, 160, 96, 80],
   'selfie-lower': ['zorn', 288, 160, 96, 80],
+  'sprint-0': ['zorn', 0, 240, 96, 80],
+  'sprint-1': ['zorn', 96, 240, 96, 80],
+  'sprint-2': ['zorn', 192, 240, 96, 80],
+  'sprint-3': ['zorn', 288, 240, 96, 80],
   'cutscene-idle': ['cutscene-idle', 0, 0, 120, 112],
   'cutscene-selfie': ['cutscene-selfie', 0, 0, 120, 112],
   'cutscene-selfie-lower': ['cutscene-selfie-lower', 0, 0, 120, 112],
@@ -273,6 +286,7 @@ const FRAMES = {
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
+  ...OPENING_FRAMES,
   ...PREP_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
@@ -297,8 +311,12 @@ const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoo
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
-// Only Level 1 draws the prep area and its doorways: no later level waits for that sheet.
+// Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep']);
+// The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
+// set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
+const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingBasement', 'openingStaticlings', 'openingSchoolFX']);
+const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'galArch', 'bsPlay', 'bsRoom'];
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -311,7 +329,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
     (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
-    (set === 'lab' || !LAB_ONLY.has(id)),
+    (set === 'lab' || !LAB_ONLY.has(id)) &&
+    !OPENING_ONLY.has(id),
   );
 }
 
@@ -351,6 +370,16 @@ function loadSheet(id: SheetId): Promise<boolean> {
  */
 export function loadPack(set: ArtSet): Promise<boolean> {
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** Load the opening scene's sheets (its own and the later levels' it borrows), beside Level 1's. Resolves to false if any failed. */
+export function loadOpening(): Promise<boolean> {
+  return Promise.all(OPENING_SHEETS.map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** True when the opening scene can be drawn: Level 1's sheets and every opening sheet. */
+export function openingReady(): boolean {
+  return packReady('lab') && OPENING_SHEETS.every((id) => images.has(id));
 }
 
 /** True when every sheet of `set` is in. */
