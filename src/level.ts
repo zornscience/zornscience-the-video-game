@@ -9,8 +9,8 @@ import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold' | 'steps' | 'island';
-export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold' | 'steps' | 'island' | 'stone';
+export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse' | 'basement';
 
 export interface Rect {
   x: number;
@@ -436,6 +436,36 @@ export interface FieldhouseDecor {
 }
 
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */
+/**
+ * The Brassman's chamber (Level 9): the room between two walls at the end of
+ * the level. The Brassman paces a track on its floor; the two relays are
+ * floor strips its boot lights; the capsule drops onto a patch of the catwalk;
+ * the station that holds the 1958 box is on the wall by the door. x values are px.
+ */
+export interface BrassDef {
+  room: { from: number; to: number }; // the chamber's floor, wall to wall: he is "on the chamber floor" with his feet on it between these
+  door: number; // passing this (his centre) the first time in an attempt wakes the Brassman: the awakening scene
+  track: { min: number; max: number }; // the left edge of its body stays between these
+  startX: number; // left edge at the start of an attempt
+  w: number;
+  h: number;
+  relays: Rect[]; // floor strips: a strike with its centre over one lights it
+  patch: Rect; // the capsule's box once it drops onto the catwalk: walking into it picks it up
+  station: Rect; // the 1958 box on the wall: carrying the capsule into it sends it home (also the level's exit)
+}
+
+/** The basement's scenery (Level 9). Nothing here is collision; x values are px. */
+export interface BasementDecor {
+  shelves: { x: number; tall: boolean }[]; // left edge of each shelf unit: its top plank is a one-way top
+  pipes: { x: number; on: number }[]; // left edge of each pipe ledge, and its top's height above the floor
+  lamps: number[]; // centre of each caged utility lamp on the wall
+  steps: number; // left edge of the wide stone steps he came down by
+  arch: number; // centre of the copper-rimmed arch on the chamber's back wall
+  roughFrom: number; // from here on the wall is rougher stone
+  chamber: number; // the chamber's left wall, with the doorway in it
+  plate: Point; // centre of the 1958 plate beside the station
+}
+
 export interface AuditoriumDecor {
   entry: number; // centre of the backstage door he came in by
   curtains: number[]; // left edge of each bay of the grand curtain on the upstage wall
@@ -572,7 +602,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair';
+  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -678,6 +708,9 @@ export interface Level {
   booms?: BoomDef[];
   auditorium?: AuditoriumDecor; // the auditorium's scenery
   fieldhouse?: FieldhouseDecor; // the Field House's scenery
+  /** The Brassman's chamber (Level 9). */
+  brass?: BrassDef;
+  basement?: BasementDecor; // the basement's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------

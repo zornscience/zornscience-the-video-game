@@ -25,6 +25,8 @@ export interface BotRoute {
   snugClimbs?: boolean; // climb furniture up to 50 px high with a part-held jump that only just clears it, so an atom over its top is left alone
   lipJumps: Record<string, number>; // solid id -> frames to hold Jump when leaving its right edge
   moves?: readonly BotMove[]; // set jumps from one surface to the next, in route order (the gymnasium's tiers and pull-outs)
+  fight?: BrassPlan; // how to fight the Brassman in its chamber (Level 9)
+  skipLifts?: readonly string[]; // lifts this route walks past (the basement's optional pipe run)
   gates: number[]; // px, player centre, in route order
 }
 
@@ -41,6 +43,12 @@ export interface BotMove {
   ledge?: string;
 }
 
+/** The Brassman fight: which relay first, and how many dashes to bait onto bare floor before either. */
+export interface BrassPlan {
+  first: 0 | 1;
+  waste: number;
+}
+
 export interface BotMemory {
   gate: number; // index of the next gate to stop at
   hold: number; // frames left to keep Jump down
@@ -48,6 +56,7 @@ export interface BotMemory {
   prevJump: boolean;
   aim: number; // px: where he is steering his centre to in this jump, -1 when he just holds right
   move: number; // index of the next set jump in the route's moves
+  wasted: number; // Brassman dashes baited onto bare floor so far
 }
 
 export interface BotInput {
@@ -57,6 +66,7 @@ export interface BotInput {
 
 const T = VIEW.tile;
 const FULL = 30; // frames; longer than the rise, so a full jump
+const HOP_HOLD = 8; // frames of Jump for a hop off a basement tier that peaks under the catwalk
 const TOP_RISE = 44; // px: the highest table top he jumps up onto
 const HOP_REACH = 64; // px: a little more than a running tap of Jump carries him
 const tiles = (list: number[]): number[] => list.map((x) => x * T);
@@ -478,6 +488,57 @@ export const AUD_ALL: BotRoute = {
   gates: AUD_GATES,
 };
 
+// ---- Level 9: the basement ----
+// Gates are safe floor between Staticling beats, on the landing either side of its vent, on the pipe run either side of
+// its vent, and at the chamber door. Every route rides both lifts; the chamber has its own plan (brassDecide).
+const BS_GATES = tiles([29, 46.5, 54.6, 60.6, 73, 80.5, 91, 108, 121, 130, 141, 155, 170, 186, 196.9, 206, 219]);
+/** Onto the shelves for the gold atoms on the tall ones. */
+const BS_SHELVES: BotMove[] = [
+  { at: 34.1, on: 0, aim: 36.5 }, // onto the low shelf S1
+  { at: 38.1, on: 52, aim: 42 }, // S1 to the tall S2
+  { at: 54.6, on: 0, aim: 57 }, // onto S3
+  { at: 58.6, on: 52, aim: 62.5 }, // S3 to the tall S4
+];
+
+/** Basement, no atoms, no Coffee: the floor past the hatches, relay 1 then relay 2. */
+export const BS_ZERO: BotRoute = {
+  name: 'basement: zero atoms',
+  atoms: 'none',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  gates: BS_GATES,
+  fight: { first: 0, waste: 0 },
+  skipLifts: ['L2'],
+};
+
+/** Basement, the main route: the floor past the hatches, hopping for every main atom, relay 1 then relay 2. */
+export const BS_MAIN: BotRoute = {
+  name: 'basement: main route',
+  atoms: 'main',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  gates: BS_GATES,
+  fight: { first: 0, waste: 0 },
+  skipLifts: ['L2'],
+};
+
+/** Basement, everything: the tall shelves, the pipe run, full jumps for the gold atoms, the Coffee on the catwalk. */
+export const BS_ALL: BotRoute = {
+  name: 'basement: all atoms',
+  atoms: 'all',
+  coffee: true,
+  highAtoms: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: BS_SHELVES,
+  gates: BS_GATES,
+  fight: { first: 0, waste: 0 },
+};
+
 /** The three routes for each level: no atoms, the main route, and everything. */
 export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
   lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
@@ -488,10 +549,11 @@ export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotR
   gym: { zero: GYM_ZERO, main: GYM_MAIN, all: GYM_ALL },
   auditorium: { zero: AUD_ZERO, main: AUD_MAIN, all: AUD_ALL },
   fieldhouse: { zero: FH_ZERO, main: FH_MAIN, all: FH_ALL },
+  basement: { zero: BS_ZERO, main: BS_MAIN, all: BS_ALL },
 };
 
 export function newBotMemory(): BotMemory {
-  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1, move: 0 };
+  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1, move: 0, wasted: 0 };
 }
 
 /** An atom this route wants that only a jump from the top of cart `i` reaches. */
@@ -572,6 +634,8 @@ function holdForRise(rise: number): number {
  * route plays out as it was laid out.
  */
 function decide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute, gated: boolean): BotInput {
+  // A strike that lit nothing was a dash baited onto bare floor.
+  if (state.events.includes('brassStrike') && !state.events.includes('relay')) mem.wasted += 1;
   const input = decideRaw(state, mem, level, tune, route, gated);
   if (!route.coffee && state.coffee.timer > 0 && input.dir !== 0 && input.dir * state.player.vx >= tune.maxSpeed) return { ...input, dir: 0 };
   return input;
@@ -603,7 +667,10 @@ function decideRaw(
   // In the air after a jump for a lift or a ledge: steer for the spot he picked on it.
   if (p.grounded) mem.aim = -1;
   else if (mem.aim >= 0) return { dir: steer(centre, mem.aim), jump: false };
-  if (p.grounded && state.lift >= 0) {
+
+  // The Brassman's chamber has its own plan.
+  if (level.brass && centre >= level.brass.room.from + 24) return brassDecide(state, mem, level, tune, route.fight ?? { first: 0, waste: 0 }, route.coffee === true);
+  if (p.grounded && state.lift >= 0 && !route.skipLifts?.includes(level.lifts[state.lift]!.id)) {
     const def = level.lifts[state.lift]!;
     const ls = state.lifts[state.lift]!;
     const j = hopTarget(level, state.lift);
@@ -634,6 +701,7 @@ function decideRaw(
   if (p.grounded && state.lift < 0) {
     for (let i = 0; i < level.lifts.length; i++) {
       const def = level.lifts[i]!;
+      if (route.skipLifts?.includes(def.id)) continue;
       if (def.top !== feet && def.bottom !== feet) continue;
       if (def.x - right < -2 || def.x - right > 10) continue;
       if (state.lifts[i]!.y !== feet) return { dir: 0, jump: false };
@@ -978,13 +1046,133 @@ function decideRaw(
   return { dir: 1, jump: false };
 }
 
+/**
+ * The fight, from the left tier (LEVEL-9-OUTLINE.md section 4.3). Stand on the
+ * next relay; the moment the Brassman leans, jump for the tier on the side away
+ * from it and wait there until it is idle again. Cross to the far relay by the
+ * catwalk. With both lit: up to the catwalk for the capsule, then back to the
+ * left tier and into the station. `waste` dashes are first baited onto the bare
+ * floor between the relays.
+ */
+function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, plan: BrassPlan, wantCoffee: boolean): BotInput {
+  const def = level.brass!;
+  const b = state.brass!;
+  const p = state.player;
+  const room = def.room.from;
+  const rel = p.x + tune.playerWidth / 2 - room; // his centre, from the chamber's left wall
+  const up = level.floorY - (p.y + tune.playerHeight); // his feet above the floor
+  const go = (x: number): BotInput => ({ dir: steer(rel, x), jump: false });
+  const leap = (dir: -1 | 1, aim: number): BotInput => {
+    if (mem.prevJump || !p.grounded) return { dir, jump: false };
+    mem.hold = FULL - 1;
+    mem.aim = room + aim;
+    return { dir, jump: true };
+  };
+  const TL = { from: 16, to: 84 };
+  const TR = { from: 396, to: 464 };
+  const CW = { from: 148, to: 332 };
+  const onFloor = up < 1;
+  const onTierL = Math.abs(up - 52) < 1 && rel < 240;
+  const onTierR = Math.abs(up - 52) < 1 && rel >= 240;
+  const onCat = Math.abs(up - 104) < 1;
+  const busy = b.phase === 'cue' || b.phase === 'dash' || b.phase === 'strike';
+  const bx = b.x + def.w / 2 - room;
+  // From a tier up to the catwalk, and from the catwalk down to a tier.
+  const tierToCat = (): BotInput => (onTierL ? (rel < TL.to - 6 ? go(TL.to - 4) : leap(1, CW.from + 16)) : rel > TR.from + 6 ? go(TR.from + 4) : leap(-1, CW.to - 16));
+  const climbNear = (): BotInput => {
+    // From the floor back up the nearer tier.
+    const left = rel < 240;
+    const edge = left ? TL.to : TR.from;
+    if (Math.abs(rel - edge) > 60) return go(edge);
+    return leap(left ? -1 : 1, left ? TL.to - 24 : TR.from + 24);
+  };
+
+  // The Coffee floats over the catwalk, just over his head: a hop takes it in passing.
+  const cup = level.coffee;
+  if (wantCoffee && cup && state.coffee.available && onCat && p.grounded && !mem.prevJump && Math.abs(rel - (cup.x - room)) < 12) {
+    mem.hold = HOP_HOLD - 1;
+    mem.aim = cup.x + (p.vx >= 0 ? 24 : -24); // on the way he was going
+    return { dir: p.vx >= 0 ? 1 : -1, jump: true };
+  }
+
+  if (b.capsule === 'carried') {
+    // Home: along the catwalk to its left end, a jump down onto the left tier, then into the station.
+    if (onCat) return rel > CW.from + 6 ? go(CW.from + 4) : leap(-1, 40);
+    if (onFloor) return busy ? flee() : climbNear();
+    if (onTierR) return tierToCat();
+    return go(def.station.x - room + def.station.w / 2);
+  }
+  if (b.capsule === 'loose') {
+    // Up to the catwalk from whichever tier, and walk over the capsule.
+    if (onCat) return go(def.patch.x - room + def.patch.w / 2);
+    if (onFloor) return busy ? flee() : climbNear();
+    return tierToCat();
+  }
+
+  function flee(): BotInput {
+    // Away from it. Near a tier on that side: jump up onto it. Otherwise run well clear of the spot it is aimed at and stop there.
+    const away: -1 | 1 = bx > rel ? -1 : bx < rel ? 1 : rel < 240 ? -1 : 1;
+    const edge = away === -1 ? TL.to : TR.from;
+    if (Math.abs(rel - edge) <= 70) return leap(away, away === -1 ? TL.to - 24 : TR.from + 24);
+    const target = b.targetX + def.w / 2 - room;
+    return go(target + away * 46);
+  }
+
+  function hopOff(dir: -1 | 1, edge: number): BotInput {
+    // Run at the edge and leave it with a short press of Jump: the hop peaks under the catwalk.
+    const d = (rel - edge) * dir; // below zero: short of the edge
+    const toward = p.vx * dir;
+    if (d < -3) return toward > 0 || d <= -36 ? { dir, jump: false } : go(edge - dir * 40);
+    if (toward < 100) return go(edge - dir * 40); // too slow to carry: back off for a run-up
+    if (mem.prevJump || !p.grounded) return { dir, jump: false };
+    mem.hold = HOP_HOLD - 1;
+    mem.aim = room + edge + dir * 104;
+    return { dir, jump: true };
+  }
+
+  const which = !b.relays[plan.first] ? plan.first : ((1 - plan.first) as 0 | 1);
+  const relay = def.relays[which]!;
+  // It starts on relay 2, so relay 2 first needs it baited off at least once.
+  const bare = !b.relays.some(Boolean) && mem.wasted < Math.max(plan.waste, plan.first);
+  const spot = bare ? 240 : relay.x - room + relay.w / 2;
+  if (onFloor) {
+    if (busy) {
+      return flee();
+    }
+    // It stands between him and the spot: go round by the tiers and the catwalk.
+    if ((bx - rel) * (bx - spot) < 0 || Math.abs(bx - spot) < 40) return climbNear();
+    return go(spot);
+  }
+  if (busy || b.phase === 'recover') return { dir: 0, jump: false }; // wait where it cannot reach
+  if (bare) {
+    // A low hop off a tier's inner edge, at a run, stays under the catwalk and comes down on the bare floor
+    // between the relays. Hop from the side it is not standing on.
+    if (bx >= 240) {
+      if (onTierL) return hopOff(1, TL.to);
+      if (onCat) return rel > CW.from + 6 ? go(CW.from + 4) : leap(-1, 40);
+      return tierToCat();
+    }
+    if (onTierR) return hopOff(-1, TR.from);
+    if (onCat) return rel < CW.to - 6 ? go(CW.to - 4) : leap(1, TR.from + 24);
+    return tierToCat();
+  }
+  if (which === 0) {
+    if (onTierL) return go(TL.to + 12); // walk off its inner edge onto relay 1
+    if (onTierR) return tierToCat();
+    return go(CW.from - 12); // off the catwalk's left end
+  }
+  if (onTierR) return go(TR.from - 12);
+  if (onTierL) return tierToCat();
+  return go(CW.to + 12);
+}
+
 /** Play a copy of the game ahead to the next gate. True if nothing touched the bot unprotected. */
 function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute): boolean {
   const s = structuredClone(state);
   const unwanted = (): number =>
     route.atoms === 'none' ? s.atomCount : route.atoms === 'main' ? level.atoms.filter((a, i) => s.atoms[i] && a.kind !== 'main').length : 0;
   const before = route.strict ? unwanted() : 0;
-  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim, move: mem.move };
+  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim, move: mem.move, wasted: mem.wasted };
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);

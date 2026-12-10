@@ -176,6 +176,19 @@ export class Sfx {
       case 'ballBounce':
         this.tone('sine', 140, 70, 0.07, 0.07);
         break;
+      case 'brassStrike':
+        // The boot comes down on the stone.
+        this.tone('sawtooth', 120, 50, 0.18, 0.08);
+        break;
+      case 'relay':
+        [330, 494, 659].forEach((f, i) => this.tone('square', f, f * 1.02, 0.07, 0.04, i * 0.06));
+        break;
+      case 'capsule':
+        this.tone('triangle', 523, 1047, 0.18, 0.05);
+        break;
+      case 'home':
+        [392, 523, 659, 784].forEach((f, i) => this.tone('sine', f, f, 0.16, 0.05, i * 0.12));
+        break;
       case 'latch':
         this.tone('square', 200, 120, 0.06, 0.08);
         this.tone('square', 600, 600, 0.06, 0.04, 0.07);

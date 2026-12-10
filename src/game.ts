@@ -89,6 +89,19 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'fieldOutro1', seconds: 4.2 },
     { caption: 'fieldOutro2', seconds: 4.8 },
   ],
+  basementIntro: [
+    { caption: 'basementIntro1', seconds: 4.4 },
+    { caption: 'basementIntro2', seconds: 4.4 },
+  ],
+  brassAwake: [
+    { caption: 'brassAwake1', seconds: 4.0 },
+    { caption: 'brassAwake2', seconds: 4.2 },
+    { caption: 'brassAwake3', seconds: 4.0 },
+  ],
+  basementOutro: [
+    { caption: 'basementOutro1', seconds: 4.4 },
+    { caption: 'basementOutro2', seconds: 4.6 },
+  ],
 };
 
 
@@ -162,6 +175,8 @@ export class Game {
   /** The campaign score when this level was entered. */
   bankedAtEntry = 0;
   private prevDir: -1 | 0 | 1 = 0;
+  /** The scene showing is one in the middle of a level (the Brassman waking): it ends back in play, with no stage card. */
+  private midScene = false;
   /** Whether arrival scenes are played at all. */
   private readonly intros: boolean;
   private readonly stageCards: boolean;
@@ -241,6 +256,7 @@ export class Game {
       stepSim(this.sim, input, this.level, this.tune);
       this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
       if (this.sim.mode === 'cleared') this.onClear();
+      else if (this.events.includes('brassWake') && this.intros) this.startScene('brassAwake', true);
       else if (this.sim.mode === 'gameover') this.phase = 'gameover';
       else if (this.sim.mode === 'tardy') this.phase = 'tardy';
     }
@@ -390,6 +406,7 @@ export class Game {
     this.sim = createState(this.level, this.tune, this.entryLives);
     this.phase = 'play';
     this.scene = null;
+    this.midScene = false;
     this.result = null;
     this.outcome = null;
     this.bellAtExit = false;
@@ -429,17 +446,21 @@ export class Game {
     this.startScene(this.entry.outro);
   }
 
-  private startScene(id: SceneId): void {
+  private startScene(id: SceneId, midLevel = false): void {
     this.scene = { id, t: 0, panel: 0, panelT: 0 };
-    this.phase = this.arrivals.has(id) ? 'intro' : 'outro';
+    this.midScene = midLevel;
+    // A scene in the middle of a level is played like an arrival scene, and play picks up where it stopped.
+    this.phase = midLevel || this.arrivals.has(id) ? 'intro' : 'outro';
     this.events.push('sceneStart');
   }
 
   private endScene(): void {
     const wasOutro = this.phase === 'outro';
+    const mid = this.midScene;
     this.scene = null;
+    this.midScene = false;
     this.phase = wasOutro ? 'results' : 'play';
-    if (!wasOutro) this.startStageCard();
+    if (!wasOutro && !mid) this.startStageCard();
     this.events.push('sceneEnd');
   }
 

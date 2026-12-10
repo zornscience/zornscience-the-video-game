@@ -8,12 +8,13 @@ import { LUNCH } from './lunch';
 import { GYM } from './gym';
 import { AUDITORIUM } from './auditorium';
 import { FIELDHOUSE } from './fieldhouse';
+import { BASEMENT } from './basement';
 import { OFFICE } from './office';
 import type { ArtSet } from './pack';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY, AUDITORIUM_BEST_KEY, FIELDHOUSE_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY, AUDITORIUM_BEST_KEY, FIELDHOUSE_BEST_KEY, BASEMENT_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro' | 'auditoriumIntro' | 'auditoriumOutro' | 'fieldIntro' | 'fieldOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro' | 'auditoriumIntro' | 'auditoriumOutro' | 'fieldIntro' | 'fieldOutro' | 'basementIntro' | 'brassAwake' | 'basementOutro';
 
 export interface LevelEntry {
   level: Level;
@@ -159,6 +160,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintFieldhouse',
       next: 'resultsNextFieldhouse',
       gameOver: 'gameOverTextFieldhouse',
+    },
+  },
+  {
+    level: BASEMENT,
+    intro: 'basementIntro',
+    outro: 'basementOutro',
+    bestKey: BASEMENT_BEST_KEY,
+    art: 'basement',
+    text: {
+      title: 'titleBasement',
+      canvas: 'canvasLabelBasement',
+      cleared: 'resultsTitleBasement',
+      gold: 'resultsGoldBasement',
+      goldHint: 'resultsGoldHintBasement',
+      next: 'resultsNextBasement',
+      gameOver: 'gameOverTextBasement',
     },
   },
 ];

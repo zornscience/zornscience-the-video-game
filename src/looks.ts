@@ -4,6 +4,7 @@
 // look does not compile.
 
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
+import { drawBsCheckpoint, drawBsFloor, drawBsFront, drawBsFurniture, drawBsHatch, drawBsOver, drawBsWall } from './basementart';
 import { drawFhCart, drawFhCheckpoint, drawFhFloor, drawFhFurniture, drawFhHatch, drawFhVent, drawFhWall } from './fieldhouseart';
 import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
 import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
@@ -164,4 +165,19 @@ const FIELDHOUSE: LevelLook = {
   exit: (ctx, x, level, _open, locked) => drawFhHatch(ctx, x, level.floorY, locked),
 };
 
-export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM, auditorium: AUDITORIUM, fieldhouse: FIELDHOUSE };
+/** Level 9, the basement below and the Brassman's chamber. */
+const BASEMENT: LevelLook = {
+  backdrop: (f) => {
+    drawBsWall(f);
+    drawBsFloor(f.ctx, f.level, f.camX);
+  },
+  furniture: (f) => drawBsFurniture(f),
+  steam: true,
+  door: drawBsHatch,
+  checkpoint: (ctx, x, _surface, floorY, stamped) => drawBsCheckpoint(ctx, x, floorY, stamped),
+  exit: () => {}, // the station is drawn with the chamber's furniture: it shows the capsule's state
+  front: drawBsFront,
+  over: drawBsOver,
+};
+
+export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM, auditorium: AUDITORIUM, fieldhouse: FIELDHOUSE, basement: BASEMENT };

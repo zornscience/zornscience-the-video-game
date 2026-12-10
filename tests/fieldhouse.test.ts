@@ -388,7 +388,7 @@ describe('the Field House’s words', () => {
 
   it('its page title, results and Game Over have their own lines, and the auditorium points to it', () => {
     const entry = LEVELS[7]!;
-    expect(LEVELS).toHaveLength(8);
+    expect(LEVELS).toHaveLength(9);
     expect(entry.level).toBe(L);
     expect(entry).toMatchObject({ art: 'fieldhouse', intro: 'fieldIntro', outro: 'fieldOutro', bestKey: FIELDHOUSE_BEST_KEY });
     expect(FIELDHOUSE_BEST_KEY).toBe('zornscience.level8.best.v1');
@@ -485,8 +485,8 @@ describe('scripted clears of the Field House (rule 9)', () => {
   });
 });
 
-describe('the campaign, eight levels long', () => {
-  it('Next level carries the lives and score from the auditorium into the Field House, the last level', () => {
+describe('the campaign, through the Field House', () => {
+  it('Next level carries the lives and score from the auditorium into the Field House, and on into the basement', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 6 });
     const clear = (pick: 'zero' | 'main' | 'all'): void => {
@@ -510,8 +510,7 @@ describe('the campaign, eight levels long', () => {
     clear('all');
     expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
     expect(JSON.parse(storage.data.get(FIELDHOUSE_BEST_KEY)!)).toMatchObject({ atoms: 44 });
-    expect(game.hasNext).toBe(false);
-    expect(game.nextLevel()).toBe(false);
+    expect(game.hasNext).toBe(true);
   });
 
   it('arriving from the auditorium plays the Field House’s scene first, and nothing moves while it is up', () => {

@@ -9,13 +9,14 @@ import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } f
 import { K as GYM_K, drawGymBackdrop } from './gymart';
 import { drawAudBackdrop } from './auditoriumart';
 import { drawFhBackdrop } from './fieldhouseart';
+import { drawBsBackdrop } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
 import { put1 } from './pix';
 import { furniture, groundMark } from './props';
 import { drawStaticArt } from './staticart';
-import { brassman } from './brass';
+import { FROZEN_POSE, brassPose, brassman } from './brass';
 import { C, rect, type Ctx } from './render';
 import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -727,6 +728,104 @@ const FH_OUTRO: PanelArt[] = [
   },
 ];
 
+/** A cellar lamp on the wall, with its warm pool. */
+function cellarLamp(ctx: Ctx, x: number, y: number): void {
+  rect(ctx, 'rgba(255, 196, 110, 0.16)', x - 34, y - 14, 68, 80);
+  big(ctx, 'bs-lamp', x - 16, y, 2);
+}
+
+/** The station on the wall at 2x: the 1958 box in it, or not. A word card over it. */
+function sceneStation(ctx: Ctx, x: number, y: number, id: 'bs-station-empty' | 'bs-station-box' | 'bs-station-home', word: string, color: string): void {
+  big(ctx, id, x, y, 2);
+  if (!word) return;
+  rect(ctx, C.outline, x + 20, y - 20, 48, 16);
+  label(ctx, word, x + 44, y - 12, 10, color);
+}
+
+const BS_INTRO: PanelArt[] = [
+  // Down the ladder from the Field House hatch. Warm light at the bottom.
+  (ctx, k) => {
+    rect(ctx, '#0b0806', 0, 0, W, VIEW.height);
+    rect(ctx, '#1d140d', 160, 0, 160, VIEW.height);
+    rect(ctx, '#3a2a1c', 170, 0, 4, VIEW.height);
+    rect(ctx, '#3a2a1c', 306, 0, 4, VIEW.height);
+    for (let y = (Math.floor(k * 40) % 24) - 24; y < VIEW.height; y += 24) rect(ctx, '#6a5238', 196, y, 88, 4);
+    rect(ctx, 'rgba(255, 196, 110, 0.28)', 170, 200, 140, 70);
+    bootPrints(ctx, 200, 280, Math.min(1, k * 1.5));
+    zorn(ctx, 240, 120 + k * 30, 3, 1);
+  },
+  // The cellar: shelves, pipes, warm lamps. Far off to the right, a brass shape crosses a doorway.
+  (ctx, k) => {
+    drawBsBackdrop(ctx, FLOOR);
+    cellarLamp(ctx, 120, 20);
+    cellarLamp(ctx, 330, 20);
+    big(ctx, 'bs-shelf-tall', 150, FLOOR - 105.5 * 1.2, 1.2);
+    big(ctx, 'bs-pipe', 300, 70, 1.4);
+    // The far doorway, and something brass passing it.
+    rect(ctx, '#0b0806', 410, 40, 56, FLOOR - 40);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(410, 40, 56, FLOOR - 40);
+    ctx.clip();
+    ctx.globalAlpha = 0.55;
+    brassPose(ctx, Math.floor(k * 10) % 2 ? 'dash0' : 'dash1', 380 + k * 120, FLOOR, 1, false, 1.3);
+    ctx.restore();
+    bootPrints(ctx, 40, 400, 1);
+    zorn(ctx, 50 + k * 60, FLOOR, 3, 1, k > 0.1 ? 'run' : 'idle', Math.floor(k * 24) % 4);
+  },
+];
+
+const BRASS_AWAKE: PanelArt[] = [
+  // He slides the 1958 box into its station on the wall. The pointer reads AWAY.
+  (ctx, k, _tick, words) => {
+    drawBsBackdrop(ctx, FLOOR, true);
+    cellarLamp(ctx, 70, 16);
+    const inBox = k > 0.45;
+    sceneStation(ctx, 210, 40, inBox ? 'bs-station-box' : 'bs-station-empty', inBox ? words.basement.away : '', '#f0b040');
+    if (!inBox) big(ctx, 'bs-station-box', 120 + k * 200, 90, 1.2);
+    big(ctx, 'bs-plate', 320, 60, 2);
+    label(ctx, words.basement.year, 350, 74, 10, '#120d0a');
+    zorn(ctx, 110, FLOOR, 3, 1);
+  },
+  // The Brassman plants its feet before the arch, the capsule in its chest.
+  (ctx, k) => {
+    drawBsBackdrop(ctx, FLOOR, true);
+    big(ctx, k > 0.3 ? 'bs-arch-lit' : 'bs-arch-dark', 240 - 83, FLOOR - 144, 1.1);
+    const planted = k > 0.25;
+    brassPose(ctx, planted ? 'stand' : 'turn', 240, FLOOR, -1, true, 1.7);
+    zorn(ctx, 60, FLOOR, 3, 1);
+  },
+  // A Staticling peers from behind a pipe and points at the homeward arrow.
+  (ctx, k) => {
+    drawBsBackdrop(ctx, FLOOR, true);
+    big(ctx, 'bs-arrow', 90, 70, 3);
+    const peek = Math.min(1, k * 2.5);
+    big(ctx, 'bs-pointer', 330 - peek * 40, 46, 2.2);
+    big(ctx, 'bs-pipe', 260, 40, 2);
+    zorn(ctx, 70, FLOOR, 3, 1);
+  },
+];
+
+const BS_OUTRO: PanelArt[] = [
+  // The capsule clicks into the box. The pointer swings to HOME.
+  (ctx, k, _tick, words) => {
+    drawBsBackdrop(ctx, FLOOR, true);
+    const home = k > 0.5;
+    sceneStation(ctx, 150, 30, home ? 'bs-station-home' : 'bs-station-box', home ? words.basement.home : words.basement.away, home ? '#5fe08a' : '#f0b040');
+    if (k < 0.35) big(ctx, 'bs-capsule', 270 - k * 100, 70 + k * 60, 2);
+    big(ctx, 'bs-plate', 340, 50, 2);
+    label(ctx, words.basement.year, 370, 64, 10, '#120d0a');
+    zorn(ctx, 100, FLOOR, 3, 1);
+  },
+  // The Brassman stops mid-stride, one boot in the air: the same pose gameplay freezes it in.
+  (ctx) => {
+    drawBsBackdrop(ctx, FLOOR, true);
+    big(ctx, 'bs-arch-lit', 240 - 83, FLOOR - 144, 1.1);
+    brassPose(ctx, FROZEN_POSE, 250, FLOOR, -1, false, 1.6);
+    zorn(ctx, 60, FLOOR, 3, 1);
+  },
+];
+
 const PANELS: Record<SceneId, PanelArt[]> = {
   intro: INTRO,
   outro: OUTRO,
@@ -742,6 +841,9 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   auditoriumOutro: AUD_OUTRO,
   fieldIntro: FH_INTRO,
   fieldOutro: FH_OUTRO,
+  basementIntro: BS_INTRO,
+  brassAwake: BRASS_AWAKE,
+  basementOutro: BS_OUTRO,
 };
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {

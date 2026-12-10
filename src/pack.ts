@@ -50,6 +50,9 @@ import { AUDITORIUM_FRAMES } from './auditoriumpack';
 import fhPlayUrl from './assets/fieldhouse-play-sheet.png';
 import fhRoomUrl from './assets/fieldhouse-room-sheet.png';
 import { FIELDHOUSE_FRAMES } from './fieldhousepack';
+import bsPlayUrl from './assets/basement-play-sheet.png';
+import bsRoomUrl from './assets/basement-room-sheet.png';
+import { BASEMENT_FRAMES } from './basementpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
@@ -99,6 +102,9 @@ const SHEETS = {
   // The Level 8 pack, cut and scaled to twice logical density by scripts/cut-level8.py (see LEVEL-8-NOTES.md).
   fhPlay: fhPlayUrl,
   fhRoom: fhRoomUrl,
+  // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
+  bsPlay: bsPlayUrl,
+  bsRoom: bsRoomUrl,
   // The shared pack, for every level: Staticlings, ceiling tiles, portals, the protein bar. Cut by scripts/cut-shared.py at twice logical density.
   shared: sharedUrl,
   // The unlock challenges' art (HDMI box, screen, burner, hoist, construction props, soup), cut by scripts/cut-challenges.py at twice logical density.
@@ -263,6 +269,7 @@ const FRAMES = {
   ...GYM_EXTRA_FRAMES,
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
+  ...BASEMENT_FRAMES,
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
@@ -276,10 +283,10 @@ export type PackId = keyof typeof FRAMES;
  * the pickups, the classroom and the scenes. 'hall' is all of that plus the
  * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack; 'lunch' is
  * all of 'lab' plus the Level 4 pack and the rolling cart sheet; 'office' is
- * all of 'lab' plus the Level 5 pack; 'gym' is all of 'lab' plus the Level 6 pack; 'auditorium' is all of 'lab' plus the Level 7 pack; 'fieldhouse' is all of 'lab' plus the Level 8 pack. A later
+ * all of 'lab' plus the Level 5 pack; 'gym' is all of 'lab' plus the Level 6 pack; 'auditorium' is all of 'lab' plus the Level 7 pack; 'fieldhouse' is all of 'lab' plus the Level 8 pack; 'basement' is all of 'lab' plus the Level 9 pack. A later
  * level's sheet that fails to load must not stop an earlier level.
  */
-export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse';
+export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse' | 'basement';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
@@ -287,6 +294,7 @@ const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'offic
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom']);
 const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom']);
+const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // Only Level 1 draws the prep area and its doorways: no later level waits for that sheet.
@@ -301,6 +309,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'gym' || !GYM_ONLY.has(id)) &&
     (set === 'auditorium' || !AUDITORIUM_ONLY.has(id)) &&
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
+    (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)),
   );
