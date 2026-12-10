@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { TITLE_THEME_TIMING, loopPoints, type LoopTrack } from '../src/music';
+import { loopPoints } from '../src/music';
+import { CHEM_THEME, DASH_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
+import { LEVELS } from '../src/levels';
 
-const track: LoopTrack = { url: 'x.mp3', ...TITLE_THEME_TIMING, volume: 0.5 };
+const track = TITLE_THEME;
+const TITLE_THEME_TIMING = TITLE_THEME;
 
 /** A decoded buffer: `lead` seconds of silence, then sound to the end. */
 function buffer(rate: number, seconds: number, lead: number): Float32Array {
@@ -30,5 +33,33 @@ describe('title theme loop points', () => {
     const silent = loopPoints(track, new Float32Array(44100 * 20), 44100);
     expect(silent.end).toBeLessThanOrEqual(20);
     expect(silent.start).toBeLessThan(silent.end);
+  });
+});
+
+describe('level music', () => {
+  it('the Levels 1-2 loop is the 46.3 s measured from its track', () => {
+    expect(LAB_THEME.loopEnd - LAB_THEME.loopStart).toBeCloseTo(46.344, 3);
+  });
+
+  it('the Levels 3-5 loop is the 49.6 s measured from its track', () => {
+    expect(CHEM_THEME.loopEnd - CHEM_THEME.loopStart).toBeCloseTo(49.641, 3);
+  });
+
+  it('the Levels 6-8 loop is the 44.1 s measured from its track', () => {
+    expect(DASH_THEME.loopEnd - DASH_THEME.loopStart).toBeCloseTo(44.114, 3);
+  });
+
+  it('Levels 1-2, 3-5 and 6-8 each share a track; no list entry past the last level', () => {
+    expect(LEVEL_TRACKS.slice(0, 8)).toEqual([LAB_THEME, LAB_THEME, CHEM_THEME, CHEM_THEME, CHEM_THEME, DASH_THEME, DASH_THEME, DASH_THEME]);
+    expect(LEVEL_TRACKS.length).toBeLessThanOrEqual(LEVELS.length);
+  });
+
+  it('plays on the objective card and in play, and fades for scenes, end cards and the late rush', () => {
+    expect(levelMusicFor(0, 'stage', false, false)).toBe(LAB_THEME);
+    expect(levelMusicFor(2, 'play', false, false)).toBe(CHEM_THEME);
+    for (const phase of ['intro', 'outro', 'results', 'gameover', 'tardy']) expect(levelMusicFor(0, phase, false, false)).toBeNull();
+    expect(levelMusicFor(0, 'play', true, false)).toBeNull();
+    expect(levelMusicFor(1, 'play', false, true)).toBeNull();
+    expect(levelMusicFor(99, 'play', false, false)).toBeNull();
   });
 });

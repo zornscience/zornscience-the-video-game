@@ -124,10 +124,3 @@ export class Music {
     }
   }
 }
-
-/** "After School Alchemy", the title screen's theme: an 8 s lead-in, then a 41.3 s loop. */
-export const TITLE_THEME_TIMING = {
-  loopStart: 8.027392,
-  loopEnd: 49.312381,
-  onset: 472 / 44100,
-} as const;

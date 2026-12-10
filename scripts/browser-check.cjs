@@ -599,6 +599,19 @@ async function titleMusic(browser) {
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
+  // Level music, with the sound saved on: Levels 1-2 play the lab track, Levels 3-5 the chemistry one, from the
+  // first press. The Game Over, results and rush fades are unit-tested (levelMusicFor in tests/music.test.ts).
+  for (const [level, want, loopLen] of [[1, 'lab', 46.344], [3, 'chem', 49.641], [6, 'dash', 44.114]]) {
+    const { ctx: lctx, page: lp, log: ll } = await openPage(browser, { width: 1280, height: 800, query: `&level=${level}&nointro`, init: () => localStorage.setItem('zornscience.sound', 'on') });
+    await lp.keyboard.press('ArrowRight');
+    await lp.waitForFunction((w) => window.__music().track === w, want, { timeout: 5000 }).catch(() => {});
+    const lm = await lp.evaluate(() => window.__music());
+    check(`Level ${level} plays the ${want} track, looping its measured ${loopLen} s`, lm.track === want && lm.loop && Math.abs(lm.loop[1] - lm.loop[0] - loopLen) < 0.005, JSON.stringify(lm));
+    const files = ll.responses.filter((r) => /\.mp3$/.test(r.url)).map((r) => r.url.replace(/.*\//, ''));
+    check(`Level ${level} downloads only its own track`, files.length === 1 && files[0].startsWith(`${want}-theme`), files.join(' '));
+    await lctx.close();
+  }
+
   // A cold visit with the sound saved on: a first press that mutes or leaves the title must not download the theme.
   for (const [name, act] of [
     ['M', (p) => p.keyboard.press('KeyM')],

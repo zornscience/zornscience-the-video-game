@@ -4,8 +4,8 @@
 import './style.css';
 import './title.css';
 import { Sfx } from './audio';
-import { Music, TITLE_THEME_TIMING, type LoopTrack } from './music';
-import titleThemeUrl from './assets/audio/title-theme.mp3';
+import { Music, type LoopTrack } from './music';
+import { CHEM_THEME, DASH_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, PANEL_HOLD, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
@@ -118,7 +118,6 @@ const syncMusicSoon = (): void => {
 sfx.onChange = syncMusicSoon;
 // A player who turned the sound on last time gets it back. The browser lets it start only at the first press (see wake()).
 if (readSetting(storage, SOUND_KEY) === 'on') sfx.muted = false;
-const TITLE_THEME: LoopTrack = { url: titleThemeUrl, ...TITLE_THEME_TIMING, volume: 0.5 };
 // ?level=2 starts in the locker hall. There is no level select yet; this is how a tester gets there directly.
 const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('level')) || 1) - 1));
 const game = new Game(LEVELS, TUNE, storage, {
@@ -1291,9 +1290,19 @@ function frame(nowMs: number): void {
     const still = paused || game.phase !== 'play';
     render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
   }
+  // The level's track plays on the objective card and in play. It fades for the scenes, the results and Game Over
+  // cards, and when the hall's late rush starts, so the rush's own bass line stands alone.
+  setLevelMusic(levelMusicFor(game.levelIndex, game.phase, game.scene !== null, game.sim.rush));
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
   updatePage(nowMs);
+}
+
+let levelMusic: LoopTrack | null = null;
+function setLevelMusic(track: LoopTrack | null): void {
+  if (track === levelMusic) return;
+  levelMusic = track;
+  music.want(track, 1);
 }
 
 // ---- Start ------------------------------------------------------------------
@@ -1393,7 +1402,7 @@ else {
 if (DEBUG_HOOK) {
   // Readable from the title screen too, before the game hook below exists.
   (window as unknown as Record<string, unknown>).__music = () => ({
-    track: music.current === TITLE_THEME ? 'title' : music.current ? 'other' : null,
+    track: music.current === TITLE_THEME ? 'title' : music.current === LAB_THEME ? 'lab' : music.current === CHEM_THEME ? 'chem' : music.current === DASH_THEME ? 'dash' : music.current ? 'other' : null,
     context: sfx.context?.state ?? null,
     loop: music.loop,
   });

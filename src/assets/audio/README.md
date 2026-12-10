@@ -22,9 +22,41 @@ numpy and ffmpeg):
   3.2 dB (peaks now -2.4 dBFS, -17 LUFS mono), and encoded with LAME VBR -V6:
   about 67 kbps, 419 KB.
 
-Loop points live in `TITLE_THEME_TIMING` in `src/music.ts`: loopStart 8.027392 s,
+Loop points live in `TITLE_THEME` in `src/tracks.ts`: loopStart 8.027392 s,
 loopEnd 49.312381 s (41.285 s loop), onset 472 samples at 44.1 kHz. If the file is
 ever re-encoded, keep those numbers in step.
+
+## lab-theme.mp3 (Levels 1 and 2)
+
+"The Lab Coat Hustle", from Nick via Gemini (Dec 10 2026). The original is 67.6 s:
+a quiet build of about 6 s, a full section, a breakdown from 34 to 45 s, a second
+full section, and a hard stop at 64.9 s. The best repeat is 7.415 s ↔ 53.759 s
+(similarity 0.60, p99 0.41), and the 50 ms loudness envelopes on either side of
+both points match. The last 11 s after 53.8 s are dropped. Same treatment as
+the title: 80 ms crossfade, lead-in silence trimmed, mono, -3 dB, LAME -V6.
+461 KB. `LAB_THEME`: loop 7.30551 to 53.649501 s (46.344 s), onset 608 samples.
+
+## chem-theme.mp3 (Levels 3 to 5)
+
+"Chemistry Class Calamity", from Nick via Gemini (Dec 10 2026). The original is
+66.6 s, with a hard stop at 64.0 s and peaks at +1.3 dBFS. 10.944 s repeats at
+60.585 s (similarity 0.79, p99 0.44), with matching envelopes. Left and right
+correlate at 0.84, so folding to mono narrows it a little. Same treatment as
+the others; 516 KB. `CHEM_THEME`: loop 10.752789 to 60.393787 s (49.641 s),
+onset 1432 samples.
+
+## dash-theme.mp3 (Levels 6 to 8)
+
+"Lab Coat Dash", from Nick via Gemini (Dec 10 2026). The original is 78.2 s,
+with a hard stop at 75.5 s and peaks at +0.8 dBFS. Its repeats are weaker than
+the others' (best similarity 0.52, p99 0.40). 20.790 s ↔ 64.904 s was chosen
+because the loudness envelopes on either side of both points correlate at 0.94.
+The lead-in is long (20.7 s) and the last 10.6 s are dropped. 555 KB.
+`DASH_THEME`: loop 20.728209 to 64.8422 s (44.114 s), onset 762 samples.
+
+Level tracks play at 0.35 gain, the title at 0.5. A track downloads only when
+it is wanted with the sound on, so a level's music is fetched when that level
+starts.
 
 Usage terms: Google's generative AI terms say Google does not claim ownership
 of what you generate; check the terms for the Gemini plan used before publishing.
