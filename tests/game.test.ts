@@ -140,11 +140,12 @@ describe('stage cards', () => {
 });
 
 describe('opening scene', () => {
-  it('animates its five story beats over about 20 to 25 seconds, then waits for the reader', () => {
+  it('animates its ten story beats, none longer than 7 seconds, then waits for the reader', () => {
     const total = sceneFrames('intro');
-    expect(SCENES.intro).toHaveLength(5);
-    expect(total / 60).toBeGreaterThanOrEqual(20);
-    expect(total / 60).toBeLessThanOrEqual(25);
+    expect(SCENES.intro).toHaveLength(10);
+    for (const p of SCENES.intro) expect(p.seconds).toBeLessThanOrEqual(7);
+    expect(total / 60).toBeGreaterThanOrEqual(40);
+    expect(total / 60).toBeLessThanOrEqual(60);
     const game = newGame(true);
     expect(game.phase).toBe('intro');
     // Left alone for a whole minute, the first caption stays up.

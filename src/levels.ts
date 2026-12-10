@@ -33,6 +33,13 @@ export interface LevelEntry {
   };
 }
 
+/**
+ * The scenes between levels (every arrival scene but the opening, and every
+ * exit scene but the last level's) are switched off for now. Each level keeps
+ * its scene ids, so setting this back to true restores them all as they were.
+ */
+export const BETWEEN_LEVEL_SCENES = false;
+
 export const LEVELS: readonly LevelEntry[] = [
   {
     level: LEVEL,

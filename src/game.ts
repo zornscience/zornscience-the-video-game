@@ -27,12 +27,18 @@ export interface Panel {
 // page with a fresh Jump or Right press, so every caption can be read at the
 // reader's own pace. Only the Skip button ends a scene early.
 export const SCENES: Record<SceneId, Panel[]> = {
+  // The opening, before Level 1: an animated story in ten beats.
   intro: [
-    { caption: 'intro1', seconds: 3.6 },
-    { caption: 'intro2', seconds: 4.6 },
-    { caption: 'intro3', seconds: 4.5 },
-    { caption: 'intro4', seconds: 4.7 },
-    { caption: 'intro5', seconds: 5.1 },
+    { caption: 'intro1', seconds: 5.0 }, // the school from a distance
+    { caption: 'intro2', seconds: 5.0 }, // Mr. Zorn teaching his class
+    { caption: 'intro3', seconds: 2.6 }, // "Later that day..."
+    { caption: 'intro4', seconds: 5.2 }, // the mysterious door in the hallway
+    { caption: 'intro5', seconds: 4.4 }, // down the stairs
+    { caption: 'intro6', seconds: 5.4 }, // the device under a dust sheet
+    { caption: 'intro7', seconds: 5.4 }, // plugged in; the portal opens
+    { caption: 'intro8', seconds: 5.0 }, // the Staticlings pour out
+    { caption: 'intro9', seconds: 6.4 }, // the bounce, the capsule, the thief
+    { caption: 'intro10', seconds: 6.6 }, // the capsule goes into the Brassman, who wakes
   ],
   outro: [
     { caption: 'outro1', seconds: 2.5 },
@@ -144,6 +150,12 @@ export interface GameOptions {
   resume?: CampaignSave | null;
   /** Save the campaign on each clear, for Continue. Off for a tester's direct ?level= launch. */
   saveCampaign?: boolean;
+  /**
+   * Play the scenes between levels: every arrival scene but the first level's
+   * opening, and every exit scene but the last level's. Default true; the
+   * game itself passes BETWEEN_LEVEL_SCENES (src/levels.ts).
+   */
+  betweenScenes?: boolean;
 }
 
 export class Game {
@@ -179,6 +191,7 @@ export class Game {
   private midScene = false;
   /** Whether arrival scenes are played at all. */
   private readonly intros: boolean;
+  private readonly betweenScenes: boolean;
   private readonly stageCards: boolean;
   private stageCardSteps = 0;
   private readonly stores: BestStore[];
@@ -211,6 +224,7 @@ export class Game {
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
     this.intros = options.intro;
+    this.betweenScenes = options.betweenScenes ?? true;
     this.stageCards = options.stageCards ?? false;
     this.arrive();
   }
@@ -374,8 +388,18 @@ export class Game {
     this.arrive();
   }
 
+  /** The opening before the first level, and the arrival scenes between levels when those are switched on. */
+  private get arrivalScene(): SceneId | null {
+    return this.levelIndex === 0 || this.betweenScenes ? this.entry.intro : null;
+  }
+
+  /** The last level's exit scene (the ending), and the exit scenes between levels when those are switched on. */
+  private get exitScene(): SceneId | null {
+    return !this.hasNext || this.betweenScenes ? this.entry.outro : null;
+  }
+
   private arrive(): void {
-    const intro = this.entry.intro;
+    const intro = this.arrivalScene;
     if (this.intros && intro) this.startScene(intro);
     else this.startStageCard();
   }
@@ -443,7 +467,9 @@ export class Game {
     this.outcome = this.store.record(this.result);
     this.clearsRecorded += 1;
     this.bellAtExit = this.events.includes('bell');
-    this.startScene(this.entry.outro);
+    const exit = this.exitScene;
+    if (exit) this.startScene(exit);
+    else this.phase = 'results';
   }
 
   private startScene(id: SceneId, midLevel = false): void {

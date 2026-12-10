@@ -29,6 +29,7 @@ export interface ScreenWords {
   auditorium: { rehearsal: string; seeScreen: string; survey: string; fieldHouse: string; basement: string }; // in the auditorium's scenes
   fieldhouse: { lapTimer: string; hatch: string; down: string }; // in the Field House's scenes
   basement: { service: string; year: string; home: string; away: string }; // in the basement and its scenes
+  opening: { school: string; later: string }; // in the opening scene
 }
 
 /** Logical heights: the ceiling band, and how far the floor's tiles start above the line he stands on. */

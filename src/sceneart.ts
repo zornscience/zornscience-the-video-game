@@ -12,11 +12,11 @@ import { drawFhBackdrop } from './fieldhouseart';
 import { drawBsBackdrop } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
-import { pack } from './pack';
+import { pack, type PackId } from './pack';
 import { put1 } from './pix';
 import { furniture, groundMark } from './props';
 import { drawStaticArt } from './staticart';
-import { FROZEN_POSE, brassPose, brassman } from './brass';
+import { BRASS, FROZEN_POSE, brassPose, brassman } from './brass';
 import { C, rect, type Ctx } from './render';
 import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -123,83 +123,605 @@ function introPortal(ctx: Ctx, x: number, y: number, progress: number, creature 
 
 type PanelArt = (ctx: Ctx, k: number, tick: number, words: ScreenWords) => void; // k = 0..1 through the panel
 
-const INTRO: PanelArt[] = [
-  // A familiar lab and an unmistakable packed lunch.
-  (ctx) => {
-    room(ctx);
-    windowAt(ctx, 40);
-    windowAt(ctx, 330);
-    bench(ctx, 179, 2);
-    put1(ctx, pack('intro-lunch'), 210, 23, false, 0.8);
-    zorn(ctx, 112, FLOOR, 3, 1);
-  },
-  // A close look at the demonstrator before it is plugged in.
-  (ctx) => {
-    rect(ctx, X.closet, 0, 0, W, VIEW.height);
-    rect(ctx, '#272d35', 112, 4, 330, 142);
-    rect(ctx, X.shelf, 140, 146, 290, 9);
-    rect(ctx, X.shelf, 365, 85, 69, 5);
-    rect(ctx, C.woodDark, 383, 47, 42, 38);
-    rect(ctx, C.steelDark, 268, 0, 2, 14);
-    rect(ctx, C.beam, 263, 13, 12, 8);
-    demonstrator(ctx, 194, 26, 1, true);
-    zorn(ctx, 72, FLOOR, 3, 1);
-  },
-  // Power goes in. The portal opens and the first Staticling comes out.
-  (ctx, k) => {
-    room(ctx);
-    wallPower(ctx, 90, 62, true);
-    bench(ctx, 148, 2);
-    demonstrator(ctx, 146, 14, 0.73, true);
-    introPortal(ctx, k >= 0.34 ? 377 : 362, 79, Math.min(1, k * 4), k >= 0.34);
-    zorn(ctx, 33, FLOOR, 3, 1);
-  },
-  // Match-cut from the mascot on its pedestal to its theft in the lab.
-  (ctx, k, tick) => {
-    if (k < 0.31) {
-      rect(ctx, '#29343e', 0, 0, W, FLOOR);
-      windowAt(ctx, 44);
-      windowAt(ctx, 346);
-      drawFloorTiles(ctx, FLOOR, 0, 4);
-      rect(ctx, C.steelDark, 182, 124, 116, 26);
-      rect(ctx, C.steel, 177, 120, 126, 6);
-      rect(ctx, X.brassLight, 213, 130, 54, 13);
-      brassman(ctx, 199, 120, 113, false);
-      introPortal(ctx, 345, 75, Math.min(0.65, k * 3));
-      return;
-    }
-    room(ctx);
-    bench(ctx, 69, 2);
-    const stolen = k >= 0.42;
-    const mounted = k >= 0.66;
-    demonstrator(ctx, 74, 14, 0.73, !stolen);
-    introPortal(ctx, 263, 76, 0.9);
-    if (mounted) {
-      brassman(ctx, 324 + (k - 0.66) * 46, FLOOR, 134, true);
-      chevrons(ctx, 269, 40, X.brassLight, 2, tick);
-    } else {
-      brassman(ctx, 333, FLOOR, 134, false);
-      if (stolen) {
-        const travel = (k - 0.42) / 0.24;
-        const x = 157 + travel * 224;
-        const y = 59 - travel * 9 - Math.sin(travel * Math.PI) * 32;
-        put1(ctx, pack('intro-capsule'), x, y, false, 0.68);
-        label(ctx, 'Pu', x + 12, y + 23, 6, C.outline);
+// ---- The opening ---------------------------------------------------------------
+// Ten animated beats before Level 1. Each panel plays its motion over its
+// `seconds`, then keeps breathing on `tick` (clouds, portal, Staticlings)
+// while it waits for the reader to turn the page.
+
+const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** 0 before a, 1 after b, eased in between. */
+const span = (k: number, a: number, b: number): number => ease((k - a) / (b - a));
+
+/** Mr. Zorn at play size (60 px), centred on cx. */
+function zornAt(ctx: Ctx, cx: number, feetY: number, facing: -1 | 1, pose: ZornPose = 'idle', frame = 0): void {
+  zorn(ctx, cx - 14, feetY, 2, facing, pose, frame);
+}
+
+/** He walks from x0 to x1 over k in [a, b] and stands still either side of it. */
+function walker(ctx: Ctx, k: number, a: number, b: number, x0: number, x1: number, feetY: number, tick: number): number {
+  const t = Math.max(0, Math.min(1, (k - a) / (b - a)));
+  const x = x0 + (x1 - x0) * t;
+  const moving = t > 0 && t < 1;
+  zornAt(ctx, x, feetY, x1 >= x0 ? 1 : -1, moving ? 'run' : 'idle', moving ? Math.floor(tick / 7) : Math.floor(tick / 40));
+  return x;
+}
+
+/** A Staticling at 1.5x, the size it reads at next to him in the scenes. */
+function blob(ctx: Ctx, frame: Parameters<typeof drawStaticArt>[1], cx: number, feet: number, flip = false, scale = 1.5): void {
+  drawStaticArt(ctx, frame, cx, feet, flip, scale);
+}
+
+/** The sealed capsule, standing, its middle at (cx, cy). */
+function capsuleAt(ctx: Ctx, cx: number, cy: number, scale = 0.5): void {
+  const art = pack('intro-capsule');
+  put1(ctx, art, cx - (art.width * scale) / 2, cy - (art.height * scale) / 2, false, scale);
+}
+
+/** The 1958 box at a carrying size, its bottom middle at (cx, bottom). */
+function boxAt(ctx: Ctx, cx: number, bottom: number, scale: number, full = true): void {
+  const art = pack(full ? 'intro-demonstrator' : 'intro-demonstrator-empty');
+  put1(ctx, art, cx - (art.width * scale) / 2, bottom - art.height * scale, false, scale);
+}
+
+function cloud(ctx: Ctx, x: number, y: number, w: number): void {
+  const wrapX = ((x % (W + w + 40)) + W + w + 40) % (W + w + 40) - w - 20;
+  rect(ctx, '#ffffff', wrapX, y, w, 8);
+  rect(ctx, '#ffffff', wrapX + w * 0.2, y - 5, w * 0.45, 6);
+  rect(ctx, '#ffffff', wrapX + w * 0.5, y - 8, w * 0.3, 9);
+  rect(ctx, '#dbeefb', wrapX, y + 6, w, 2);
+}
+
+function tree(ctx: Ctx, x: number, ground: number, h: number, sway: number): void {
+  rect(ctx, '#6b4a2a', x - 2, ground - h * 0.45, 4, h * 0.45);
+  const s = Math.round(sway);
+  rect(ctx, C.leafC, x - h * 0.32 + s, ground - h, h * 0.64, h * 0.6);
+  rect(ctx, C.leafB, x - h * 0.26 + s, ground - h - 3, h * 0.5, h * 0.4);
+  rect(ctx, C.leafA, x - h * 0.16 + s, ground - h - 1, h * 0.2, h * 0.16);
+}
+
+/** Fair Verona High School from across the lawn: brick wings, a peaked entrance hall, a flag. */
+function school(ctx: Ctx, tick: number, words: ScreenWords): void {
+  const ground = 186;
+  // Sky, sun, far hills.
+  rect(ctx, '#8fd0f5', 0, 0, W, ground);
+  rect(ctx, '#b6e2fb', 0, 70, W, 60);
+  rect(ctx, '#d6f1ff', 0, 120, W, ground - 120);
+  rect(ctx, '#fff2b0', 392, 22, 22, 22);
+  rect(ctx, '#fff9da', 396, 26, 14, 14);
+  for (const [x, y, w, speed] of [[30, 34, 60, 0.12], [210, 22, 80, 0.08], [330, 52, 50, 0.15], [120, 60, 40, 0.1]] as const) cloud(ctx, x + tick * speed, y, w);
+  rect(ctx, '#8cbf7a', 0, ground - 30, W, 30);
+  rect(ctx, '#77ad66', 60, ground - 38, 120, 10);
+  rect(ctx, '#77ad66', 300, ground - 42, 150, 14);
+  // Wings.
+  const brick = '#a8553c';
+  const brickLo = '#8a4230';
+  const trim = '#ecdcb8';
+  const roof = '#4b3d3a';
+  for (const [x0, x1] of [[62, 196], [284, 418]] as const) {
+    rect(ctx, C.outline, x0 - 1, 103, x1 - x0 + 2, ground - 102);
+    rect(ctx, brick, x0, 104, x1 - x0, ground - 104);
+    rect(ctx, roof, x0 - 4, 98, x1 - x0 + 8, 7);
+    rect(ctx, trim, x0 - 4, 104, x1 - x0 + 8, 2);
+    rect(ctx, brickLo, x0, ground - 8, x1 - x0, 8);
+    for (let row = 0; row < 2; row++) {
+      for (let x = x0 + 8; x + 14 <= x1 - 4; x += 22) {
+        const y = 114 + row * 30;
+        rect(ctx, trim, x - 1, y - 1, 16, 20);
+        rect(ctx, '#5e86b8', x, y, 14, 18);
+        rect(ctx, '#9cc8ea', x, y, 14, 7);
+        rect(ctx, trim, x + 6, y, 2, 18);
+        // Now and then a window catches the light.
+        if ((Math.floor(tick / 50) + x + row * 3) % 11 === 0) rect(ctx, '#ffffff', x + 2, y + 1, 3, 3);
       }
     }
+  }
+  // The entrance hall: a tall glass gable between the wings.
+  rect(ctx, C.outline, 195, 76, 90, ground - 75);
+  rect(ctx, '#c9b89a', 196, 80, 88, ground - 80);
+  for (let i = 0; i < 46; i++) rect(ctx, roof, 194 + i, 80 - Math.floor(i * 0.62), 92 - i * 2, 2);
+  rect(ctx, '#3f6a96', 206, 92, 68, 62);
+  for (let x = 206; x < 274; x += 11) rect(ctx, '#9cc8ea', x + 1, 93, 8, 60);
+  for (const y of [112, 132]) rect(ctx, trim, 206, y, 68, 2);
+  rect(ctx, trim, 196, 154, 88, 3);
+  rect(ctx, '#2b3550', 222, 160, 36, ground - 160);
+  rect(ctx, '#6d8fb8', 224, 162, 15, ground - 162);
+  rect(ctx, '#6d8fb8', 241, 162, 15, ground - 162);
+  // Steps and walk.
+  rect(ctx, '#d8d2c4', 214, ground - 3, 52, 3);
+  // Lawn, path, trees.
+  rect(ctx, '#5aa040', 0, ground, W, VIEW.height - ground);
+  rect(ctx, '#4b8c35', 0, ground, W, 3);
+  for (let i = 0; i < 6; i++) rect(ctx, '#d8d2c4', 226 - i * 4, ground + 3 + i * 3, 28 + i * 8, 3);
+  const sway = Math.sin(tick / 30) * 1.2;
+  tree(ctx, 30, ground + 2, 46, sway);
+  tree(ctx, 446, ground + 2, 52, -sway);
+  tree(ctx, 176, ground + 2, 28, sway * 0.6);
+  tree(ctx, 304, ground + 2, 30, -sway * 0.6);
+  // Flagpole with a waving flag.
+  rect(ctx, C.steelHi, 330, 46, 2, ground - 46);
+  rect(ctx, C.steel, 329, 44, 4, 3);
+  for (let i = 0; i < 26; i++) {
+    const wave = Math.round(Math.sin(tick / 8 - i / 4) * 1.5 * (i / 26));
+    rect(ctx, i % 6 < 3 ? '#c8463c' : '#f2f0e8', 332 + i, 48 + wave, 1, 16);
+  }
+  rect(ctx, '#3b5aa8', 332, 48, 10, 8);
+  // The sign on the lawn.
+  ctx.font = 'bold 9px ui-monospace, Menlo, Consolas, monospace';
+  const sw = Math.ceil(ctx.measureText(words.opening.school).width) + 14;
+  rect(ctx, C.outline, 96 - 1, ground + 4, sw + 2, 20);
+  rect(ctx, '#7a2e26', 96, ground + 5, sw, 18);
+  rect(ctx, '#e8c36a', 96, ground + 5, sw, 1);
+  label(ctx, words.opening.school, 96 + sw / 2, ground + 14, 9, '#f6e7b8');
+  rect(ctx, '#6b5a48', 104, ground + 24, 3, 8);
+  rect(ctx, '#6b5a48', 96 + sw - 10, ground + 24, 3, 8);
+  // Two birds crossing.
+  for (let b = 0; b < 2; b++) {
+    const bx = ((tick * 0.7 + b * 26) % (W + 60)) - 30;
+    const by = 40 + b * 9 + Math.sin(tick / 10 + b) * 2;
+    const flap = Math.floor(tick / 6 + b) % 2;
+    rect(ctx, C.outline, bx, by + flap, 3, 1);
+    rect(ctx, C.outline, bx + 3, by + 1 - flap, 3, 1);
+  }
+}
+
+/** A side-on student desk: its front panel hides a seated student's legs. */
+function desk(ctx: Ctx, x: number): void {
+  rect(ctx, C.outline, x - 1, FLOOR - 25, 30, 3);
+  rect(ctx, C.wood, x, FLOOR - 24, 28, 2);
+  rect(ctx, C.outline, x + 2, FLOOR - 22, 24, 14);
+  rect(ctx, C.woodLo, x + 3, FLOOR - 22, 22, 13);
+  rect(ctx, C.steelLo, x + 4, FLOOR - 8, 2, 8);
+  rect(ctx, C.steelLo, x + 22, FLOOR - 8, 2, 8);
+}
+
+/** A whiteboard with an atom: its electrons go round while he talks. */
+function atomBoard(ctx: Ctx, x: number, y: number, tick: number): void {
+  rect(ctx, C.outline, x - 2, y - 2, 124, 66);
+  rect(ctx, '#c9ccd4', x - 1, y - 1, 122, 64);
+  rect(ctx, '#fbfcff', x + 2, y + 2, 116, 58);
+  const cx = x + 40;
+  const cy = y + 31;
+  ctx.strokeStyle = '#3c6ec8';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 26, 9, (i * Math.PI) / 3, 0, Math.PI * 2);
+    ctx.stroke();
+    const a = tick / 14 + i * 2.1;
+    const ex = Math.cos(a) * 26;
+    const ey = Math.sin(a) * 9;
+    const r = (i * Math.PI) / 3;
+    rect(ctx, '#d8433a', Math.round(cx + ex * Math.cos(r) - ey * Math.sin(r)) - 1, Math.round(cy + ex * Math.sin(r) + ey * Math.cos(r)) - 1, 3, 3);
+  }
+  rect(ctx, '#d8433a', cx - 3, cy - 3, 6, 6);
+  rect(ctx, '#f07a6a', cx - 2, cy - 2, 2, 2);
+  // A few lines of notes beside it.
+  for (let i = 0; i < 4; i++) rect(ctx, '#7a8090', x + 76, y + 12 + i * 10, 30 - (i % 2) * 8, 2);
+}
+
+/** The door nobody remembers: old wood, a brass plate, a draught of cold air under it. `open` 0..1 swings it in. */
+function oddDoor(ctx: Ctx, x: number, top: number, bottom: number, open: number, tick: number): void {
+  const w = 40;
+  rect(ctx, C.outline, x - 4, top - 4, w + 8, bottom - top + 4);
+  rect(ctx, '#5b4636', x - 3, top - 3, w + 6, bottom - top + 3);
+  // Behind it: dark, and the top of a stair going down.
+  rect(ctx, '#07080c', x, top, w, bottom - top);
+  for (let i = 0; i < 4; i++) rect(ctx, '#20232c', x + 4 + i * 8, bottom - 6 - i * 0, 6, 2 + i);
+  // The door leaf, narrowing as it swings away.
+  const lw = Math.max(2, Math.round(w * (1 - open * 0.85)));
+  rect(ctx, '#3c2a1e', x, top, lw, bottom - top);
+  if (lw > 10) {
+    rect(ctx, '#4e3828', x + 3, top + 4, lw - 6, 30);
+    rect(ctx, '#4e3828', x + 3, top + 40, lw - 6, bottom - top - 46);
+    rect(ctx, '#2b1d14', x + 3, top + 34, lw - 6, 2);
+    // Brass plate and knob.
+    rect(ctx, BRASS.dark, x + lw - 10, top + 46, 5, 9);
+    rect(ctx, BRASS.light, x + lw - 9, top + 49, 3, 3);
+    rect(ctx, BRASS.mid, x + lw / 2 - 6, top + 10, 12, 7);
+    rect(ctx, '#3b2a10', x + lw / 2 - 4, top + 12, 8, 1);
+    rect(ctx, '#3b2a10', x + lw / 2 - 4, top + 14, 6, 1);
+  }
+  // Cobweb in the top corner.
+  ctx.strokeStyle = 'rgba(235, 235, 240, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + w + 3, top - 3);
+  ctx.lineTo(x + w - 5, top + 5);
+  for (const r of [4, 8]) {
+    ctx.moveTo(x + w + 3 - r, top - 3);
+    ctx.quadraticCurveTo(x + w + 1 - r / 2, top - 1 + r / 2, x + w + 3, top - 3 + r);
+  }
+  ctx.stroke();
+  // Cold air curling out under it while it is shut.
+  if (open < 0.2) {
+    for (let i = 0; i < 3; i++) {
+      const drift = (tick * 0.4 + i * 13) % 34;
+      rect(ctx, `rgba(200, 210, 230, ${0.4 - drift / 90})`, x + w / 2 - drift, bottom - 2 - (i % 2), 6, 1);
+    }
+  }
+}
+
+/** Grey stone blocks over the whole panel above `floor`. */
+function stoneWall(ctx: Ctx, floor: number, shade: string, line: string): void {
+  rect(ctx, shade, 0, 0, W, floor);
+  for (let row = 0; row * 14 < floor; row++) {
+    rect(ctx, line, 0, row * 14, W, 1);
+    for (let x = (row % 2) * 18; x < W; x += 36) rect(ctx, line, x, row * 14, 1, 14);
+  }
+}
+
+/** A bare bulb on a cord, swinging, and the warm light it throws. */
+function bulb(ctx: Ctx, x: number, y: number, tick: number, reach: number): number {
+  const swing = Math.sin(tick / 22) * 4;
+  const bx = x + swing;
+  const g = ctx.createRadialGradient(bx, y + 4, 2, bx, y + 4, reach);
+  g.addColorStop(0, 'rgba(255, 214, 140, 0.42)');
+  g.addColorStop(1, 'rgba(255, 214, 140, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(bx - reach, y + 4 - reach, reach * 2, reach * 2);
+  ctx.strokeStyle = '#1c1a18';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(bx, y);
+  ctx.stroke();
+  rect(ctx, '#3a3632', bx - 2, y, 4, 3);
+  rect(ctx, '#fff4c8', bx - 3, y + 3, 6, 6);
+  return bx;
+}
+
+/** A wooden shelf unit with dusty boxes. */
+function shelfUnit(ctx: Ctx, x: number, floor: number, w: number): void {
+  rect(ctx, '#3a2a1c', x, floor - 96, 3, 96);
+  rect(ctx, '#3a2a1c', x + w - 3, floor - 96, 3, 96);
+  for (const y of [floor - 94, floor - 62, floor - 30]) {
+    rect(ctx, '#6a4e32', x, y, w, 4);
+    rect(ctx, '#8a6a46', x, y, w, 1);
+  }
+  rect(ctx, '#7a6a52', x + 6, floor - 80, 18, 18);
+  rect(ctx, '#8b7a5e', x + 26, floor - 76, 14, 14);
+  rect(ctx, '#5e6a72', x + 8, floor - 48, 26, 18);
+  rect(ctx, '#7a6a52', x + w - 26, floor - 52, 20, 22);
+  rect(ctx, '#9a9080', x + w - 22, floor - 112, 12, 18);
+}
+
+/** The panel darkens, flickering, while the box draws power. */
+function flicker(ctx: Ctx, k: number, a: number, b: number, tick: number): void {
+  if (k < a || k > b) return;
+  if (Math.floor(tick / 3) % 3 === 0) rect(ctx, 'rgba(8, 6, 20, 0.45)', 0, 0, W, VIEW.height);
+}
+
+/** The classroom with its back wall, used by beats 7 to 9: the box on the bench, the door at the right. */
+function classroom(ctx: Ctx): void {
+  room(ctx);
+  windowAt(ctx, 232);
+  rect(ctx, C.exitFrame, 420, 34, 60, FLOOR - 34);
+  rect(ctx, X.hall, 427, 42, 53, FLOOR - 42);
+  bench(ctx, 110, 2);
+}
+
+/**
+ * Where the k-th Staticling out of the portal is at time u (0..1 of its own
+ * trip): a hop out of the portal's mouth, landing at its spot in the room.
+ */
+function pourOut(i: number, u: number, mouthX: number): { x: number; y: number; frame: Parameters<typeof drawStaticArt>[1]; flip: boolean } {
+  const spots = [300, 250, 210, 350, 180, 270, 330, 230];
+  const to = spots[i % spots.length]!;
+  const t = Math.max(0, Math.min(1, u));
+  const x = mouthX + (to - mouthX) * t;
+  const y = FLOOR - Math.sin(t * Math.PI) * (26 + (i % 3) * 8);
+  const frame = t < 0.5 ? 'fall-a' : t < 1 ? 'fall-b' : 'walk-a';
+  return { x, y, frame, flip: to < mouthX };
+}
+
+const INTRO: PanelArt[] = [
+  // 1. The school from across the lawn, the view drifting slowly in.
+  (ctx, k, tick, words) => {
+    const z = 1 + 0.1 * ease(k);
+    ctx.save();
+    ctx.translate(W / 2, 150);
+    ctx.scale(z, z);
+    ctx.translate(-W / 2, -150);
+    school(ctx, tick, words);
+    ctx.restore();
   },
-  // The box is disconnected, but the portal is still open and the Brassman escapes.
+  // 2. Mr. Zorn teaching: an atom on the board, four students, one hand up.
   (ctx, k, tick) => {
     room(ctx);
-    wallPower(ctx, 107, 62, false);
-    bench(ctx, 166, 1);
-    demonstrator(ctx, 166, 22, 0.65, false);
-    introPortal(ctx, 319, 77, 0.88);
-    rect(ctx, C.exitFrame, 415, 31, 65, 119);
-    rect(ctx, X.hall, 423, 40, 57, 110);
-    zorn(ctx, 32, FLOOR, 3, 1);
-    brassman(ctx, 347 + Math.min(1, k * 1.75) * 139, FLOOR, 113, true);
-    chevrons(ctx, 363, 19, C.exitSign, 3, tick);
+    windowAt(ctx, 26);
+    atomBoard(ctx, 230, 38, tick);
+    // His desk, with the packed lunch on it (the ending opens it).
+    rect(ctx, C.outline, 389, FLOOR - 31, 62, 4);
+    rect(ctx, C.wood, 390, FLOOR - 30, 60, 3);
+    rect(ctx, C.woodLo, 394, FLOOR - 27, 52, 27);
+    put1(ctx, pack('intro-lunch'), 420, FLOOR - 31 - 22, false, 0.22);
+    const seats = [34, 86, 138, 190];
+    seats.forEach((x, i) => {
+      const art = pack(`student-${i}-peek` as PackId);
+      const bob = Math.floor(tick / 30 + i) % 4 === 0 ? 1 : 0;
+      const s = 0.72;
+      put1(ctx, art, x, FLOOR - 6 - art.height * s + bob, false, s);
+      // The second student puts a hand up halfway through, and keeps it up.
+      if (i === 1 && k > 0.45) {
+        const wave = Math.floor(tick / 10) % 2;
+        rect(ctx, C.outline, x + 19 + wave, FLOOR - 52, 5, 16);
+        rect(ctx, '#e0a878', x + 20 + wave, FLOOR - 51, 3, 14);
+      }
+      desk(ctx, x + 18);
+    });
+    // He points at the board, then answers the hand with a thumbs-up.
+    const pose: ZornPose = k > 0.6 ? 'thumb' : 'idle';
+    const x = 330 + Math.sin(tick / 40) * 6 * (k < 0.6 ? 1 : 0);
+    zornAt(ctx, x, FLOOR, -1, pose, Math.floor(tick / 40));
+  },
+  // 3. Later that day: the classroom clock races round, then the words.
+  (ctx, k, _tick, words) => {
+    rect(ctx, '#151a2a', 0, 0, W, VIEW.height);
+    const cx = W / 2;
+    const cy = 72;
+    rect(ctx, C.outline, cx - 37, cy - 37, 74, 74);
+    ctx.fillStyle = '#f7f3e6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = C.outline;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    for (let h = 0; h < 12; h++) {
+      const a = (h / 12) * Math.PI * 2;
+      rect(ctx, C.outline, Math.round(cx + Math.sin(a) * 28) - 1, Math.round(cy - Math.cos(a) * 28) - 1, 3, 3);
+    }
+    // 10:00 to 3:30, the minute hand spinning five and a half times.
+    const minutes = 600 + 330 * ease(Math.min(1, k * 1.4));
+    const ma = ((minutes % 60) / 60) * Math.PI * 2;
+    const ha = (((minutes / 60) % 12) / 12) * Math.PI * 2;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.sin(ha) * 17, cy - Math.cos(ha) * 17);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#c8463c';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.sin(ma) * 27, cy - Math.cos(ma) * 27);
+    ctx.stroke();
+    rect(ctx, C.outline, cx - 2, cy - 2, 4, 4);
+    ctx.globalAlpha = span(k, 0.55, 0.85);
+    label(ctx, words.opening.later, cx, 132, 16, '#f6e7b8');
+    ctx.globalAlpha = 1;
+  },
+  // 4. The hallway: he walks along the lockers and stops at a door that was never there.
+  (ctx, k, tick) => {
+    drawHallBackdrop(ctx, FLOOR);
+    drawBank(ctx, 0, FLOOR, 7);
+    drawBank(ctx, 330, FLOOR, 6);
+    oddDoor(ctx, 268, 52, FLOOR - 8, span(k, 0.84, 0.98), tick);
+    const x = walker(ctx, k, 0, 0.5, -20, 226, FLOOR, tick);
+    if (k > 0.52 && k < 0.86) {
+      // A question mark over his head.
+      const bob = Math.floor(tick / 8) % 2;
+      rect(ctx, C.outline, x - 6, 58 - bob, 13, 17);
+      rect(ctx, C.white, x - 5, 59 - bob, 11, 15);
+      label(ctx, '?', x + 1, 67 - bob, 12, '#c8463c');
+    }
+  },
+  // 5. Down the old stairs, under one swinging bulb.
+  (ctx, k, tick) => {
+    stoneWall(ctx, VIEW.height, '#2a2724', '#1d1b19');
+    // The stair, top left to bottom right.
+    const steps = 12;
+    for (let i = 0; i < steps; i++) {
+      const sx = 30 + i * 26;
+      const sy = 52 + i * 9;
+      rect(ctx, C.outline, sx, sy, 28, VIEW.height - sy);
+      rect(ctx, '#5a524a', sx + 1, sy + 1, 26, 3);
+      rect(ctx, '#3c3630', sx + 1, sy + 4, 26, VIEW.height - sy - 4);
+    }
+    // Rail.
+    ctx.strokeStyle = '#7a6a52';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(30, 24);
+    ctx.lineTo(30 + steps * 26, 24 + steps * 9);
+    ctx.stroke();
+    const bx = bulb(ctx, 250, 22, tick, 150);
+    // He walks down, one step at a time.
+    const t = ease(Math.min(1, k * 1.15));
+    const pos = t * (steps - 2);
+    const step = Math.floor(pos);
+    const x = 36 + pos * 26;
+    const feet = 52 + step * 9;
+    zornAt(ctx, x, feet, 1, t < 1 ? 'run' : 'idle', Math.floor(tick / 9));
+    // Darkness everywhere the bulb does not reach.
+    const g = ctx.createRadialGradient(bx, 40, 30, bx, 40, 260);
+    g.addColorStop(0, 'rgba(5, 4, 8, 0)');
+    g.addColorStop(1, 'rgba(5, 4, 8, 0.8)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, VIEW.height);
+    // Dust in the light.
+    for (let i = 0; i < 10; i++) {
+      const dx = bx - 50 + ((i * 37 + tick * 0.2) % 100);
+      const dy = 30 + ((i * 23 + tick * 0.15) % 90);
+      rect(ctx, 'rgba(255, 236, 190, 0.6)', dx, dy, 1, 1);
+    }
+  },
+  // 6. A dust sheet on a crate. He pulls it off: the 1958 demonstrator, its capsule glinting.
+  (ctx, k, tick) => {
+    stoneWall(ctx, FLOOR, '#3a342e', '#2a2622');
+    rect(ctx, '#24201c', 0, FLOOR, W, VIEW.height - FLOOR);
+    rect(ctx, '#4e463c', 0, FLOOR, W, 1);
+    shelfUnit(ctx, 20, FLOOR, 70);
+    shelfUnit(ctx, 390, FLOOR, 70);
+    // Pipes along the ceiling.
+    rect(ctx, '#5c5048', 0, 10, W, 5);
+    rect(ctx, '#7a6a5c', 0, 10, W, 1);
+    const bx = bulb(ctx, 300, 30, tick, 120);
+    // The crate.
+    rect(ctx, C.outline, 271, FLOOR - 36, 74, 36);
+    rect(ctx, '#7a5a38', 272, FLOOR - 35, 72, 35);
+    rect(ctx, '#5e4428', 272, FLOOR - 24, 72, 2);
+    rect(ctx, '#5e4428', 272, FLOOR - 12, 72, 2);
+    const lifted = span(k, 0.66, 0.92);
+    const pulled = k > 0.42;
+    if (!lifted) boxAt(ctx, 308, FLOOR - 36, 0.42);
+    if (!pulled) {
+      // The sheet over it.
+      rect(ctx, '#b8b0a0', 278, FLOOR - 92, 60, 58);
+      rect(ctx, '#d0c8b8', 282, FLOOR - 92, 50, 6);
+      rect(ctx, '#a29a8a', 276, FLOOR - 40, 64, 6);
+    } else if (k < 0.6) {
+      // The sheet flying off to the left.
+      const f = (k - 0.42) / 0.18;
+      rect(ctx, '#b8b0a0', 270 - f * 90, FLOOR - 96 - Math.sin(f * Math.PI) * 18, 50, 20 + f * 10);
+    } else {
+      rect(ctx, '#b8b0a0', 150, FLOOR - 8, 46, 8);
+    }
+    // He walks up to it, then lifts it.
+    const x = walker(ctx, k, 0, 0.36, 60, 252, FLOOR, tick);
+    if (lifted) boxAt(ctx, x + 22 + (1 - lifted) * 34, FLOOR - 22 - lifted * 6, 0.32);
+    // The glint on the capsule.
+    if (pulled && Math.floor(tick / 6) % 5 < 2) {
+      const gx = lifted ? x + 34 : 331;
+      const gy = lifted ? FLOOR - 50 : FLOOR - 56;
+      rect(ctx, '#fff6c0', gx - 4, gy, 9, 1);
+      rect(ctx, '#fff6c0', gx, gy - 4, 1, 9);
+    }
+    // The cellar stays dark at the edges.
+    const g = ctx.createRadialGradient(bx, 60, 40, bx, 60, 300);
+    g.addColorStop(0, 'rgba(5, 4, 8, 0)');
+    g.addColorStop(1, 'rgba(5, 4, 8, 0.7)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, VIEW.height);
+  },
+  // 7. Back in class: he sets the box on the bench and plugs it in. The lights stutter; a portal tears open.
+  (ctx, k, tick) => {
+    classroom(ctx);
+    const plugged = k > 0.42;
+    wallPower(ctx, 84, 62, plugged);
+    const set = k > 0.3;
+    if (set) demonstrator(ctx, 128, 26, 0.55, true);
+    // He carries it in from the door side, sets it down, steps to the outlet.
+    let x: number;
+    if (k < 0.3) {
+      x = 300 - span(k, 0, 0.3) * 120;
+      zornAt(ctx, x, FLOOR, -1, 'run', Math.floor(tick / 7));
+      boxAt(ctx, x - 22, FLOOR - 22, 0.32);
+    } else {
+      x = 180 - span(k, 0.3, 0.42) * 80;
+      zornAt(ctx, x, FLOOR, -1, k < 0.42 ? 'run' : k > 0.62 ? 'hit' : 'idle', Math.floor(tick / 7));
+    }
+    // Sparks off the box once it has power.
+    if (plugged && k < 0.62 && Math.floor(tick / 4) % 2) {
+      for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', 150 + ((i * 29 + tick * 3) % 70), 18 + ((i * 17 + tick) % 30), 2, 2);
+    }
+    const open = span(k, 0.55, 0.95);
+    if (open > 0) introPortal(ctx, 340, 80, 0.2 + open * 0.8);
+    flicker(ctx, k, 0.44, 0.62, tick);
+  },
+  // 8. They pour out of the portal: one, then two, then a crowd, hopping into every corner of the room.
+  (ctx, k, tick) => {
+    classroom(ctx);
+    wallPower(ctx, 84, 62, true);
+    demonstrator(ctx, 128, 26, 0.55, true);
+    introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const start = i * 0.1;
+      if (k < start) continue;
+      const u = (k - start) / 0.22;
+      const p = pourOut(i, u, 340);
+      const landed = u >= 1;
+      const hop = landed ? Math.abs(Math.sin(tick / 9 + i)) * 4 : 0;
+      blob(ctx, landed ? (Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b') : p.frame, p.x, p.y - hop, landed ? (Math.floor(tick / 50 + i) % 2 === 0) : p.flip);
+    }
+    // He backs away from it all.
+    zornAt(ctx, 60 - span(k, 0.2, 0.6) * 20, FLOOR, 1, k > 0.2 ? 'hit' : 'idle');
+  },
+  // 9. One lands on the box: the capsule pops out, another catches it and runs out the door.
+  (ctx, k, tick) => {
+    classroom(ctx);
+    wallPower(ctx, 84, 62, true);
+    const popped = k > 0.3;
+    demonstrator(ctx, 128, 26, 0.55, !popped);
+    introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
+    // The crowd keeps hopping in place.
+    for (const [i, x] of [[0, 232], [1, 392], [2, 318], [3, 196]] as const) {
+      blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, FLOOR - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0);
+    }
+    // The bouncer: falls onto the box top, squashes, bounces off.
+    const boxTop = 26 + 30;
+    if (k < 0.45) {
+      const f = Math.min(1, k / 0.28);
+      const y = k < 0.28 ? -10 + f * f * (boxTop + 10) : boxTop - Math.sin(((k - 0.28) / 0.17) * Math.PI) * 30;
+      const frame = k < 0.26 ? 'fall-a' : k < 0.32 ? 'land' : 'fall-b';
+      blob(ctx, frame, 168 + (k > 0.28 ? (k - 0.28) * 200 : 0), y);
+    } else blob(ctx, 'smug', 210, FLOOR);
+    // The capsule's arc from its bay to the floor.
+    const thiefStart = 0.5;
+    if (popped && k < thiefStart + 0.08) {
+      const f = Math.min(1, (k - 0.3) / 0.2);
+      capsuleAt(ctx, 190 + f * 85, 60 - Math.sin(f * Math.PI) * 40 + f * 72, 0.5);
+    }
+    // The thief: runs from the portal, scoops it up, holds it high and runs out of the door.
+    if (k > 0.36) {
+      const run = span(k, 0.36, thiefStart + 0.08);
+      const out = span(k, thiefStart + 0.12, 0.92);
+      const x = k < thiefStart + 0.1 ? 340 - run * 70 : 270 + out * 200;
+      const flip = k < thiefStart + 0.1;
+      const y = FLOOR - (k > thiefStart + 0.08 && k < thiefStart + 0.14 ? 8 : 0);
+      blob(ctx, Math.floor(tick / 5) % 2 ? 'walk-a' : 'walk-b', x, y, flip);
+      if (k >= thiefStart + 0.08) capsuleAt(ctx, x, y - 38 - (Math.floor(tick / 5) % 2), 0.5);
+    }
+    // He lunges a moment too late.
+    const lunge = span(k, 0.62, 0.86);
+    zornAt(ctx, 40 + lunge * 150, FLOOR, 1, lunge > 0 && lunge < 1 ? 'run' : k > 0.86 ? 'hit' : 'idle', Math.floor(tick / 6));
+  },
+  // 10. In the galleria the thief climbs the statue and slots the capsule into its chest. The Brassman wakes and stomps off.
+  (ctx, k, tick) => {
+    // Pale stone, tall windows, the pedestal.
+    rect(ctx, '#cbbd9e', 0, 0, W, FLOOR);
+    for (let x = 0; x < W; x += 96) {
+      rect(ctx, '#b4a586', x, 0, 8, FLOOR);
+      rect(ctx, C.outline, x + 22, 12, 52, 100);
+      rect(ctx, '#9cc8ea', x + 24, 14, 48, 96);
+      rect(ctx, '#d6f1ff', x + 24, 14, 48, 30);
+      rect(ctx, '#cbbd9e', x + 47, 14, 2, 96);
+    }
+    drawFloorTiles(ctx, FLOOR, 0, 4);
+    const px = 210;
+    rect(ctx, C.outline, px - 1, FLOOR - 25, 82, 25);
+    rect(ctx, '#d3bf9c', px, FLOOR - 24, 80, 24);
+    rect(ctx, '#efe2c4', px, FLOOR - 24, 80, 3);
+    rect(ctx, BRASS.mid, px + 26, FLOOR - 16, 28, 9);
+    const top = FLOOR - 25;
+    const woke = k > 0.5;
+    const leave = span(k, 0.66, 1);
+    if (!woke) {
+      brassman(ctx, px + 10, top, 92, false);
+    } else {
+      // A shiver of light as it wakes, then it steps down and strides off to the right.
+      if (k < 0.62 && Math.floor(tick / 3) % 2) {
+        rect(ctx, 'rgba(255, 240, 170, 0.35)', px - 10, top - 100, 100, 100);
+      }
+      const bx = px + 6 + leave * 300;
+      const by = top + span(k, 0.62, 0.72) * 25 - (leave > 0 ? Math.floor(tick / 8) % 2 : 0);
+      brassman(ctx, bx, by, 96, true);
+    }
+    // The thief: runs in from the left, hops up the pedestal and onto the chest, then jumps clear and cheers.
+    if (k < 0.5) {
+      const run = span(k, 0, 0.3);
+      const hop = span(k, 0.3, 0.46);
+      const x = -20 + run * 230 + hop * 46;
+      const y = FLOOR - Math.sin(hop * Math.PI) * 30 - hop * 70;
+      blob(ctx, hop > 0 ? 'fall-a' : Math.floor(tick / 5) % 2 ? 'walk-a' : 'walk-b', x, y);
+      capsuleAt(ctx, x, y - 38, 0.5);
+    } else {
+      const off = span(k, 0.5, 0.62);
+      blob(ctx, off < 1 ? 'fall-b' : 'smug', 256 - off * 80, FLOOR - Math.sin(off * Math.PI) * 30 - (1 - off) * 70 * (off < 1 ? 1 : 0));
+    }
+    // He runs in at the end, just in time to see it go.
+    walker(ctx, k, 0.72, 0.95, -30, 70, FLOOR, tick);
   },
 ];
 

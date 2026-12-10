@@ -103,7 +103,10 @@ async function openPage(browser, { width, height, touch = false, query = '', ini
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   const go = async (q = query) => {
-    await page.goto(`${PAGE}?debug=1&nostagecard&autostart${q}`, { waitUntil: 'load' });
+    // The scenes between levels are switched off in the game (BETWEEN_LEVEL_SCENES). Most sections still check
+    // them, with ?allscenes; betweenScenesOff checks the game as players get it, and passes noscenes to drop it.
+    const scenes = /noscenes/.test(q) ? '' : '&allscenes';
+    await page.goto(`${PAGE}?debug=1&nostagecard&autostart${scenes}${q}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn);
     await installRecorder(page);
   };
@@ -503,7 +506,7 @@ async function titleMenu(browser) {
   const page = await ctx.newPage();
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
-  await page.goto(`${PAGE}?debug=1&nostagecard`);
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes`);
   check('Start Game has focus and the opening has not advanced', await page.evaluate(() =>
     document.activeElement?.id === 'title-start' && document.getElementById('app').hidden && typeof window.__zorn === 'undefined',
   ));
@@ -592,7 +595,7 @@ async function desktopIntro(browser) {
 
   // Read to the end, a page at a time; the last turn is a Jump key held across the scene boundary.
   const seen = new Set([0, 1]);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 8; i++) {
     s = await turnPage(page);
     if (s.scene) seen.add(s.scene.panel);
   }
@@ -604,7 +607,7 @@ async function desktopIntro(browser) {
   const held = await snap(page);
   const rows = await recStop(page);
   const playRows = rows.filter((r) => r.phase === 'play');
-  check('read to the end: five panels, then a press on the last starts play', seen.size === 5 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  check('read to the end: ten panels, then a press on the last starts play', seen.size === 10 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
   check('that Jump, still held across the scene boundary, does not make the player jump', held.jumpHeld && playRows.length > 10 && playRows.every((r) => r.grounded), `${playRows.length} frames watched`);
   await page.keyboard.up('ArrowUp');
   await sleep(60);
@@ -1001,7 +1004,7 @@ async function desktopRules(browser) {
   check('the language choice is remembered after a reload', (await snap(page)).lang === 'es');
   await page.click('#btn-lang');
   check('and switches back to English', (await snap(page)).lang === 'en' && (await page.textContent('#btn-pause')) === F.en.pause);
-  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&lang=es`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&lang=es`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('?lang=es opens in Spanish', (await snap(page)).lang === 'es');
 
@@ -1389,10 +1392,8 @@ async function phonePortrait(browser) {
   let s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 2000, 'touch JUMP to turn the page');
   check('multi-touch: a fresh JUMP touch turns the page, and does not skip the opening', s.phase === 'intro' && s.scene.panel === 1);
   await rig.up(2);
-  await turnPage(page);
-  await turnPage(page);
-  await turnPage(page);
-  await waitFor(page, (x) => x.scene && x.scene.panel === 4 && x.scene.panelT > 50, 3000, 'the last panel to take a press');
+  for (let i = 0; i < 8; i++) await turnPage(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 9 && x.scene.panelT > 50, 3000, 'the last panel to take a press');
   await recStart(page);
   await rig.down(2, J);
   await waitFor(page, (x) => x.phase === 'play', 2000, 'touch JUMP on the last panel to start play');
@@ -1906,7 +1907,7 @@ async function challengeArt(browser) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     await page.route(/\/assets\/challenge-sheet-[^/]*\.png/, (route) => route.abort());
-    await page.goto(`${PAGE}?debug=1&nostagecard&nointro&autostart&level=${lv}`, { waitUntil: 'load' });
+    await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&autostart&level=${lv}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
     const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, `the ${name} to start`);
     check(`with the challenge atlas blocked, the ${name} still starts`, s.phase === 'play' && s.card === null, `phase ${s.phase}, card ${s.card}`);
@@ -2494,7 +2495,7 @@ async function prepArtFails(browser) {
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
   await page.route(/\/assets\/prep-sheet-[^/]*\.png/, (route) => route.abort());
-  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=2`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&level=2`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the hall to start or the artwork card');
   const c = await cardText(page);
@@ -2513,7 +2514,7 @@ async function hallArtFails(browser) {
   const blocked = /\/assets\/hall-scenery-sheet-[^/]*\.png/;
   const abort = (route) => route.abort();
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nostagecard&nointro`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const L1 = await levelFacts(page);
@@ -3138,7 +3139,7 @@ async function galleriaArtFails(browser) {
   const blocked = /\/assets\/galleria-upper-[^/]*\.png/;
   const abort = (route) => route.abort();
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=2`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&level=2`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const H = await hallFacts(page);
@@ -3825,7 +3826,7 @@ async function lunchArtFails(browser) {
   const blocked = /\/assets\/lunch-cafeteria-[^/]*\.png/;
   const abort = (route) => route.abort();
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nostagecard&nointro&level=3`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&level=3`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const G = await galleriaFacts(page);
@@ -3928,7 +3929,7 @@ async function openBlocked(browser, { width, height, touch = false, query, sheet
     await route.abort();
   };
   await page.route(blocked, abort);
-  await page.goto(`${PAGE}?debug=1&nostagecard&autostart${query}`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&autostart&allscenes${query}`, { waitUntil: 'load' });
   await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
   const unblock = () => page.unroute(blocked, abort);
   return { ctx, page, log, asked, unblock, gate };
@@ -5439,7 +5440,7 @@ async function continueSave(browser) {
   const page = await ctx.newPage();
   const log = { console: [], failed: [], responses: [] };
   watch(page, log);
-  await page.goto(`${PAGE}?debug=1&nostagecard`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes`, { waitUntil: 'load' });
   check('with no save, Continue is hidden and Start Game leads', !(await page.isVisible('#title-continue')) && (await page.textContent('#title-start')) === 'Start Game' && await page.evaluate(() => document.activeElement?.id === 'title-start'));
   const idleTitle = await ctx.newPage();
   await idleTitle.goto(PAGE, { waitUntil: 'load' });
@@ -5470,7 +5471,7 @@ async function continueSave(browser) {
   check('the plain page leads with Continue, focused, and names the stage', (await page.textContent('#title-continue')) === 'Continue: Stage 2' && await page.evaluate(() => document.activeElement?.id === 'title-continue'));
   check('Start becomes New Game beside it', (await page.textContent('#title-start')) === 'New Game');
   await shot(page, 'title-continue');
-  await page.goto(`${PAGE}?debug=1&nostagecard`, { waitUntil: 'load' });
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes`, { waitUntil: 'load' });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__zorn);
   s = await snap(page);
@@ -5500,7 +5501,7 @@ async function continueSave(browser) {
   // the other tab's older clear does not roll it back.
   const shared = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const tabA = await shared.newPage();
-  const url = `${PAGE}?debug=1&nostagecard`;
+  const url = `${PAGE}?debug=1&nostagecard&allscenes`;
   await tabA.goto(url, { waitUntil: 'load' });
   await tabA.evaluate(() => localStorage.setItem('zornscience.campaign.v1', JSON.stringify({ level: 1, banked: 0, carry: 3, rev: 1 })));
   const tabB = await shared.newPage();
@@ -5591,6 +5592,44 @@ async function drawCosts(browser) {
   }
 }
 
+// ---- Between-level scenes off ----------------------------------------------------------
+
+/** Clear the level on screen at once, with no atoms: the challenge done, Mr. Zorn at the exit. */
+async function jumpToExit(page) {
+  await page.evaluate(() => {
+    const Z = window.__zorn;
+    const g = Z.game;
+    if (g.level.latches) g.sim.latch = g.level.latches.length;
+    if (g.level.task) g.sim.task = { got: g.level.task.targets.map(() => true), n: g.level.task.targets.length, t: 600, done: true };
+    const e = g.level.exit;
+    Z.teleport(e.x + e.w / 2 - 10, e.y + e.h);
+  });
+}
+
+async function betweenScenesOff(browser) {
+  const check = checker('between-level scenes off');
+  const { ctx, page } = await openPage(browser, { width: 1280, height: 800, query: '&noscenes' });
+  let s = await snap(page);
+  check('the opening still plays before Level 1, as ten panels', s.phase === 'intro' && s.scene && s.scene.id === 'intro' && (await page.evaluate(() => window.__zorn.scenes.intro.length)) === 10);
+  await page.click('#btn-skip');
+  await waitFor(page, (x) => x.phase === 'play', 2000, 'play after the opening');
+  await jumpToExit(page);
+  s = await waitFor(page, (x) => x.card === 'results', 3000, 'the Level 1 results card');
+  check('Level 1: the exit goes straight to the results card, with no exit scene', s.phase === 'results' && s.scene === null && s.hasNext, s.phase);
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  s = await waitFor(page, (x) => x.levelId !== 'lab' && x.phase !== 'results', 3000, 'Level 2');
+  check('Next level starts the hall with no scene in between', s.levelId === 'hall' && s.scene === null && s.phase === 'play', `${s.levelId} ${s.phase}`);
+  // The last level keeps its awakening and its ending.
+  await page.goto(`${PAGE}?debug=1&nostagecard&autostart&level=9`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'play');
+  s = await snap(page);
+  check('Level 9 opens with no arrival scene', s.levelId === 'basement' && s.scene === null, s.phase);
+  s = await reachStation(page, await bsFacts(page));
+  check('Level 9, the last level: its exit scene (the ending) still plays', s.phase === 'outro' && s.scene && s.scene.id === 'basementOutro', `${s.phase} ${s.scene && s.scene.id}`);
+  await ctx.close();
+}
+
 // ---- Scene page-turn cue -----------------------------------------------------------
 
 async function sceneReadyCue(browser) {
@@ -5615,8 +5654,8 @@ async function sceneReadyCue(browser) {
     await sleep(100);
     let c = await cue();
     check('hidden while the new panel ignores presses', !c.visible);
-    // The longest opening caption, on the second panel, runs to more than one line on a phone.
-    await turnPage(page);
+    // The longest opening caption, on the ninth panel, runs to more than one line on a phone.
+    for (let i = 0; i < 8; i++) await turnPage(page);
     await waitFor(page, (x) => x.scene && x.scene.panelT > 55, 3000, 'the panel to take a press');
     c = await cue();
     check('lit once a press will turn the page, beside the hint, clear of the caption and Skip, inside the page', c.visible && apart(c.ready, c.caption) && apart(c.ready, c.skip) && c.ready.bottom <= c.vh && c.ready.right <= c.vw && !c.controlsClip && c.sw <= c.vw && c.sh <= c.vh, JSON.stringify({ text: c.text, lines: c.lines, ready: c.ready, caption: c.caption, clip: c.controlsClip }));
@@ -5741,7 +5780,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

@@ -466,6 +466,38 @@ describe('the campaign into the basement', () => {
     expect(game.nextLevel()).toBe(false);
   });
 
+  it('with between-level scenes off: no exit or arrival scenes mid-campaign, but the awakening and the ending still play', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 7, betweenScenes: false });
+    expect(game.level.id).toBe('fieldhouse');
+    expect(game.scene).toBeNull(); // no Field House arrival scene
+    const mem = newBotMemory();
+    for (let i = 0; i < 60 * 240 && game.phase !== 'results'; i++) {
+      if (game.phase === 'stage') game.dismissStageCard();
+      game.step(botStep(game.sim, mem, game.level, TUNE, ROUTES.fieldhouse.main));
+    }
+    expect(game.phase).toBe('results'); // straight from the exit to the results card
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level).toBe(L);
+    expect(game.scene).toBeNull(); // no basement arrival scene
+    const mem2 = newBotMemory();
+    let woke = false;
+    for (let i = 0; i < 60 * 240 && game.phase !== 'outro'; i++) {
+      if (game.phase === 'intro') {
+        woke ||= game.scene?.id === 'brassAwake';
+        game.skipScene();
+        continue;
+      }
+      game.step(botStep(game.sim, mem2, game.level, TUNE, ROUTES.basement.main));
+    }
+    expect(woke).toBe(true);
+    expect(game.scene?.id).toBe('basementOutro'); // the last level's exit scene still plays
+  });
+
+  it('the opening still plays before the first level with between-level scenes off', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, betweenScenes: false });
+    expect(game.scene).toMatchObject({ id: 'intro', panel: 0 });
+  });
+
   it('with scenes on, the awakening stops play at the chamber door and play picks up where it was', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 8 });
     expect(game.scene).toMatchObject({ id: 'basementIntro', panel: 0 });

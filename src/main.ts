@@ -5,11 +5,11 @@ import './style.css';
 import './title.css';
 import { Sfx } from './audio';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
-import { Game, PANEL_HOLD, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
+import { Game, PANEL_HOLD, SCENES, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
-import { LEVELS } from './levels';
+import { BETWEEN_LEVEL_SCENES, LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadPack, packReady } from './pack';
 import { ART } from './pix';
@@ -113,6 +113,8 @@ const game = new Game(LEVELS, TUNE, storage, {
   // Only a run begun from the title screen, where the player chose Continue or New Game, may
   // write the save. A link that skips the title (?autostart, ?nointro, ?level=) never touches it.
   saveCampaign: !directLaunch,
+  // The scenes between levels are off for now; ?allscenes plays them anyway, for testing and review.
+  betweenScenes: BETWEEN_LEVEL_SCENES || params.has('allscenes'),
 });
 
 let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
@@ -204,6 +206,7 @@ function applyLang(): void {
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
     basement: { service: t('wordService'), year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
+    opening: { school: t('wordSchool'), later: t('wordLater') },
   };
   lastCaption = '';
   lastChips = '';
@@ -1406,6 +1409,7 @@ if (DEBUG_HOOK) {
         return game.level;
       },
       levels: LEVELS,
+      scenes: SCENES,
       tune: TUNE,
       formatTime,
       strings: STRINGS,
