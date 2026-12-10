@@ -576,10 +576,10 @@ async function desktopIntro(browser) {
   check('touch deck is hidden on a keyboard-and-mouse desktop', !(await page.isVisible('#pad-left')));
   await shot(page, 'desktop-intro');
 
-  // Left alone well past the first panel's drawing, the caption stays up.
+  // The opening turns its own pages, but not before the first panel's drawing and reading time (7.5 s) are up.
   await waitFor(page, (x) => x.scene && x.scene.t > 60 * 6, 9000, 'six seconds of the opening');
   s = await snap(page);
-  check('nothing turns by itself: six seconds in, the first caption is still up', s.phase === 'intro' && s.scene.panel === 0 && s.caption === F.en.intro1, `panel ${s.scene && s.scene.panel}`);
+  check('six seconds in, the first caption is still up: it has its reading time', s.phase === 'intro' && s.scene.panel === 0 && s.caption === F.en.intro1, `panel ${s.scene && s.scene.panel}`);
 
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 2000, 'the second panel');
@@ -5637,6 +5637,10 @@ async function betweenScenesOff(browser) {
   const { ctx, page } = await openPage(browser, { width: 1280, height: 800, query: '&noscenes' });
   let s = await snap(page);
   check('the opening still plays before Level 1, as ten panels', s.phase === 'intro' && s.scene && s.scene.id === 'intro' && (await page.evaluate(() => window.__zorn.scenes.intro.length)) === 10);
+  // Left alone, the opening turns its own pages: the first panel goes when its animation and reading time are up.
+  const hold = await page.evaluate(() => Math.round(window.__zorn.autoPanelSeconds(window.__zorn.scenes.intro[0]) * 60));
+  s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 15000, 'the opening to turn its first page by itself');
+  check('the opening turns its first page by itself, once the caption has had its reading time', s.scene.t >= hold && s.scene.t <= hold + 30, `turned at step ${s.scene.t - s.scene.panelT} of ${hold}`);
   // No rapid flashing: through the plug-in beat (panel 7) and the Brassman waking (panel 10), a wall pixel
   // may darken or brighten once, slowly, but never pulse (WCAG 2.3.1: at most three flashes in any second).
   for (const panel of [6, 9]) {

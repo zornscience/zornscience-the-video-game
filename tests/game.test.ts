@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, formatTime } from '../src/game';
+import { Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, autoPanelSeconds, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { LEVELS, soloEntry } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
@@ -140,19 +140,29 @@ describe('stage cards', () => {
 });
 
 describe('opening scene', () => {
-  it('animates its ten story beats, none longer than 7 seconds, then waits for the reader', () => {
-    const total = sceneFrames('intro');
+  it('plays its ten story beats on its own: each panel holds for its animation plus reading time, then turns', () => {
     expect(SCENES.intro).toHaveLength(10);
-    for (const p of SCENES.intro) expect(p.seconds).toBeLessThanOrEqual(7);
-    expect(total / 60).toBeGreaterThanOrEqual(40);
-    expect(total / 60).toBeLessThanOrEqual(60);
+    for (const p of SCENES.intro) {
+      expect(p.seconds).toBeLessThanOrEqual(7);
+      // At least 2.5 s to read after the animation, and 50 ms per character of the longer language.
+      const chars = Math.max(STRINGS.en[p.caption].length, STRINGS.es[p.caption].length);
+      expect(autoPanelSeconds(p) - p.seconds).toBeGreaterThanOrEqual(Math.max(2.5, chars * 0.05) - 1e-9);
+    }
+    const total = SCENES.intro.reduce((n, p) => n + autoPanelSeconds(p), 0);
+    expect(total).toBeGreaterThanOrEqual(70);
+    expect(total).toBeLessThanOrEqual(100);
     const game = newGame(true);
     expect(game.phase).toBe('intro');
-    // Left alone for a whole minute, the first caption stays up.
-    for (let i = 0; i < 60 * 60; i++) game.step(NO_INPUT);
-    expect(game.phase).toBe('intro');
-    expect(game.scene!.panel).toBe(0);
-    expect(game.events).not.toContain('panel');
+    // Left alone, each panel stays up for exactly its time, then the next comes on.
+    for (let p = 0; p < SCENES.intro.length; p++) {
+      const hold = frames(autoPanelSeconds(SCENES.intro[p]!));
+      for (let i = 0; i < hold - 1; i++) game.step(NO_INPUT);
+      expect(game.scene!.panel).toBe(p);
+      game.step(NO_INPUT);
+      if (p + 1 < SCENES.intro.length) expect(game.scene!.panel).toBe(p + 1);
+    }
+    // After the last panel, play starts with nothing pressed.
+    expect(game.phase).toBe('play');
   });
 
   it('each panel turns on a fresh Jump press, and the last press hands over control', () => {

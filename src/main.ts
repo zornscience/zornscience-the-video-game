@@ -5,7 +5,7 @@ import './style.css';
 import './title.css';
 import { Sfx } from './audio';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
-import { Game, PANEL_HOLD, SCENES, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
+import { Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
@@ -1420,6 +1420,7 @@ if (DEBUG_HOOK) {
       },
       levels: LEVELS,
       scenes: SCENES,
+      autoPanelSeconds,
       tune: TUNE,
       formatTime,
       strings: STRINGS,

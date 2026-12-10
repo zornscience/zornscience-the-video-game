@@ -11,7 +11,7 @@ import type { LevelEntry, SceneId } from './levels';
 import { OBJECTIVES } from './objectives';
 import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
 import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
-import type { StringKey } from './strings';
+import { STRINGS, type StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
 export type { SceneId } from './levels';
@@ -23,9 +23,10 @@ export interface Panel {
   seconds: number;
 }
 
-// Still panels with captions. A panel stays up until the player turns the
-// page with a fresh Jump or Right press, so every caption can be read at the
-// reader's own pace. Only the Skip button ends a scene early.
+// Panels with captions. A panel stays up until the player turns the page with
+// a fresh Jump or Right press, so every caption can be read at the reader's own
+// pace, except in AUTO_SCENES (the opening), which turn by themselves once the
+// caption has had time to be read. Only the Skip button ends a scene early.
 export const SCENES: Record<SceneId, Panel[]> = {
   // The opening, before Level 1: an animated story in ten beats.
   intro: [
@@ -110,6 +111,22 @@ export const SCENES: Record<SceneId, Panel[]> = {
   ],
 };
 
+
+/**
+ * Scenes that play through on their own: each panel holds for its animation plus
+ * time to read its caption, then turns by itself. A press still turns the page
+ * early, and Skip ends the scene. Every other scene waits for the reader.
+ */
+export const AUTO_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(['intro']);
+/** Reading time after a panel's animation: per character of the longer of its English and Spanish captions, with a floor. */
+export const READ_PER_CHAR = 0.05;
+export const READ_MIN = 2.5;
+
+/** How long a panel of a self-playing scene stays up, in seconds: its animation, then time to read its caption. */
+export function autoPanelSeconds(panel: Panel): number {
+  const chars = Math.max(...Object.values(STRINGS).map((t) => t[panel.caption].length));
+  return panel.seconds + Math.max(READ_MIN, chars * READ_PER_CHAR);
+}
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
@@ -500,7 +517,9 @@ export class Game {
     // still held from play does nothing, and a press that turns the page is
     // used up here, so it cannot also start a jump. Nothing advances by itself.
     const wantNext = open && (input.jumpPressed || (input.dir === 1 && this.prevDir !== 1));
-    if (!wantNext) return;
+    const panel = SCENES[sc.id][sc.panel]!;
+    const timeUp = AUTO_SCENES.has(sc.id) && sc.panelT >= frames(autoPanelSeconds(panel));
+    if (!wantNext && !timeUp) return;
     if (sc.panel + 1 >= SCENES[sc.id].length) {
       this.endScene();
     } else {
