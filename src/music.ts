@@ -15,6 +15,8 @@ export interface LoopTrack {
   onset: number;
   /** Playback gain, 0 to 1, under the synthesized effects. */
   volume: number;
+  /** false plays the file once (a scene's music); loopStart and loopEnd are then unused. */
+  loop?: boolean;
 }
 
 const ONSET_LEVEL = 0.01;
@@ -58,7 +60,7 @@ export class Music {
   /** The loop as the playing source has it, in seconds of the decoded buffer (for the browser check). */
   get loop(): [number, number] | null {
     const p = this.playing;
-    return p ? [p.source.loopStart, p.source.loopEnd] : null;
+    return p && p.source.loop ? [p.source.loopStart, p.source.loopEnd] : null;
   }
 
   /** Call whenever the sound or the context changes: starts the wanted track if it can, stops one that is no longer wanted. */
@@ -91,13 +93,15 @@ export class Music {
 
   private start(ctx: AudioContext, track: LoopTrack, buffer: AudioBuffer): void {
     try {
-      const { start, end } = loopPoints(track, buffer.getChannelData(0), buffer.sampleRate);
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       source.buffer = buffer;
-      source.loop = true;
-      source.loopStart = start;
-      source.loopEnd = end;
+      if (track.loop !== false) {
+        const { start, end } = loopPoints(track, buffer.getChannelData(0), buffer.sampleRate);
+        source.loop = true;
+        source.loopStart = start;
+        source.loopEnd = end;
+      }
       gain.gain.setValueAtTime(0, ctx.currentTime);
       gain.gain.linearRampToValueAtTime(track.volume, ctx.currentTime + 0.05);
       source.connect(gain).connect(ctx.destination);

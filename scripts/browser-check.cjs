@@ -593,9 +593,13 @@ async function titleMusic(browser) {
   check('the first press starts the theme', (await music()).track === 'title');
   await page.click('#title-start');
   await page.waitForFunction(() => window.__zorn);
+  await page.waitForFunction(() => window.__music().track === 'opening', null, { timeout: 5000 }).catch(() => {});
   m = await music();
   const s = await snap(page);
-  check('starting the game fades the theme out and keeps the sound on', m.track === null && !s.muted && s.phase === 'intro', JSON.stringify(m));
+  check('starting the game swaps the title theme for the opening scene\'s music, sound still on', m.track === 'opening' && m.loop === null && !s.muted && s.phase === 'intro', JSON.stringify(m));
+  await page.click('#btn-skip');
+  await page.waitForFunction(() => window.__music().track === 'lab', null, { timeout: 5000 }).catch(() => {});
+  check('skipping the opening fades its music into Level 1\'s', (await music()).track === 'lab', JSON.stringify(await music()));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
