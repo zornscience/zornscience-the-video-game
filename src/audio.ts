@@ -9,6 +9,13 @@ export class Sfx {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   muted = true;
+  /** Called when the sound is turned on or off and when the system suspends or resumes it (music.ts listens). */
+  onChange: () => void = () => {};
+
+  /** The context to play through, or null while the sound is off. It may still be waiting for a press to resume. */
+  get context(): AudioContext | null {
+    return this.muted ? null : this.ctx;
+  }
 
   /** Call from a click or key press so the browser allows audio to start. */
   setMuted(muted: boolean): void {
@@ -17,11 +24,27 @@ export class Sfx {
       if (!muted && !this.ctx) {
         const Ctor: AudioCtor | undefined =
           window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext;
-        if (Ctor) this.ctx = new Ctor();
+        if (Ctor) {
+          this.ctx = new Ctor();
+          this.ctx.addEventListener('statechange', () => this.onChange());
+        }
       }
-      if (this.ctx) void (muted ? this.ctx.suspend() : this.ctx.resume());
+      // Before the first press the browser refuses resume(); wake() asks again on the next one.
+      if (this.ctx) void (muted ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
     } catch {
       this.ctx = null; // Audio unavailable: stay silent, keep playing.
+    }
+    this.onChange();
+  }
+
+  /** The page went away: hold the sound until wake(). */
+  sleep(): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      void ctx.suspend().catch(() => {});
+    } catch {
+      // Nothing to hold.
     }
   }
 
@@ -32,7 +55,12 @@ export class Sfx {
    * the page and on every press, since some browsers only allow a resume from
    * a press.
    */
-  wake(): void {
+  wake(press = false): void {
+    if (press && !this.muted && !this.ctx) {
+      // The sound was left on last visit: this press is the first the browser lets it start from.
+      this.setMuted(false);
+      return;
+    }
     const ctx = this.ctx;
     if (this.muted || !ctx || ctx.state === 'running' || ctx.state === 'closed') return;
     try {

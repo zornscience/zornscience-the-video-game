@@ -22,6 +22,8 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   const about = find<HTMLButtonElement>('about');
   const settings = find<HTMLButtonElement>('options');
   const sound = find<HTMLButtonElement>('sound');
+  // The same switch on the main panel, so the title theme is one press away.
+  const quickSound = find<HTMLButtonElement>('quick-sound');
   const fullscreen = find<HTMLButtonElement>('fullscreen');
   const status = find('fullscreen-status');
   let panel: Panel = 'main';
@@ -38,6 +40,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     'options-heading': 'menuOptions',
     'options-back': 'menuBack',
     'sound-label': 'menuSound',
+    'quick-sound-label': 'menuMusic',
     'language-label': 'menuLanguage',
     'fullscreen-label': 'menuFullscreen',
   } as const satisfies Record<string, StringKey>;
@@ -64,6 +67,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     for (const [id, key] of Object.entries(labels)) find(id).textContent = options.text(key);
     refreshCampaign();
     toggle(sound, find('sound-value'), options.soundOn());
+    toggle(quickSound, find('quick-sound-value'), options.soundOn());
     const language = find('language-value');
     language.textContent = options.language() === 'en' ? 'English' : 'Español';
     language.lang = options.language();
@@ -90,6 +94,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   find('about-back').addEventListener('click', () => showPanel('main', about));
   find('options-back').addEventListener('click', () => showPanel('main', settings));
   sound.addEventListener('click', options.toggleSound);
+  quickSound.addEventListener('click', options.toggleSound);
   find('language').addEventListener('click', options.toggleLanguage);
   fullscreen.addEventListener('click', async () => {
     fullscreenFailed = false;
@@ -114,7 +119,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const buttons = Array.from(panels[panel].querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([hidden])'));
+    const buttons = Array.from(panels[panel].querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([hidden]):not(.title-quick)'));
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const offset = event.key === 'ArrowDown' ? 1 : -1;
     const next = index < 0 ? (offset > 0 ? 0 : buttons.length - 1) : (index + offset + buttons.length) % buttons.length;

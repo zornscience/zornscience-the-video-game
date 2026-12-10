@@ -138,6 +138,14 @@
   cursor: not-allowed;
 }
 
+#title-screen button.title-quick {
+  width: auto;
+  margin-top: 14px;
+  padding: 6px 10px;
+  font-size: clamp(12px, 1.7vw, 14px);
+}
+
+#title-quick-sound-value,
 #title-sound-value,
 #title-language-value,
 #title-fullscreen-value {

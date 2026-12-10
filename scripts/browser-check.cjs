@@ -554,6 +554,52 @@ async function titleMenu(browser) {
   await phone.close();
 }
 
+// ---- Title theme ----------------------------------------------------------------
+
+async function titleMusic(browser) {
+  const check = checker('title music');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const theme = () => log.responses.filter((r) => /title-theme.*\.mp3$/.test(r.url));
+  const music = () => page.evaluate(() => window.__music());
+  await page.goto(`${PAGE}?debug=1`);
+  await page.waitForSelector('#title-start', { state: 'visible' });
+  await page.keyboard.press('ArrowDown'); // a press with the sound off
+  await sleep(400);
+  check('muted by default: the theme is not downloaded or played', theme().length === 0 && (await music()).track === null && await page.getAttribute('#title-quick-sound', 'aria-pressed') === 'false');
+  check('the sound switch is on the main panel, outside the arrow-key list', await page.isVisible('#title-quick-sound') && await page.evaluate(() => document.activeElement?.id !== 'title-quick-sound'));
+  await page.click('#title-quick-sound');
+  await page.waitForFunction(() => window.__music().track === 'title', null, { timeout: 5000 }).catch(() => {});
+  let m = await music();
+  check('turning the sound on starts the title theme', m.track === 'title' && m.context === 'running' && theme().length === 1, JSON.stringify(m));
+  check('the decoded theme loops the measured 41.3 s from about 8 s in', m.loop && Math.abs(m.loop[1] - m.loop[0] - 41.285) < 0.005 && Math.abs(m.loop[0] - 8.027) < 0.06, JSON.stringify(m.loop));
+  check('the theme is a small file', theme()[0]?.bytes < 500 * 1024, `${theme()[0]?.bytes} bytes`);
+  await page.keyboard.press('KeyM');
+  m = await music();
+  check('M on the title screen mutes it', m.track === null && await page.getAttribute('#title-quick-sound', 'aria-pressed') === 'false', JSON.stringify(m));
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(() => window.__music().track === 'title', null, { timeout: 5000 }).catch(() => {});
+  check('M again brings it back without a second download', (await music()).track === 'title' && theme().length === 1);
+
+  // The choice is kept: a fresh visit starts with the sound on, waiting for a press.
+  await page.reload();
+  await page.waitForSelector('#title-start', { state: 'visible' });
+  m = await music();
+  check('a return visit remembers the sound is on but waits for a press', await page.getAttribute('#title-quick-sound', 'aria-pressed') === 'true' && m.context === null, JSON.stringify(m));
+  await page.mouse.click(5, 5);
+  await page.waitForFunction(() => window.__music().track === 'title', null, { timeout: 5000 }).catch(() => {});
+  check('the first press starts the theme', (await music()).track === 'title');
+  await page.click('#title-start');
+  await page.waitForFunction(() => window.__zorn);
+  m = await music();
+  const s = await snap(page);
+  check('starting the game fades the theme out and keeps the sound on', m.track === null && !s.muted && s.phase === 'intro', JSON.stringify(m));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
 // ---- Desktop: opening scene -----------------------------------------------------
 
 async function desktopIntro(browser) {
@@ -5741,7 +5787,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

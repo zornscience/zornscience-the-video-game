@@ -48,7 +48,7 @@ npm run preview:lan
 | Story scenes | Jump or Right turns to the next panel; nothing turns by itself. Only the Skip button (⏭) ends a scene early | JUMP or RIGHT pad turns the page; tap Skip to end early |
 | Restart the level | Restart button or R | Restart button |
 | Pause | Pause button, P, or Esc | Pause button |
-| Sound | Mute button or M. The game starts muted | Mute button |
+| Sound | Mute button or M (M also works on the title screen). The game starts muted and remembers the choice | Mute button, or ♪ Sound on the title screen |
 | Language | ES / EN button | ES / EN button |
 
 ### Rules in short
