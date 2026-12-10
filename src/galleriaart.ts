@@ -405,6 +405,35 @@ export function tearTry(tick: number): { reach: number; lift: number; pressed: b
 
 // ---- Things in play -----------------------------------------------------------------
 
+export function drawGalleriaPedestal(ctx: Ctx, x: number, y: number, w: number, h: number, empty: boolean): void {
+  rect(ctx, S.ground, x - 2, y + h - 1, w + 4, 3);
+  rect(ctx, S.ink, x - 1, y - 1, w + 2, h + 2);
+  rect(ctx, S.wallHi, x, y, w, h);
+  rect(ctx, S.pale, x + 3, y + 5, w - 6, h - 10);
+  // Cap and base.
+  rect(ctx, S.pale, x, y, w, 5);
+  rect(ctx, S.rim, x, y, w, 2);
+  rect(ctx, S.wallDark, x, y + 5, w, 1);
+  rect(ctx, S.rim, x, y + h - 5, w, 1);
+  rect(ctx, S.wallDark, x, y + h - 1, w, 1);
+  // The plaque. Its subject is elsewhere.
+  const [a, b] = GALLERIA_WORDS.plaque;
+  const pw = Math.max(textWidth(a), textWidth(b)) + 6;
+  const px = Math.round(x + w / 2 - pw / 2);
+  rect(ctx, S.ink, px - 1, y + 7, pw + 2, 20);
+  rect(ctx, BRASS.mid, px, y + 8, pw, 18);
+  rect(ctx, BRASS.light, px, y + 8, pw, 1);
+  drawTextCentred(ctx, a, x + w / 2, y + 10, S.ink);
+  drawTextCentred(ctx, b, x + w / 2, y + 18, S.ink);
+  if (!empty) return;
+  // Two sheared bolts where the boots were.
+  for (const bx of [x + 16, x + w - 22]) {
+    rect(ctx, S.ink, bx - 1, y - 3, 8, 3);
+    rect(ctx, BRASS.dark, bx, y - 2, 6, 2);
+    rect(ctx, BRASS.light, bx + 1, y - 2, 2, 1);
+  }
+}
+
 /** Decks, piers, the masonry block, planters, the pedestal and benches. */
 export function drawGalleriaSolid(ctx: Ctx, s: Solid, level: Level, camX: number, camY: number): void {
   const x = s.x - camX;
@@ -490,34 +519,9 @@ export function drawGalleriaSolid(ctx: Ctx, s: Solid, level: Level, camX: number
       rect(ctx, S.wallDark, x, s.y + s.h - 3, s.w, 3);
       return;
     }
-    case 'pedestal': {
-      rect(ctx, S.ground, x - 2, s.y + s.h - 1, s.w + 4, 3);
-      rect(ctx, S.ink, x - 1, s.y - 1, s.w + 2, s.h + 2);
-      rect(ctx, S.wallHi, x, s.y, s.w, s.h);
-      rect(ctx, S.pale, x + 3, s.y + 5, s.w - 6, s.h - 10);
-      // Cap and base.
-      rect(ctx, S.pale, x, s.y, s.w, 5);
-      rect(ctx, S.rim, x, s.y, s.w, 2);
-      rect(ctx, S.wallDark, x, s.y + 5, s.w, 1);
-      rect(ctx, S.rim, x, s.y + s.h - 5, s.w, 1);
-      rect(ctx, S.wallDark, x, s.y + s.h - 1, s.w, 1);
-      // The plaque. Its subject is elsewhere.
-      const [a, b] = GALLERIA_WORDS.plaque;
-      const pw = Math.max(textWidth(a), textWidth(b)) + 6;
-      const px = Math.round(x + s.w / 2 - pw / 2);
-      rect(ctx, S.ink, px - 1, s.y + 7, pw + 2, 20);
-      rect(ctx, BRASS.mid, px, s.y + 8, pw, 18);
-      rect(ctx, BRASS.light, px, s.y + 8, pw, 1);
-      drawTextCentred(ctx, a, x + s.w / 2, s.y + 10, S.ink);
-      drawTextCentred(ctx, b, x + s.w / 2, s.y + 18, S.ink);
-      // Two sheared bolts where the boots were.
-      for (const bx of [x + 16, x + s.w - 22]) {
-        rect(ctx, S.ink, bx - 1, s.y - 3, 8, 3);
-        rect(ctx, BRASS.dark, bx, s.y - 2, 6, 2);
-        rect(ctx, BRASS.light, bx + 1, s.y - 2, 2, 1);
-      }
+    case 'pedestal':
+      drawGalleriaPedestal(ctx, x, s.y, s.w, s.h, true);
       return;
-    }
     default:
       return;
   }
@@ -641,12 +645,21 @@ export function drawPendulum(ctx: Ctx, headX: number, headY: number, tick: numbe
 }
 
 /** The end of the gallery as a cutscene backdrop: limestone, glass, a rail, and the landing edge at `floorY`, with nothing scrolling. */
-export function drawGalleriaBackdrop(ctx: Ctx, floorY: number): void {
+export function drawGalleriaBackdrop(ctx: Ctx, floorY: number, concourse = false): void {
   tile(ctx, pack('limestone-wall'), 0, 0, W, VIEW.height, 0, floorY, 0);
   const glass = pack('curtain-wall');
-  for (const x of [24]) {
+  for (const x of concourse ? [24, 134, 250, 360] : [24]) {
     tile(ctx, glass, x, floorY - 150, 96, 96, x, floorY - 150, 0);
     sill(ctx, x, floorY - 54, 96);
+  }
+  if (concourse) {
+    rect(ctx, S.wallDark, 0, floorY - 5, W, 5);
+    rect(ctx, S.pale, 0, floorY, W, VIEW.height - floorY);
+    for (let y = floorY; y < VIEW.height; y += 10) {
+      rect(ctx, S.wallHi, 0, y, W, 1);
+      for (let x = (y % 20) * 2; x < W; x += 40) rect(ctx, S.wallHi, x, y, 1, 10);
+    }
+    return;
   }
   const rail = pack('balcony-guardrail');
   tile(ctx, rail, 0, floorY - rail.height, W, rail.height, 0, floorY - rail.height, 0);

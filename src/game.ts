@@ -11,7 +11,7 @@ import type { LevelEntry, SceneId } from './levels';
 import { OBJECTIVES } from './objectives';
 import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
 import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
-import type { StringKey } from './strings';
+import { STRINGS, type StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
 export type { SceneId } from './levels';
@@ -23,16 +23,23 @@ export interface Panel {
   seconds: number;
 }
 
-// Still panels with captions. A panel stays up until the player turns the
-// page with a fresh Jump or Right press, so every caption can be read at the
-// reader's own pace. Only the Skip button ends a scene early.
+// Panels with captions. A panel stays up until the player turns the page with
+// a fresh Jump or Right press, so every caption can be read at the reader's own
+// pace, except in AUTO_SCENES (the opening), which turn by themselves once the
+// caption has had time to be read. Only the Skip button ends a scene early.
 export const SCENES: Record<SceneId, Panel[]> = {
+  // The opening, before Level 1: an animated story in ten beats.
   intro: [
-    { caption: 'intro1', seconds: 3.6 },
-    { caption: 'intro2', seconds: 4.6 },
-    { caption: 'intro3', seconds: 4.5 },
-    { caption: 'intro4', seconds: 4.7 },
-    { caption: 'intro5', seconds: 5.1 },
+    { caption: 'intro1', seconds: 5.0 }, // the school from a distance
+    { caption: 'intro2', seconds: 5.0 }, // Mr. Zorn teaching his class
+    { caption: 'intro3', seconds: 2.6 }, // "Later that day..."
+    { caption: 'intro4', seconds: 5.2 }, // the mysterious door in the hallway
+    { caption: 'intro5', seconds: 4.4 }, // down the stairs
+    { caption: 'intro6', seconds: 5.4 }, // the device under a dust sheet
+    { caption: 'intro7', seconds: 5.4 }, // plugged in; the portal opens
+    { caption: 'intro8', seconds: 5.0 }, // the Staticlings pour out
+    { caption: 'intro9', seconds: 6.4 }, // the bounce, the capsule, the thief
+    { caption: 'intro10', seconds: 6.6 }, // the capsule goes into the Brassman, who wakes
   ],
   outro: [
     { caption: 'outro1', seconds: 2.5 },
@@ -105,6 +112,22 @@ export const SCENES: Record<SceneId, Panel[]> = {
 };
 
 
+/**
+ * Scenes that play through on their own: each panel holds for its animation plus
+ * time to read its caption, then turns by itself. A press still turns the page
+ * early, and Skip ends the scene. Every other scene waits for the reader.
+ */
+export const AUTO_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(['intro']);
+/** Reading time after a panel's animation: per character of the longer of its English and Spanish captions, with a floor. */
+export const READ_PER_CHAR = 0.05;
+export const READ_MIN = 2.5;
+
+/** How long a panel of a self-playing scene stays up, in seconds: its animation, then time to read its caption. */
+export function autoPanelSeconds(panel: Panel): number {
+  const chars = Math.max(...Object.values(STRINGS).map((t) => t[panel.caption].length));
+  return panel.seconds + Math.max(READ_MIN, chars * READ_PER_CHAR);
+}
+
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
 export const OUTRO_LOCKOUT = 0.25;
 /** A new panel ignores page turns this long, so a double press or a mashed key cannot flip past a caption unread. */
@@ -144,6 +167,12 @@ export interface GameOptions {
   resume?: CampaignSave | null;
   /** Save the campaign on each clear, for Continue. Off for a tester's direct ?level= launch. */
   saveCampaign?: boolean;
+  /**
+   * Play the scenes between levels: every arrival scene but the first level's
+   * opening, and every exit scene but the last level's. Default true; the
+   * game itself passes BETWEEN_LEVEL_SCENES (src/levels.ts).
+   */
+  betweenScenes?: boolean;
 }
 
 export class Game {
@@ -179,6 +208,7 @@ export class Game {
   private midScene = false;
   /** Whether arrival scenes are played at all. */
   private readonly intros: boolean;
+  private readonly betweenScenes: boolean;
   private readonly stageCards: boolean;
   private stageCardSteps = 0;
   private readonly stores: BestStore[];
@@ -211,6 +241,7 @@ export class Game {
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
     this.intros = options.intro;
+    this.betweenScenes = options.betweenScenes ?? true;
     this.stageCards = options.stageCards ?? false;
     this.arrive();
   }
@@ -374,8 +405,18 @@ export class Game {
     this.arrive();
   }
 
+  /** The opening before the first level, and the arrival scenes between levels when those are switched on. */
+  private get arrivalScene(): SceneId | null {
+    return this.levelIndex === 0 || this.betweenScenes ? this.entry.intro : null;
+  }
+
+  /** The last level's exit scene (the ending), and the exit scenes between levels when those are switched on. */
+  private get exitScene(): SceneId | null {
+    return !this.hasNext || this.betweenScenes ? this.entry.outro : null;
+  }
+
   private arrive(): void {
-    const intro = this.entry.intro;
+    const intro = this.arrivalScene;
     if (this.intros && intro) this.startScene(intro);
     else this.startStageCard();
   }
@@ -443,7 +484,9 @@ export class Game {
     this.outcome = this.store.record(this.result);
     this.clearsRecorded += 1;
     this.bellAtExit = this.events.includes('bell');
-    this.startScene(this.entry.outro);
+    const exit = this.exitScene;
+    if (exit) this.startScene(exit);
+    else this.phase = 'results';
   }
 
   private startScene(id: SceneId, midLevel = false): void {
@@ -474,7 +517,9 @@ export class Game {
     // still held from play does nothing, and a press that turns the page is
     // used up here, so it cannot also start a jump. Nothing advances by itself.
     const wantNext = open && (input.jumpPressed || (input.dir === 1 && this.prevDir !== 1));
-    if (!wantNext) return;
+    const panel = SCENES[sc.id][sc.panel]!;
+    const timeUp = AUTO_SCENES.has(sc.id) && sc.panelT >= frames(autoPanelSeconds(panel));
+    if (!wantNext && !timeUp) return;
     if (sc.panel + 1 >= SCENES[sc.id].length) {
       this.endScene();
     } else {
