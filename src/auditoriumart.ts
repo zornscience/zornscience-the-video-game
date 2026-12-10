@@ -84,11 +84,15 @@ function board(words: readonly [string, string]): Sprite {
 // ---- Room ---------------------------------------------------------------------------------
 
 /** The loft, the upstage wall, the curtain, the battens, the fly rail and the signs: all scenery. */
+/** Where ropes and cables start: above the top of the view's reach, so they never end in midair when the view climbs. */
+const HUNG_FROM = -80;
+
 export function drawAudWall(ctx: Ctx, level: Level, camX: number, done: boolean): void {
   const d = level.auditorium;
   if (!d) return;
   const floorY = level.floorY;
-  rect(ctx, K.loft, 0, 0, W, floorY);
+  const roof = level.top;
+  rect(ctx, K.loft, 0, roof, W, floorY - roof);
   // The upstage wall: dark brick below the loft.
   rect(ctx, K.wall, 0, 60, W, floorY - 60);
   rect(ctx, K.wallHi, 0, 60, W, 1);
@@ -100,8 +104,8 @@ export function drawAudWall(ctx: Ctx, level: Level, camX: number, done: boolean)
   }
   // Loft beams, slower than the stage so the depth reads.
   for (let x = -wrap(camX * 0.6, 120); x < W; x += 120) {
-    rect(ctx, K.ink, Math.round(x), 0, 6, 60);
-    rect(ctx, '#1a1424', Math.round(x) + 1, 0, 4, 60);
+    rect(ctx, K.ink, Math.round(x), roof, 6, 60 - roof);
+    rect(ctx, '#1a1424', Math.round(x) + 1, roof, 4, 60 - roof);
   }
   rect(ctx, '#1a1424', 0, 30, W, 3);
 
@@ -131,7 +135,7 @@ export function drawAudWall(ctx: Ctx, level: Level, camX: number, done: boolean)
     if (!on(x, 64)) continue;
     for (let i = 0; i < 8; i++) {
       const rx = Math.round(x + 4 + i * 7);
-      rect(ctx, K.rope, rx, 0, 1, floorY - 50);
+      rect(ctx, K.rope, rx, HUNG_FROM, 1, floorY - 50 - HUNG_FROM);
       if (i % 2 === 0) rect(ctx, K.sand, rx - 3, floorY - 74 - (i % 4) * 6, 7, 9);
     }
     rect(ctx, K.ink, Math.round(x), floorY - 52, 62, 5);
@@ -196,7 +200,7 @@ function drawCatwalk(ctx: Ctx, t: TopDef, x: number): void {
   // Hung from the loft: two cables to each section.
   for (let sx = 0; sx < t.w; sx += CATWALK.section) {
     for (const cx of [8, CATWALK.section - 9]) {
-      rect(ctx, K.cable, Math.round(x + sx + cx), 0, 1, t.y);
+      rect(ctx, K.cable, Math.round(x + sx + cx), HUNG_FROM, 1, t.y - HUNG_FROM);
     }
   }
   for (let sx = 0; sx < t.w; sx += CATWALK.section) put(ctx, seg, x + sx, t.y - A.catwalk.surface);
@@ -212,7 +216,7 @@ export function drawFlats(ctx: Ctx, level: Level, state: SimState, tune: Tunable
     if (!on(x, r.w)) continue;
     const top = r.y - A.flat.hooks;
     // The cables, from the loft down to each hook.
-    for (const hx of [0.17, 0.83]) rect(ctx, K.cable, Math.round(x + r.w * hx), 0, 1, Math.max(0, Math.round(top) + 2));
+    for (const hx of [0.17, 0.83]) rect(ctx, K.cable, Math.round(x + r.w * hx), HUNG_FROM, 1, Math.max(0, Math.round(top) + 2 - HUNG_FROM));
     const cue = SHOW_FLAT_CUE && state.flats[i]!.phase === 1;
     put(ctx, pack(cue ? 'flat-warning' : 'flat-idle'), x, top);
   }

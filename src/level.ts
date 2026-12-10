@@ -387,9 +387,27 @@ export interface BoomDef {
   dir: -1 | 1;
 }
 
-/** What hurts on a boom with its left edge at x: the rig as drawn, wheels to lamp, less a pixel or two of outline. */
+/** The box a boom is drawn from, with its left edge at x: wheels to lamp, less a pixel or two of outline. Not all of it hurts. */
 export function boomRect(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number): Rect {
   return { x: x + 3, y: def.y - tune.boomHeight + 2, w: tune.boomWidth - 6, h: tune.boomHeight - 2 };
+}
+
+/**
+ * The parts of the boom's art that are drawn, in px from the top left of its 54 x 32 frame with the lamp
+ * to the right, each less its outline: the rolling base, the mast, the arm and the lamp. The space under
+ * the arm, between the mast and the lamp, is empty, so a jump up through the catwalk there is not hit.
+ */
+export const BOOM_PARTS: readonly Rect[] = [
+  { x: 1, y: 19, w: 28, h: 13 }, // base and wheels
+  { x: 14, y: 4, w: 5, h: 15 }, // mast
+  { x: 19, y: 2, w: 23, h: 4 }, // arm
+  { x: 41, y: 1, w: 12, h: 14 }, // lamp
+];
+
+/** What hurts on a boom with its left edge at x: its drawn parts, mirrored when it rolls left (the art flips to lead with the lamp). */
+export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number, dir: number): Rect[] {
+  const top = def.y - tune.boomHeight;
+  return BOOM_PARTS.map((p) => ({ x: x + (dir < 0 ? tune.boomWidth - p.x - p.w : p.x), y: top + p.y, w: p.w, h: p.h }));
 }
 
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */

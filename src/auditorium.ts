@@ -32,8 +32,12 @@ export const CATWALK = { on: 104, thick: 6, section: AUDITORIUM_ANCHORS.catwalk.
 export const STEPS = { up: AUDITORIUM_ANCHORS.steps.treads[3]!.up, w: AUDITORIUM_ANCHORS.steps.w, treads: AUDITORIUM_ANCHORS.steps.treads } as const;
 /** A gold atom over a riser or a catwalk, in px above it: a full jump reaches it, a walk or a hop does not. */
 export const HIGH_ATOM = 100;
-/** How far above the top of the view his head may go: a full jump from a catwalk, up to a spotlight, takes it a few px off screen. */
+/** The ceiling he bonks on, in px above the stage: out of reach of a full jump from a catwalk (his head gets to 130). */
 export const CEILING_UP = 260;
+/** The top of the view's reach. A full jump from a catwalk lifts the view so his head and the spotlight stay on screen. */
+export const ROOF_UP = 270;
+/** Standing on a catwalk keeps the stage in view: the view climbs only while he is in the air above one. */
+export const CAMERA_LIFT = 104;
 
 /** Surfaces, in px above the stage. */
 export const ON = { floor: 0, riser: RISER.on, steps: STEPS.up, catwalk: CATWALK.on } as const;
@@ -266,8 +270,9 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
     name: plan.name,
     width,
     height: VIEW.height,
-    top: 0,
+    top: at(ROOF_UP),
     ceiling: at(CEILING_UP),
+    cameraLift: CAMERA_LIFT,
     floorY,
     solids,
     spawn: { x: px(plan.spawnTile), y: floorY },

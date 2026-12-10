@@ -5,7 +5,7 @@ import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
 import { GYM } from '../src/gym';
-import { FLAT_PHASES, boomRect, flatHurts, flatLift, flatRect, type Rect } from '../src/level';
+import { BOOM_PARTS, FLAT_PHASES, boomHurtRects, boomRect, flatHurts, flatLift, flatRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
 import { NO_INPUT, createState, exitLocked, flatFrames, flatNow, hazardTouched, placePlayer, step, type SimEvent, type SimState } from '../src/sim';
@@ -135,7 +135,7 @@ describe('the auditorium layout (outline section 6)', () => {
     expect(L.staticlings.length).toBeGreaterThanOrEqual(6);
     expect(L.checkpoints).toHaveLength(2);
     expect(L.coffee).not.toBeNull();
-    expect(L.top).toBe(0);
+    expect(L.top).toBe(FLOOR - 270); // the view reaches over the catwalks for a full jump from one
   });
 
   it('rule 2: every bay is at least 64 px, the signature bay 96, and no flat ever reaches into one', () => {
@@ -254,6 +254,32 @@ describe('the auditorium layout (outline section 6)', () => {
   });
 });
 
+describe('the view over the catwalks', () => {
+  it('climbs with a full jump from a catwalk, so his head and the spotlight stay on screen, and settles back when he lands', () => {
+    for (const target of L.task!.targets) {
+      const s = createState(L, TUNE);
+      const deck = target.y + target.h + 96;
+      placePlayer(s, L, TUNE, target.x + target.w / 2 - W / 2, deck);
+      for (let i = 0; i < 30; i++) step(s, NO_INPUT, L, TUNE);
+      expect(s.camera.y, 'standing on the catwalk, the stage stays in view').toBe(0);
+      step(s, { dir: 0, jumpHeld: true, jumpPressed: true }, L, TUNE);
+      let worst = Infinity;
+      for (let i = 0; i < 90; i++) {
+        step(s, { dir: 0, jumpHeld: true, jumpPressed: false }, L, TUNE);
+        worst = Math.min(worst, s.player.y - s.camera.y, target.y - s.camera.y);
+      }
+      expect(worst, `${target.id}: head and spotlight below the top of the view`).toBeGreaterThanOrEqual(0);
+      for (let i = 0; i < 120; i++) step(s, NO_INPUT, L, TUNE);
+      expect(s.camera.y).toBeCloseTo(0, 5);
+    }
+  });
+
+  it('the ceiling is above anything he can reach, and the view reaches above it', () => {
+    expect(L.ceiling!).toBeLessThan(FLOOR - CATWALK.on - H - TUNE.jumpHeight);
+    expect(L.top).toBeLessThan(L.ceiling!);
+  });
+});
+
 describe('the lighting boom (rule 5)', () => {
   it('rolls at 60 px/s, turns at each end of its run, and never leaves it', () => {
     const s = createState(L, TUNE);
@@ -266,15 +292,54 @@ describe('the lighting boom (rule 5)', () => {
     }
   });
 
-  it('hurts on touch, and what hurts is what is drawn, less its outline', () => {
+  it('hurts on touch, and what hurts is what is drawn: base, mast, arm and lamp, mirrored when it rolls left', () => {
     const b = booms[0]!;
-    const r = boomRect(b, TUNE, b.xMin);
-    expect(r.y + r.h).toBe(b.y);
-    expect(r.h).toBe(TUNE.boomHeight - 2);
     expect(TUNE.boomWidth).toBe(AUDITORIUM_ANCHORS.boom.w);
-    const s = createState(L, TUNE);
-    s.booms[0]!.x = b.xMin;
-    expect(hazardTouched(s, L, TUNE, body(b.xMin + 10, b.y))).toEqual(r);
+    const frame = boomRect(b, TUNE, b.xMin);
+    for (const dir of [1, -1]) {
+      const parts = boomHurtRects(b, TUNE, b.xMin, dir);
+      // Every part is inside the frame, and the base stands on the catwalk.
+      for (const r of parts) {
+        expect(r.x).toBeGreaterThanOrEqual(b.xMin);
+        expect(r.x + r.w).toBeLessThanOrEqual(b.xMin + TUNE.boomWidth);
+        expect(r.y).toBeGreaterThanOrEqual(frame.y - 2);
+        expect(r.y + r.h).toBeLessThanOrEqual(b.y);
+      }
+      expect(Math.max(...parts.map((r) => r.y + r.h))).toBe(b.y);
+      const s = createState(L, TUNE);
+      s.booms[0]!.x = b.xMin;
+      s.booms[0]!.dir = dir as 1 | -1;
+      // Touching the base hurts.
+      const baseX = dir > 0 ? b.xMin + 10 : b.xMin + TUNE.boomWidth - 10 - W;
+      expect(hazardTouched(s, L, TUNE, body(baseX, b.y)), `base, dir ${dir}`).not.toBeNull();
+    }
+    // Mirrored: the lamp leads either way.
+    const right = boomHurtRects(b, TUNE, 0, 1);
+    const left = boomHurtRects(b, TUNE, 0, -1);
+    for (let i = 0; i < BOOM_PARTS.length; i++) expect(left[i]!.x).toBe(TUNE.boomWidth - right[i]!.x - right[i]!.w);
+  });
+
+  it('a full jump up through the catwalk into the open space under the lamp arm is not hit', () => {
+    // From the stage under the catwalk, his head comes up through the deck about 22 px. Under the arm,
+    // between the base and the lamp's column, nothing is drawn, so nothing hurts.
+    const b = booms[1]!;
+    const deck = catwalks.find((c) => c.y === b.y && c.x <= b.xMin && c.x + c.w >= b.xMax)!;
+    expect(TUNE.jumpHeight + H - CATWALK.on).toBeGreaterThan(0);
+    for (const dir of [1, -1] as const) {
+      const parts = boomHurtRects(b, TUNE, b.xMin, dir);
+      const gapFrom = dir > 0 ? b.xMin + 30 : b.xMin + TUNE.boomWidth - 41;
+      const gapTo = dir > 0 ? b.xMin + 41 : b.xMin + TUNE.boomWidth - 30;
+      expect(gapTo - gapFrom).toBe(11);
+      // His head at the apex of a full jump from the stage, wherever it overlaps the gap columns.
+      const headTop = FLOOR - H - TUNE.jumpHeight;
+      for (let x = gapFrom - W + 1; x < gapTo; x += 1) {
+        const r = { x: Math.max(x, gapFrom), y: headTop, w: Math.min(x + W, gapTo) - Math.max(x, gapFrom), h: deck.y - headTop };
+        for (const p of parts) {
+          const hit = r.x < p.x + p.w && r.x + r.w > p.x && r.y < p.y + p.h && r.y + r.h > p.y;
+          expect(hit, `head over x ${r.x}..${r.x + r.w}, dir ${dir}`).toBe(false);
+        }
+      }
+    }
   });
 
   it('a head-on full jump started anywhere in a 12 px window clears it', () => {
@@ -283,7 +348,9 @@ describe('the lighting boom (rule 5)', () => {
     const height = (t: number): number => Math.max(0, v0 * t - (g * t * t) / 2);
     const clears = (gap: number): boolean => {
       // He runs at full speed toward a boom coming at him; gap is from his right edge to its hurt box.
-      const r = boomRect(booms[0]!, TUNE, 0);
+      // Head-on, the lamp leads: its tallest part is what he has to clear.
+      const parts = boomHurtRects(booms[0]!, TUNE, 0, -1);
+      const r = { w: TUNE.boomWidth, h: Math.max(...parts.map((p) => booms[0]!.y - p.y)) };
       for (let t = 0; t < 1; t += 1 / 240) {
         const closed = (TUNE.maxSpeed + TUNE.boomSpeed) * t;
         const overX = closed > gap && closed < gap + W + r.w;

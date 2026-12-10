@@ -4727,12 +4727,14 @@ async function audDesktop(browser) {
   await capStart(page);
   await page.keyboard.down('Space'); // held: a tap is a short hop that stops below the lamp
   let top = 999;
-  for (let i = 0; i < 12; i++) { top = Math.min(top, (await snap(page)).y); await sleep(50); }
+  let onScreen = Infinity;
+  for (let i = 0; i < 12; i++) { const z = await snap(page); top = Math.min(top, z.y); onScreen = Math.min(onScreen, z.y - z.cameraY); await sleep(50); }
   await page.keyboard.up('Space');
   await sleep(500);
   s = await snap(page);
   const said = await capStop(page);
   check('keys: a jump under the first spotlight switches it on, and the caption lane says so', s.task.got[0] && said.includes(F.en.toastSpotStep), `${JSON.stringify(s.task.got)}; ${said.join(' | ')}; head reached y ${top}`);
+  check('the view climbs with the jump: his head never goes above the top of the screen', onScreen >= 0, `head ${onScreen.toFixed(1)} px below the top`);
   await shot(page, 'aud-desktop-spotlight-on');
 
   // A lighting boom on the second catwalk, and the prop room.

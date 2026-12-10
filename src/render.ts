@@ -19,7 +19,7 @@ import {
   trayRect,
   trayRiderRect,
   ballRect,
-  boomRect,
+  boomHurtRects,
   plumeRect,
   proteinRect,
   riderRect,
@@ -754,7 +754,7 @@ export function render(
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
       ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),
-      ...(level.booms ?? []).map((def, i) => boomRect(def, tune, state.booms[i]!.x)),
+      ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir)),
       ...(level.trays ?? []).flatMap((def) => {
         const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
         const rider = tray && def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;

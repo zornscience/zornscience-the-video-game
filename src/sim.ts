@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
-import { boomRect, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
+import { boomHurtRects, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -1630,8 +1630,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.booms.length; i++) {
-    const r = boomRect(level.booms![i]!, tune, state.booms[i]!.x);
-    if (overlaps(body, r)) return r;
+    for (const r of boomHurtRects(level.booms![i]!, tune, state.booms[i]!.x, state.booms[i]!.dir)) if (overlaps(body, r)) return r;
   }
   for (const def of level.trays ?? []) {
     const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
