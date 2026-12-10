@@ -704,7 +704,7 @@ async function desktopIntro(browser) {
   const air = await waitFor(page, (x) => !x.grounded, 1000, 'a jump').catch(() => null);
   await page.keyboard.up('ArrowUp');
   check('releasing and pressing Jump again jumps', !!air);
-  check('in play, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
+  check('in play, the caption stays over the picture as a banner, hidden while there is nothing to say', await page.locator('#picture > #caption.play.empty').count() === 1 && !(await page.isVisible('#caption')));
   check('the level clock did not run during the scene', natural.runTicks === 0 && natural.tick < 20, `tick ${natural.tick}, run clock ${natural.runTicks}`);
   check('after the scene, Skip is gone and focus is on the playfield', !(await page.isVisible('#btn-skip')) && natural.focus === 'game', natural.focus);
   const start = (x) => ({ lives: x.lives, score: x.score, atomCount: x.atomCount, checkpoint: x.checkpoint, goggles: x.goggles.worn, coffee: x.coffee.timer, at: Math.round(x.x) });
@@ -749,7 +749,7 @@ async function desktopRules(browser) {
   const F = await levelFacts(page);
   let s = await snap(page);
   check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === `0/${F.total}` && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
-  check('caption uses keyboard wording on a desktop', s.caption === F.en.hintMoveKeys, s.caption);
+  check('play opens with nothing in the caption banner: no hints during play', s.caption === '' && !(await page.isVisible('#caption')), s.caption);
 
   // Toolbar from the keyboard.
   const order = [];
@@ -855,7 +855,7 @@ async function desktopRules(browser) {
   check('the direction still held moves the player right away', after.length > 5 && after[after.length - 1].x > after[0].x + 4);
   check('the Jump pressed during the pause was discarded', after.length > 5 && after.every((r) => r.grounded));
   s = await snap(page);
-  check('the wipeout shows in the HUD and as a caption', s.hud.lives === '2' && s.caption === F.en.toastWipeout && s.toast, `${s.hud.lives} / ${s.caption}`);
+  check('the wipeout shows in the HUD, with no caption', s.hud.lives === '2' && s.caption === '', `${s.hud.lives} / ${s.caption}`);
 
   // Checkpoint, then a respawn at the checkpoint.
   await place(page, F.checkpointX / 16 - 2, F.floorY);
@@ -864,7 +864,7 @@ async function desktopRules(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(60);
   s = await snap(page);
-  check('keys: walking through the attendance station stamps PRESENT', s.checkpoint && s.caption === F.en.toastCheckpoint, s.caption);
+  check('keys: walking through the attendance station stamps PRESENT, with no caption', s.checkpoint && s.caption === '', s.caption);
   await shot(page, 'desktop-checkpoint');
   await recStart(page);
   s = await wipeoutOnVent(page, F);
@@ -897,36 +897,6 @@ async function desktopRules(browser) {
   check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x - F.spawnX) <= 1, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
   check('Retry Level clears the checkpoint flag', s.checkpoint === false);
   check('after Retry, focus is on the playfield and the card is gone', s.focus === 'game' && s.card === null && !(await page.isVisible('#overlay')), s.focus);
-
-  // A caption that arrives while a more important one is showing waits its turn.
-  // The goggles are put on in the same frame the attendance stamp is seen.
-  await place(page, F.checkpointX / 16 - 2, F.floorY);
-  await sleep(100);
-  await page.keyboard.down('ArrowRight');
-  const lane = page.evaluate(([gt, gy]) => new Promise((resolve) => {
-    const Z = window.__zorn;
-    const seen = [];
-    let placed = false;
-    let captionAtPickup = null;
-    const t0 = performance.now();
-    const loop = () => {
-      const z = Z.snapshot();
-      if (z.checkpoint && !placed) {
-        Z.place(gt, gy);
-        placed = true;
-      }
-      if (z.goggles.worn && captionAtPickup === null) captionAtPickup = z.caption;
-      if (z.toast && seen[seen.length - 1] !== z.caption) seen.push(z.caption);
-      if ((captionAtPickup !== null && !z.toast) || performance.now() - t0 > 15000) return resolve({ seen, captionAtPickup });
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  }), [F.gogglesTile, F.gogglesFeet]);
-  await waitFor(page, (x) => x.checkpoint, 3000, 'the attendance station');
-  await page.keyboard.up('ArrowRight');
-  const laneSeen = await lane;
-  check('goggles picked up under the attendance caption: their caption waits, then shows', laneSeen.captionAtPickup === F.en.toastCheckpoint && JSON.stringify(laneSeen.seen) === JSON.stringify([F.en.toastCheckpoint, F.en.toastGoggles]), JSON.stringify(laneSeen));
-  check('the goggles caption says what they do', /take the next hit/.test(F.en.toastGoggles) && /Reciben el próximo golpe/.test(F.es.toastGoggles));
 
   // Goggles, Coffee, pause and hidden tab, protected contact, expiry, shield.
   await place(page, F.gogglesTile, F.gogglesFeet);
@@ -968,7 +938,7 @@ async function desktopRules(browser) {
   check('Coffee does not protect: the plume knocks the goggles off while it lasts, and no life is lost', s.coffee.timer > 0 && !s.goggles.worn && s.shieldTimer > 0 && s.lives === 3 && s.wipeouts === 0, `coffee ${s.coffee.timer}, recovery ${s.shieldTimer}, lives ${s.lives}`);
   await sleep(80);
   s = await snap(page);
-  check('the shielded hit is captioned', s.caption === F.en.toastShield, s.caption);
+  check('the shielded hit is not captioned: the chip says Recovering', s.caption === '' && (await page.textContent('#chip-goggles')) === F.en.hudShield, s.caption);
   s = await waitFor(page, (x) => x.coffee.timer === 0, 10000, 'the Coffee to run out');
   check('Coffee runs out', s.coffee.timer === 0 && s.lives === 3);
   await place(page, F.coffeeTile, F.coffeeFeet);
@@ -1035,8 +1005,8 @@ async function desktopRules(browser) {
   check('a press in the first half second of the results card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
   check('reading the scene changed nothing: same result, counted once', sameResult(s.result, atExit.result) && s.clearsRecorded === 1);
   const body = await page.textContent('#card-body');
-  check('results card: Score, Atoms 0/40, Time, Wipeouts, next objective, Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsTime) && body.includes(F.en.resultsWipeouts) && body.includes(F.en.resultsNext) && (await page.textContent('#card-button')) === F.en.replay);
-  check('no Gold Lab Stamp below 40 atoms; the card says how to earn it', !(await page.$('#card-body .stamp')) && body.includes(F.en.resultsGoldHint));
+  check('results card: just the atoms and the score (Atoms 0/40), then Replay', (await page.textContent('#card-title')) === F.en.resultsTitle && body.includes(`0/${F.total}`) && body.includes(F.en.resultsScore) && !body.includes(F.en.resultsTime) && !body.includes(F.en.resultsWipeouts) && !body.includes(F.en.resultsNext) && !body.includes(F.en.resultsGoldHint) && (await page.textContent('#card-button')) === F.en.replay, body);
+  check('no Gold Lab Stamp below 40 atoms', !(await page.$('#card-body .stamp')));
   tabs = await tabBothWays(page);
   check('results card: Tab and Shift+Tab move between Next level and Replay only; nothing behind is focusable', tabs.stays && tabs.seen.includes('card-next') && tabs.seen.includes('card-button') && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await sleep(600);
@@ -1087,7 +1057,7 @@ async function desktopRules(browser) {
   await page.click('#btn-lang');
   await sleep(80); // the caption lane is redrawn on the next frame
   s = await snap(page);
-  check('mouse: the language button switches the page to Spanish', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.textContent('#btn-restart')) === F.es.restart && s.caption === F.es.hintMoveKeys, s.caption);
+  check('mouse: the language button switches the page to Spanish', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.textContent('#btn-restart')) === F.es.restart && s.caption === '', s.caption);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('the language choice is remembered after a reload', (await snap(page)).lang === 'es');
@@ -1174,8 +1144,8 @@ async function desktopClears(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  const line = await page.textContent('#card-body');
-  check('after a reload, a weaker run still shows the saved best score and atoms', line.includes(`${F.en.resultsBest}: 4,000 · 40/40`), line.slice(-140));
+  s = await snap(page);
+  check('after a reload, a weaker run keeps the saved best score and atoms (no longer shown on the card)', s.outcome.bests.score === 4000 && s.outcome.bests.atoms === 40 && !(await page.textContent('#card-body')).includes(F.en.resultsBest), JSON.stringify(s.outcome.bests));
 
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
@@ -1195,7 +1165,6 @@ async function storageBlocked(browser) {
   };
   const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro', init });
   const F = await levelFacts(page);
-  let firstTime = '';
   let s = await snap(page);
   check('the game starts with local storage throwing', s.phase === 'play' && s.storage === false);
   for (let n = 1; n <= 2; n++) {
@@ -1206,16 +1175,12 @@ async function storageBlocked(browser) {
     await pastLockout(page);
     await page.click('#btn-skip');
     s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-    const body = await page.textContent('#card-body');
-    check(`clear ${n} completes and says bests cannot be saved`, s.result !== null && s.outcome.persistent === false && body.includes(F.en.resultsNoStorage));
-    const time = await page.textContent('#card-body dd:nth-of-type(1)');
+    check(`clear ${n} completes; bests are kept for this visit only`, s.result !== null && s.outcome.persistent === false);
     if (n === 1) {
-      firstTime = time;
-      check('the first clear shows its bests as "Best so far", marked new', body.includes(`${F.en.resultsBestSoFar}: 0 · 0/${F.total} · ${time} (${F.en.resultsNewBest}). ${F.en.resultsNoStorage}`) && !body.includes(F.en.resultsBest + ':'), body.slice(-170));
+      check('the first clear is a best so far, marked new', s.outcome.isNew.time && s.outcome.bests.timeTicks === s.result.timeTicks, JSON.stringify(s.outcome));
       await shot(page, 'storage-blocked-results');
     } else {
-      check('a slower second clear still shows the first clear\'s time as the best so far, not marked new', time !== firstTime && body.includes(`${F.en.resultsBestSoFar}: 0 · 0/${F.total} · ${firstTime}. ${F.en.resultsNoStorage}`) && !body.includes(F.en.resultsNewBest), body.slice(-170));
-      // The longer line still fits the card on small screens, in both languages.
+      check('a slower second clear keeps the first clear\'s time as the best so far', !s.outcome.isNew.time && s.outcome.bests.timeTicks < s.result.timeTicks, JSON.stringify(s.outcome));
       for (const [w, h] of [[320, 568], [360, 740], [740, 360]]) {
         await page.setViewportSize({ width: w, height: h });
         for (const lang of ['es', 'en']) {
@@ -1223,8 +1188,7 @@ async function storageBlocked(browser) {
           await sleep(80);
           const z = await snap(page);
           const cg = await cardGeometry(page);
-          check(`${w} x ${h}, ${lang}: the results card with the no-storage note fits without scrolling`, z.lang === lang && cardReachable(cg), `card ${cg.card.y.toFixed(0)}..${cg.card.bottom.toFixed(0)} of ${cg.vh}, scrolls ${cg.scrolls}`);
-          await shot(page, `storage-blocked-results-${w}-${lang}`);
+          check(`${w} x ${h}, ${lang}: the results card fits without scrolling`, z.lang === lang && cardReachable(cg), `card ${cg.card.y.toFixed(0)}..${cg.card.bottom.toFixed(0)} of ${cg.vh}, scrolls ${cg.scrolls}`);
         }
       }
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -1254,167 +1218,58 @@ async function jokesAndArt(browser) {
   const D = await page.evaluate(() => window.__zorn.level.decor);
   const T = 16;
   let s = await snap(page);
-  check('at the entrance the caption is the controls hint and no joke has started', s.caption === F.en.hintMoveKeys && s.gags.jokeT === -1 && s.gags.scalp === 'waiting' && s.gags.joke === 0, s.caption);
+  check('at the entrance there is no caption and no joke has started', s.caption === '' && s.gags.jokeT === -1 && s.gags.scalp === 'waiting' && s.gags.joke === 0, s.caption);
 
-  // Joke of the Day: caption, then the eye-roll, with the thumbs-up while he stands there.
-  await recStart(page);
+  // The Joke of the Day board: the eye-roll and the thumbs-up still play; nothing is written in the caption (Nick, Dec 10).
+  await capStart(page);
   await page.keyboard.down('ArrowRight');
   await waitFor(page, (x) => x.gags.jokeT >= 0, 3000, 'the joke board');
   await page.keyboard.up('ArrowRight');
   const roll = await waitFor(page, (x) => x.gags.rolling, 3000, 'the eye-roll');
-  check('keys: at the board the caption lane shows the Joke of the Day', roll.caption === `${F.en.jokeLabel} ${F.en.joke1}` && !roll.toast, roll.caption);
-  check('the posters roll their eyes about a second and a half after the joke appears, during his thumbs-up', roll.gags.jokeT >= 96 && roll.gags.thumb, `step ${roll.gags.jokeT}, thumbs-up ${roll.gags.thumb}`);
+  check('keys: at the board the posters roll their eyes during his thumbs-up, with no caption', roll.caption === '' && roll.gags.jokeT >= 96 && roll.gags.thumb, `step ${roll.gags.jokeT}, thumbs-up ${roll.gags.thumb}, "${roll.caption}"`);
   await shot(page, 'joke-board');
   await page.keyboard.down('ArrowRight');
   await sleep(60);
   s = await snap(page);
   await page.keyboard.up('ArrowRight');
   check('the thumbs-up ends the moment he moves', s.gags.thumb === false);
-  await page.click('#btn-lang');
-  await sleep(80);
-  s = await snap(page);
-  check('the joke is in Spanish after the language button', s.caption === `${F.es.jokeLabel} ${F.es.joke1}`, s.caption);
-  await shot(page, 'joke-board-es');
-  await page.click('#btn-lang');
-
-  // The same joke after a wipeout; the next one on Restart and on Replay.
-  await wipeoutOnVent(page, F);
-  await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
-  await place(page, D.jokeZone.from / T + 1, F.floorY);
-  s = await waitFor(page, (x) => !x.toast && x.caption !== '', 6000, 'the wipeout caption to clear');
-  check('after a wipeout and respawn the board still shows the same joke', s.wipeouts === 1 && s.gags.joke === 0 && s.caption === `${F.en.jokeLabel} ${F.en.joke1}`, s.caption);
   await page.click('#btn-restart');
   await place(page, D.jokeZone.from / T + 1, F.floorY);
   await sleep(120);
   s = await snap(page);
-  check('mouse: Restart brings the next joke', s.gags.joke === 1 && s.caption === `${F.en.jokeLabel} ${F.en.joke2}`, s.caption);
-  await shot(page, 'joke-board-2');
-  await place(page, F.exitTile - 2, F.floorY);
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.phase === 'outro', 4000, 'the exit');
-  await page.keyboard.up('ArrowRight');
-  await pastLockout(page);
-  await turnPage(page);
-  await waitFor(page, (x) => x.scene && x.scene.panel === 1 && x.scene.panelT > 80, 6000, 'the SIGNAL OK panel');
-  await shot(page, 'outro-signal-ok');
-  await page.click('#btn-skip');
-  await waitFor(page, (x) => x.card === 'results' && x.cardAgeMs > 520, 4000, 'results');
-  await page.click('#card-button');
-  await place(page, D.jokeZone.from / T + 1, F.floorY);
-  await sleep(120);
-  s = await snap(page);
-  check('mouse: Replay brings the next joke again', s.gags.joke === 2 && s.caption === `${F.en.jokeLabel} ${F.en.joke3}`, s.caption);
+  check('mouse: Restart moves on to the next joke for the board', s.gags.joke === 1 && s.caption === '', s.caption);
 
-  // A player who never stops: Right held from the entrance, no jump. The joke keeps the caption lane for its
-  // minimum time, the posters answer under it, and the jump hint follows at the stool that stopped him.
-  await page.click('#btn-restart');
-  await waitFor(page, (x) => x.gags.joke === 3 && x.gags.jokeT === -1 && x.caption === F.en.hintMoveKeys, 3000, 'a fresh attempt at the entrance');
-  await page.evaluate(() => {
-    window.__lane = { on: true, rows: [] };
-    const loop = () => {
-      if (!window.__lane.on) return;
-      const z = window.__zorn.snapshot();
-      window.__lane.rows.push({ tick: z.tick, caption: z.caption, rolling: z.gags.rolling, x: z.x, vx: z.vx });
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  });
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.caption === F.en.hintHopKeys, 8000, 'the jump hint');
-  await sleep(200);
-  const lane = await page.evaluate(() => { window.__lane.on = false; return window.__lane.rows; });
-  await page.keyboard.up('ArrowRight');
-  {
-    const joke = `${F.en.jokeLabel} ${F.en.joke4}`;
-    const order = lane.map((r) => r.caption).filter((c, i, a) => c !== a[i - 1]);
-    const up = lane.filter((r) => r.caption === joke);
-    const steps = up.length ? up[up.length - 1].tick - up[0].tick + 1 : 0;
-    const rolls = lane.filter((r) => r.rolling);
-    const last = lane[lane.length - 1];
-    const stoolX = await page.evaluate(() => window.__zorn.level.solids.find((b) => b.id === 'S1').x - window.__zorn.tune.playerWidth);
-    check('keys: Right held from the entrance shows the controls hint, the joke, then the jump hint, each once', JSON.stringify(order) === JSON.stringify([F.en.hintMoveKeys, joke, F.en.hintHopKeys]), JSON.stringify(order));
-    check('the joke stays up for about 3 s (180 steps) although he never stops in front of the board', steps >= 174 && steps <= 186, `${steps} steps`);
-    check('the posters roll their eyes while the joke is still up, start to finish', rolls.length > 40 && rolls.every((r) => r.caption === joke), `${rolls.length} frames, ${rolls.filter((r) => r.caption !== joke).length} without the joke`);
-    check('the jump hint is showing where the first stool stopped him', last.caption === F.en.hintHopKeys && last.vx === 0 && Math.abs(last.x - stoolX) < 1.5, `x ${last.x.toFixed(1)}, stool ${stoolX}`);
-  }
-
-  // AUTOFOCUS → SCALP, then straight on through the attendance station.
+  // AUTOFOCUS → SCALP, then straight on through the attendance station: the gag plays, the caption stays empty.
   await place(page, D.scalpZone.from / T - 1.5, F.floorY);
   await settle(page);
   s = await snap(page);
   check('before he walks under it, the screen is waiting (NO SIGNAL)', s.gags.scalp === 'waiting');
   await shot(page, 'screen-no-signal');
-  await capStart(page);
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.gags.scalp === 'found', 3000, 'the autofocus');
   await sleep(60);
   s = await snap(page);
-  await page.keyboard.up('ArrowRight');
-  check('keys: walking under the screen captions AUTOFOCUS → SCALP and "No tengo pelo."', s.toast && s.caption === F.en.toastScalp && /No tengo pelo/.test(s.caption), s.caption);
+  check('keys: walking under the screen finds the SCALP, with no caption', s.caption === '', s.caption);
   await shot(page, 'screen-scalp');
-  await page.click('#btn-lang');
-  await sleep(80);
-  s = await snap(page);
-  check('the scalp caption in Spanish', s.caption === F.es.toastScalp, s.caption);
-  await shot(page, 'screen-scalp-es');
-  await page.click('#btn-lang');
-  await sleep(80);
-  await page.keyboard.down('ArrowRight');
   await waitFor(page, (x) => x.checkpoint, 4000, 'the attendance station');
   await page.keyboard.up('ArrowRight');
-  await waitFor(page, (x) => x.caption === F.en.toastCheckpoint, 6000, 'the attendance caption');
-  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
-  let seen = await capStop(page);
-  check('the attendance caption waits for the spoken line, then shows', seen.indexOf(F.en.toastScalp) === 0 && seen.includes(F.en.toastCheckpoint) && seen.indexOf(F.en.toastCheckpoint) > 0 && count(seen, F.en.toastScalp) <= 2, JSON.stringify(seen));
-
-  // Not again after a respawn.
-  await wipeoutOnVent(page, F);
-  await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
-  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
-  await place(page, D.scalpZone.from / T - 1.5, F.floorY);
-  await capStart(page);
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.x > D.scalpZone.to, 4000, 'the walk under the screen');
-  await page.keyboard.up('ArrowRight');
   await sleep(300);
-  seen = await capStop(page);
-  s = await snap(page);
-  check('after a respawn the scalp line is not repeated', s.gags.scalp === 'done' && !seen.includes(F.en.toastScalp), JSON.stringify(seen));
 
-  // First bonk in view: chalk diagram and the physics line, once.
-  const freshStop = async (n, what) => {
-    await waitFor(page, (x) => x.projectors[n].phase === 'charge', 12000, `${what} to charge`);
-    return waitFor(page, (x) => x.projectors[n].phase === 'recover' && x.projectors[n].t > 6, 8000, `${what} to stop`);
-  };
+  // First bonk in view: the chalk diagram, still drawn, and no line in the caption.
   await page.click('#btn-restart');
-  await capStart(page);
   await place(page, 130, F.floorY - 32);
-  s = await waitFor(page, (x) => x.caption === F.en.toastPhysics, 20000, 'the physics line');
-  check('the first bonk against furniture in view is captioned "Finally. A physics problem."', s.toast && s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.gags.physicsSaid, `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}`);
+  s = await waitFor(page, (x) => x.gags.physicsSaid, 20000, 'the first bonk');
+  check('the first bonk against furniture in view draws its chalk diagram, with no caption', s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.caption === '', `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}, "${s.caption}"`);
   await shot(page, 'cart-chalk');
-  await freshStop(0, 'the first cart');
-  await freshStop(0, 'the first cart');
-  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
-  seen = await capStop(page);
-  check('later bonks do not repeat the line', count(seen, F.en.toastPhysics) === 1 && !seen.includes(F.en.toastInput), JSON.stringify(seen));
 
-  // INPUT? on a cart from the racks on.
-  await capStart(page);
+  // INPUT? on a cart from the racks on: its screen still says it.
   await place(page, 168, F.floorY - 48);
-  s = await waitFor(page, (x) => x.caption === F.en.toastInput, 20000, 'the INPUT? line');
-  check('a stopped cart in the racks is captioned INPUT?', s.toast && s.projectors[1].phase === 'recover' && s.gags.inputSaid, `cart ${s.projectors[1].phase}`);
+  s = await waitFor(page, (x) => x.gags.inputSaid, 20000, 'the INPUT? stop');
   await settle(page);
-  // The still wants the stop at the near end of the lane, where the cart is in view.
   await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].t > 10 && x.projectors[1].x < x.x + 120, 16000, 'the racks cart to stop at the near end');
   await shot(page, 'cart-input');
-  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
-  // Bait a fresh charge from the far table. Standing back on the first
-  // counter does not guarantee another charge once the cart patrols away.
-  await place(page, 199, F.floorY - 32);
-  await waitFor(page, (x) => x.projectors[1].phase === 'warn' && x.projectors[1].dir === 1, 18000, 'the racks cart to face the far table');
-  await waitFor(page, (x) => x.projectors[1].phase === 'recover' && x.projectors[1].dir === 1 && x.projectors[1].t > 10, 6000, 'the racks cart to stop after the rightward charge');
-  seen = await capStop(page);
-  check('the INPUT? line shows once, and the physics line is not said again', count(seen, F.en.toastInput) === 1 && !seen.includes(F.en.toastPhysics), JSON.stringify(seen));
+  const seen = await capStop(page);
+  check('nothing from the jokes, the screen, the station or the carts was written in the caption', seen.length === 0, JSON.stringify(seen));
 
   // The wider Spanish label also keeps the table edge clear.
   await page.click('#btn-lang');
@@ -1505,7 +1360,17 @@ async function phonePortrait(browser) {
   let bar = await toolbarFits(page);
   check('toolbar buttons are at least 48 CSS px and no label is clipped (English)', bar.length === 4 && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   s = await snap(page);
-  check('captions use touch wording after a touch', s.caption === F.en.hintMoveTouch, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
+  // Nick, Dec 10: on a phone the game moved up and down as messages came and went. A message now sits over the
+  // picture: at the locked door, the playfield and the touch deck stay exactly where they were.
+  await page.evaluate(() => { const Z = window.__zorn; Z.place(Z.level.exit.x / 16 - 1, Z.level.floorY); });
+  await waitFor(page, (x) => x.caption !== '', 3000, 'the locked-door message');
+  const g2 = await pageGeometry(page);
+  s = await snap(page);
+  check('at the locked door a message names the switches still to hit, inside the picture, and nothing on the page moves', s.caption.startsWith(F.en.hintHdmiLocked.split('{list}')[0]) && g2.canvas.y === g.canvas.y && g2.canvas.h === g.canvas.h && g2.left.y === g.left.y && g2.caption.y >= g2.canvas.y && g2.caption.bottom <= g2.canvas.bottom && !g2.captionClipped, `${s.caption}; canvas ${g.canvas.y} -> ${g2.canvas.y}`);
+  await shot(page, 'phone-locked-door');
+  await page.evaluate(() => { const Z = window.__zorn; Z.place(Z.level.spawn.x / 16, Z.level.floorY); });
+  await waitFor(page, (x) => x.caption === '', 3000, 'the message to go');
 
   // Two thumbs at once, released one at a time.
   await rig.down(1, R);
@@ -2151,7 +2016,7 @@ async function hallDesktop(browser) {
   let s = await snap(page);
   check('?level=2 opens the locker hall, in play, with its own page title', s.levelId === F.id && s.levelIndex === 1 && s.phase === 'play' && s.title === F.en.titleHall, `${s.levelId}, ${s.title}`);
   check('the HUD shows the countdown to the bell, labelled, with sound muted', s.muted && s.hud.timeLabel === F.en.hudBellIn && s.hud.timeLabelShown && /^(1:00|0:5\d)/.test(s.hud.time), `${s.hud.timeLabel} ${s.hud.time}`);
-  check('the first caption says what the clock means', s.caption === F.en.hintHallStart, s.caption);
+  check('play opens with no caption: the big clock says it all', s.caption === '', s.caption);
   await settle(page);
   await shot(page, 'hall-desktop-opening');
   await sleep(600);
@@ -2220,7 +2085,7 @@ async function hallDesktop(browser) {
   await page.keyboard.up('KeyW');
   await sleep(80);
   s = await snap(page);
-  check('hurt, a jump into the protein bar refills the life bar and the caption says so', s.hp === F.hp && s.caption === F.en.toastProtein, `${s.hp}; ${s.caption}`);
+  check('hurt, a jump into the protein bar refills the life bar, with no caption', s.hp === F.hp && s.caption === '', `${s.hp}; ${s.caption}`);
 
   // The late rush, with sound muted: the caption carries the music cue, the notes are on the wall.
   await stand(page, F.doors[1].x - 40, F.floorY);
@@ -2231,7 +2096,7 @@ async function hallDesktop(browser) {
   await sleep(700);
   const heard = await capStop(page);
   s = await snap(page);
-  check('fifteen seconds left: the late rush starts, and with sound muted the caption lane names the music', s.muted && heard.includes(F.en.toastRush) && /^\[MUSIC\]/.test(F.en.toastRush), heard.join(' | '));
+  check('fifteen seconds left: the late rush starts; muted, nothing is written: the big clock carries it', s.muted && heard.length === 0 && !(await page.isHidden('#bell-clock')), heard.join(' | '));
   check('the countdown reads fifteen seconds or less', /^0:(1[0-5]|0\d)/.test(s.hud.time) && s.hud.timeLabel === F.en.hudBellIn, s.hud.time);
   await shot(page, 'hall-desktop-rush-notes');
   await stand(page, c.xMin - 90, F.floorY);
@@ -2261,7 +2126,7 @@ async function hallDesktop(browser) {
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   let body = await page.textContent('#card-body');
-  check('results card: ON TIME stamp, time to spare, Next level and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleHall && (await page.textContent('#card-body .stamp.ontime')) === F.en.resultsOnTime && body.includes(F.en.resultsSpare) && s.result.onTime === true && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: ON TIME stamp, nothing else, Next level and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleHall && (await page.textContent('#card-body .stamp.ontime')) === F.en.resultsOnTime && !body.includes(F.en.resultsSpare) && s.result.onTime === true && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   const tabs = await tabBothWays(page);
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'hall-desktop-results');
@@ -2349,7 +2214,7 @@ async function campaign(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('on results, the caption returns to its own lane', await page.locator('#app > #caption').count() === 1);
+  check('on results, the caption stays over the picture, never back in the page above it', await page.locator('#picture > #caption').count() === 1 && await page.locator('#app > #caption').count() === 0);
   const body3 = await page.textContent('#card-body');
   check('Level 3 results add to the campaign score and offer Next level first, focused', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
   const carried3 = s.result.livesLeft;
@@ -2492,7 +2357,7 @@ async function hallPhone(browser) {
   await sleep(700);
   const heard = await capStop(page);
   g = await pageGeometry(page);
-  check('muted on a phone, the rush caption names the music and fits its lane', (await snap(page)).muted && heard.includes(F.en.toastRush) && !g.captionClipped, heard.join(' | '));
+  check('muted on a phone, the rush writes nothing over the picture; the big clock carries it', (await snap(page)).muted && heard.length === 0 && !(await page.isHidden('#bell-clock')), heard.join(' | '));
   await shot(page, 'hall-phone-rush');
   await stand(page, F.exit.x - 60, F.floorY);
   await settle(page);
@@ -2518,9 +2383,9 @@ async function hallPhone(browser) {
   // The Coffee taken in a hurry: the caption lane must say it does not protect before the first wet floor arrives.
   const jumpPad = { hold: () => rig.down(2, J), release: () => rig.up(2) };
   let dash = await coffeeToWetFloor(page, F, thumb, jumpPad);
-  const cued = (d, text) => d.between.length > 30 && d.between.slice(3).every((r) => r.caption === text && !r.clipped);
+  const silent = (d) => d.between.length > 30 && d.between.every((r) => r.caption === '');
   check('multi-touch: hopping for the Coffee with RIGHT held, the first wet floor costs a segment within two seconds', dash.atSpill && dash.steps > 60 && dash.steps < 120, `${dash.steps} steps after the pickup`);
-  check('from the pickup to that wet floor the caption lane says the Coffee does not protect, and the line fits at 360 px', /No protection/.test(F.en.toastCoffee) && cued(dash, F.en.toastCoffee), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  check('from the pickup to that wet floor nothing is written over the picture', silent(dash), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
   await shot(page, 'hall-phone-coffee-dash');
   await restart(page, F);
 
@@ -2532,7 +2397,7 @@ async function hallPhone(browser) {
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   dash = await coffeeToWetFloor(page, F, thumb, jumpPad);
-  check('Spanish: the same hurried run is told the Coffee does not protect, all the way, and the line fits at 360 px', /Sin protección/.test(F.es.toastCoffee) && cued(dash, F.es.toastCoffee), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  check('Spanish: the same hurried run, nothing written either', silent(dash), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
   await restart(page, F);
   await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.coffee.timer = 300; sim.goggles.worn = true; });
   await sleep(120);
@@ -2850,7 +2715,7 @@ async function galleriaDesktop(browser) {
   let s = await snap(page);
   check('?level=3 opens the galleria, in play, with its own page title', s.levelId === F.id && s.levelIndex === 2 && s.phase === 'play' && s.title === F.en.titleGalleria, `${s.levelId}, ${s.title}`);
   check('no bell here: the clock counts up under the plain Time label, with sound muted', s.muted && s.hud.timeLabel === F.en.hudTime && !s.bellRung, `${s.hud.timeLabel} ${s.hud.time}`);
-  check('the first caption says where the cafeteria is', s.caption === F.en.hintGalStart, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('on the concourse the view sits at floor level', s.cameraY === 0 && Math.abs(feet(s) - F.floorY) < 0.01, `camera ${s.cameraY}`);
   await settle(page);
   await shot(page, 'galleria-desktop-opening');
@@ -2878,7 +2743,7 @@ async function galleriaDesktop(browser) {
   const heard = await capStop(page);
   const aboard = ride.filter((r) => r.lift === 0);
   check('standing on the plate, the lift carries him up to the next floor with his feet on it all the way', aboard.length > 60 && aboard.every((r) => r.grounded && Math.abs(r.feet - r.lifts[0]) < 0.01) && aboard.some((r) => r.lifts[0] === A.top) && ride.every((r) => r.hp === F.hp), `${aboard.length} steps aboard`);
-  check('the first ride is confirmed in the caption lane, sound muted', heard.includes(F.en.toastLift), heard.join(' | '));
+  check('the first ride is not captioned', heard.length === 0, heard.join(' | '));
   await waitFor(page, (x) => x.lifts[0].phase === 'top' && x.lift === 0, 6000, 'the lift waiting at the landing');
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.lift === -1 && x.grounded && x.x > A.x + A.w, 3000, 'stepping off onto the landing');
@@ -2958,7 +2823,7 @@ async function galleriaDesktop(browser) {
   await shot(page, 'galleria-desktop-statue');
   await sleep(900);
   const seen = await capStop(page);
-  check('once he is far enough along the gallery the statue starts across the far one, and the caption lane says so', unseen === -1 && seen.includes(F.en.toastBrass), seen.join(' | '));
+  check('once he is far enough along the gallery the statue starts across the far one, with no caption', unseen === -1 && seen.length === 0, seen.join(' | '));
 
   // The second check-in. Its hint is read before the stamp, with the bar as it is; the stamp's own line announces the refill.
   const cp2 = F.checkpoints[1];
@@ -2966,13 +2831,13 @@ async function galleriaDesktop(browser) {
   await stand(page, cp2.x - 24, F.floorY); // on the well floor under it, as after a missed hop between the lifts
   await sleep(250);
   s = await snap(page);
-  check('down on the well floor under the second check-in, the lane says how to get back up and promises nothing', s.caption === F.en.hintWellFloor && s.checkpointAt === 0 && Math.abs(feet(s) - F.floorY) < 0.01, s.caption);
+  check('down on the well floor under the second check-in, nothing is written', s.caption === '' && s.checkpointAt === 0 && Math.abs(feet(s) - F.floorY) < 0.01, s.caption);
   await shot(page, 'galleria-desktop-well-floor');
   await stand(page, cp2.x - 24, F.gallery);
   await setLife(page, 2);
   await sleep(250);
   s = await snap(page);
-  check('on the gallery just short of it with two segments, the hint promises the refill and does not announce it', s.hp === 2 && s.checkpointAt === 0 && s.caption === F.en.hintGalCheckpoint2 && !/full again|refilled/i.test(s.caption), s.caption);
+  check('on the gallery just short of it with two segments, nothing is written', s.hp === 2 && s.checkpointAt === 0 && s.caption === '', s.caption);
   await capStart(page);
   await page.keyboard.down('ArrowRight');
   await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
@@ -2980,7 +2845,7 @@ async function galleriaDesktop(browser) {
   await sleep(300);
   const stamped = await capStop(page);
   s = await snap(page);
-  check('keys: walking past it stamps it, the bar refills, and the stamp’s own line says so', s.hp === F.hp && stamped.includes(F.en.toastCheckpoint2) && /refilled/i.test(F.en.toastCheckpoint2), `life ${s.hp}; ${stamped.join(' | ')}`);
+  check('keys: walking past it stamps it and the bar refills, with no caption', s.hp === F.hp && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
 
   // The Cardboard Champion: watched through a whole cycle, then stood on.
   const C = F.ledges.findIndex((l) => l.kind === 'champion');
@@ -3041,7 +2906,7 @@ async function galleriaDesktop(browser) {
   s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
   const body = await page.textContent('#card-body');
   const stamps = await page.$$('#card-body .stamp.ontime, #card-body .stamp.late');
-  check('results card: Galleria cleared, no bell stamp, Next level to the cafeteria first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleGalleria && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextGalleria) && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: Galleria cleared, no bell stamp, Next level to the cafeteria first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleGalleria && stamps.length === 0 && s.result.onTime === null && !body.includes(F.en.resultsNextGalleria) && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   const tabs = await tabBothWays(page);
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'galleria-desktop-results');
@@ -3091,7 +2956,7 @@ async function galleriaPhone(browser) {
   let s = await waitFor(page, (x) => x.lifts[0].phase === 'top', 6000, 'the top of the ride');
   const heard = await capStop(page);
   check('multi-touch: a thumb on RIGHT walks him onto the plate and the lift carries him up to the landing', s.lift === 0 && s.grounded && Math.abs(feet(s) - A.top) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, landing ${A.top}`);
-  check('muted on a phone, the lift caption shows and fits its lane', lane.muted && heard.includes(F.en.toastLift) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, heard.join(' | '));
+  check('muted on a phone, the lift writes nothing and the page does not scroll', lane.muted && heard.length === 0 && g.sw <= g.vw && g.sh <= g.vh, heard.join(' | '));
   await shot(page, 'galleria-phone-lift');
 
   // The gallery and its mechanisms at phone size.
@@ -3133,7 +2998,7 @@ async function galleriaPhone(browser) {
   await page.tap('#btn-lang');
   await sleep(150);
   s = await snap(page);
-  check('Spanish: the page title and the first caption change', s.lang === 'es' && s.title === F.es.titleGalleria && s.caption === F.es[F.captions[0].touch], `${s.title}; ${s.caption}`);
+  check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleGalleria && s.caption === '', `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   // Every caption of the level, shown in turn by holding him in the air over its stretch.
@@ -3153,16 +3018,16 @@ async function galleriaPhone(browser) {
     Z.place(4, Z.level.floorY);
     return out;
   }, [F.captions, F.top + 90]);
-  const wrong = lanes.filter((l) => l.text !== F.es[l.key] && !(l.locked && l.text === F.es[l.locked]));
+  const wrong = lanes.filter((l) => l.text !== '' && !(l.locked && /Locked$/.test(l.locked) && l.text === F.es[l.locked]));
   const clipped = lanes.filter((l) => l.clipped);
-  check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  check(`Spanish: over all ${lanes.length} hint stretches nothing is written but a locked-way message, which fits at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
   // The hint for the floor of a well is not on the route above, so the sweep does not show it.
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
   await stand(page, F.checkpoints[1].x - 24, F.floorY);
   await sleep(250);
   g = await pageGeometry(page);
   s = await snap(page);
-  check('Spanish: on the floor of a well the lane says how to get back up, and the line fits at 360 px', s.caption === F.es.hintWellFloor && !g.captionClipped, s.caption);
+  check('Spanish: on the floor of a well nothing is written', s.caption === '', s.caption);
   await stand(page, F.ledges[C].x - 46, F.gallery);
   await settle(page);
   await shot(page, 'galleria-phone-es');
@@ -3226,9 +3091,9 @@ async function galleriaPhone(browser) {
   const cueRows = rowsD.filter((r) => r.phase === 'cue');
   const stamped = rowsD.some((r) => r.cp >= 0);
   const warned = cueRows.filter((r) => r.caption === DZ.words);
-  check('muted: walking through the first check-in into the first ceiling drop, its warning is on screen while the tile cracks, ahead of the attendance stamp',
-    mutedD && stamped && cueRows.length > 0 && warned.length > 0 && warned[0].tick - cueRows[0].tick <= 2,
-    `muted ${mutedD}, stamped ${stamped}, ${cueRows.length} cue frames, warning on ${warned.length}, from ${warned.length ? warned[0].tick - cueRows[0].tick : '-'} steps in`);
+  check('muted: walking through the first check-in into the first ceiling drop, nothing is written while the tile cracks (no hazard warnings)',
+    mutedD && stamped && cueRows.length > 0 && warned.length === 0 && cueRows.every((r) => r.caption === null),
+    `muted ${mutedD}, stamped ${stamped}, ${cueRows.length} cue frames, warning on ${warned.length}`);
   await drop.ctx.close();
 }
 
@@ -3399,7 +3264,7 @@ async function approachFirstTray(page, F, S, hold, release) {
   await sleep(300);
   await waitFor(page, (x) => !x.toast, 9000, 'the caption lane to clear');
   await stand(page, B1.x + 12, B1.y);
-  await waitFor(page, (x) => x.caption === S.toastBelt, 2000, 'the first-ride line');
+  await waitFor(page, (x) => x.belt === 0, 2000, 'the first ride');
   await hold();
   const rows = await page.evaluate(([end]) => new Promise((done) => {
     const Z = window.__zorn;
@@ -3427,7 +3292,8 @@ async function approachFirstTray(page, F, S, hold, release) {
   const warned = whole.filter((r) => r.caption === S.hintTrayAhead || r.caption === S.hintBeltAgainst);
   const end = rows[rows.length - 1];
   return {
-    rode: onFirst.some((r) => r.caption === S.toastBelt),
+    rode: onFirst.length > 3,
+    silent: rows.every((r) => r.caption === ''),
     counter: onCounter.length > 3 && onCounter.every((r) => r.caption === S.hintTrayAhead && !r.toast),
     second: onSecond.length > 3 && onSecond.every((r) => r.caption === S.hintBeltAgainst && !r.toast),
     lead: warned.length ? end.tick - warned[0].tick : 0,
@@ -3508,7 +3374,7 @@ async function lunchDesktop(browser) {
   let s = await snap(page);
   check('?level=4 opens the cafeteria, in play, with its own page title', s.levelId === F.id && s.levelIndex === 3 && s.phase === 'play' && s.title === F.en.titleLunch, `${s.levelId}, ${s.title}`);
   check('no bell here: the clock counts up under the plain Time label, with sound muted', s.muted && s.hud.timeLabel === F.en.hudTime && !s.bellRung, `${s.hud.timeLabel} ${s.hud.time}`);
-  check('the first caption says where he is', s.caption === F.en.hintSoup, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('the staff office follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'lunch-desktop-opening');
@@ -3556,7 +3422,7 @@ async function lunchDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(300);
   const stamped1 = await capStop(page);
-  check('keys: walking past the first check-in stamps it, refills the life bar, and says so', s.hp === F.hp && stamped1.includes(F.en.toastCheckpoint), `life ${s.hp}; ${stamped1.join(' | ')}`);
+  check('keys: walking past the first check-in stamps it and refills the life bar, with no caption', s.hp === F.hp && stamped1.length === 0, `life ${s.hp}; ${stamped1.join(' | ')}`);
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
 
   // The first belt runs with him.
@@ -3567,7 +3433,7 @@ async function lunchDesktop(browser) {
   const carried = await traceLunch(page, 1200);
   const heard = await capStop(page);
   check('standing still on the first belt, it carries him the way its arrows point at its set speed', B1.dir === 1 && carried.every((r) => r.belt === 0 && r.grounded) && Math.abs(paceOf(carried) - F.beltSpeed) < 2, `${paceOf(carried).toFixed(1)} px/s`);
-  check('the first ride is confirmed in the caption lane, sound muted', heard.includes(F.en.toastBelt), heard.join(' | '));
+  check('the first ride is not captioned', heard.length === 0, heard.join(' | '));
   await shot(page, 'lunch-desktop-belt-with');
 
   // The second runs against him, and a jump leaves it behind.
@@ -3679,7 +3545,7 @@ async function lunchDesktop(browser) {
     await sleep(160);
     lanes.push({ key, text: (await snap(page)).caption });
   }
-  check('the hints for tables, both kinds of belt and the ridden tray show where they apply', lanes.every((l) => l.text === F.en[l.key]), lanes.filter((l) => l.text !== F.en[l.key]).map((l) => l.key).join(', '));
+  check('no hint is written over the tables, the belts or the ridden tray', lanes.every((l) => l.text === ''), lanes.filter((l) => l.text !== '').map((l) => l.key).join(', '));
 
   // The service door, its scene and the results card.
   await stand(page, F.exit.x - 150, F.floorY);
@@ -3698,7 +3564,7 @@ async function lunchDesktop(browser) {
   s = await waitFor(page, (x) => x.card === 'results', 6000, 'results');
   const body = await page.textContent('#card-body');
   const stamps = await page.$$('#card-body .stamp.ontime, #card-body .stamp.late');
-  check('results card: Cafeteria cleared, no bell stamp, Next level to the office first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleLunch && stamps.length === 0 && s.result.onTime === null && body.includes(F.en.resultsNextLunch) && body.includes(F.en.resultsGoldHintLunch) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: Cafeteria cleared, no bell stamp, Next level to the office first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleLunch && stamps.length === 0 && s.result.onTime === null && !body.includes(F.en.resultsNextLunch) && !body.includes(F.en.resultsGoldHintLunch) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   const tabs = await tabBothWays(page);
   check('results card: Tab stays on its two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'lunch-desktop-results');
@@ -3722,9 +3588,7 @@ async function lunchDesktop(browser) {
   // The first tray, approached without a stop, on a page that has not ridden a belt yet.
   const first = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=4' });
   const met = await approachFirstTray(first.page, F, F.en, () => first.page.keyboard.down('ArrowRight'), () => first.page.keyboard.up('ArrowRight'));
-  check('keys, Right held from the first belt on: the first ride is confirmed on that belt', met.rode, met.said.join(' | '));
-  check('keys, Right held: on the steel counter the tray warning takes the lane from the first-ride line, and names the jump and the hatch lamp', met.counter && /jump/i.test(F.en.hintTrayAhead) && /lamp/.test(F.en.hintTrayAhead), met.said.join(' | '));
-  check('keys, Right held: on the belt that runs against him the lane still says to jump the tray, up to the step it reaches him', met.second && met.lead >= 26, `${met.lead} steps of warning before ${met.hit ? 'the tray touched him' : 'the end of the belt'}`);
+  check('keys, Right held from the first belt on: he rides it, and nothing is written all the way to the tray', met.rode && met.silent, met.said.join(' | '));
   await shot(first.page, 'lunch-desktop-first-tray');
   check('first tray: no console errors or warnings', first.log.console.length === 0, first.log.console.join(' | '));
   await first.ctx.close();
@@ -3750,7 +3614,7 @@ async function lunchDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play after the scene');
   await sleep(150); // one frame for the caption lane to follow
   s = await snap(arrive.page);
-  check('Skip starts the level at its doors', s.levelIndex === 3 && s.scene === null && s.caption === F.en.hintSoup, s.caption);
+  check('Skip starts the level at its doors, with no caption', s.levelIndex === 3 && s.scene === null && s.caption === '', s.caption);
   await arrive.page.click('#btn-restart');
   await sleep(300);
   s = await snap(arrive.page);
@@ -3802,7 +3666,7 @@ async function lunchPhone(browser) {
   const lane = await snap(page);
   const heard = await capStop(page);
   check('with no thumb down the belt still carries him', carried.every((r) => r.belt === 0) && Math.abs(paceOf(carried) - F.beltSpeed) < 2, `${paceOf(carried).toFixed(1)} px/s`);
-  check('muted on a phone, the belt caption shows and fits its lane', lane.muted && heard.includes(F.en.toastBelt) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, heard.join(' | '));
+  check('muted on a phone, the belt writes nothing and the page does not scroll', lane.muted && heard.length === 0 && g.sw <= g.vw && g.sh <= g.vh, heard.join(' | '));
   await shot(page, 'lunch-phone-belt');
 
   // The trays at phone size.
@@ -3836,7 +3700,7 @@ async function lunchPhone(browser) {
   await page.tap('#btn-lang');
   await sleep(150);
   s = await snap(page);
-  check('Spanish: the page title and the first caption change', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === F.es[F.captions[0].locked ?? F.captions[0].touch], `${s.title}; ${s.caption}`);
+  check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === '', `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
   check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   // Every caption of the level, shown in turn by holding him in the air over its stretch.
@@ -3856,9 +3720,9 @@ async function lunchPhone(browser) {
     Z.place(4, Z.level.floorY);
     return out;
   }, [F.captions, 96]);
-  const wrong = lanes.filter((l) => l.text !== F.es[l.key] && !(l.locked && l.text === F.es[l.locked]));
+  const wrong = lanes.filter((l) => l.text !== '' && !(l.locked && /Locked$/.test(l.locked) && l.text === F.es[l.locked]));
   const clipped = lanes.filter((l) => l.clipped);
-  check(`Spanish: each of the level’s ${lanes.length} captions shows over its own stretch and fits the lane at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  check(`Spanish: over all ${lanes.length} hint stretches nothing is written but a locked-way message, which fits at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
   await waitFor(page, (x) => !x.toast && x.mode === 'play', 8000, 'the caption lane to clear');
   await stand(page, F.solids.SC1.x - 40, F.floorY);
   await settle(page);
@@ -3879,9 +3743,7 @@ async function lunchPhone(browser) {
   const R1 = await rig1.centre('pad-right');
   const met = await approachFirstTray(first.page, F, F.es, () => rig1.down(1, R1), () => rig1.up(1));
   g = await pageGeometry(first.page);
-  check('multi-touch, Spanish, RIGHT held from the first belt on: the first ride is confirmed on that belt', met.rode, met.said.join(' | '));
-  check('multi-touch, Spanish, RIGHT held: on the steel counter the tray warning takes the lane from the first-ride line, and names the jump and the lamp', met.counter && /salta/i.test(F.es.hintTrayAhead) && /luz/.test(F.es.hintTrayAhead), met.said.join(' | '));
-  check('multi-touch, Spanish, RIGHT held: on the belt that runs against him the lane still says to jump the tray, up to the step it reaches him', met.second && met.lead >= 26 && !g.captionClipped, `${met.lead} steps of warning before ${met.hit ? 'the tray touched him' : 'the end of the belt'}`);
+  check('multi-touch, Spanish, RIGHT held from the first belt on: he rides it, and nothing is written all the way to the tray', met.rode && met.silent, met.said.join(' | '));
   await shot(first.page, 'lunch-phone-first-tray-es');
   check('first tray: no console errors or warnings', first.log.console.length === 0, first.log.console.join(' | '));
   await first.ctx.close();
@@ -4178,6 +4040,7 @@ async function runStationToSpill(page, F, L, words) {
     hintFromX: hintRows.length ? hintRows[0].cx : NaN,
     late: late.length,
     puddleX: sp.x,
+    silent: rows.every((r) => r.caption === ''),
   };
 }
 
@@ -4205,7 +4068,7 @@ async function lifeAndThreats(browser) {
   await sleep(80);
   s = await snap(page);
   check('the bar shows two full segments and one hollow', s.hud.segments.join(',') === 'seg full,seg full,seg' && s.hud.health === `${F.en.hudHealth}: 2 of 3`, `${s.hud.health} [${s.hud.segments}]`);
-  check('the first hit explains the bar in the caption lane, and the chip says Recovering', s.caption === F.en.toastHurt && s.toast && (await page.textContent('#chip-goggles')) === F.en.hudShield, s.caption);
+  check('the first hit shows on the bar and the chip says Recovering, with no caption', s.caption === '' && (await page.textContent('#chip-goggles')) === F.en.hudShield, s.caption);
   check('the hit knocks him back and shows the hit pose', s.flinch > 0 || s.tick - hitAt > 18, `flinch ${s.flinch}`);
   await shot(page, 'life-hit');
   // Stand in the same plume through the recovery: it cannot hit twice.
@@ -4266,7 +4129,7 @@ async function lifeAndThreats(browser) {
   await sleep(700);
   s = await snap(page);
   const heard = await capStop(page);
-  check('grounding is captioned', heard.includes(F.en.toastGrounded), JSON.stringify(heard));
+  check('grounding is not captioned', heard.length === 0, JSON.stringify(heard));
   await sim(page, (w) => {
     const Z = window.__zorn;
     Z.place((Z.game.sim.staticlings[0].x + w / 2) / 16, Z.level.staticlings[0].y);
@@ -4333,7 +4196,7 @@ async function lifeAndThreats(browser) {
   check('keys: the second station stamps and refills the bar', s.checkpointAt === 1 && s.hp === 3, `hp ${s.hp}`);
   await sleep(1200);
   const said = await capStop(page);
-  check('the second station has its own caption', said[said.length - 1] === F.en.toastCheckpoint2 && count(said, F.en.toastCheckpoint) <= 1, JSON.stringify(said)); // the first station's line may still be showing
+  check('the second station is not captioned', said.length === 0, JSON.stringify(said));
   await settle(page);
   await shot(page, 'checkpoint-2');
   s = await wipeoutOnVent(page, F);
@@ -4344,8 +4207,7 @@ async function lifeAndThreats(browser) {
 
   // Right held from the station to the first puddle: the jump instruction is up before he gets there.
   let walk = await runStationToSpill(page, F, L, F.en);
-  check('keys, Right held through the second station: its line shows first', walk.stampLineTicks >= 20, `${walk.stampLineTicks} steps of "${F.en.toastCheckpoint2}"`);
-  check('keys, Right held: the spill instruction takes the lane and stays up until the puddle', walk.late === 0 && walk.hintLead >= 30, `instruction up ${walk.hintLead} steps before the hit, which came ${walk.stampToHit} steps after the stamp; ${walk.late} frames past tile ${L.spillHint.from / 16} without it`);
+  check('keys, Right held from the second station into the first puddle: nothing is written in the caption', walk.silent, `${walk.stampToHit} steps from the stamp to the hit`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -4370,7 +4232,7 @@ async function lifeAndThreats(browser) {
   checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 4 && fit.label === F.es.hudLife, JSON.stringify(fit));
   await shot(small.page, 'phone-320-lifebar-es');
   walk = await runStationToSpill(small.page, F, L, F.es);
-  checker('phone 320x568 es')('Right held through the second station: the Spanish spill instruction is up before the puddle', walk.stampLineTicks >= 20 && walk.late === 0 && walk.hintLead >= 30, `station line ${walk.stampLineTicks} steps, instruction ${walk.hintLead} steps before the hit`);
+  checker('phone 320x568 es')('Right held from the second station into the first puddle: nothing is written in the caption', walk.silent);
   await small.ctx.close();
 }
 
@@ -4410,7 +4272,7 @@ async function officeDesktop(browser) {
   const F = await officeFacts(page);
   let s = await snap(page);
   check('?level=5 opens the staff office, in play, with its own page title', s.levelId === F.id && s.levelIndex === 4 && s.phase === 'play' && s.title === F.en.titleOffice, `${s.levelId}, ${s.title}`);
-  check('the first caption says where he is', s.caption === F.en.hintOfficeStart, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('the gymnasium follows: Next level is offered beyond it', s.hasNext);
   const chip0 = await latchChip(page);
   check('no latch chip at the start: the latches are not met yet', chip0 === '', chip0);
@@ -4432,7 +4294,7 @@ async function officeDesktop(browser) {
   await sleep(250);
   await shot(page, 'office-desktop-burst');
   const said = await capStop(page);
-  check('the first burst warning gets its line in the caption lane', said.includes(F.en.toastBurst), said.join(' | '));
+  check('the first burst warning writes nothing', said.length === 0, said.join(' | '));
   s = await snap(page);
   check('standing back from the band, the burst never touches him', s.hp === F.hp, `hp ${s.hp}`);
 
@@ -4452,7 +4314,7 @@ async function officeDesktop(browser) {
   await shot(page, 'office-desktop-cart-cue');
   await sleep(1200);
   const heard = await capStop(page);
-  check('a stopped cart lights its lamp before it goes, and its line is said', cued.carts[0].stopped && heard.includes(F.en.toastCart), heard.join(' | '));
+  check('a stopped cart lights its lamp before it goes, with no caption', cued.carts[0].stopped && heard.length === 0, heard.join(' | '));
 
   // The row of desks over the second cart, the filing cabinets, copy alley.
   for (const [name, x, y] of [['desks', F.tops.find((t) => t.id === 'D7').x + 10, F.tops.find((t) => t.id === 'D7').y], ['filers', F.solids.F2.x, F.solids.F2.y], ['alley', F.solids.C3.x + 4, F.solids.C3.y]]) {
@@ -4483,7 +4345,7 @@ async function officeDesktop(browser) {
   s = await snap(page);
   const seen = await capStop(page);
   const chip3 = await latchChip(page);
-  check('landing on them in order closes all three and clears the jam', s.latch === 3 && seen.includes(F.en.toastLatch) && seen.includes(F.en.toastJam), `latch ${s.latch}; ${seen.join(' | ')}`);
+  check('landing on them in order closes all three and clears the jam, and only the cleared jam is announced', s.latch === 3 && !seen.includes(F.en.toastLatch) && seen.includes(F.en.toastJam), `latch ${s.latch}; ${seen.join(' | ')}`);
   check('once the jam is cleared the latch chip goes away', chip3 === '', chip3);
   await sleep(1500);
   const bigL = await jetPhase(page, 'BIGL');
@@ -4504,7 +4366,7 @@ async function officeDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: Staff office cleared, Next level to the gym first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleOffice && body.includes(F.en.resultsNextOffice) && body.includes(F.en.resultsGoldHintOffice) && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: Staff office cleared, Next level to the gym first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleOffice && !body.includes(F.en.resultsNextOffice) && !body.includes(F.en.resultsGoldHintOffice) && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'office-desktop-results');
 
   // A fresh attempt: the door is locked while the jam is not cleared.
@@ -4540,7 +4402,7 @@ async function officeDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
   await sleep(150); // one frame for the caption lane to follow
   s = await snap(arrive.page);
-  check('Skip starts the level at its door', s.levelIndex === 4 && s.scene === null && s.caption === F.en.hintOfficeStart, s.caption);
+  check('Skip starts the level at its door, with no caption', s.levelIndex === 4 && s.scene === null && s.caption === '', s.caption);
   await arrive.ctx.close();
 }
 
@@ -4641,7 +4503,7 @@ async function gymDesktop(browser) {
   const top = (id) => F.tops.find((t) => t.id === id);
   let s = await snap(page);
   check('?level=6 opens the gymnasium, in play, with its own page title', s.levelId === F.id && s.levelIndex === 5 && s.phase === 'play' && s.title === F.en.titleGym, `${s.levelId}, ${s.title}`);
-  check('the first caption says where he is', s.caption === F.en.hintGymStart, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('the auditorium follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'gym-desktop-opening');
@@ -4658,7 +4520,7 @@ async function gymDesktop(browser) {
   await shot(page, 'gym-desktop-ball');
   await sleep(1200);
   const said = await capStop(page);
-  check('the first launcher warning gets its line in the caption lane', said.includes(F.en.toastBall), said.join(' | '));
+  check('the first launcher warning writes nothing', said.length === 0, said.join(' | '));
   s = await snap(page);
   check('before the span, the ball never touches him', s.hp === F.hp, `hp ${s.hp}`);
 
@@ -4715,7 +4577,7 @@ async function gymDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: Gymnasium cleared, Next level to the auditorium first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleGym && body.includes(F.en.resultsNextGym) && body.includes(F.en.resultsGoldHintGym) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: Gymnasium cleared, Next level to the auditorium first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleGym && !body.includes(F.en.resultsNextGym) && !body.includes(F.en.resultsGoldHintGym) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'gym-desktop-results');
 
   // The scripted player, by keys, all 44 atoms over the high road.
@@ -4739,7 +4601,7 @@ async function gymDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
   await sleep(150);
   s = await snap(arrive.page);
-  check('Skip starts the level at its door', s.levelIndex === 5 && s.scene === null && s.caption === F.en.hintGymStart, s.caption);
+  check('Skip starts the level at its door, with no caption', s.levelIndex === 5 && s.scene === null && s.caption === '', s.caption);
   await arrive.ctx.close();
 }
 
@@ -4837,7 +4699,7 @@ async function audDesktop(browser) {
   const flat = (id) => F.flats.find((f) => f.id === id);
   let s = await snap(page);
   check('?level=7 opens the auditorium, in play, with its own page title', s.levelId === F.id && s.levelIndex === 6 && s.phase === 'play' && s.title === F.en.titleAuditorium, `${s.levelId}, ${s.title}`);
-  check('the first caption says where he is', s.caption === F.en.hintAudStart, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('the Field House follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'aud-desktop-opening');
@@ -4880,7 +4742,7 @@ async function audDesktop(browser) {
   await sleep(500);
   s = await snap(page);
   const said = await capStop(page);
-  check('keys: a jump under the first spotlight switches it on, and the caption lane says so', s.task.got[0] && said.includes(F.en.toastSpotStep), `${JSON.stringify(s.task.got)}; ${said.join(' | ')}; head reached y ${top}`);
+  check('keys: a jump under the first spotlight switches it on, with no caption', s.task.got[0] && said.length === 0, said.join(' | '));
   check('the view climbs with the jump: his head never goes above the top of the screen', onScreen >= 0, `head ${onScreen.toFixed(1)} px below the top`);
   await shot(page, 'aud-desktop-spotlight-on');
 
@@ -4929,7 +4791,7 @@ async function audDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: Auditorium cleared, Next level to the Field House first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleAuditorium && body.includes(F.en.resultsGoldHintAuditorium) && body.includes(F.en.resultsNextAuditorium) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: Auditorium cleared, Next level to the Field House first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleAuditorium && !body.includes(F.en.resultsGoldHintAuditorium) && !body.includes(F.en.resultsNextAuditorium) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'aud-desktop-results');
 
   // The scripted player, by keys, all 44 atoms and the three spotlights.
@@ -4953,7 +4815,7 @@ async function audDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
   await sleep(150);
   s = await snap(arrive.page);
-  check('Skip starts the level at its door', s.levelIndex === 6 && s.scene === null && s.caption === F.en.hintAudStart, s.caption);
+  check('Skip starts the level at its door, with no caption', s.levelIndex === 6 && s.scene === null && s.caption === '', s.caption);
   await arrive.ctx.close();
 }
 
@@ -4964,7 +4826,7 @@ async function audPhone(browser) {
   const g = await pageGeometry(page);
   check('the auditorium fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   const s0 = await snap(page);
-  check('in Spanish, the first caption is in Spanish', s0.caption === F.es.hintAudStart, s0.caption);
+  check('in Spanish too, play opens with no caption', s0.caption === '', s0.caption);
   await settle(page);
   await shot(page, 'aud-phone-opening');
 
@@ -5046,7 +4908,7 @@ async function fhDesktop(browser) {
   const F = await fhFacts(page);
   let s = await snap(page);
   check('?level=8 opens the Field House, in play, with its own page title', s.levelId === F.id && s.levelIndex === 7 && s.phase === 'play' && s.title === F.en.titleFieldhouse, `${s.levelId}, ${s.title}`);
-  check('the first caption says where he is', s.caption === F.en.hintFhStart, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('the basement comes after it: Next level is offered', s.hasNext);
   await settle(page);
   await shot(page, 'fh-desktop-opening');
@@ -5093,7 +4955,7 @@ async function fhDesktop(browser) {
   await sleep(500);
   s = await snap(page);
   const said = await capStop(page);
-  check('keys: walking into the first key takes it, and the caption lane says so', s.task.got[0] && said.includes(F.en.toastKeyStep), `${JSON.stringify(s.task.got)}; ${said.join(' | ')}`);
+  check('keys: walking into the first key takes it, with no caption', s.task.got[0] && said.length === 0, said.join(' | '));
   await shot(page, 'fh-desktop-key-taken');
 
   // A hurdle island: standing on it for a whole cart lap, nothing touches him.
@@ -5176,7 +5038,7 @@ async function fhDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: Field House cleared, Next level first, then Replay', (await page.textContent('#card-title')) === F.en.resultsTitleFieldhouse && body.includes(F.en.resultsGoldHintFieldhouse) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
+  check('results card: Field House cleared, Next level first, then Replay', (await page.textContent('#card-title')) === F.en.resultsTitleFieldhouse && !body.includes(F.en.resultsGoldHintFieldhouse) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'fh-desktop-results');
 
   // The scripted player, by keys, all 44 atoms and the three keys.
@@ -5200,7 +5062,7 @@ async function fhDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
   await sleep(150);
   s = await snap(arrive.page);
-  check('Skip starts the level at its door', s.levelIndex === 7 && s.scene === null && s.caption === F.en.hintFhStart, s.caption);
+  check('Skip starts the level at its door, with no caption', s.levelIndex === 7 && s.scene === null && s.caption === '', s.caption);
   await arrive.ctx.close();
 }
 
@@ -5211,7 +5073,7 @@ async function fhPhone(browser) {
   const g = await pageGeometry(page);
   check('the Field House fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   const s0 = await snap(page);
-  check('in Spanish, the first caption is in Spanish', s0.caption === F.es.hintFhStart, s0.caption);
+  check('in Spanish too, play opens with no caption', s0.caption === '', s0.caption);
   await settle(page);
   await shot(page, 'fh-phone-opening');
 
@@ -5309,7 +5171,7 @@ async function bsDesktop(browser) {
   const CW = top('CW');
   let s = await snap(page);
   check('?level=9 opens the basement, in play, with its own page title', s.levelId === B.id && s.levelIndex === 8 && s.phase === 'play' && s.title === B.en.titleBasement, `${s.levelId}, ${s.title}`);
-  check('the first caption says where he is', s.caption === B.en.paBasement || s.caption === B.en.hintBsStairs, s.caption);
+  check('play opens with no caption', s.caption === '', s.caption);
   check('the basement is the last level: no Next level beyond it', !s.hasNext);
   await settle(page);
   await shot(page, 'bs-desktop-opening');
@@ -5390,7 +5252,7 @@ async function bsDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: basement cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === B.en.resultsTitleBasement && body.includes(B.en.resultsGoldHintBasement) && !s.hasNext && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  check('results card: basement cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === B.en.resultsTitleBasement && !body.includes(B.en.resultsGoldHintBasement) && !s.hasNext && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
   await shot(page, 'bs-desktop-results');
 
   // The scripted player, by keys, all 30 atoms and the fight.
@@ -5448,7 +5310,7 @@ async function bsPhone(browser) {
   const g = await pageGeometry(page);
   check('the basement fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   const s0 = await snap(page);
-  check('in Spanish, the first caption is in Spanish', s0.caption === B.es.paBasement || s0.caption === B.es.hintBsStairs, s0.caption);
+  check('in Spanish too, play opens with no caption', s0.caption === '', s0.caption);
   await settle(page);
   await shot(page, 'bs-phone-opening');
   const TL = B.tops.find((t) => t.id === 'TL');
@@ -5504,8 +5366,10 @@ async function hdmiMissing(browser) {
       return page.evaluate(() => ({ caption: window.__zorn.snapshot().caption, chip: document.getElementById('chip-latch').hidden ? '' : document.getElementById('chip-latch').textContent }));
     };
     const near = await at(470);
-    check(`${v.width}x${v.height} ${v.lang}: approaching the exit with switch 3 done, the hint does not send him to switch 3`, near.caption !== S.hintHdmi && near.caption === S.hintSprint, near.caption);
-    check(`${v.width}x${v.height} ${v.lang}: the chip names the missed switch and its room`, near.chip.includes('2/3') && near.chip.includes(S.whereHdmiRoom1) && !near.chip.includes(S.whereHdmiExit) && !near.chip.includes(S.whereHdmiPrep), near.chip);
+    const goals = await page.evaluate(() => window.__zorn.goals().map((g) => g.x));
+    const sw1 = await page.evaluate(() => window.__zorn.level.task.targets[0].x);
+    check(`${v.width}x${v.height} ${v.lang}: approaching the exit with switch 1 missed, nothing is written and the pointer goes back to switch 1 only`, near.caption === '' && goals.length === 1 && goals[0] === sw1, `${near.caption}; goals ${goals}`);
+    check(`${v.width}x${v.height} ${v.lang}: the chip counts the switches`, near.chip === 'HDMI 2/3', near.chip);
     const door = await at(F.exitTile - 2);
     check(`${v.width}x${v.height} ${v.lang}: the locked door names the missed switch and its room`, door.caption === S.hintHdmiLocked.replace('{list}', S.whereHdmiRoom1), door.caption);
     const locked = await page.evaluate(() => window.__zorn.game.sim.mode);
@@ -5532,9 +5396,8 @@ async function publishedRecord(browser) {
   await page.click('#btn-skip');
   const s = await waitFor(page, (x) => x.card === 'results', 3000, 'the results card');
   const body = await page.textContent('#card-body');
-  const time = await page.evaluate((t) => window.__zorn.formatTime(t), s.result.timeTicks);
   check('bot, keys: first clear of the longer course', run.atExit.phase === 'outro' && s.result.atoms === 0, secs(s.result.timeTicks));
-  check('its time is the best time: the 28 s record of the shorter course is not shown', s.outcome.bests.timeTicks === s.result.timeTicks && s.outcome.isNew.time && !body.includes('0:28.4') && body.includes(`${F.en.resultsBest}: 0 · 0/${F.total} · ${time} (${F.en.resultsNewBest})`), body.slice(body.indexOf(F.en.resultsBest)).slice(0, 60));
+  check('its time is the best time: the 28 s record of the shorter course is not used', s.outcome.bests.timeTicks === s.result.timeTicks && s.outcome.isNew.time && !body.includes('0:28.4'), JSON.stringify(s.outcome.bests));
   check('old atom and score records are not carried over either', s.outcome.bests.atoms === 0 && s.outcome.bests.score === 0 && !body.includes('2,500') && !body.includes(`25/${F.total}`));
   const kept = await page.evaluate(([a, b]) => [localStorage.getItem(a), localStorage.getItem(b)], [PUBLISHED_BEST_KEY, BEST_KEY]);
   check('the old record is still on the device under its own key, and the new one is saved beside it', kept[0] === published && JSON.parse(kept[1]).timeTicks === s.result.timeTicks, JSON.stringify(kept));
@@ -5858,7 +5721,7 @@ async function resultsTally(browser) {
   s = await waitFor(page, (x) => x.tally && x.tally.counted >= 8 && x.tally.counted < 20, 3000, 'the count to be under way');
   t = await tallyText(page);
   const counted = Number(t.atoms.split('/')[0]);
-  check('mid-count: each atom adds 100 to the score as it is counted, and atoms fly from the count to the score', counted >= 8 && counted <= 23 && t.score === (counted * 100).toLocaleString('en') && t.flying > 0 && !t.done, JSON.stringify(t));
+  check('mid-count: each atom adds 100 to the score as it is counted; nothing flies across the card (kept simple, Dec 10)', counted >= 8 && counted <= 23 && t.score === (counted * 100).toLocaleString('en') && t.flying === 0 && !t.done, JSON.stringify(t));
   await shot(page, 'results-tally-counting');
   const started = s.nowMs - s.cardAgeMs;
   s = await waitFor(page, (x) => x.tally && x.tally.done, 5000, 'the count to finish');

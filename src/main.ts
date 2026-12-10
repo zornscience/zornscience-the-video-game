@@ -6,7 +6,7 @@ import './title.css';
 import { Sfx } from './audio';
 import { Music, type LoopTrack } from './music';
 import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, OPENING_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
-import { eyesRolling, jokeHeld, thumbsUp } from './gags';
+import { eyesRolling, thumbsUp } from './gags';
 import { Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
@@ -23,6 +23,7 @@ import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, r
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
+import { goalTargets } from './goals';
 import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn } from './zorn';
@@ -62,7 +63,6 @@ const captionBell = document.getElementById('caption-bell')!;
 const overlay = el('overlay');
 const cardTitle = el('card-title');
 const cardBody = el('card-body');
-const cardEl = el('card');
 const cardButton = el<HTMLButtonElement>('card-button');
 const cardNext = el<HTMLButtonElement>('card-next');
 const cardBack = el<HTMLButtonElement>('card-back');
@@ -307,31 +307,10 @@ function fillCard(kind: CardKind): void {
   const stamps = node('p', '', 'stamps');
   // A countdown level stamps the hall pass: on time, or late but present. Either way the level is cleared.
   if (r.onTime !== null) stamps.append(node('span', t(r.onTime ? 'resultsOnTime' : 'resultsLate'), r.onTime ? 'stamp ontime' : 'stamp late'));
-  if (r.gold) stamps.append(node('span', `${t(words.gold)} · ${r.atoms}/${r.total}`, 'stamp'));
+  if (r.gold) stamps.append(node('span', t(words.gold), 'stamp'));
   if (stamps.childElementCount > 0) cardBody.append(stamps);
+  // Nick, Dec 10: the results are the atoms and the score, nothing more. Bests are still saved.
   cardBody.append(tallyBlock(r));
-  const list = document.createElement('dl');
-  const row = (label: StringKey, value: string): void => {
-    list.append(node('dt', t(label)), node('dd', value));
-  };
-  row('resultsTime', formatTime(r.timeTicks));
-  if (r.spareTicks !== null) row(r.spareTicks >= 0 ? 'resultsSpare' : 'resultsLateBy', formatTime(Math.abs(r.spareTicks)));
-  row('resultsWipeouts', String(r.wipeouts));
-  if (r.campaignScore !== null && game.hasNext) row('resultsLivesCarried', String(r.livesLeft));
-  cardBody.append(list);
-  if (!r.gold) cardBody.append(node('p', t(words.goldHint), 'fine'));
-  const b = o.bests;
-  const anyNew = o.isNew.score || o.isNew.atoms || o.isNew.time;
-  // When nothing can be saved, the bests kept in memory are still shown,
-  // with a note that they will not be here next time.
-  const bestLine =
-    `${t(o.persistent ? 'resultsBest' : 'resultsBestSoFar')}: ` +
-    `${b.score.toLocaleString(lang)} · ${b.atoms}/${r.total} · ${formatTime(b.timeTicks)}` +
-    (anyNew ? ` (${t('resultsNewBest')})` : '');
-  cardBody.append(node('p', o.persistent ? bestLine : `${bestLine}. ${t('resultsNoStorage')}`, 'fine'));
-  cardBody.append(node('p', t(words.next), 'next'));
-  cardBody.append(node('p', t('resultsSignoff')));
-  cardBody.append(node('p', t('resultsReplayNote'), 'fine'));
   cardButton.textContent = t('replay');
   // With a level after this one, going on is the main choice. On the last level, the way back to the start is offered.
   cardNext.hidden = !game.hasNext;
@@ -363,7 +342,7 @@ interface Tally {
 let tally: Tally | null = null;
 let tallyFrame = 0;
 const TALLY_DELAY_MS = 450; // the card settles before the count starts
-const TALLY_SPAN_MS = 1700; // a full level counts in about this long
+const TALLY_SPAN_MS = 1200; // a full level counts in about this long
 const TALLY_BONUS_GAP_MS = 300;
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -388,11 +367,8 @@ function tallyBlock(r: RunResult): HTMLElement {
   const scoreRow = node('p', '', 'tally-row tally-total');
   const scoreValue = node('b', '', 'tally-score');
   scoreValue.id = 'tally-score';
-  const plus = node('span', '', 'tally-plus');
-  plus.id = 'tally-plus';
-  plus.setAttribute('aria-hidden', 'true');
   scoreRow.append(node('span', t(label), 'tally-label'), node('span', '', 'tally-value'));
-  scoreRow.lastElementChild!.append(plus, scoreValue);
+  scoreRow.lastElementChild!.append(scoreValue);
   box.append(atomsRow, scoreRow);
   // Read out as the final numbers, not the count on its way up.
   const finalScore = r.campaignScore ?? r.score;
@@ -437,13 +413,10 @@ function stepTally(nowMs: number): void {
   while (x.counted < due) {
     x.counted += 1;
     sfx.tallyTick(x.counted);
-    flyAtom();
-    popPlus(x.points);
   }
   const atomsEndMs = x.atoms * x.stepMs;
   if (x.counted === x.atoms && !x.bonusAdded && t0 >= atomsEndMs + TALLY_BONUS_GAP_MS) {
     x.bonusAdded = true;
-    if (x.bonus > 0) popPlus(x.bonus);
   }
   showTally();
   if (x.bonusAdded && t0 >= atomsEndMs + TALLY_BONUS_GAP_MS * (x.bonus > 0 ? 2 : 1)) {
@@ -477,50 +450,6 @@ function finishTally(): boolean {
   return true;
 }
 
-/** One atom leaves the atom count and lands in the score. */
-function flyAtom(): void {
-  const from = document.querySelector('#tally .atom-icon');
-  const to = document.getElementById('tally-score');
-  if (!from || !to || typeof (from as HTMLElement).animate !== 'function') return;
-  const box = cardEl.getBoundingClientRect();
-  const a = from.getBoundingClientRect();
-  const b = to.getBoundingClientRect();
-  const fly = node('span', '', 'atom-icon tally-fly');
-  fly.setAttribute('aria-hidden', 'true');
-  fly.style.left = `${a.left - box.left}px`;
-  fly.style.top = `${a.top - box.top}px`;
-  cardEl.append(fly);
-  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
-  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-  const anim = fly.animate(
-    [
-      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 14}px) scale(1.3)`, opacity: 1, offset: 0.5 },
-      { transform: `translate(${dx}px, ${dy}px) scale(0.6)`, opacity: 0.2 },
-    ],
-    { duration: 380, easing: 'ease-in' },
-  );
-  anim.onfinish = () => fly.remove();
-  anim.oncancel = () => fly.remove();
-}
-
-/** A "+100" that rises off the score as points land. */
-function popPlus(points: number): void {
-  const plus = document.getElementById('tally-plus');
-  if (!plus) return;
-  plus.textContent = `+${points.toLocaleString(lang)}`;
-  if (typeof plus.animate === 'function') {
-    plus.animate(
-      [
-        { transform: 'translateY(4px)', opacity: 0 },
-        { transform: 'translateY(0)', opacity: 1, offset: 0.25 },
-        { transform: 'translateY(-8px)', opacity: 0 },
-      ],
-      { duration: 420, easing: 'ease-out' },
-    );
-  }
-}
-
 /** The card's buttons that are showing, in reading order. */
 function cardControls(): HTMLButtonElement[] {
   return [cardNext, cardButton, cardBack].filter((b) => !b.hidden);
@@ -551,7 +480,6 @@ function hideCard(): void {
   card = null;
   cancelAnimationFrame(tallyFrame);
   tally = null;
-  for (const fly of cardEl.querySelectorAll('.tally-fly')) fly.remove();
   overlay.hidden = true;
   setBehindCardInert(false); // before moving focus: an inert control cannot take it
   if (stranded) {
@@ -651,8 +579,8 @@ function syncMuteButton(): void {
  */
 function syncScene(): void {
   const inScene = game.scene !== null;
-  if (inScene && captionEl.parentElement !== picture) picture.append(captionEl);
-  if (!inScene && captionEl.parentElement === picture) play.before(captionEl);
+  // The caption always sits over the picture: a bar along its foot in a scene, a small banner over its top in play.
+  captionEl.classList.toggle('play', !inScene);
   if (inScene === !sceneControls.hidden) return;
   sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);
@@ -728,65 +656,32 @@ function interrupt(): void {
 
 type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
 
+// Nick, Dec 10: keep play simple. Only what changes what the player must do
+// next is said in words: the bell, the end of a run, a door that unlocks, and
+// the Brassman's capsule. Everything else (pickups, checkpoints, gags) is
+// heard and seen, not captioned.
 const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
-  gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' }, // arrives with the last wipeout and replaces its caption
+  gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' },
   tardy: { key: 'toastTardy', rank: 9, cancels: 'all' },
   bell: { key: 'toastBell', rank: 8 },
-  gagScalp: { key: 'toastScalp', rank: 7 }, // a spoken line: the attendance stamp waits for it
-  extraLife: { key: 'toastExtraLife', rank: 7 },
-  lifeBonus: { key: 'toastLifeBonus', rank: 7 },
-  checkpoint: { key: 'toastCheckpoint', rank: 6 },
-  wipeout: { key: 'toastWipeout', rank: 5, cancels: 'all' }, // the respawn undoes whatever was waiting to be announced
-  coffee: { key: 'toastCoffee', rank: 4 },
-  shield: { key: 'toastShield', rank: 4, cancels: ['toastGoggles'] },
-  gagHurt: { key: 'toastHurt', rank: 4 }, // the first hit of an attempt explains the life bar
-  goggles: { key: 'toastGoggles', rank: 3 },
-  gagGrounded: { key: 'toastGrounded', rank: 3 },
-  gagPhysics: { key: 'toastPhysics', rank: 3 },
-  gagInput: { key: 'toastInput', rank: 2 },
-  coffeeEnd: { key: 'toastCoffeeEnd', rank: 2, cancels: ['toastCoffee'] },
-  rush: { key: 'toastRush', rank: 7 }, // the music cue, for a player with the sound off
-  notice: { key: 'toastNotice', rank: 6 },
-  protein: { key: 'toastProtein', rank: 4 },
-  gagRide: { key: 'toastRide', rank: 3 },
-  gagLift: { key: 'toastLift', rank: 3 },
-  gagBrass: { key: 'toastBrass', rank: 5 },
-  gagBelt: { key: 'toastBelt', rank: 3 },
-  gagBurst: { key: 'toastBurst', rank: 4 },
-  gagCart: { key: 'toastCart', rank: 3 },
-  gagBall: { key: 'toastBall', rank: 4 },
-  gagDrop: { key: 'toastDrop', rank: 7 }, // a warning: it must show while the tile cracks, even over the attendance stamp
-  latch: { key: 'toastLatch', rank: 5 },
-  jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
-  // The Brassman's chamber: the outline's hints, at the moment each becomes true.
+  jamCleared: { key: 'toastJam', rank: 7 },
+  // The Brassman's chamber: what to do next, at the moment it becomes true.
   capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2'] },
   capsule: { key: 'toastCapsule', rank: 7, cancels: ['hintCapsule'] },
 };
-/** Each level's challenge says its own lines. */
+/** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
 const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
   hdmi: {
-    taskStep: { key: 'toastHdmiStep', rank: 5 },
-    taskReset: { key: 'toastHdmiReset', rank: 6, cancels: ['toastHdmiStep'] },
-    taskDone: { key: 'toastHdmiDone', rank: 7, cancels: ['toastHdmiStep'] },
+    taskReset: { key: 'toastHdmiReset', rank: 6 },
+    taskDone: { key: 'toastHdmiDone', rank: 7 },
   },
   hoist: { taskDone: { key: 'toastHoistDone', rank: 7 } },
-  keys: {
-    taskStep: { key: 'toastKeyStep', rank: 5 },
-    taskDone: { key: 'toastKeysDone', rank: 7, cancels: ['toastKeyStep'] },
-  },
-  spot: {
-    taskStep: { key: 'toastSpotStep', rank: 5 },
-    taskDone: { key: 'toastSpotDone', rank: 7, cancels: ['toastSpotStep'] },
-  },
-  soup: {
-    taskStep: { key: 'toastSoupStep', rank: 5 },
-    taskDone: { key: 'toastSoupDone', rank: 7, cancels: ['toastSoupStep'] },
-  },
+  keys: { taskDone: { key: 'toastKeysDone', rank: 7 } },
+  spot: { taskDone: { key: 'toastSpotDone', rank: 7 } },
+  soup: { taskDone: { key: 'toastSoupDone', rank: 7 } },
 };
 // On a countdown level the bell rings at its time, mid-hall, and says what it means there.
 const BELL_LATE: ToastSpec = { key: 'toastBellLate', rank: 8 };
-
-const JOKES: StringKey[] = ['joke1', 'joke2', 'joke3', 'joke4', 'joke5', 'joke6'];
 
 const toasts = new ToastLane<StringKey>(TOAST_MS);
 // The caption lane's own clock. It stops while the game is paused, so a
@@ -798,17 +693,14 @@ let livesBumpUntilMs = 0;
 function onEvents(events: GameEvent[], nowMs: number): void {
   for (const event of events) {
     sfx.play(event);
-    // The second station has its own line.
     const toast: ToastSpec | undefined =
-      event === 'checkpoint' && game.sim.checkpointAt > 0
-        ? { key: 'toastCheckpoint2', rank: 6 }
-        : event === 'bell' && game.level.countdown && game.phase === 'play'
-          ? BELL_LATE
-          : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
-            ? TASK_TOASTS[game.level.task.kind][event]
-            : event === 'relay' && game.sim.brass?.relays.filter(Boolean).length === 1
-              ? { key: 'hintBrass2', rank: 6 } // the first relay; the second one's news is the capsule dropping
-              : TOASTS[event];
+      event === 'bell' && game.level.countdown && game.phase === 'play'
+        ? BELL_LATE
+        : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
+          ? TASK_TOASTS[game.level.task.kind][event]
+          : event === 'relay' && game.sim.brass?.relays.filter(Boolean).length === 1
+            ? { key: 'hintBrass2', rank: 6 } // the first relay; the second one's news is the capsule dropping
+            : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
       else if (toast.cancels) toasts.dropWaiting(toast.cancels);
@@ -1082,6 +974,24 @@ function missingTargets(): string {
     .join('; ');
 }
 
+/** The level hints that say the way out is still shut, and what opens it. Every other hint stays unsaid. */
+const DOOR_LOCKED: ReadonlySet<StringKey> = new Set<StringKey>(['hintHdmiLocked', 'hintSpotLocked', 'hintKeysLocked', 'hintHoistLocked', 'hintSoupLocked', 'hintJamLocked']);
+
+/** At a locked exit (or the pit before the galleria's), what is still to do, in the player's language. Otherwise empty. */
+function lockedExitText(centre: number, feetY: number): string {
+  const s = game.sim;
+  const level = game.level;
+  if (!exitLocked(s, level)) return '';
+  const entry = captionAt(level, centre, feetY);
+  if (entry?.locked && DOOR_LOCKED.has(entry.locked) && entry.lockedFor === undefined) {
+    const text = t(entry.locked);
+    return entry.missing ? text.replace('{list}', missingTargets()) : text;
+  }
+  // The Brassman's station by the door takes him only with the capsule.
+  if (level.brass && centre >= level.brass.station.x - 48) return t(s.brass?.capsule === 'loose' ? 'hintCapsule' : 'hintStationLocked');
+  return '';
+}
+
 /** The level's challenge, in its room: what is next, and for the HDMI switches how long is left. Empty once it is done. */
 function taskChip(middle: number): string {
   const task = game.level.task;
@@ -1131,6 +1041,7 @@ function syncBellClock(bellAt: number): void {
   const s = game.sim;
   const show = game.level.countdown && (game.phase === 'play' || game.phase === 'stage' || game.phase === 'tardy') && !game.scene;
   bellClock.hidden = !show;
+  picture.classList.toggle('has-bell-clock', show);
   if (!show) {
     picture.classList.remove('bell-panic');
     bellSecond = -1;
@@ -1197,19 +1108,17 @@ function updatePage(nowMs: number): void {
     chipLatch.textContent = latchText;
   }
 
-  // Caption lane: during a scene, the story caption; otherwise a toast, or
-  // the hint for this spot. If the bell rang as the player reached the exit,
-  // the first exit caption carries the bell cue. A bell that rang earlier, at
-  // its time limit, was captioned then and is not announced again.
+  // Caption lane: during a scene, the story caption; otherwise a toast, or,
+  // at a locked exit, what is still to do. Nothing else is said during play
+  // (Nick, Dec 10): the pointers over the goals show the way. If the bell rang
+  // as the player reached the exit, the first exit caption carries the bell cue.
   const sceneCaption = game.sceneCaption();
   const centre = s.player.x + TUNE.playerWidth / 2;
-  const here = captionAt(level, centre, s.player.y + TUNE.playerHeight);
-  // A hint that has to be read before the next thing ends the station's line early.
-  if (!sceneCaption && here?.takesOver) toasts.giveWay(here.takesOver, laneMs);
   const toastKey = toasts.current(laneMs);
   let caption: string;
   let isToast = false;
   let isBell = false;
+  let isLocked = false;
   if (sceneCaption) {
     isBell = sceneCaption.bell;
     caption = (isBell ? `${t('toastBell')} ` : '') + t(sceneCaption.key);
@@ -1218,23 +1127,16 @@ function updatePage(nowMs: number): void {
     isToast = true;
     isBell = toastKey === 'toastBell' || toastKey === 'toastBellLate';
   } else {
-    // The joke keeps the lane for its minimum time even after he walks on past the board.
-    const entry = jokeHeld(game.gags, s, level, TUNE) ? level.captions.find((c) => c.joke) : here;
-    // Once the late rush has started, a hint that would no longer be true gives way to its rush wording.
-    // A hint about the way out says the door is still locked while the jam is not cleared.
-    // A hint about one challenge target says nothing once that target is done; the hint at a locked door names what is left.
-    const lockedNow = !!entry?.locked && exitLocked(s, level) && (entry.lockedFor === undefined || !s.task.got[entry.lockedFor]);
-    caption = entry
-      ? t(lockedNow ? entry.locked! : entry.rush && s.rush ? entry.rush : touchCaptions ? entry.touch : entry.keys)
-      : '';
-    if (lockedNow && entry?.missing) caption = caption.replace('{list}', missingTargets());
-    if (entry?.joke) caption = `${caption} ${t(JOKES[game.gags.joke]!)}`;
+    caption = game.phase === 'play' ? lockedExitText(centre, s.player.y + TUNE.playerHeight) : '';
+    isLocked = caption !== '';
   }
-  const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${caption}`;
+  const captionKey = `${isToast ? '!' : ''}${isBell ? '*' : ''}${isLocked ? '#' : ''}${caption}`;
   if (captionKey !== lastCaption) {
     lastCaption = captionKey;
     captionText.textContent = caption;
     captionEl.classList.toggle('toast', isToast);
+    captionEl.classList.toggle('locked', isLocked);
+    captionEl.classList.toggle('empty', caption === '');
     captionBell.toggleAttribute('hidden', !isBell);
   }
 
@@ -1605,6 +1507,8 @@ if (DEBUG_HOOK) {
       },
       /** The same scripted run with no page involved, for comparison. */
       dryRun: (name: RouteName) => bot.botDryRun(game.level, TUNE, route(name), game.entryLives),
+      /** What the goal pointers point at now. */
+      goals: () => goalTargets(game.sim, game.level),
       /** Put the player somewhere, standing still. Tiles across, pixels for the feet. */
       place: (tileX: number, feetY: number) => {
         const p = game.sim.player;

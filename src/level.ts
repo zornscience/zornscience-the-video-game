@@ -920,11 +920,11 @@ const LAB = {
     room: 104, // the chip shows from the first switch on
   },
 
-  // The second classroom has its lights out, from its doorway's wall to the
-  // front of the room by the exit, where the one bank that works is on. The
-  // unlit stretch is drawn in a cool palette: black walls, teal room (tint.ts).
-  // Its edges fall on bare wall: the doorway's side and the gap between two windows.
-  cool: { from: 291.25, to: 440 },
+  // The second classroom has its lights out, from its doorway's wall all the
+  // way to the exit (Nick, Dec 10: no lit stretch before the door). It is drawn
+  // in a cool palette: black walls, teal room (tint.ts). The HDMI switch by the
+  // exit, the exit door, hazards and pickups keep their own colours on top.
+  cool: { from: 291.25, to: 503 },
 
   // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
   doorways: [215, 287.5],
