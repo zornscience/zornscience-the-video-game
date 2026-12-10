@@ -12,12 +12,13 @@ import { drawFhBackdrop } from './fieldhouseart';
 import { drawBsBackdrop } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
-import { pack, type PackId } from './pack';
+import { pack } from './pack';
+import { openingSprite } from './openingart';
 import { blank, poly, put, put1, ring, sprite } from './pix';
 import { furniture, groundMark } from './props';
 import { drawSchoolExterior } from './schoolart';
 import { drawStaticArt, staticWalk } from './staticart';
-import { BRASS, FROZEN_POSE, brassChest, brassPose, brassman } from './brass';
+import { FROZEN_POSE, brassPose, brassman } from './brass';
 import { C, rect, type Ctx } from './render';
 import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -98,7 +99,7 @@ function wallPower(ctx: Ctx, x: number, y: number, plugged: boolean): void {
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(plug + 12, plugY + 4);
-  ctx.bezierCurveTo(plug + 30, plugY + 5, x + 30, y + 39, x + 80, y + 35);
+  ctx.bezierCurveTo(plug + 34, plugY + 5, x + 32, y - 8, x + 80, y - 6);
   ctx.stroke();
   if (!plugged) {
     rect(ctx, C.steel, plug - 6, plugY + 1, 7, 2);
@@ -164,16 +165,6 @@ function boxAt(ctx: Ctx, cx: number, bottom: number, scale: number, full = true)
   put1(ctx, art, cx - (art.width * scale) / 2, bottom - art.height * scale, false, scale);
 }
 
-/** A side-on student desk: its front panel hides a seated student's legs. */
-function desk(ctx: Ctx, x: number): void {
-  rect(ctx, C.outline, x - 1, FLOOR - 25, 30, 3);
-  rect(ctx, C.wood, x, FLOOR - 24, 28, 2);
-  rect(ctx, C.outline, x + 2, FLOOR - 22, 24, 14);
-  rect(ctx, C.woodLo, x + 3, FLOOR - 22, 22, 13);
-  rect(ctx, C.steelLo, x + 4, FLOOR - 8, 2, 8);
-  rect(ctx, C.steelLo, x + 22, FLOOR - 8, 2, 8);
-}
-
 /** A whiteboard with an atom: its electrons go round while he talks. */
 function atomBoard(ctx: Ctx, x: number, y: number, tick: number): void {
   const art = sprite('scene:atom-board', () => {
@@ -201,43 +192,13 @@ function atomBoard(ctx: Ctx, x: number, y: number, tick: number): void {
 }
 
 /** The door nobody remembers: old wood, a brass plate, a draught of cold air under it. `open` 0..1 swings it in. */
-function oddDoor(ctx: Ctx, x: number, top: number, bottom: number, open: number, tick: number): void {
-  const w = 40;
-  rect(ctx, C.outline, x - 4, top - 4, w + 8, bottom - top + 4);
-  rect(ctx, '#5b4636', x - 3, top - 3, w + 6, bottom - top + 3);
-  // Behind it: dark, and the top of a stair going down.
-  rect(ctx, '#07080c', x, top, w, bottom - top);
-  for (let i = 0; i < 4; i++) rect(ctx, '#20232c', x + 4 + i * 8, bottom - 6, 6, 2 + i);
-  // The door leaf, narrowing as it swings away.
-  const lw = Math.max(2, Math.round(w * (1 - open * 0.85)));
-  rect(ctx, '#3c2a1e', x, top, lw, bottom - top);
-  if (lw > 10) {
-    rect(ctx, '#4e3828', x + 3, top + 4, lw - 6, 30);
-    rect(ctx, '#4e3828', x + 3, top + 40, lw - 6, bottom - top - 46);
-    rect(ctx, '#2b1d14', x + 3, top + 34, lw - 6, 2);
-    // Brass plate and knob.
-    rect(ctx, BRASS.dark, x + lw - 10, top + 46, 5, 9);
-    rect(ctx, BRASS.light, x + lw - 9, top + 49, 3, 3);
-    rect(ctx, BRASS.mid, x + lw / 2 - 6, top + 10, 12, 7);
-    rect(ctx, '#3b2a10', x + lw / 2 - 4, top + 12, 8, 1);
-    rect(ctx, '#3b2a10', x + lw / 2 - 4, top + 14, 6, 1);
-  }
-  // Cobweb in the top corner.
-  ctx.strokeStyle = 'rgba(235, 235, 240, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x + w + 3, top - 3);
-  ctx.lineTo(x + w - 5, top + 5);
-  for (const r of [4, 8]) {
-    ctx.moveTo(x + w + 3 - r, top - 3);
-    ctx.quadraticCurveTo(x + w + 1 - r / 2, top - 1 + r / 2, x + w + 3, top - 3 + r);
-  }
-  ctx.stroke();
-  // Cold air curling out under it while it is shut.
-  if (open < 0.2) {
+function oddDoor(ctx: Ctx, x: number, bottom: number, open: number, tick: number): void {
+  const frame = open < 0.28 ? 'shut' : open < 0.72 ? 'ajar' : 'open';
+  openingSprite(ctx, `opening-door-${frame}`, x + 20, bottom);
+  if (frame === 'shut') {
     for (let i = 0; i < 3; i++) {
       const drift = (tick * 0.4 + i * 13) % 34;
-      rect(ctx, `rgba(200, 210, 230, ${0.4 - drift / 90})`, x + w / 2 - drift, bottom - 2 - (i % 2), 6, 1);
+      rect(ctx, `rgba(200, 210, 230, ${0.4 - drift / 90})`, x + 20 - drift, bottom - 2 - (i % 2), 6, 1);
     }
   }
 }
@@ -257,8 +218,8 @@ function bulb(ctx: Ctx, x: number, y: number, tick: number, reach: number): numb
   ctx.moveTo(x, 0);
   ctx.lineTo(bx, y);
   ctx.stroke();
-  rect(ctx, '#3a3632', bx - 2, y, 4, 3);
-  rect(ctx, '#fff4c8', bx - 3, y + 3, 6, 6);
+  const pose = swing < -1.4 ? 'left' : swing > 1.4 ? 'right' : 'straight';
+  openingSprite(ctx, `opening-bulb-${pose}`, bx, y + 9);
   return bx;
 }
 
@@ -314,25 +275,13 @@ const INTRO: PanelArt[] = [
     rect(ctx, C.wood, 390, FLOOR - 30, 60, 3);
     rect(ctx, C.woodLo, 394, FLOOR - 27, 52, 27);
     put1(ctx, pack('intro-lunch'), 420, FLOOR - 31 - 22, false, 0.22);
-    const seats = [34, 86, 138, 190];
-    seats.forEach((x, i) => {
-      const art = pack(`student-${i}-peek` as PackId);
-      const s = 0.72;
-      put1(ctx, art, x, FLOOR - 6 - art.height * s, false, s);
-      if (i === 1 && k > 0.42) {
-        const lift = span(k, 0.42, 0.53);
-        const hand = FLOOR - 29 - Math.round(lift * 24);
-        const hx = x + 26 - Math.round(lift * 4);
-        poly(ctx, C.outline, [[x + 13, FLOOR - 30], [x + 23, FLOOR - 32], [hx, hand + 4], [hx + 5, hand + 4], [x + 28, FLOOR - 27], [x + 15, FLOOR - 25]]);
-        rect(ctx, '#3e686f', x + 16, FLOOR - 30, 8, 3);
-        rect(ctx, C.outline, hx, hand, 5, 7);
-        rect(ctx, '#ba876b', hx + 1, hand + 1, 3, 5);
-      }
-      desk(ctx, x + 13);
-    });
-    // He answers the student with the game's thumbs-up sprite.
-    const pose: ZornPose = k > 0.59 && k < 0.84 ? 'thumb' : 'idle';
-    zornAt(ctx, 355, FLOOR, -1, pose, Math.floor(tick / 40));
+    const seats = [[0, 43], [1, 101], [2, 159], [3, 217]] as const;
+    for (const [i, x] of seats) {
+      const pose = i === 1 && k > 0.42 ? 'raise' : 'listen';
+      openingSprite(ctx, `opening-student-${i}-${pose}`, x, FLOOR);
+    }
+    if (k < 0.56) openingSprite(ctx, 'opening-zorn-teach', 365, FLOOR, true);
+    else zornAt(ctx, 365, FLOOR, -1, k < 0.85 ? 'thumb' : 'idle', Math.floor(tick / 40));
   },
   // 3. Later that day: the classroom clock races round, then the words.
   (ctx, k, _tick, words) => {
@@ -376,7 +325,7 @@ const INTRO: PanelArt[] = [
     drawHallBackdrop(ctx, FLOOR);
     drawBank(ctx, 0, FLOOR, 7);
     drawBank(ctx, 330, FLOOR, 6);
-    oddDoor(ctx, 268, 52, FLOOR - 8, span(k, 0.84, 0.98), tick);
+    oddDoor(ctx, 268, FLOOR - 8, span(k, 0.84, 0.98), tick);
     const x = walker(ctx, k, 0, 0.5, -20, 226, FLOOR, tick);
     if (k > 0.52 && k < 0.86) {
       // A question mark over his head.
@@ -395,21 +344,14 @@ const INTRO: PanelArt[] = [
     const top = 56;
     const tread = 27;
     const drop = 10;
+    const end = left + steps * tread;
+    poly(ctx, '#352e2b', [[left, top + 5], [end, top + steps * drop - 3], [end, top + steps * drop + 20], [left, top + 30]]);
     for (let i = 0; i < steps; i++) {
       const sx = left + i * tread;
       const sy = top + i * drop;
-      if (i % 3 === 0) {
-        rect(ctx, '#302b29', sx + 4, sy - 29, 3, 30);
-        rect(ctx, '#837467', sx + 4, sy - 29, 1, 30);
-      }
-      rect(ctx, C.outline, sx, sy, tread, 40);
-      rect(ctx, '#685d54', sx, sy + 1, tread, 3);
-      rect(ctx, '#514742', sx, sy + 4, tread, 7);
-      rect(ctx, '#3b3431', sx, sy + 11, tread, 28);
-      rect(ctx, '#594e47', sx + 5, sy + 16, 11, 1);
+      openingSprite(ctx, 'opening-rail', sx + tread / 2, sy + 1);
+      openingSprite(ctx, 'opening-step', sx + tread / 2, sy + 11);
     }
-    const end = left + steps * tread;
-    poly(ctx, '#837467', [[left, top - 31], [end, top + steps * drop - 31], [end, top + steps * drop - 28], [left, top - 28]]);
     const bx = bulb(ctx, 250, 22, tick, 150);
     // He walks down, one step at a time.
     const t = ease(Math.min(1, k * 1.15));
@@ -440,35 +382,24 @@ const INTRO: PanelArt[] = [
     rect(ctx, '#7a6a5c', 0, 22, W, 1);
     for (const x of [74, 211, 359]) rect(ctx, '#443e39', x, 20, 5, 10);
     const bx = bulb(ctx, 300, 30, tick, 120);
-    // The crate.
-    rect(ctx, C.outline, 271, FLOOR - 36, 74, 36);
-    rect(ctx, '#7a5a38', 272, FLOOR - 35, 72, 35);
-    rect(ctx, '#5e4428', 272, FLOOR - 24, 72, 2);
-    rect(ctx, '#5e4428', 272, FLOOR - 12, 72, 2);
-    const lifted = span(k, 0.66, 0.92);
     const pulled = k > 0.42;
     const sheet = span(k, 0.42, 0.6);
-    if (!pulled) {
-      // The sheet over it.
-      poly(ctx, '#aca295', [[274, 114], [275, 70], [290, 59], [331, 60], [343, 74], [346, 115]]);
-      poly(ctx, '#d2c5af', [[278, 74], [290, 61], [329, 62], [337, 72], [300, 73], [293, 111], [283, 112]]);
-      poly(ctx, '#857b71', [[324, 74], [336, 74], [342, 112], [323, 113]]);
-    } else if (k < 0.6) {
-      // The sheet flying off to the left.
-      const x = Math.round(277 - sheet * 119);
-      const y = Math.round(62 + sheet * 76 - Math.sin(sheet * Math.PI) * 44);
-      poly(ctx, '#b8b0a0', [[x, y + 3], [x + 16, y], [x + 37, y + 7], [x + 48, y + 4], [x + 45, y + 12], [x + 25, y + 10], [x + 8, y + 12]]);
-      rect(ctx, '#d2c5af', x + 13, y + 3, 12, 2);
-    } else {
-      poly(ctx, '#aaa092', [[151, 146], [159, 140], [180, 143], [198, 140], [204, 149], [155, 149]]);
+    openingSprite(ctx, pulled ? 'opening-crate-bare' : 'opening-crate-covered', 308, FLOOR);
+    if (pulled && sheet < 1) {
+      openingSprite(ctx, 'opening-cloth-air', 308 - sheet * 133, 84 + sheet * 65 - Math.sin(sheet * Math.PI) * 44);
+    } else if (pulled) openingSprite(ctx, 'opening-cloth-floor', 175, FLOOR);
+
+    const lifted = span(k, 0.66, 0.92);
+    if (lifted === 1) openingSprite(ctx, 'opening-zorn-carry-0', 252, FLOOR);
+    else {
+      if (lifted > 0) openingSprite(ctx, 'opening-zorn-lunge', 252 - lifted * 5, FLOOR);
+      else walker(ctx, k, 0, 0.36, 60, 252, FLOOR, tick);
+      if (pulled) boxAt(ctx, 308 - 34 * lifted, FLOOR - 36 + lifted * 8, 0.42 - lifted * 0.10);
     }
-    // He walks up to it, then lifts it.
-    const x = walker(ctx, k, 0, 0.36, 60, 252, FLOOR, tick);
-    if (pulled) boxAt(ctx, 308 + (x + 22 - 308) * lifted, FLOOR - 36 + lifted * 8, 0.42 - lifted * 0.10);
     // The glint on the capsule.
-    if (pulled && Math.floor(tick / 6) % 5 < 2) {
-      const gx = lifted ? x + 34 : 331;
-      const gy = lifted ? FLOOR - 50 : FLOOR - 56;
+    if (pulled && lifted === 0 && tick % 51 < 10) {
+      const gx = 323;
+      const gy = FLOOR - 46;
       rect(ctx, '#fff6c0', gx - 4, gy, 9, 1);
       rect(ctx, '#fff6c0', gx, gy - 4, 1, 9);
     }
@@ -482,23 +413,23 @@ const INTRO: PanelArt[] = [
   // 7. Back in class: he sets the box on the bench and plugs it in. The lights stutter; a portal tears open.
   (ctx, k, tick) => {
     classroom(ctx);
-    const plugged = k > 0.42;
-    wallPower(ctx, 84, 62, plugged);
-    const set = k > 0.3;
-    if (set) demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
-    // He carries it in from the door side, sets it down, steps to the outlet.
-    let x: number;
-    if (k < 0.3) {
-      x = 300 - span(k, 0, 0.3) * 120;
-      zornAt(ctx, x, FLOOR, -1, 'run', Math.floor(tick / 7));
-      const place = span(k, 0.16, 0.30);
-      const carry = x - 22;
-      const centre = DEMO_X + 78 * DEMO_SCALE;
-      boxAt(ctx, carry + (centre - carry) * place, FLOOR - 22 + (BENCH_TOP - FLOOR + 22) * place, 0.32 + (DEMO_SCALE - 0.32) * place);
-    } else {
-      x = 180 - span(k, 0.3, 0.42) * 80;
-      zornAt(ctx, x, FLOOR, -1, k < 0.42 ? 'run' : k > 0.62 ? 'hit' : 'idle', Math.floor(tick / 7));
-    }
+    const plugged = k > 0.45;
+    wallPower(ctx, 84, 105, plugged);
+    if (k >= 0.30) demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
+    if (k < 0.24) {
+      const x = 330 - span(k, 0, 0.24) * 113;
+      const frame = (Math.floor(tick / 9) % 4) as 0 | 1 | 2 | 3;
+      openingSprite(ctx, `opening-zorn-carry-${frame}`, x, FLOOR, true);
+    } else if (k < 0.30) {
+      const place = span(k, 0.24, 0.30);
+      zornAt(ctx, 217, FLOOR, -1, 'idle');
+      boxAt(ctx, 193 + (DEMO_X + 78 * DEMO_SCALE - 193) * place, FLOOR - 28 - 20 * place, 0.32 + (DEMO_SCALE - 0.32) * place);
+    } else if (k < 0.41) {
+      walker(ctx, k, 0.30, 0.41, 217, 119, FLOOR, tick);
+    } else if (k < 0.55) {
+      openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
+    } else if (k < 0.63) zornAt(ctx, 113, FLOOR, 1);
+    else openingSprite(ctx, 'opening-zorn-startled', 113, FLOOR);
     // Sparks off the box once it has power.
     if (plugged && k < 0.62) {
       for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', 150 + ((i * 29 + tick * 3) % 70), 18 + ((i * 17 + tick) % 30), 2, 2);
@@ -510,7 +441,7 @@ const INTRO: PanelArt[] = [
   // 8. They pour out of the portal: one, then two, then a crowd, hopping into every corner of the room.
   (ctx, k, tick) => {
     classroom(ctx);
-    wallPower(ctx, 84, 62, true);
+    wallPower(ctx, 84, 105, true);
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
     const count = 8;
@@ -525,12 +456,13 @@ const INTRO: PanelArt[] = [
       blob(ctx, frame, p.x, p.y - hop, p.flip);
     }
     // He backs away from it all.
-    zornAt(ctx, 60 - span(k, 0.2, 0.6) * 20, FLOOR, 1, k > 0.2 ? 'hit' : 'idle');
+    if (k < 0.2) zornAt(ctx, 60, FLOOR, 1);
+    else openingSprite(ctx, 'opening-zorn-startled', 60 - span(k, 0.2, 0.6) * 20, FLOOR);
   },
   // 9. One lands on the box: the capsule pops out, another catches it and runs out the door.
   (ctx, k, tick) => {
     classroom(ctx);
-    wallPower(ctx, 84, 62, true);
+    wallPower(ctx, 84, 105, true);
     const popped = k > 0.3;
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, !popped);
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
@@ -546,7 +478,9 @@ const INTRO: PanelArt[] = [
     const bounceX = 158 + drop * 8 - rebound * 70;
     const bounceY = k < impact ? -8 + drop * drop * (boxTop + 8)
       : boxTop + rebound * (FLOOR - boxTop) - Math.sin(rebound * Math.PI) * 52;
-    blob(ctx, k < impact ? 'fall-a' : k < 0.33 ? 'land' : rebound < 1 ? 'fall-b' : 'smug', bounceX, bounceY, true);
+    if (k < impact) blob(ctx, 'fall-a', bounceX, bounceY, true);
+    else if (rebound < 1) openingSprite(ctx, k < 0.33 ? 'opening-blob-squash' : 'opening-blob-spring', bounceX, bounceY, true);
+    else blob(ctx, 'smug', bounceX, bounceY, true);
 
     // The capsule follows one path from the bay to the thief's hands.
     const catchAt = 0.57;
@@ -561,47 +495,48 @@ const INTRO: PanelArt[] = [
       const toward = span(k, 0.36, catchAt);
       const away = span(k, catchAt + 0.06, 0.97);
       const x = catchX + (1 - toward) * 108 + away * 237;
-      const carry = span(k, catchAt, catchAt + 0.08);
-      blob(ctx, toward < 1 ? staticWalk(tick) : away === 0 ? 'land' : staticWalk(tick * 1.5), x, FLOOR, toward < 1);
-      if (k >= catchAt) capsuleAt(ctx, x + carry * 5, FLOOR - 27 - carry * 11, 0.5);
+      if (toward < 1) blob(ctx, staticWalk(tick), x, FLOOR, true);
+      else openingSprite(ctx, Math.floor(tick / 6) % 2 ? 'opening-blob-carry-a' : 'opening-blob-carry-b', x, FLOOR);
     }
     // He lunges a moment too late.
     const lunge = span(k, 0.62, 0.86);
-    zornAt(ctx, 40 + lunge * 150, FLOOR, 1, lunge > 0 && lunge < 1 ? 'run' : k > 0.86 ? 'hit' : 'idle', Math.floor(tick / 6));
+    if (lunge > 0 && lunge < 1) openingSprite(ctx, 'opening-zorn-lunge', 40 + lunge * 150, FLOOR - Math.sin(lunge * Math.PI) * 13);
+    else zornAt(ctx, 40 + lunge * 150, FLOOR, 1, lunge === 1 ? 'hit' : 'idle');
   },
   // 10. In the galleria the thief climbs the statue and slots the capsule into its chest. The Brassman wakes and stomps off.
   (ctx, k, tick) => {
     drawGalleriaBackdrop(ctx, FLOOR, true);
     const cx = 250;
     const top = FLOOR - 28;
-    const scale = 1.2;
     const wakes = 0.52;
     const stride = span(k, 0.64, 1);
     drawGalleriaPedestal(ctx, cx - 41, top, 82, FLOOR - top, stride > 0.1);
     if (k < wakes) {
-      brassPose(ctx, 'stand', cx, top, 1, false, scale);
+      openingSprite(ctx, 'opening-brass-dormant', cx, top);
     } else {
       const step = span(k, 0.64, 0.75);
       const x = cx + stride * 288;
       const footfall = Math.floor(stride * 19);
       const y = top + step * (FLOOR - top) - (stride > 0 && stride < 1 ? 2 * (footfall % 2) : 0);
-      const pose = k < 0.56 ? 'stand' : k < 0.64 ? 'lean' : footfall % 2 === 0 ? 'dash0' : 'dash1';
-      brassPose(ctx, pose, x, y, 1, true, scale);
+      const pose = stride === 0 ? 'awake' : step < 1 ? 'step' : footfall % 2 === 0 ? 'stride-a' : 'stride-b';
+      openingSprite(ctx, `opening-brass-${pose}`, x, y);
     }
 
-    // Follow the same chest anchor the game uses so the handoff reads clearly.
-    const { x: chestX, y: chestY } = brassChest('stand', cx, top, 1, scale);
+    // Empty chest window in the dormant sprite, measured from its foot anchor.
+    const chestX = cx + 6;
+    const chestY = top - 54;
+    const gripFeet = chestY + 14;
     if (k < wakes) {
       const run = span(k, 0, 0.30);
       const hop = span(k, 0.30, wakes);
       const x = -20 + run * 222 + hop * (chestX - 202);
-      const feet = FLOOR + (chestY + 34 - FLOOR) * hop - Math.sin(hop * Math.PI) * 28;
-      blob(ctx, hop > 0 ? 'fall-a' : staticWalk(tick), x, feet);
-      capsuleAt(ctx, x, feet - 34, 0.46);
+      const feet = FLOOR + (gripFeet - FLOOR) * hop - Math.sin(hop * Math.PI) * 28;
+      if (hop > 0) openingSprite(ctx, 'opening-blob-cling', x - hop * 13, feet);
+      else openingSprite(ctx, Math.floor(tick / 6) % 2 ? 'opening-blob-carry-a' : 'opening-blob-carry-b', x, feet);
     } else {
       const off = span(k, wakes, 0.67);
-      const feet = chestY + 34 + (FLOOR - chestY - 34) * off - Math.sin(off * Math.PI) * 15;
-      blob(ctx, off < 1 ? 'fall-b' : 'smug', chestX - off * 70, feet, true);
+      const feet = gripFeet + (FLOOR - gripFeet) * off - Math.sin(off * Math.PI) * 15;
+      blob(ctx, off < 1 ? 'fall-b' : 'smug', chestX - 13 - off * 57, feet, true);
     }
     // He runs in at the end, just in time to see it go.
     walker(ctx, k, 0.72, 0.95, -30, 70, FLOOR, tick);
