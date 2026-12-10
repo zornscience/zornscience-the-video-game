@@ -615,8 +615,9 @@ async function titleMusic(browser) {
     await lp.waitForFunction((w) => window.__music().track === w, want, { timeout: 5000 }).catch(() => {});
     const lm = await lp.evaluate(() => window.__music());
     check(`Level ${level} plays the ${want} track, looping its measured ${loopLen} s`, lm.track === want && lm.loop && Math.abs(lm.loop[1] - lm.loop[0] - loopLen) < 0.005, JSON.stringify(lm));
-    const files = ll.responses.filter((r) => /\.mp3$/.test(r.url)).map((r) => r.url.replace(/.*\//, ''));
-    check(`Level ${level} downloads only its own track`, files.length === 1 && files[0].startsWith(`${want}-theme`), files.join(' '));
+    // Music only: the sound effects in sfx/ load with the sound on, whatever the level.
+    const files = ll.responses.filter((r) => /\.mp3$/.test(r.url) && !/\/sfx\//.test(r.url)).map((r) => r.url.replace(/.*\//, ''));
+    check(`Level ${level} downloads only its own music track`, files.length === 1 && files[0].startsWith(`${want}-theme`), files.join(' '));
     await lctx.close();
   }
 
