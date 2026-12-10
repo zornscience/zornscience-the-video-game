@@ -142,3 +142,14 @@ describe('sound effects', () => {
     expect(ctx.started).toBe(0);
   });
 });
+
+describe('sample files', () => {
+  const present = new Set(Object.keys(import.meta.glob('../public/sfx/*.mp3', { query: '?url', import: 'default', eager: true })).map((p) => p.split('/').pop()));
+  it('every cue in SAMPLES has its file in public/sfx/', () => {
+    for (const [cue, def] of Object.entries(SAMPLES)) expect(present.has(def!.file), `${cue}: ${def!.file}`).toBe(true);
+  });
+  it('every file in public/sfx/ is used by some cue', () => {
+    const used = new Set(Object.values(SAMPLES).map((d) => d!.file));
+    for (const file of present) expect(used.has(file!), file).toBe(true);
+  });
+});

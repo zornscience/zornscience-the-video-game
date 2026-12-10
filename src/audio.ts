@@ -9,7 +9,11 @@ import type { GameEvent } from './game';
 /** What a recorded sample is played for: a game event, or a menu press. */
 export type SampleCue = GameEvent | 'menu';
 
-/** One recorded sample: its file in public/sfx/ and its volume (0 to 1). */
+/**
+ * One recorded sample: its file in public/sfx/ and its volume (0 to 1).
+ * Files are peak-normalized; volumes bring each one to about the loudness of
+ * the synthesized beeps (the bell, the Brassman and a hit a little louder).
+ */
 interface SampleDef {
   file: string;
   vol: number;
@@ -21,36 +25,36 @@ interface SampleDef {
  * synthesized beep. Several cues may share one file.
  */
 export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
-  bell: { file: 'bell.mp3', vol: 0.55 },
-  notice: { file: 'chime.mp3', vol: 0.5 },
-  coffee: { file: 'sip.mp3', vol: 0.7 },
-  protein: { file: 'bite.mp3', vol: 0.7 },
-  ventActive: { file: 'hiss.mp3', vol: 0.4 },
-  burnerActive: { file: 'burner.mp3', vol: 0.35 },
-  splat: { file: 'splat.mp3', vol: 0.5 },
-  ballBounce: { file: 'bounce.mp3', vol: 0.5 },
-  ballLaunch: { file: 'bounce.mp3', vol: 0.6 },
-  flatLand: { file: 'crash.mp3', vol: 0.5 },
-  projCharge: { file: 'cart.mp3', vol: 0.4 },
-  cartCue: { file: 'cart.mp3', vol: 0.35 },
-  jetActive: { file: 'paper.mp3', vol: 0.5 },
-  brassStrike: { file: 'stomp.mp3', vol: 0.7 },
-  brassDash: { file: 'stomp.mp3', vol: 0.4 },
-  doorOpen: { file: 'door.mp3', vol: 0.45 },
-  dropCue: { file: 'buzz.mp3', vol: 0.3 },
-  hurt: { file: 'ouch.mp3', vol: 0.5 },
-  taskStep: { file: 'click.mp3', vol: 0.6 },
-  taskDone: { file: 'unlock.mp3', vol: 0.5 },
-  taskReset: { file: 'wrong.mp3', vol: 0.4 },
-  brassWake: { file: 'wake.mp3', vol: 0.55 },
-  capsuleDrop: { file: 'portal.mp3', vol: 0.4 },
-  home: { file: 'portal.mp3', vol: 0.5 },
-  panel: { file: 'whoosh.mp3', vol: 0.25 },
-  gagRide: { file: 'boing.mp3', vol: 0.35 },
-  gagLift: { file: 'boing.mp3', vol: 0.35 },
-  gagBelt: { file: 'boing.mp3', vol: 0.35 },
-  gagGrounded: { file: 'boing.mp3', vol: 0.35 },
-  menu: { file: 'menu.mp3', vol: 0.4 },
+  bell: { file: 'bell.mp3', vol: 0.65 },
+  notice: { file: 'chime.mp3', vol: 0.15 },
+  coffee: { file: 'sip.mp3', vol: 0.5 },
+  protein: { file: 'bite.mp3', vol: 0.48 },
+  ventActive: { file: 'hiss.mp3', vol: 0.23 },
+  burnerActive: { file: 'burner.mp3', vol: 0.33 },
+  splat: { file: 'splat.mp3', vol: 0.34 },
+  ballBounce: { file: 'bounce.mp3', vol: 0.6 },
+  ballLaunch: { file: 'bounce.mp3', vol: 0.85 },
+  flatLand: { file: 'crash.mp3', vol: 0.28 },
+  projCharge: { file: 'cart.mp3', vol: 0.2 },
+  cartCue: { file: 'cart.mp3', vol: 0.18 },
+  jetActive: { file: 'paper.mp3', vol: 0.81 },
+  brassStrike: { file: 'stomp.mp3', vol: 0.31 },
+  brassDash: { file: 'stomp.mp3', vol: 0.15 },
+  doorOpen: { file: 'door.mp3', vol: 0.23 },
+  dropCue: { file: 'buzz.mp3', vol: 0.2 },
+  hurt: { file: 'ouch.mp3', vol: 0.22 },
+  taskStep: { file: 'click.mp3', vol: 0.89 },
+  taskDone: { file: 'unlock.mp3', vol: 0.21 },
+  taskReset: { file: 'wrong.mp3', vol: 0.09 },
+  brassWake: { file: 'wake.mp3', vol: 0.9 },
+  capsuleDrop: { file: 'portal.mp3', vol: 0.06 },
+  home: { file: 'portal.mp3', vol: 0.09 },
+  panel: { file: 'whoosh.mp3', vol: 0.13 },
+  gagRide: { file: 'boing.mp3', vol: 0.34 },
+  gagLift: { file: 'boing.mp3', vol: 0.34 },
+  gagBelt: { file: 'boing.mp3', vol: 0.34 },
+  gagGrounded: { file: 'boing.mp3', vol: 0.34 },
+  menu: { file: 'menu.mp3', vol: 0.1 },
 };
 
 type AudioCtor = typeof AudioContext;
