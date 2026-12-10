@@ -13,7 +13,7 @@ import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
 import { BETWEEN_LEVEL_SCENES, LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
-import { loadOpening, loadPack, openingReady, packReady } from './pack';
+import { loadOpening, loadPack, openingReady, packFramesFor, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
@@ -27,6 +27,8 @@ import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn } from './zorn';
 import { drawText } from './font';
+import { FpsMeter } from './fpsmeter';
+import { warmPlan, warmStep, type WarmJob } from './warm';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -92,6 +94,7 @@ const bellClock = el('bell-clock');
 const bellClockLabel = el('bell-clock-label');
 const bellClockTime = el('bell-clock-time');
 let bellSecond = -1; // the whole second the playfield clock last showed
+let bellBox: { x: number; y: number; w: number; h: number } | null | undefined; // see fadeBellClock
 const chipGoggles = el('chip-goggles');
 const chipCoffee = el('chip-coffee');
 const chipLatch = el('chip-latch');
@@ -100,6 +103,8 @@ const params = new URLSearchParams(location.search);
 // The inspection hook and the scripted player exist only in the browser check's own build, never in the published one.
 const DEBUG_HOOK = import.meta.env.VITE_DEBUG_HOOK === '1' && params.has('debug');
 const showBoxes = params.has('boxes');
+// ?fps shows a small frame meter in the corner, for checking smoothness on a real phone (fpsmeter.ts).
+const fpsMeter = params.has('fps') ? new FpsMeter(document.body) : null;
 const directLaunch = params.has('autostart') || params.has('level') || params.has('nointro');
 
 const storage = browserStorage();
@@ -1029,6 +1034,7 @@ function layout(): void {
   const perPixel = scale * (window.devicePixelRatio || 1);
   const crisp = perPixel >= 2 || Math.abs(perPixel - Math.round(perPixel)) < 0.01;
   canvas.style.imageRendering = crisp ? 'pixelated' : 'auto';
+  bellBox = undefined;
 }
 
 new ResizeObserver(layout).observe(play);
@@ -1106,16 +1112,26 @@ function taskChip(middle: number): string {
  * high shelf, does it fade so he can be seen through it.
  */
 let bellSeeThrough = false;
+// The clock's box in logical px, or null over the page's own clock (portrait). Measuring it makes the browser lay
+// the page out there and then, so it is measured again only when the clock or the page has changed: each new
+// second, a resize, or the clock coming into view. Not every frame. (bellBox is declared at the top.)
 function fadeBellClock(): void {
-  const picW = picture.clientWidth;
-  const outside = getComputedStyle(bellClock).getPropertyValue('--bell-outside').trim() === '1';
+  if (bellBox === undefined) {
+    const picW = picture.clientWidth;
+    const outside = getComputedStyle(bellClock).getPropertyValue('--bell-outside').trim() === '1';
+    bellBox = null;
+    if (picW && !outside) {
+      const scale = picW / VIEW.width;
+      const w = bellClock.offsetWidth / scale;
+      const h = bellClock.offsetHeight / scale;
+      const x = bellClock.offsetLeft / scale - w / 2; // offsetLeft is the box's centre: it is translated back by half its width
+      const y = bellClock.offsetTop / scale;
+      bellBox = { x, y, w, h };
+    }
+  }
   let over = false;
-  if (picW && !outside) {
-    const scale = picW / VIEW.width;
-    const w = bellClock.offsetWidth / scale;
-    const h = bellClock.offsetHeight / scale;
-    const x = bellClock.offsetLeft / scale - w / 2; // offsetLeft is the box's centre: it is translated back by half its width
-    const y = bellClock.offsetTop / scale;
+  if (bellBox) {
+    const { x, y, w, h } = bellBox;
     const s = game.sim;
     const px = s.player.x - s.camera.x;
     const py = s.player.y - s.camera.y;
@@ -1130,7 +1146,10 @@ function fadeBellClock(): void {
 function syncBellClock(bellAt: number): void {
   const s = game.sim;
   const show = game.level.countdown && (game.phase === 'play' || game.phase === 'stage' || game.phase === 'tardy') && !game.scene;
-  bellClock.hidden = !show;
+  if (bellClock.hidden === show) {
+    bellClock.hidden = !show;
+    bellBox = undefined;
+  }
   if (!show) {
     picture.classList.remove('bell-panic');
     bellSecond = -1;
@@ -1139,6 +1158,7 @@ function syncBellClock(bellAt: number): void {
   fadeBellClock();
   const left = Math.max(0, Math.ceil((bellAt - s.run.ticks) / 60));
   if (left === bellSecond) return;
+  bellBox = undefined; // the new second may change the clock's size (warn and panic)
   const ticking = bellSecond !== -1 && s.run.started && game.phase === 'play' && !paused;
   bellSecond = left;
   bellClockLabel.textContent = t('hudBellLoud');
@@ -1258,6 +1278,13 @@ let laterFetched = false; // see frame()
 function frame(nowMs: number): void {
   requestAnimationFrame(frame);
   if (document.hidden) return;
+  if (!fpsMeter) return frameWork(nowMs);
+  const t0 = performance.now();
+  frameWork(nowMs);
+  fpsMeter.frame(nowMs, performance.now() - t0);
+}
+
+function frameWork(nowMs: number): void {
   if (lastFrameMs >= 0 && !paused) laneMs += Math.min(nowMs - lastFrameMs, 250);
   lastFrameMs = nowMs;
   // The opening borrows sheets from later levels. If any of them did not load, it is skipped, never waited on:
@@ -1294,6 +1321,7 @@ function frame(nowMs: number): void {
     for (const later of LEVELS) void loadPack(later.art);
   }
 
+  warmLevel();
   // The page-turn cue sits beside the hint, below the picture, where no caption can cover it.
   sceneControls.classList.toggle('ready', game.scene !== null && game.scene.panelT > frames(PANEL_HOLD));
   if (game.scene) {
@@ -1308,6 +1336,22 @@ function frame(nowMs: number): void {
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
   updatePage(nowMs);
+}
+
+// Each level's sprites are built off screen before they scroll into view (warm.ts): mostly while its objective
+// card is up, with a small slice of each frame after that until the whole level has been drawn once.
+const WARM_CARD_MS = 6;
+const WARM_PLAY_MS = 1.5;
+let warmJob: WarmJob | null = null;
+function warmLevel(): void {
+  if (warmJob?.level !== game.level) {
+    const queue = warmPlan(game.level);
+    const frames = packFramesFor(LEVELS[game.levelIndex]!.art);
+    warmJob = { level: game.level, frames, queue, total: frames.length + queue.length };
+  }
+  if (warmJob.queue.length === 0 && warmJob.frames.length === 0) return;
+  const busy = game.phase === 'play' && !game.scene && !paused;
+  warmStep(warmJob, game.sim, TUNE, { boxes: false, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] }, busy ? WARM_PLAY_MS : WARM_CARD_MS);
 }
 
 let levelMusic: LoopTrack | null = null;
@@ -1578,6 +1622,8 @@ if (DEBUG_HOOK) {
         touchSeen,
         maxStepsInFrame,
       }),
+      /** How much of the level's off-screen warm-up (warm.ts) is left to draw. */
+      warmLeft: () => (warmJob ? warmJob.queue.length + warmJob.frames.length : -1),
       /** Average milliseconds to issue one frame's drawing commands. */
       drawCost: (n: number) => {
         const t0 = performance.now();
