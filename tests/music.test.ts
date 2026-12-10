@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loopPoints } from '../src/music';
-import { BOSS_THEME, CHEM_THEME, DASH_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
+import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
 import { LEVELS } from '../src/levels';
 
 const track = TITLE_THEME;
@@ -65,5 +65,14 @@ describe('level music', () => {
     expect(levelMusicFor(0, 'play', true, false)).toBeNull();
     expect(levelMusicFor(1, 'play', false, true)).toBeNull();
     expect(levelMusicFor(99, 'play', false, false)).toBeNull();
+  });
+
+  it('after the last level is won, its exit scene and the final results play the ending theme', () => {
+    expect(ENDING_THEME.loopEnd - ENDING_THEME.loopStart).toBeCloseTo(47.992, 3);
+    expect(levelMusicFor(8, 'outro', true, false, true)).toBe(ENDING_THEME);
+    expect(levelMusicFor(8, 'results', false, false, true)).toBe(ENDING_THEME);
+    expect(levelMusicFor(8, 'play', false, false, true)).toBe(BOSS_THEME);
+    expect(levelMusicFor(8, 'gameover', false, false, true)).toBeNull();
+    expect(levelMusicFor(3, 'results', false, false, false)).toBeNull();
   });
 });

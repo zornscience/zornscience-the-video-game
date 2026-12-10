@@ -5,7 +5,7 @@ import './style.css';
 import './title.css';
 import { Sfx } from './audio';
 import { Music, type LoopTrack } from './music';
-import { BOSS_THEME, CHEM_THEME, DASH_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
+import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, PANEL_HOLD, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
@@ -1292,7 +1292,7 @@ function frame(nowMs: number): void {
   }
   // The level's track plays on the objective card and in play. It fades for the scenes, the results and Game Over
   // cards, and when the hall's late rush starts, so the rush's own bass line stands alone.
-  setLevelMusic(levelMusicFor(game.levelIndex, game.phase, game.scene !== null, game.sim.rush));
+  setLevelMusic(levelMusicFor(game.levelIndex, game.phase, game.scene !== null, game.sim.rush, !game.hasNext));
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
   updatePage(nowMs);
@@ -1402,7 +1402,7 @@ else {
 if (DEBUG_HOOK) {
   // Readable from the title screen too, before the game hook below exists.
   (window as unknown as Record<string, unknown>).__music = () => ({
-    track: music.current === TITLE_THEME ? 'title' : music.current === LAB_THEME ? 'lab' : music.current === CHEM_THEME ? 'chem' : music.current === DASH_THEME ? 'dash' : music.current === BOSS_THEME ? 'boss' : music.current ? 'other' : null,
+    track: music.current === TITLE_THEME ? 'title' : music.current === LAB_THEME ? 'lab' : music.current === CHEM_THEME ? 'chem' : music.current === DASH_THEME ? 'dash' : music.current === BOSS_THEME ? 'boss' : music.current === ENDING_THEME ? 'ending' : music.current ? 'other' : null,
     context: sfx.context?.state ?? null,
     loop: music.loop,
   });

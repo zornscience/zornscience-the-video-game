@@ -7,6 +7,7 @@ import labThemeUrl from './assets/audio/lab-theme.mp3';
 import chemThemeUrl from './assets/audio/chem-theme.mp3';
 import dashThemeUrl from './assets/audio/dash-theme.mp3';
 import bossThemeUrl from './assets/audio/boss-theme.mp3';
+import endingThemeUrl from './assets/audio/ending-theme.mp3';
 
 /** "After School Alchemy": an 8 s lead-in, then a 41.3 s loop. */
 export const TITLE_THEME: LoopTrack = {
@@ -53,6 +54,15 @@ export const BOSS_THEME: LoopTrack = {
   volume: 0.35,
 };
 
+/** "Gold Medal Experiment", the ending: a 11.9 s lead-in, then a 48.0 s loop. */
+export const ENDING_THEME: LoopTrack = {
+  url: endingThemeUrl,
+  loopStart: 11.879728,
+  loopEnd: 59.871723,
+  onset: 680 / 44100,
+  volume: 0.4,
+};
+
 /** Each level's track by its place in LEVELS (Level 1 first), or null for none yet. */
 export const LEVEL_TRACKS: readonly (LoopTrack | null)[] = [
   LAB_THEME, LAB_THEME,
@@ -64,9 +74,12 @@ export const LEVEL_TRACKS: readonly (LoopTrack | null)[] = [
 /**
  * What a level plays: its track on the objective card and in play, nothing in the
  * scenes, on the results, Game Over and tardy cards, or once the hall's late rush
- * starts (the rush has its own bass line).
+ * starts (the rush has its own bass line). After the last level is won, its exit
+ * scene and the final results card play the ending theme. When the real ending
+ * scene is built, this is the one place to move that to.
  */
-export function levelMusicFor(levelIndex: number, phase: string, inScene: boolean, rush: boolean): LoopTrack | null {
+export function levelMusicFor(levelIndex: number, phase: string, inScene: boolean, rush: boolean, lastLevel = false): LoopTrack | null {
+  if (lastLevel && (phase === 'outro' || phase === 'results')) return ENDING_THEME;
   const on = !inScene && (phase === 'stage' || (phase === 'play' && !rush));
   return on ? (LEVEL_TRACKS[levelIndex] ?? null) : null;
 }

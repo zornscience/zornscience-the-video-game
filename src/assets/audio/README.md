@@ -64,6 +64,15 @@ in a short quiet gap just before a hit. The gap is deeper on the loop-start side
 before the downbeat. 398 KB. `BOSS_THEME`: loop 17.313673 to 52.21068 s
 (34.897 s), onset 697 samples.
 
+## ending-theme.mp3 (after the last level is won)
+
+"Gold Medal Experiment", from Nick via Gemini (Dec 10 2026). The original is 67.2 s,
+with a hard stop at 64.5 s and peaks at +0.5 dBFS. 11.966 s repeats at 59.958 s
+(similarity 0.76, p99 0.45, envelope correlation 0.90). 514 KB, played at 0.4.
+`ENDING_THEME`: loop 11.879728 to 59.871723 s (47.992 s), onset 680 samples. For now
+it plays during the last level's exit scene and the final results card
+(`levelMusicFor` in src/tracks.ts). Move it there when the real ending scene is built.
+
 Level tracks play at 0.35 gain, the title at 0.5. A track downloads only when
 it is wanted with the sound on, so a level's music is fetched when that level
 starts.
