@@ -1,6 +1,7 @@
 // The same mascot silhouette on the hall poster, in the gallery, and in the cutscenes.
 
-import { BASEMENT_ANCHORS } from './basementpack';
+import { CHAMBER } from './basement';
+import { BASEMENT_ANCHORS, BASEMENT_FRAMES } from './basementpack';
 import { pack } from './pack';
 import { ART, put1 } from './pix';
 import type { Ctx } from './palette';
@@ -37,6 +38,25 @@ export type BrassPose = 'stand' | 'turn' | 'scrape' | 'lean' | 'dash0' | 'dash1'
 export const FROZEN_POSE: BrassPose = 'frozen';
 
 /**
+ * Each pose is drawn exactly as tall as what hurts (76 px at scale 1), so a jump
+ * that clears the drawing clears the Brassman too. The art's poses differ in
+ * height (the lean is 59.5 px at one scale), so each gets its own factor.
+ */
+export function brassPoseFit(pose: BrassPose): number {
+  return CHAMBER.brass.h / (BASEMENT_FRAMES[`bs-brass-${pose}`][4] / ART);
+}
+
+/** The box the pose is drawn in, at scale 1: centred as brassPose draws it. */
+export function brassPoseBox(pose: BrassPose, cx: number, feetY: number, facing: -1 | 1): { x: number; y: number; w: number; h: number } {
+  const f = brassPoseFit(pose);
+  const fr = BASEMENT_FRAMES[`bs-brass-${pose}`];
+  const w = (fr[3] / ART) * f;
+  const h = (fr[4] / ART) * f;
+  const ax = BASEMENT_ANCHORS.brass[pose].x * f;
+  return { x: facing === -1 ? cx - ax : cx - w + ax, y: feetY - h, w, h };
+}
+
+/**
  * One of the Brassman's chamber poses, its body centred on cx with its feet on
  * feetY, facing -1 (left, as drawn) or 1. `scale` is 1 at its 76 px in play.
  * With `capsule`, the sealed capsule shows in its chest window.
@@ -44,6 +64,7 @@ export const FROZEN_POSE: BrassPose = 'frozen';
 export function brassPose(ctx: Ctx, pose: BrassPose, cx: number, feetY: number, facing: -1 | 1, capsule: boolean, scale = 1): void {
   const art = pack(`bs-brass-${pose}`);
   const a = BASEMENT_ANCHORS.brass[pose];
+  scale *= brassPoseFit(pose);
   const w = (art.width / ART) * scale;
   const h = (art.height / ART) * scale;
   const left = facing === -1 ? cx - a.x * scale : cx - w + a.x * scale;

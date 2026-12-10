@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BASEMENT, BASEMENT_WORDS, CAPSULE, CHAMBER } from '../src/basement';
 import { brassPoseNow } from '../src/basementart';
 import { BASEMENT_FRAMES } from '../src/basementpack';
-import { FROZEN_POSE } from '../src/brass';
+import { FROZEN_POSE, brassPoseBox, type BrassPose } from '../src/brass';
 import { BRASS_TIME, brassRect, brassStart, relayUnder, sendHome } from '../src/brassfight';
 import { ROUTES, botStep, newBotMemory, type BotRoute, type BrassPlan } from '../src/bot';
 import { FONT_CHARS } from '../src/font';
@@ -277,6 +277,40 @@ describe('layout rules (outline section 6)', () => {
       expect(s.brass).toMatchObject({ phase: 'frozen', frozeFrom: phase, x, capsule: 'home' });
       expect(brassPoseNow(s, L, TUNE)).toBe(FROZEN_POSE);
     }
+  });
+
+  it('every pose is drawn exactly as tall as what hurts (PR 35 review)', () => {
+    const poses: BrassPose[] = ['stand', 'turn', 'scrape', 'lean', 'dash0', 'dash1', 'strike', 'recover', 'frozen'];
+    for (const pose of poses) {
+      const box = brassPoseBox(pose, 300, FLOOR, -1);
+      expect(FLOOR - box.y, pose).toBeCloseTo(D.h, 6);
+      // Its body (what hurts) stays inside the drawing, both ways it faces.
+      for (const facing of [-1, 1] as const) {
+        const drawn = brassPoseBox(pose, 300, FLOOR, facing);
+        expect(drawn.x, `${pose} ${facing}`).toBeLessThanOrEqual(300 - D.w / 2 + 6);
+        expect(drawn.x + drawn.w, `${pose} ${facing}`).toBeGreaterThanOrEqual(300 + D.w / 2 - 6);
+      }
+    }
+  });
+
+  it('a running jump into it hurts only where the drawing is: never with his feet above the pose drawn (PR 35 review)', () => {
+    let touches = 0;
+    for (let start = 20; start <= 120; start += 4) {
+      const s = inChamber(ROOM + 300 - start - W, FLOOR, ROOM + 300);
+      for (let i = 0; i < SIM_HZ * 2; i++) {
+        const jump = i >= 10 && i < 40;
+        step(s, { dir: 1, jumpHeld: jump, jumpPressed: i === 10 }, L, TUNE);
+        const b = s.brass!;
+        if (b.phase === 'frozen') break;
+        const me = { x: s.player.x, y: s.player.y, w: W, h: H };
+        if (!overlaps(me, brassRect(D, FLOOR, b.x))) continue;
+        touches += 1;
+        const drawn = brassPoseBox(brassPoseNow(s, L, TUNE), b.x + D.w / 2, FLOOR, b.dir);
+        expect(overlaps(me, drawn), `start ${start}, step ${i}, ${b.phase}`).toBe(true);
+        expect(me.y + H, `start ${start}, step ${i}`).toBeGreaterThan(drawn.y);
+      }
+    }
+    expect(touches).toBeGreaterThan(0);
   });
 
   it('frozen, it hurts no one', () => {
