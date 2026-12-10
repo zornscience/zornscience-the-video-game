@@ -121,6 +121,8 @@ describe('stage cards', () => {
       if (game.level.latches) game.sim.latch = game.level.latches.length;
       // So is every door with a challenge in front of it, until it is done.
       if (game.level.task) game.sim.task.done = true;
+      // The basement's station takes the capsule in his hands.
+      if (game.sim.brass) game.sim.brass.capsule = 'carried';
       const { x, y, w, h } = game.level.exit;
       Object.assign(game.sim.player, { x: x + w / 2, y: y + h - TUNE.playerHeight });
       game.step(NO_INPUT);

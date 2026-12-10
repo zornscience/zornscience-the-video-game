@@ -121,6 +121,8 @@ export interface LevelLook {
   vent?(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: number, tick: number, tune: Tunables): void;
   /** One cart, drawn the level's own way. Absent: a book cart, or a file cart when it stops. */
   cart?(ctx: Ctx, cs: BookCartState, def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, tick: number): void;
+  /** One locker door, drawn the level's own way (the basement's service hatches). Absent: the hall's locker. */
+  door?(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tune: Tunables, camX: number): void;
   /** In front of the hazards and behind the pickups, such as balls in flight. */
   front?(f: Frame): void;
   /** In front of Mr. Zorn and everything in play, such as the frames of the doorways he walks through. */
@@ -598,7 +600,10 @@ export function render(
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
   });
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
-  for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
+  for (let i = 0; i < level.doors.length; i++) {
+    if (look.door) look.door(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
+    else drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
+  }
   for (let i = 0; i < level.vents.length; i++) {
     if (look.vent) look.vent(ctx, level.vents[i]!, state.vents[i]!, level, camX, state.tick, tune);
     else drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);

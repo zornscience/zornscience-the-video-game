@@ -12,8 +12,9 @@
 //        lunchDesktop, lunchPhone and lunchArtFails, and the Level 5 ones
 //        officeDesktop, officePhone and officeArtFails, and the Level 6 ones
 //        gymDesktop, gymPhone and gymArtFails, the Level 7 ones
-//        audDesktop, audPhone and audArtFails, and the Level 8 ones
-//        fhDesktop, fhPhone and fhArtFails)
+//        audDesktop, audPhone and audArtFails, the Level 8 ones
+//        fhDesktop, fhPhone and fhArtFails, and the Level 9 ones
+//        bsDesktop, bsPhone and bsArtFails)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -1418,9 +1419,9 @@ async function phonePortrait(browser) {
 
   // Two thumbs at once, released one at a time.
   await rig.down(1, R);
-  await sleep(120);
-  s = await snap(page);
-  check('multi-touch: RIGHT moves right', s.dir === 1 && s.vx > 0);
+  // Wait for the steps, not the clock: a loaded runner can draw too few frames in a fixed 120 ms (CI on PR 35).
+  s = (await waitFor(page, (x) => x.dir === 1 && x.vx > 0, 1500, 'RIGHT to move him').catch(() => null)) ?? (await snap(page));
+  check('multi-touch: RIGHT moves right', s.dir === 1 && s.vx > 0, `dir ${s.dir}, vx ${s.vx}`);
   await rig.down(2, J);
   await sleep(60);
   s = await snap(page);
@@ -2345,8 +2346,25 @@ async function campaign(browser) {
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const body8 = await page.textContent('#card-body');
-  check('Level 8 results add to the campaign score and offer the way back to Level 1', body8.includes(H8.en.resultsCampaign) && s.result.campaignScore === banked7 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === H8.en.backToLab, `${s.cardButtons.join()}; ${banked7} + ${s.result.score} = ${s.result.campaignScore}`);
+  check('Level 8 results add to the campaign score and offer Next level first, focused', body8.includes(H8.en.resultsCampaign) && s.result.campaignScore === banked7 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked7} + ${s.result.score} = ${s.result.campaignScore}`);
+  const carried8 = s.result.livesLeft;
+  const banked8 = s.result.campaignScore;
   await shot(page, 'campaign-results-8');
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (x) => x.levelIndex === 8 && x.card === null, 4000, 'the basement');
+  await sleep(150);
+  s = await snap(page);
+  const B9 = await bsFacts(page);
+  check('Enter on Next level starts the basement with the extra lives and the score carried over', s.levelId === B9.id && s.lives === carried8 && s.shownScore === banked8 && s.title === B9.en.titleBasement && s.phase === 'play', `${s.lives} of ${carried8} extra lives, ${s.title}, ${s.phase}`);
+  const bsScene = await reachStation(page, B9);
+  check('the station has its story over the picture', bsScene.caption.includes(B9.en.basementOutro1), bsScene.caption);
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  const body9 = await page.textContent('#card-body');
+  check('Level 9 results add to the campaign score and offer the way back to Level 1', body9.includes(B9.en.resultsCampaign) && s.result.campaignScore === banked8 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === B9.en.backToLab, `${s.cardButtons.join()}; ${banked8} + ${s.result.score} = ${s.result.campaignScore}`);
+  await shot(page, 'campaign-results-9');
   await sleep(600);
   await page.click('#card-back');
   s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
@@ -4918,7 +4936,7 @@ async function fhDesktop(browser) {
   let s = await snap(page);
   check('?level=8 opens the Field House, in play, with its own page title', s.levelId === F.id && s.levelIndex === 7 && s.phase === 'play' && s.title === F.en.titleFieldhouse, `${s.levelId}, ${s.title}`);
   check('the first caption says where he is', s.caption === F.en.hintFhStart, s.caption);
-  check('the level is the last: no Next level beyond it', !s.hasNext);
+  check('the basement comes after it: Next level is offered', s.hasNext);
   await settle(page);
   await shot(page, 'fh-desktop-opening');
 
@@ -5047,7 +5065,7 @@ async function fhDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: Field House cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleFieldhouse && body.includes(F.en.resultsGoldHintFieldhouse) && !s.hasNext && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  check('results card: Field House cleared, Next level first, then Replay', (await page.textContent('#card-title')) === F.en.resultsTitleFieldhouse && body.includes(F.en.resultsGoldHintFieldhouse) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'fh-desktop-results');
 
   // The scripted player, by keys, all 44 atoms and the three keys.
@@ -5127,6 +5145,225 @@ async function fhArtFails(browser) {
   await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   const s = await snap(direct.page);
   check('Try again starts the Field House once the sheet loads', s.card === null && s.levelIndex === 7 && s.phase === 'play');
+  await direct.ctx.close();
+}
+
+// ---- Level 9: the basement and the Brassman -------------------------------------------
+
+function bsFacts(page) {
+  return page.evaluate(() => {
+    const Z = window.__zorn;
+    const L = Z.level;
+    const T = Z.tune;
+    return {
+      id: L.id, floorY: L.floorY, width: L.width, tops: L.tops, lifts: L.lifts, vents: L.vents, doors: L.doors, checkpoints: L.checkpoints, exit: L.exit, brass: L.brass,
+      total: L.atoms.length, mains: L.atoms.filter((a) => a.kind === 'main').length,
+      w: T.playerWidth, h: T.playerHeight, hp: T.health,
+      en: Z.strings.en, es: Z.strings.es,
+    };
+  });
+}
+
+/** Put him at centre x with his feet at y, full health, and set the chamber as given. No challenge is passed for him. */
+const bsPut = (page, x, feetY, chamber = {}) =>
+  page.evaluate(([px, y, c]) => {
+    const Z = window.__zorn;
+    Z.place(px / 16, y);
+    Z.game.sim.hp = Z.tune.health;
+    Z.game.sim.shieldTimer = 0;
+    Z.game.sim.flinch = 0;
+    if (Z.game.sim.brass) Object.assign(Z.game.sim.brass, c);
+    if (c.woke !== undefined) Z.game.sim.brassWoke = c.woke;
+  }, [x, feetY, chamber]);
+
+/** Into the station with the capsule in his hands: the exit scene. */
+async function reachStation(page, B) {
+  const st = B.exit;
+  await bsPut(page, st.x - 20, st.y + st.h + 8, { capsule: 'carried', relays: [true, true], woke: true });
+  await page.keyboard.down('ArrowRight');
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the station');
+  await page.keyboard.up('ArrowRight');
+  return s;
+}
+
+async function bsDesktop(browser) {
+  const check = checker('basement desktop');
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=9' });
+  const B = await bsFacts(page);
+  const D = B.brass;
+  const room = D.room.from;
+  const top = (id) => B.tops.find((t) => t.id === id);
+  const TL = top('TL');
+  const TR = top('TR');
+  const CW = top('CW');
+  let s = await snap(page);
+  check('?level=9 opens the basement, in play, with its own page title', s.levelId === B.id && s.levelIndex === 8 && s.phase === 'play' && s.title === B.en.titleBasement, `${s.levelId}, ${s.title}`);
+  check('the first caption says where he is', s.caption === B.en.paBasement || s.caption === B.en.hintBsStairs, s.caption);
+  check('the basement is the last level: no Next level beyond it', !s.hasNext);
+  await settle(page);
+  await shot(page, 'bs-desktop-opening');
+
+  // The descent, a picture at each beat.
+  const lift = (id) => B.lifts.find((l) => l.id === id);
+  for (const [name, x, y] of [
+    ['shelves', 44 * 16, B.floorY],
+    ['lift', lift('L1').x - 30, B.floorY],
+    ['landing', 88 * 16, B.floorY - 80],
+    ['pipes', 140 * 16, B.floorY - 104],
+    ['hatches', B.doors[0].x - 50, B.floorY],
+    ['door', room - 60, B.floorY - 52],
+  ]) {
+    await bsPut(page, x, y);
+    await safeFor(page, 3);
+    await settle(page);
+    await sleep(300);
+    await shot(page, `bs-desktop-${name}`);
+  }
+
+  // Up on the left tier inside the chamber, it waits: it never leaves idle while he is off the floor (rule 5).
+  await bsPut(page, TL.x + 30, TL.y, { woke: true });
+  await sleep(2500);
+  s = await snap(page);
+  check('on the tier for 2.5 s, the Brassman stays idle and he is untouched', s.brass.phase === 'idle' && s.hp === B.hp, `${s.brass.phase}, hp ${s.hp}`);
+  await shot(page, 'bs-desktop-chamber');
+  check("the whole chamber is on screen: the camera has stopped at the level’s right edge", Math.round(s.cameraX) === B.width - 480, `camera ${s.cameraX}`);
+
+  // Down onto relay 1: it leans; back up the tier; the boot lights relay 1, and the caption lane says what next.
+  await capStart(page);
+  await bsPut(page, D.relays[0].x + 40, B.floorY, { woke: true });
+  s = await waitFor(page, (x) => x.brass.phase === 'cue', 2000, 'the lean');
+  await sleep(200);
+  await shot(page, 'bs-desktop-lean');
+  await bsPut(page, TL.x + 30, TL.y);
+  s = await waitFor(page, (x) => x.brass.phase === 'strike', 4000, 'the strike');
+  await sleep(100);
+  await shot(page, 'bs-desktop-strike');
+  await sleep(1200);
+  s = await snap(page);
+  const said = await capStop(page);
+  check('relay 1: he leaves it when it leans, it lights under the boot, and he was never touched', s.brass.relays[0] && !s.brass.relays[1] && s.hp === B.hp, `${JSON.stringify(s.brass.relays)}, hp ${s.hp}`);
+  check('the caption lane says what the relay did', said.includes(B.en.hintBrass2), said.join(' | '));
+  await shot(page, 'bs-desktop-relay-lit');
+
+  // The station does nothing without the capsule.
+  await bsPut(page, D.station.x - 10, TL.y);
+  await page.keyboard.down('ArrowRight');
+  await sleep(700);
+  await page.keyboard.up('ArrowRight');
+  s = await snap(page);
+  check('into the station empty-handed: nothing happens', s.phase === 'play' && s.mode === 'play', `${s.phase}, ${s.mode}`);
+
+  // Both lit: the capsule on its patch, picked up by walking into it.
+  await bsPut(page, D.patch.x - 60, CW.y, { relays: [true, true], capsule: 'loose' });
+  await safeFor(page, 3);
+  await sleep(400);
+  await shot(page, 'bs-desktop-capsule-loose');
+  await page.keyboard.down('ArrowRight');
+  await waitFor(page, (x) => x.brass.capsule === 'carried', 2000, 'the capsule').catch(() => null);
+  await page.keyboard.up('ArrowRight');
+  s = await snap(page);
+  check('walking into the capsule takes it', s.brass.capsule === 'carried', s.brass.capsule);
+  await sleep(300);
+  await shot(page, 'bs-desktop-capsule-carried');
+
+  // Home: the station takes it, the Brassman freezes, two panels, and the results.
+  s = await reachStation(page, B);
+  check('the station ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(B.en.basementOutro1) && s.brass.phase === 'frozen', `${s.caption}; ${s.brass.phase}`);
+  await sleep(600);
+  await shot(page, 'bs-desktop-outro-1');
+  await turnPage(page);
+  s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(B.en.basementOutro2), 8000, 'panel 2');
+  await sleep(600);
+  await shot(page, 'bs-desktop-outro-2');
+  await pastLockout(page).catch(() => null);
+  if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
+  const body = await page.textContent('#card-body');
+  check('results card: basement cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === B.en.resultsTitleBasement && body.includes(B.en.resultsGoldHintBasement) && !s.hasNext && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  await shot(page, 'bs-desktop-results');
+
+  // The scripted player, by keys, all 30 atoms and the fight.
+  await go();
+  const run = await botToExit(page, 'all', 'keys');
+  check('bot, keys: all atoms, both relays and the capsule home, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'home', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Without nointro: the arrival scene, then the awakening at the chamber door, which stops play while it is up.
+  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=9' });
+  s = await snap(arrive.page);
+  check('without nointro the basement opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'basementIntro' && s.caption.includes(B.en.basementIntro1), `${s.phase}; ${s.caption}`);
+  await sleep(800);
+  await shot(arrive.page, 'bs-desktop-intro-1');
+  await turnPage(arrive.page);
+  s = await waitFor(arrive.page, (x) => x.caption.includes(B.en.basementIntro2), 8000, 'the second panel');
+  await sleep(800);
+  await shot(arrive.page, 'bs-desktop-intro-2');
+  await arrive.page.click('#btn-skip');
+  await waitFor(arrive.page, (x) => x.phase === 'play' || x.phase === 'stage', 3000, 'play');
+  for (let i = 0; i < 20 && (await snap(arrive.page)).phase !== 'play'; i++) {
+    await arrive.page.keyboard.press('Space');
+    await sleep(300);
+  }
+  await bsPut(arrive.page, room - 40, B.floorY - 52);
+  await arrive.page.keyboard.down('ArrowRight');
+  s = await waitFor(arrive.page, (x) => x.phase === 'intro' && x.scene && x.scene.id === 'brassAwake', 3000, 'the awakening');
+  await arrive.page.keyboard.up('ArrowRight');
+  check('at the chamber door the awakening scene plays', s.caption.includes(B.en.brassAwake1), s.caption);
+  for (const k of [1, 2, 3]) {
+    if (k > 1) {
+      await turnPage(arrive.page);
+      await waitFor(arrive.page, (x) => x.caption.includes(B.en[`brassAwake${k}`]), 8000, `panel ${k}`);
+    }
+    await sleep(800);
+    await shot(arrive.page, `bs-desktop-awake-${k}`);
+  }
+  const x0 = (await snap(arrive.page)).x;
+  await arrive.page.click('#btn-skip');
+  await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play again');
+  s = await snap(arrive.page);
+  check('Skip goes back to play where he stood, without a stage card', s.phase === 'play' && s.x === x0 && s.scene === null, `${s.phase}, x ${s.x} vs ${x0}`);
+  check('no console errors or warnings in the scenes', arrive.log.console.length === 0, arrive.log.console.join(' | '));
+  await arrive.ctx.close();
+}
+
+async function bsPhone(browser) {
+  const check = checker('basement phone 360x740');
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=9&lang=es' });
+  const B = await bsFacts(page);
+  const g = await pageGeometry(page);
+  check('the basement fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  const s0 = await snap(page);
+  check('in Spanish, the first caption is in Spanish', s0.caption === B.es.paBasement || s0.caption === B.es.hintBsStairs, s0.caption);
+  await settle(page);
+  await shot(page, 'bs-phone-opening');
+  const TL = B.tops.find((t) => t.id === 'TL');
+  await bsPut(page, TL.x + 30, TL.y, { woke: true });
+  await safeFor(page, 3);
+  await sleep(600);
+  await shot(page, 'bs-phone-chamber');
+
+  // The scripted player by touch, the main route.
+  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=9' });
+  const run = await botToExit(fresh.page, 'main', 'touch');
+  check('bot, touch: the main route and the fight, every main atom, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${B.mains}`);
+  await shot(fresh.page, 'bs-phone-home');
+  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
+  await fresh.ctx.close();
+  await ctx.close();
+}
+
+async function bsArtFails(browser) {
+  const check = checker('basement art fails');
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=9', sheet: 'basement-play-sheet' });
+  const c = await cardText(direct.page);
+  check('?level=9 with the basement sheet blocked: the artwork card opens instead of the basement', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
+  await shot(direct.page, 'bs-art-fails');
+  await direct.unblock();
+  await direct.page.click('#card-button');
+  await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  const s = await snap(direct.page);
+  check('Try again starts the basement once the sheet loads', s.card === null && s.levelIndex === 8 && s.phase === 'play');
   await direct.ctx.close();
 }
 
@@ -5504,7 +5741,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

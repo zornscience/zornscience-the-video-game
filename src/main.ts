@@ -203,6 +203,7 @@ function applyLang(): void {
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
+    basement: { service: t('wordService'), year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
   };
   lastCaption = '';
   lastChips = '';
@@ -739,6 +740,9 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gagDrop: { key: 'toastDrop', rank: 7 }, // a warning: it must show while the tile cracks, even over the attendance stamp
   latch: { key: 'toastLatch', rank: 5 },
   jamCleared: { key: 'toastJam', rank: 7, cancels: ['toastLatch'] },
+  // The Brassman's chamber: the outline's hints, at the moment each becomes true.
+  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2'] },
+  capsule: { key: 'toastCapsule', rank: 7, cancels: ['hintCapsule'] },
 };
 /** Each level's challenge says its own lines. */
 const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
@@ -784,7 +788,9 @@ function onEvents(events: GameEvent[], nowMs: number): void {
           ? BELL_LATE
           : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
             ? TASK_TOASTS[game.level.task.kind][event]
-            : TOASTS[event];
+            : event === 'relay' && game.sim.brass?.relays.filter(Boolean).length === 1
+              ? { key: 'hintBrass2', rank: 6 } // the first relay; the second one's news is the capsule dropping
+              : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
       else if (toast.cancels) toasts.dropWaiting(toast.cancels);
@@ -1041,6 +1047,12 @@ function missingTargets(): string {
 function taskChip(middle: number): string {
   const task = game.level.task;
   const s = game.sim;
+  const brass = game.level.brass;
+  if (brass && s.brass && middle >= brass.room.from && s.brass.capsule !== 'home') {
+    if (s.brass.capsule === 'carried') return t('hudCapsule');
+    if (s.brass.capsule === 'loose') return t('hudCapsuleLoose');
+    return t('hudRelays').replace('{n}', String(s.brass.relays.filter(Boolean).length));
+  }
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
   if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
@@ -1461,6 +1473,8 @@ if (DEBUG_HOOK) {
         ledgeRects: game.level.ledges.map((d, i) => ledgeRect(d, game.sim.ledges[i]!.phase)),
         cameraY: game.sim.camera.y,
         doors: game.sim.doors.map((d) => ({ ...d })),
+        brass: game.sim.brass ? { ...game.sim.brass, relays: [...game.sim.brass.relays] } : null,
+        brassWoke: game.sim.brassWoke,
         carts: game.sim.carts.map((c) => ({ ...c })),
         jets: game.sim.jets.map((j) => ({ ...j })),
         latch: game.sim.latch,

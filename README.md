@@ -75,7 +75,7 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=8` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the auditorium, or Level 8, the Field House, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
+| `?level=2` to `?level=9` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the auditorium, Level 8, the Field House, or Level 9, the basement, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. It exists only in the check's own build (`npm run build:check`), never in `npm run build` |
 
@@ -84,7 +84,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles, Coffee and ceiling-drop times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 7: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins. `src/fieldhouse.ts` holds Level 8: stairs, mezzanine decks, hurdle islands, equipment carts, floor vents, volley zones, keys, Staticlings, both check-ins.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 7: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins. `src/fieldhouse.ts` holds Level 8: stairs, mezzanine decks, hurdle islands, equipment carts, floor vents, volley zones, keys, Staticlings, both check-ins. `src/basement.ts` holds Level 9: shelves, service lifts, the stone landing, the pipe run, hatches, vents, Staticlings, both check-ins and the Brassman's chamber; `src/brassfight.ts` runs the Brassman.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
@@ -211,9 +211,23 @@ The indoor track past the auditorium's loading dock, to the maintenance hatch: s
 - A volleyball flies through a mezzanine gap on the vents' 3.0 s beat. Jump the gap when the air is clear. A fall lands on the track, with a stair back up.
 - Challenge: the hatch has three padlocks. The custodian's three keys hang on hooks on the first mezzanine, the infield balcony and the low mezzanine. Walk into each one, any order.
 - 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Lap Stamp.
-- This is the last level built: its results card offers Replay and Back to Level 1.
+- Its results card offers Next level into the basement.
 
 [LEVEL-8-NOTES.md](LEVEL-8-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
+
+## Level 9: The Basement Below
+
+Down the ladder from the Field House hatch, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the relays, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
+
+### Rules that are new here
+
+- The Brassman stands in its chamber. While he is on the floor it leans (1.5 s), charges to where he stood, stamps and rests. It cannot be jumped. On a side tier or the catwalk it never reaches him, and it waits while he is up there.
+- Challenge: light both floor relays by baiting the Brassman onto them, in either order. The capsule drops onto the catwalk; take it to the station by the door. The station does nothing without it.
+- A wipeout in the chamber starts the fight over (both relays dark). The awakening scene plays once.
+- 22 blue atoms on the main route and 8 gold. All 30 in one run earns the Gold Capsule Stamp.
+- This is the last level built: its results card offers Replay and Back to Level 1. The ending scene comes in a later milestone.
+
+[LEVEL-9-NOTES.md](LEVEL-9-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
 
 ## Development reference
 

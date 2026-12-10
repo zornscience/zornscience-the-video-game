@@ -11,6 +11,7 @@ import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, Stat
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
+import { brassRect, brassStart, pickUpCapsule, sendHome, stepBrass, type BrassState } from './brassfight';
 
 export interface SimInput {
   dir: -1 | 0 | 1;
@@ -63,6 +64,14 @@ export type SimEvent =
   | 'ballBounce' // a ball touches the floor
   | 'flatDrop' // a scenery flat lets go and drops to the stage (no sound before it: the rhythm is learned)
   | 'flatLand' // it hits the stage
+  | 'brassWake' // he passed the chamber door for the first time this attempt: the awakening scene
+  | 'brassCue' // the Brassman leans: it has picked its spot (no sound: the lean is its only tell)
+  | 'brassDash'
+  | 'brassStrike' // its boot comes down
+  | 'relay' // a strike lit a floor relay
+  | 'capsuleDrop' // the second relay lit: the capsule drops onto the catwalk
+  | 'capsule' // he picked the capsule up
+  | 'home' // the capsule is in the box: the Brassman freezes
   | 'wipeout'
   | 'respawn'
   | 'gameover'
@@ -201,6 +210,8 @@ export interface SimState {
   jets: JetState[]; // paper bursts, same order as level.jets
   flats: FlatState[]; // drop flats, same order as level.flats
   booms: BoomState[]; // lighting booms, same order as level.booms
+  brass: BrassState | null; // the Brassman and its chamber (Level 9). Back to its first state after every wipeout
+  brassWoke: boolean; // the awakening scene has played this attempt: a respawn does not play it again
   latch: number; // how many of the shared copier's latches are closed. Like atoms, they stay closed after a wipeout.
   /** The level's unlock challenge: which targets are done, how many, steps since the first (for its window) or since it was done. */
   task: { got: boolean[]; n: number; t: number; done: boolean };
@@ -270,6 +281,7 @@ export function jamCleared(state: SimState, level: Level): boolean {
 
 /** The exit is locked while the shared copier still has a latch open, or the level's challenge is not done. */
 export function exitLocked(state: SimState, level: Level): boolean {
+  if (level.brass) return state.brass?.capsule !== 'carried'; // the station takes him only with the capsule
   if (level.task && !state.task.done) return true;
   return !!level.latches && level.latches.length > 0 && state.latch < level.latches.length;
 }
@@ -393,6 +405,7 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.belt = -1;
   state.flats = (level.flats ?? []).map((d) => flatStart(d, tune));
   state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir }));
+  state.brass = level.brass ? brassStart(level.brass) : null;
 }
 
 /** Frames in each phase of a drop flat's cycle. */
@@ -589,6 +602,8 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     jets: [],
     flats: [],
     booms: [],
+    brass: null,
+    brassWoke: false,
     latch: 0,
     task: { got: (level.task?.targets ?? []).map(() => false), n: 0, t: 0, done: false },
     rush: false,
@@ -640,12 +655,17 @@ export function placePlayer(
   p.facing = 1;
   if (snapCamera) {
     state.camera.look = tune.cameraLookAhead;
-    state.camera.x = clampCamera(p.x + tune.playerWidth / 2 + state.camera.look - VIEW.width / 2, level);
+    state.camera.x = clampCamera(inChamberView(state, level, tune) ? level.brass!.room.from : p.x + tune.playerWidth / 2 + state.camera.look - VIEW.width / 2, level);
     state.camera.prevX = state.camera.x;
     state.camera.aimY = clampCameraY(Math.min(0, feetY - level.floorY + (level.cameraLift ?? 0)), level);
     state.camera.y = state.camera.aimY;
     state.camera.prevY = state.camera.y;
   }
+}
+
+/** He is through the chamber door: the camera keeps to the chamber. */
+function inChamberView(state: SimState, level: Level, tune: Tunables): boolean {
+  return !!level.brass && state.player.x + tune.playerWidth / 2 >= level.brass.door;
 }
 
 function clampCamera(x: number, level: Level): number {
@@ -1142,6 +1162,8 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
   let next = cam.x;
   if (target > centre + tune.cameraDeadZone) next = target - tune.cameraDeadZone - VIEW.width / 2;
   else if (target < centre - tune.cameraDeadZone) next = target + tune.cameraDeadZone - VIEW.width / 2;
+  // Inside the Brassman's chamber the view holds the whole room: tiers, catwalk, both relays and the station.
+  if (inChamberView(state, level, tune)) next = level.brass!.room.from;
   cam.x = clampCamera(approach(cam.x, next, tune.cameraMaxSpeed * DT), level);
 }
 
@@ -1185,6 +1207,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepLedges(state, level, tune);
   stepFlats(state, level, tune);
   stepBooms(state, level, tune);
+  stepBrass(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -1421,6 +1444,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
 
   collectAtoms(state, level, tune, body);
   stepTask(state, level, body);
+  pickUpCapsule(state, level, body);
+  if (level.brass && !state.brassWoke && centre >= level.brass.door) {
+    state.brassWoke = true;
+    state.events.push('brassWake');
+  }
 
   // A spare pair of goggles is left where it is while he already wears one, and so is a protein bar while his bar is full.
   for (let i = 0; i < level.goggles.length; i++) {
@@ -1459,6 +1487,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     // the clock already rang it. On a countdown level an early arrival is on
     // time, and the bell has not rung.
     state.mode = 'cleared';
+    if (level.brass) sendHome(state); // the pointer swings to HOME and the Brassman stops mid-stride
     if (level.bell && !state.bellRung && !level.countdown) {
       state.bellRung = true;
       state.events.push('bell');
@@ -1635,6 +1664,11 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   for (let i = 0; i < state.flats.length; i++) {
     if (!flatHurts(state.flats[i]!.phase)) continue;
     const r = flatNow(state, level, tune, i);
+    if (overlaps(body, r)) return r;
+  }
+  const brass = state.brass;
+  if (level.brass && brass && brass.phase !== 'frozen') {
+    const r = brassRect(level.brass, level.floorY, brass.x);
     if (overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.booms.length; i++) {
