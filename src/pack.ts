@@ -5,12 +5,8 @@
 // sprite pixel per logical pixel of the 480 x 270 view) and is used as shipped;
 // the rectangles below come from the pack's manifest.
 //
-// The exception is Mr. Zorn's gameplay sheet. He stands 60 px tall in play and
-// the pack has him at 30 and 90, so zorn-sheet-60.png is a stand-in made from
-// the pack's own frames (see zorn.ts). It keeps the pack's layout at twice the
-// size: a 4 x 3 grid of 96 x 80 tiles in the same order, feet at (48, 70). A
-// sheet of real 60 px frames in that layout drops in with no code change.
-//
+// Mr. Zorn's gameplay sheet is a 4 x 4 grid of 96 x 80 tiles drawn at
+// gameplay scale. The last row holds the dedicated Coffee sprint cycle.
 // A level's sheets load before its first frame, and the level waits for all of
 // them. No level waits for another level's sheets (see ArtSet below). The
 // opening borrows a few sheets from later levels; those load beside Level 1
@@ -142,6 +138,10 @@ const FRAMES = {
   thumb: ['zorn', 96, 160, 96, 80],
   selfie: ['zorn', 192, 160, 96, 80],
   'selfie-lower': ['zorn', 288, 160, 96, 80],
+  'sprint-0': ['zorn', 0, 240, 96, 80],
+  'sprint-1': ['zorn', 96, 240, 96, 80],
+  'sprint-2': ['zorn', 192, 240, 96, 80],
+  'sprint-3': ['zorn', 288, 240, 96, 80],
   'cutscene-idle': ['cutscene-idle', 0, 0, 120, 112],
   'cutscene-selfie': ['cutscene-selfie', 0, 0, 120, 112],
   'cutscene-selfie-lower': ['cutscene-selfie-lower', 0, 0, 120, 112],
