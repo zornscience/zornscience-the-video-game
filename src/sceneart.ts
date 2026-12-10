@@ -385,10 +385,14 @@ function shelfUnit(ctx: Ctx, x: number, floor: number, w: number): void {
   rect(ctx, '#9a9080', x + w - 22, floor - 112, 12, 18);
 }
 
-/** The panel darkens, flickering, while the box draws power. */
-function flicker(ctx: Ctx, k: number, a: number, b: number, tick: number): void {
-  if (k < a || k > b) return;
-  if (Math.floor(tick / 3) % 3 === 0) rect(ctx, 'rgba(8, 6, 20, 0.45)', 0, 0, W, VIEW.height);
+/**
+ * The lights dim once while the box draws power, then recover: one slow
+ * swell over the window [a, b], never a pulse (no rapid flashing anywhere).
+ */
+function brownout(ctx: Ctx, k: number, a: number, b: number): void {
+  if (k <= a || k >= b) return;
+  const depth = Math.sin(((k - a) / (b - a)) * Math.PI);
+  rect(ctx, `rgba(8, 6, 20, ${(0.3 * depth).toFixed(3)})`, 0, 0, W, VIEW.height);
 }
 
 /** The classroom with its back wall, used by beats 7 to 9: the box on the bench, the door at the right. */
@@ -612,12 +616,12 @@ const INTRO: PanelArt[] = [
       zornAt(ctx, x, FLOOR, -1, k < 0.42 ? 'run' : k > 0.62 ? 'hit' : 'idle', Math.floor(tick / 7));
     }
     // Sparks off the box once it has power.
-    if (plugged && k < 0.62 && Math.floor(tick / 4) % 2) {
+    if (plugged && k < 0.62) {
       for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', 150 + ((i * 29 + tick * 3) % 70), 18 + ((i * 17 + tick) % 30), 2, 2);
     }
     const open = span(k, 0.55, 0.95);
     if (open > 0) introPortal(ctx, 340, 80, 0.2 + open * 0.8);
-    flicker(ctx, k, 0.44, 0.62, tick);
+    brownout(ctx, k, 0.42, 0.7);
   },
   // 8. They pour out of the portal: one, then two, then a crowd, hopping into every corner of the room.
   (ctx, k, tick) => {
@@ -701,8 +705,9 @@ const INTRO: PanelArt[] = [
       brassman(ctx, px + 10, top, 92, false);
     } else {
       // A shiver of light as it wakes, then it steps down and strides off to the right.
-      if (k < 0.62 && Math.floor(tick / 3) % 2) {
-        rect(ctx, 'rgba(255, 240, 170, 0.35)', px - 10, top - 100, 100, 100);
+      if (k < 0.66) {
+        const glow = Math.sin(((k - 0.5) / 0.16) * Math.PI);
+        rect(ctx, `rgba(255, 240, 170, ${(0.3 * glow).toFixed(3)})`, px - 10, top - 100, 100, 100);
       }
       const bx = px + 6 + leave * 300;
       const by = top + span(k, 0.62, 0.72) * 25 - (leave > 0 ? Math.floor(tick / 8) % 2 : 0);

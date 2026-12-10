@@ -5611,6 +5611,39 @@ async function betweenScenesOff(browser) {
   const { ctx, page } = await openPage(browser, { width: 1280, height: 800, query: '&noscenes' });
   let s = await snap(page);
   check('the opening still plays before Level 1, as ten panels', s.phase === 'intro' && s.scene && s.scene.id === 'intro' && (await page.evaluate(() => window.__zorn.scenes.intro.length)) === 10);
+  // No rapid flashing: through the plug-in beat (panel 7) and the Brassman waking (panel 10), a wall pixel
+  // may darken or brighten once, slowly, but never pulse (WCAG 2.3.1: at most three flashes in any second).
+  for (const panel of [6, 9]) {
+    while ((await snap(page)).scene.panel < panel) await turnPage(page);
+    const lum = [];
+    const start = Date.now();
+    while (Date.now() - start < 6500) {
+      lum.push(await page.evaluate(([lx, ly]) => {
+        const c = document.getElementById('game');
+        const copy = document.createElement('canvas');
+        copy.width = c.width;
+        copy.height = c.height;
+        const g = copy.getContext('2d', { willReadFrequently: true });
+        g.drawImage(c, 0, 0);
+        const k = c.width / 480;
+        const d = g.getImageData(Math.floor(lx * k), Math.floor(ly * k), 1, 1).data;
+        return 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2];
+      }, panel === 6 ? [400, 100] : [203, 28]));
+      await sleep(30);
+    }
+    // Count reversals of a swing bigger than 10% of full brightness.
+    let swings = 0;
+    let dir = 0;
+    let ref = lum[0];
+    for (const v of lum) {
+      if (Math.abs(v - ref) < 25) continue;
+      const d = v > ref ? 1 : -1;
+      if (d !== dir) swings++;
+      dir = d;
+      ref = v;
+    }
+    check(`opening panel ${panel + 1}: no flashing, at most one slow dim and recover`, swings <= 2, `${swings} swings over ${lum.length} samples, brightness ${Math.round(Math.min(...lum))} to ${Math.round(Math.max(...lum))}`);
+  }
   await page.click('#btn-skip');
   await waitFor(page, (x) => x.phase === 'play', 2000, 'play after the opening');
   await jumpToExit(page);
