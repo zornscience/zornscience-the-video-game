@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loopPoints } from '../src/music';
-import { CHEM_THEME, DASH_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
+import { BOSS_THEME, CHEM_THEME, DASH_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
 import { LEVELS } from '../src/levels';
 
 const track = TITLE_THEME;
@@ -49,8 +49,12 @@ describe('level music', () => {
     expect(DASH_THEME.loopEnd - DASH_THEME.loopStart).toBeCloseTo(44.114, 3);
   });
 
-  it('Levels 1-2, 3-5 and 6-8 each share a track; no list entry past the last level', () => {
-    expect(LEVEL_TRACKS.slice(0, 8)).toEqual([LAB_THEME, LAB_THEME, CHEM_THEME, CHEM_THEME, CHEM_THEME, DASH_THEME, DASH_THEME, DASH_THEME]);
+  it('the Level 9 loop is the 34.9 s measured from its track', () => {
+    expect(BOSS_THEME.loopEnd - BOSS_THEME.loopStart).toBeCloseTo(34.897, 3);
+  });
+
+  it('Levels 1-2, 3-5 and 6-8 each share a track, Level 9 has its own; no list entry past the last level', () => {
+    expect(LEVEL_TRACKS.slice(0, 9)).toEqual([LAB_THEME, LAB_THEME, CHEM_THEME, CHEM_THEME, CHEM_THEME, DASH_THEME, DASH_THEME, DASH_THEME, BOSS_THEME]);
     expect(LEVEL_TRACKS.length).toBeLessThanOrEqual(LEVELS.length);
   });
 

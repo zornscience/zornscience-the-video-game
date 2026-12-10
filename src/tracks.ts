@@ -6,6 +6,7 @@ import titleThemeUrl from './assets/audio/title-theme.mp3';
 import labThemeUrl from './assets/audio/lab-theme.mp3';
 import chemThemeUrl from './assets/audio/chem-theme.mp3';
 import dashThemeUrl from './assets/audio/dash-theme.mp3';
+import bossThemeUrl from './assets/audio/boss-theme.mp3';
 
 /** "After School Alchemy": an 8 s lead-in, then a 41.3 s loop. */
 export const TITLE_THEME: LoopTrack = {
@@ -43,11 +44,21 @@ export const DASH_THEME: LoopTrack = {
   volume: 0.35,
 };
 
+/** "March of the Clockwork Statue", Level 9 and the Brassman: a 17.3 s lead-in, then a 34.9 s loop. */
+export const BOSS_THEME: LoopTrack = {
+  url: bossThemeUrl,
+  loopStart: 17.313673,
+  loopEnd: 52.21068,
+  onset: 697 / 44100,
+  volume: 0.35,
+};
+
 /** Each level's track by its place in LEVELS (Level 1 first), or null for none yet. */
 export const LEVEL_TRACKS: readonly (LoopTrack | null)[] = [
   LAB_THEME, LAB_THEME,
   CHEM_THEME, CHEM_THEME, CHEM_THEME,
   DASH_THEME, DASH_THEME, DASH_THEME,
+  BOSS_THEME,
 ];
 
 /**

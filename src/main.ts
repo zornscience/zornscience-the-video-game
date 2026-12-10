@@ -5,7 +5,7 @@ import './style.css';
 import './title.css';
 import { Sfx } from './audio';
 import { Music, type LoopTrack } from './music';
-import { CHEM_THEME, DASH_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
+import { BOSS_THEME, CHEM_THEME, DASH_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, PANEL_HOLD, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
@@ -1402,7 +1402,7 @@ else {
 if (DEBUG_HOOK) {
   // Readable from the title screen too, before the game hook below exists.
   (window as unknown as Record<string, unknown>).__music = () => ({
-    track: music.current === TITLE_THEME ? 'title' : music.current === LAB_THEME ? 'lab' : music.current === CHEM_THEME ? 'chem' : music.current === DASH_THEME ? 'dash' : music.current ? 'other' : null,
+    track: music.current === TITLE_THEME ? 'title' : music.current === LAB_THEME ? 'lab' : music.current === CHEM_THEME ? 'chem' : music.current === DASH_THEME ? 'dash' : music.current === BOSS_THEME ? 'boss' : music.current ? 'other' : null,
     context: sfx.context?.state ?? null,
     loop: music.loop,
   });

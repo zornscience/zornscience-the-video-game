@@ -601,7 +601,7 @@ async function titleMusic(browser) {
 
   // Level music, with the sound saved on: Levels 1-2 play the lab track, Levels 3-5 the chemistry one, from the
   // first press. The Game Over, results and rush fades are unit-tested (levelMusicFor in tests/music.test.ts).
-  for (const [level, want, loopLen] of [[1, 'lab', 46.344], [3, 'chem', 49.641], [6, 'dash', 44.114]]) {
+  for (const [level, want, loopLen] of [[1, 'lab', 46.344], [3, 'chem', 49.641], [6, 'dash', 44.114], [9, 'boss', 34.897]]) {
     const { ctx: lctx, page: lp, log: ll } = await openPage(browser, { width: 1280, height: 800, query: `&level=${level}&nointro`, init: () => localStorage.setItem('zornscience.sound', 'on') });
     await lp.keyboard.press('ArrowRight');
     await lp.waitForFunction((w) => window.__music().track === w, want, { timeout: 5000 }).catch(() => {});

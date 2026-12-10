@@ -54,6 +54,16 @@ because the loudness envelopes on either side of both points correlate at 0.94.
 The lead-in is long (20.7 s) and the last 10.6 s are dropped. 555 KB.
 `DASH_THEME`: loop 20.728209 to 64.8422 s (44.114 s), onset 762 samples.
 
+## boss-theme.mp3 (Level 9 and the Brassman)
+
+"March of the Clockwork Statue", from Nick via Gemini (Dec 10 2026). The original
+is 65.5 s, with a hard stop at 63.8 s and peaks at +0.3 dBFS. 17.399 s repeats at
+52.296 s (similarity 0.64, p99 0.42, envelope correlation 0.82). Both points sit
+in a short quiet gap just before a hit. The gap is deeper on the loop-start side
+(-40 dB against -25 dB for about 100 ms), so the join may sound like a brief breath
+before the downbeat. 398 KB. `BOSS_THEME`: loop 17.313673 to 52.21068 s
+(34.897 s), onset 697 samples.
+
 Level tracks play at 0.35 gain, the title at 0.5. A track downloads only when
 it is wanted with the sound on, so a level's music is fetched when that level
 starts.
