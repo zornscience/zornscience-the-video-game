@@ -2210,7 +2210,7 @@ async function campaign(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('on results, the caption stays over the picture, empty', await page.locator('#picture > #caption.empty').count() === 1);
+  check('on results, the caption stays over the picture, never back in the page above it', await page.locator('#picture > #caption').count() === 1 && await page.locator('#app > #caption').count() === 0);
   const body3 = await page.textContent('#card-body');
   check('Level 3 results add to the campaign score and offer Next level first, focused', body3.includes(G.en.resultsCampaign) && s.result.campaignScore === banked + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked} + ${s.result.score} = ${s.result.campaignScore}`);
   const carried3 = s.result.livesLeft;

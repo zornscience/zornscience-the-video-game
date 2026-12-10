@@ -123,6 +123,13 @@ button[aria-pressed='true'] {
   white-space: nowrap;
 }
 
+/* The narrowest phones can need a third row for the chips: the height is still fixed. */
+@media (max-width: 380px) {
+  #status {
+    height: calc(3 * 20px + 4px);
+  }
+}
+
 #status b {
   color: var(--text);
 }
