@@ -16,7 +16,7 @@
 import { DECK, FIELDHOUSE_WORDS, STAIR } from './fieldhouse';
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { drawTextCentred, textWidth } from './font';
-import { bookCartRect, type BookCartDef, type Level, type TaskDef, type TopDef, type VentDef } from './level';
+import { bookCartRect, plumeRect, type BookCartDef, type Level, type TaskDef, type TopDef, type VentDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, put, sprite, type Sprite } from './pix';
@@ -45,6 +45,9 @@ export const K = {
   green: '#5fe08a',
   sign: '#24304e',
   streak: 'rgba(190, 120, 255, 0.55)',
+  volleyHaze: 'rgba(255, 214, 140, 0.26)', // the air over a gap while a volley is in it: it all hurts
+  volleyRim: 'rgba(255, 226, 170, 0.75)',
+  volleyTrail: 'rgba(255, 244, 220, 0.5)',
 } as const;
 
 /** How far below the top of the track-floor frame its top edge is, logical px: that edge is the floor. */
@@ -188,32 +191,46 @@ export function drawFhFurniture(ctx: Ctx, level: Level, camX: number): void {
 
 // ---- Hazards ----------------------------------------------------------------------------
 
-/** A floor vent: the grille, its lamp dark, and the purple plume while it hurts. A volley zone: the ball, arcing through the gap while it hurts. */
+/**
+ * A floor vent: the grille, its lamp dark, and the purple plume at its full height for the whole of its active
+ * phase, from the first step it hurts. A volley zone: while it hurts, the whole of the air over the gap is washed
+ * in a pale haze with a bright rim, and a volleyball arcs through it trailing its path, so a muted player sees
+ * every pixel that hurts. Nothing is drawn while either is safe or about to start.
+ */
 export function drawFhVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: number, tune: Tunables): void {
   const x = v.x - camX;
   if (!on(x, v.w)) return;
   const base = v.baseY ?? level.floorY;
   if (v.volley) {
     if (vs.phase !== 'active') return;
+    const zone = plumeRect(level, v);
+    const zx = Math.round(zone.x - camX);
+    ctx.fillStyle = K.volleyHaze;
+    ctx.fillRect(zx, zone.y, zone.w, zone.h);
+    rect(ctx, K.volleyRim, zx, zone.y, zone.w, 1);
+    rect(ctx, K.volleyRim, zx, zone.y, 1, zone.h);
+    rect(ctx, K.volleyRim, zx + zone.w - 1, zone.y, 1, zone.h);
     const len = ventFrames(tune).active;
-    const k = Math.min(1, vs.t / len);
     const ball = pack('fh-ball');
     const d = ball.width / ART;
-    const bx = x + 4 + (v.w - 8 - d) * k;
-    const apex = v.plumeHeight - d;
-    const by = base - d - apex * 4 * k * (1 - k);
+    const at = (k: number): [number, number] => [x + 4 + (v.w - 8 - d) * k, base - d - (v.plumeHeight - d) * 4 * k * (1 - k)];
+    const k = Math.min(1, vs.t / len);
+    // The trail: where the ball has been this flight.
+    ctx.fillStyle = K.volleyTrail;
+    for (let i = 1; i <= 6 && k - i * 0.05 >= 0; i++) {
+      const [tx, ty] = at(k - i * 0.05);
+      ctx.fillRect(Math.round(tx + d / 2 - 2), Math.round(ty + d / 2 - 2), 4, 4);
+    }
+    const [bx, by] = at(k);
     put(ctx, ball, bx, by);
     return;
   }
   const grate = pack('fh-grate');
   put(ctx, grate, x, base - grate.height / ART + 3);
   if (vs.phase === 'active') {
+    // Full height from the first step it hurts: no billowing up, so what is drawn is what hurts.
     const plume = pack('fh-plume');
-    const h = plume.height / ART;
-    // It billows up from the grille, then holds: a few frames to reach full height.
-    const rise = Math.min(1, vs.t / 6);
-    const shown = Math.round(h * rise);
-    ctx.drawImage(plume, 0, plume.height - shown * ART, plume.width, shown * ART, Math.round(x * ART) / ART, base - shown - 2, plume.width / ART, shown);
+    put(ctx, plume, x, base - plume.height / ART - 2);
   }
 }
 

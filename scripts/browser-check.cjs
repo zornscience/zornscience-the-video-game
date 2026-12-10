@@ -4977,8 +4977,35 @@ async function fhDesktop(browser) {
   check('on a hurdle island for a whole lap, beside the vents and a cart: never hit', s.hp === hp0 && s.mode === 'play', `hp ${hp0} -> ${s.hp}`);
   await shot(page, 'fh-desktop-island');
 
-  // The vents, the volley gap over the balcony, and the low mezzanine.
+  // The first steps a vent hurts, it is drawn over all of its hurt box: the floor vent's plume at full height,
+  // and the whole air over the volleyball gap, above the ball as well as around it (PR 34 review).
   const deck = (id) => F.tops.find((t) => t.id === id);
+  for (const [id, x, y] of [['V1', F.vents.find((v) => v.id === 'V1').x - 60, F.floorY], ['Z1', deck('M3').x + deck('M3').w - 70, deck('M3').y]]) {
+    const i = F.vents.findIndex((v) => v.id === id);
+    const v = F.vents[i];
+    const hurt = { x: v.x + 3, y: (v.baseY ?? F.floorY) - v.plumeHeight, w: v.w - 6, h: v.plumeHeight };
+    await stand(page, x, y);
+    await safeFor(page, 6);
+    await settle(page);
+    const force = (phase) => page.evaluate(([n, p]) => new Promise((done) => {
+      window.__zorn.game.sim.vents[n] = { phase: p, t: 0 };
+      requestAnimationFrame(() => requestAnimationFrame(() => done(window.__zorn.game.sim.vents[n])));
+    }), [i, phase]);
+    // Its top band, and a band a third of the way down: where a jump across passes above a ball low in its arc.
+    const bands = [hurt.y + 2, hurt.y + Math.round(hurt.h / 3)];
+    await force('safe');
+    const before = [];
+    for (const by of bands) before.push(await blockAt(page, hurt.x + 4, by, hurt.w - 8, 4));
+    const now = await force('active');
+    const after = [];
+    for (const by of bands) after.push(await blockAt(page, hurt.x + 4, by, hurt.w - 8, 4));
+    const changed = before.map((b, k) => b.filter((c, j) => c !== after[k][j]).length / b.length);
+    check(`${id}: from its first active steps, what is drawn covers the top of what hurts`, now.phase === 'active' && now.t <= 3 && changed.every((f) => f >= (id === 'Z1' ? 0.9 : 0.25)), `active step ${now.t}; changed ${changed.map((f) => (f * 100).toFixed(0) + '%').join(', ')}`);
+    await shot(page, `fh-desktop-${id}-first-active`);
+    await force('safe');
+  }
+
+  // The vents, the volley gap over the balcony, and the low mezzanine.
   for (const [name, x, y] of [
     ['vents', F.vents.find((v) => v.id === 'V1').x - 40, F.floorY],
     ['volley', deck('M3').x + deck('M3').w - 60, deck('M3').y],

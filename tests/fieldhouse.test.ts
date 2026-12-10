@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, KEY, STAIR, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
+import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, KEY, STAIR, VENT, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
 import { FIELDHOUSE_ANCHORS, FIELDHOUSE_FRAMES } from '../src/fieldhousepack';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
@@ -416,7 +416,9 @@ describe('the Field House’s words', () => {
     expect(size('fh-island')).toEqual([ISLAND.w, ISLAND.h]);
     expect(size('fh-deck')[0]).toBe(DECK.section);
     expect(FIELDHOUSE_ANCHORS.deck.w).toBe(DECK.section);
-    expect(size('fh-grate')[0]).toBe(40);
+    expect(size('fh-grate')[0]).toBe(VENT.w);
+    // The plume is drawn whole for all of its active phase, so it must be as tall as what hurts.
+    expect(size('fh-plume')).toEqual([VENT.w, VENT.plume]);
   });
 });
 
