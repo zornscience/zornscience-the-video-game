@@ -166,6 +166,13 @@ export class Sfx {
       case 'ballLaunch':
         this.tone('triangle', 180, 90, 0.08, 0.06);
         break;
+      case 'flatDrop':
+        // Rope and pulley: a short falling whistle.
+        this.tone('triangle', 900, 300, 0.22, 0.03);
+        break;
+      case 'flatLand':
+        this.tone('sawtooth', 110, 60, 0.12, 0.07);
+        break;
       case 'ballBounce':
         this.tone('sine', 140, 70, 0.07, 0.07);
         break;

@@ -75,7 +75,7 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=6` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, or Level 6, the gymnasium, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
+| `?level=2` to `?level=7` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, or Level 7, the auditorium, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. It exists only in the check's own build (`npm run build:check`), never in `npm run build` |
 
@@ -84,7 +84,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles, Coffee and ceiling-drop times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 7: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
@@ -182,9 +182,23 @@ The gymnasium past the office, to the backstage door: seven beats, 44 atoms, 5 b
 - The painted boxes between the rings are safe: the ball is always over his head there. Wait in one while the ball passes, and go as it lands behind you.
 - Tiers hold him from above. He walks past in front of them and jumps up through them. The top tiers are over the highest a ball goes, so they are a high road over a span.
 - 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Court Stamp.
-- This is the last level built: its results card offers Replay and Back to Level 1.
+- Its results card offers Next level into the auditorium.
 
 [LEVEL-6-NOTES.md](LEVEL-6-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and the device checklist.
+
+## Level 7: Cue the Chaos (the auditorium)
+
+The stage past the gym's backstage door, to the loading dock: seven beats, 44 atoms, 7 drop flats, 2 lighting booms, wing steps, risers, 3 catwalks, 7 Staticlings, two check-ins, one Coffee. Flats, booms, catwalks, risers, steps, spotlights, booths, curtains, the stage and the dock come from the Level 7 sprite pack (cut by `python3 -I scripts/cut-level7.py`); the wall, battens, ropes, screen and signs are drawn in code.
+
+### Rules that are new here
+
+- A drop flat hangs over the stage and comes down on a fixed 3.6 s beat. It hurts while it is down and while it winches back up. Wait in the bay beside it, and go as it lifts.
+- A lighting boom rolls back and forth along a catwalk. Jump it as it comes at you.
+- Challenge: three spotlights, one over each catwalk. Jump up into each one, any order. The loading dock is locked until all three are on.
+- 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Curtain Call.
+- This is the last level built: its results card offers Replay and Back to Level 1.
+
+[LEVEL-7-NOTES.md](LEVEL-7-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
 
 ## Development reference
 

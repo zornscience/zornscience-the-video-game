@@ -15,7 +15,7 @@ The artist's source packs for Levels 1 to 9, as delivered. They are here so that
 | `level-4` | Lunch Rush (cafeteria) | Already in the game. Three large sheets, no README. |
 | `level-5` | Staff Office | In the game (`src/officepack.ts`). |
 | `level-6` | Gymnasium | In the game (`src/gympack.ts`). |
-| `level-7` | Auditorium | Not used yet. See `LEVEL-7-OUTLINE.md`. |
+| `level-7` | Auditorium | In the game (`src/auditoriumpack.ts`, cut by `scripts/cut-level7.py`). The drop-zone outline is not cut (no floor markings). |
 | `level-8` | Field House Atrium | Not used yet. See `LEVEL-8-OUTLINE.md`. |
 | `level-9` | The Basement Below | Not used yet. Four sheets from the December 7 additions. See `LEVEL-9-OUTLINE.md`. |
 | `shared` | Several levels | December 7 additions. The Staticling, ceiling tile, portal and protein bar are cut by `scripts/cut-shared.py` into `src/assets/shared-sheet.png`. |

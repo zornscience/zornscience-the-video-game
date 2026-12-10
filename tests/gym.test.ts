@@ -498,7 +498,7 @@ describe('Level 6 captions and words', () => {
     for (const key of Object.values(entry.text)) expect(keys).toContain(key);
     for (const other of LEVELS.slice(0, 5)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
     expect(STRINGS.en.resultsNextOffice).toMatch(/gym/i);
-    expect(STRINGS.en.resultsNextGym).toMatch(/not built yet/i);
+    expect(STRINGS.en.resultsNextGym).toMatch(/auditorium/i);
   });
 
   it('two scenes, two panels each, long enough to read', () => {
@@ -591,7 +591,7 @@ describe('scripted clears of the gym (rule 9)', () => {
 // ---- The campaign --------------------------------------------------------------------
 
 describe('the campaign, six levels long', () => {
-  it('Next level carries the lives and score from the office into the gym, which is the last', () => {
+  it('Next level carries the lives and score from the office into the gym, and the auditorium follows it', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 4 });
     const clear = (pick: 'zero' | 'main' | 'all'): void => {
@@ -612,10 +612,9 @@ describe('the campaign, six levels long', () => {
     expect(game.level.id).toBe('gym');
     expect(game.sim).toEqual(createState(GYM, TUNE, carry));
     expect(game.shownScore).toBe(banked);
-    expect(game.hasNext).toBe(false);
+    expect(game.hasNext).toBe(true);
     clear('all');
     expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
-    expect(game.nextLevel()).toBe(false);
     expect(JSON.parse(storage.data.get(GYM_BEST_KEY)!)).toMatchObject({ atoms: 44 });
   });
 

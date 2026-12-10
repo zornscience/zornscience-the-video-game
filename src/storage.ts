@@ -46,6 +46,7 @@ const PRIOR_SCORE_KEYS = new Map<string, string>([
 ]);
 export const OFFICE_BEST_KEY = 'zornscience.level5.best.v1';
 export const GYM_BEST_KEY = 'zornscience.level6.best.v1';
+export const AUDITORIUM_BEST_KEY = 'zornscience.level7.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
 export const LANG_KEY = 'zornscience.lang';
 

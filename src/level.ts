@@ -9,8 +9,8 @@ import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold';
-export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold' | 'steps';
+export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium';
 
 export interface Rect {
   x: number;
@@ -193,7 +193,7 @@ export interface JamDef {
  * they all go dark again. With `finish`, touching it after every target
  * completes the task. Done targets, like atoms, stay done after a wipeout.
  */
-export type TaskKind = 'hdmi' | 'hoist' | 'soup';
+export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot';
 export interface TaskTarget extends Rect {
   id: string;
   /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */
@@ -319,6 +319,87 @@ export function reticleLit(def: BallLauncherDef, tune: BallTune, tick: number, i
   const p = tune.ballPeriod;
   const until = (((land - ballAge(def, tune, tick)) % p) + p) % p; // s until the next landing there
   return until <= tune.ballWarn + 1e-9;
+}
+
+/**
+ * A drop flat (Level 7): a painted scenery flat hanging from the fly loft over
+ * the stage. On a fixed cycle it waits up, drops to the stage, rests there and
+ * is winched back up. It is never solid. It hurts only while it is dropping,
+ * down or rising, with the rectangle it is drawn at.
+ */
+export interface DropFlatDef {
+  id: string;
+  x: number; // left edge of its painted panel, px
+  offset: number; // s into its up-cue-drop-down-winch cycle at the start of an attempt
+}
+
+/** The phases of a flat's cycle, in order. Their lengths are `flatCycle` in the tunables. */
+export const FLAT_PHASES = ['up', 'cue', 'drop', 'down', 'winch'] as const;
+export type FlatPhase = (typeof FLAT_PHASES)[number];
+
+/** How a flat is sized and how high it hangs. */
+export interface FlatTune {
+  flatWidth: number;
+  flatHeight: number; // the painted panel: the hook and chains above it are not part of it
+  flatUp: number; // px from the stage to its lower edge while it is up
+  flatCycle: readonly number[];
+}
+
+/** How far the flat's lower edge is above the stage, `t` steps into phase `phase` (an index into FLAT_PHASES). */
+export function flatLift(tune: FlatTune, phase: number, t: number): number {
+  const len = Math.max(1, Math.round(tune.flatCycle[phase]! * SIM_HZ));
+  const k = Math.min(1, t / len);
+  switch (FLAT_PHASES[phase]) {
+    case 'drop':
+      return tune.flatUp * (1 - k * k); // it falls, faster as it goes
+    case 'down':
+      return 0;
+    case 'winch':
+      return tune.flatUp * k; // hauled back up at a steady pace
+    default:
+      return tune.flatUp;
+  }
+}
+
+/** The flat's painted panel at that moment, which is also what hurts while it is dropping, down or rising. */
+export function flatRect(def: DropFlatDef, tune: FlatTune, floorY: number, phase: number, t: number): Rect {
+  const lower = flatLift(tune, phase, t);
+  return { x: def.x, y: floorY - lower - tune.flatHeight, w: tune.flatWidth, h: tune.flatHeight };
+}
+
+/** True in the phases a flat can hurt: dropping, down and being winched up. */
+export function flatHurts(phase: number): boolean {
+  const p = FLAT_PHASES[phase];
+  return p === 'drop' || p === 'down' || p === 'winch';
+}
+
+/**
+ * A lighting boom (Level 7): a wheeled light stand that rolls back and forth
+ * along a catwalk, like a book cart on the floor. It is not solid: it hurts on
+ * touch, and a full jump clears it.
+ */
+export interface BoomDef {
+  id: string;
+  y: number; // the catwalk it rolls on
+  xMin: number; // its body stays between xMin and xMax
+  xMax: number;
+  startX: number; // left edge at the start of an attempt
+  dir: -1 | 1;
+}
+
+/** What hurts on a boom with its left edge at x: the rig as drawn, wheels to lamp, less a pixel or two of outline. */
+export function boomRect(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number): Rect {
+  return { x: x + 3, y: def.y - tune.boomHeight + 2, w: tune.boomWidth - 6, h: tune.boomHeight - 2 };
+}
+
+/** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */
+export interface AuditoriumDecor {
+  entry: number; // centre of the backstage door he came in by
+  curtains: number[]; // left edge of each bay of the grand curtain on the upstage wall
+  battens: { x: number; w: number }[]; // pipes in the fly loft with dark stage lights on them
+  ropes: number[]; // left edge of each fly rail of ropes and sandbags on the wall
+  screen: number; // centre of the projection screen over the stage manager's desk
+  signs: { x: number; words: 'stage' | 'quiet' | 'dock' }[]; // centre of each sign on the wall
 }
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */
@@ -448,7 +529,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track';
+  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -549,6 +630,10 @@ export interface Level {
   /** Ball launchers (Level 6). */
   launchers?: BallLauncherDef[];
   gym?: GymDecor; // the gymnasium's scenery
+  /** Drop flats and lighting booms (Level 7). */
+  flats?: DropFlatDef[];
+  booms?: BoomDef[];
+  auditorium?: AuditoriumDecor; // the auditorium's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------

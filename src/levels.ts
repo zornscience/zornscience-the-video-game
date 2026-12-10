@@ -6,12 +6,13 @@ import { HALL } from './hall';
 import { LEVEL, type Level } from './level';
 import { LUNCH } from './lunch';
 import { GYM } from './gym';
+import { AUDITORIUM } from './auditorium';
 import { OFFICE } from './office';
 import type { ArtSet } from './pack';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY, AUDITORIUM_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro' | 'auditoriumIntro' | 'auditoriumOutro';
 
 export interface LevelEntry {
   level: Level;
@@ -125,6 +126,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintGym',
       next: 'resultsNextGym',
       gameOver: 'gameOverTextGym',
+    },
+  },
+  {
+    level: AUDITORIUM,
+    intro: 'auditoriumIntro',
+    outro: 'auditoriumOutro',
+    bestKey: AUDITORIUM_BEST_KEY,
+    art: 'auditorium',
+    text: {
+      title: 'titleAuditorium',
+      canvas: 'canvasLabelAuditorium',
+      cleared: 'resultsTitleAuditorium',
+      gold: 'resultsGoldAuditorium',
+      goldHint: 'resultsGoldHintAuditorium',
+      next: 'resultsNextAuditorium',
+      gameOver: 'gameOverTextAuditorium',
     },
   },
 ];

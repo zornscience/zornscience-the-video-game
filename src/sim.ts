@@ -8,6 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
+import { boomRect, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -60,6 +61,8 @@ export type SimEvent =
   | 'ballWarn' // a ball launcher shows its amber triangle: a shot is coming
   | 'ballLaunch' // a ball leaves the barrel
   | 'ballBounce' // a ball touches the floor
+  | 'flatDrop' // a scenery flat lets go and drops to the stage (no sound before it: the rhythm is learned)
+  | 'flatLand' // it hits the stage
   | 'wipeout'
   | 'respawn'
   | 'gameover'
@@ -166,6 +169,19 @@ export interface LedgeState {
   t: number;
 }
 
+/** A drop flat's place in its cycle: phase is an index into FLAT_PHASES. */
+export interface FlatState {
+  phase: number;
+  t: number; // frames into the phase
+}
+
+/** A lighting boom rolling along its catwalk. */
+export interface BoomState {
+  x: number; // left edge
+  prevX: number;
+  dir: -1 | 1;
+}
+
 export interface SimState {
   tick: number;
   mode: SimMode;
@@ -183,6 +199,8 @@ export interface SimState {
   ledge: number; // index of the timed ledge under his feet, -1 when not on one
   belt: number; // index of the tray belt under his feet, -1 when not on one
   jets: JetState[]; // paper bursts, same order as level.jets
+  flats: FlatState[]; // drop flats, same order as level.flats
+  booms: BoomState[]; // lighting booms, same order as level.booms
   latch: number; // how many of the shared copier's latches are closed. Like atoms, they stay closed after a wipeout.
   /** The level's unlock challenge: which targets are done, how many, steps since the first (for its window) or since it was done. */
   task: { got: boolean[]; n: number; t: number; done: boolean };
@@ -373,6 +391,67 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.ledges = level.ledges.map((d) => ledgeStart(d, tune));
   state.ledge = -1;
   state.belt = -1;
+  state.flats = (level.flats ?? []).map((d) => flatStart(d, tune));
+  state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir }));
+}
+
+/** Frames in each phase of a drop flat's cycle. */
+export function flatFrames(tune: Tunables): number[] {
+  return tune.flatCycle.map(frames);
+}
+
+function flatStart(def: DropFlatDef, tune: Tunables): FlatState {
+  const len = flatFrames(tune);
+  let t = Math.round(def.offset * SIM_HZ) % len.reduce((a, b) => a + b, 0);
+  let phase = 0;
+  while (t >= len[phase]!) {
+    t -= len[phase]!;
+    phase += 1;
+  }
+  return { phase, t };
+}
+
+// A flat gives nothing away before it drops: its cue part of the cycle looks
+// just like the rest of its wait, as with the vents. Only the drop and the
+// landing make a sound.
+function stepFlats(state: SimState, level: Level, tune: Tunables): void {
+  const len = flatFrames(tune);
+  for (let i = 0; i < state.flats.length; i++) {
+    const f = state.flats[i]!;
+    f.t += 1;
+    if (f.t < len[f.phase]!) continue;
+    f.t = 0;
+    f.phase = (f.phase + 1) % len.length;
+    const def = level.flats![i]!;
+    if (!inEarshot(state, def.x + tune.flatWidth / 2)) continue;
+    if (f.phase === 2) state.events.push('flatDrop');
+    else if (f.phase === 3) state.events.push('flatLand');
+  }
+}
+
+/** The flat's panel where it is drawn this step. */
+export function flatNow(state: SimState, level: Level, tune: Tunables, i: number): Rect {
+  const f = state.flats[i]!;
+  return flatRect(level.flats![i]!, tune, level.floorY, f.phase, f.t);
+}
+
+// A lighting boom rolls its run of catwalk at a steady pace and turns at each end. It never reacts to him.
+function stepBooms(state: SimState, level: Level, tune: Tunables): void {
+  for (let i = 0; i < state.booms.length; i++) {
+    const b = state.booms[i]!;
+    const def: BoomDef = level.booms![i]!;
+    b.prevX = b.x;
+    const hi = def.xMax - tune.boomWidth;
+    let next = b.x + b.dir * tune.boomSpeed * DT;
+    if (next <= def.xMin) {
+      next = def.xMin;
+      b.dir = 1;
+    } else if (next >= hi) {
+      next = hi;
+      b.dir = -1;
+    }
+    b.x = next;
+  }
 }
 
 /** Frames in each phase of a timed ledge's cycle. */
@@ -501,6 +580,8 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     ledge: -1,
     belt: -1,
     jets: [],
+    flats: [],
+    booms: [],
     latch: 0,
     task: { got: (level.task?.targets ?? []).map(() => false), n: 0, t: 0, done: false },
     rush: false,
@@ -1095,6 +1176,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepLaunchers(state, level, tune);
   stepLifts(state, level, tune);
   stepLedges(state, level, tune);
+  stepFlats(state, level, tune);
+  stepBooms(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -1539,6 +1622,15 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   }
   for (const def of level.launchers ?? []) {
     const r = ballRect(def, tune, level.floorY, state.tick);
+    if (overlaps(body, r)) return r;
+  }
+  for (let i = 0; i < state.flats.length; i++) {
+    if (!flatHurts(state.flats[i]!.phase)) continue;
+    const r = flatNow(state, level, tune, i);
+    if (overlaps(body, r)) return r;
+  }
+  for (let i = 0; i < state.booms.length; i++) {
+    const r = boomRect(level.booms![i]!, tune, state.booms[i]!.x);
     if (overlaps(body, r)) return r;
   }
   for (const def of level.trays ?? []) {
