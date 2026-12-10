@@ -817,7 +817,8 @@ function onButton(button: HTMLButtonElement, action: () => void): void {
     pointerActivation = e.detail > 0;
     try {
       action();
-      sfx.menu(); // after the action, so turning sound on is heard and turning it off is not
+      // The mute button confirms itself: turning sound on clicks once audio has resumed.
+      if (button !== btnMute) sfx.menu();
     } finally {
       // After a mouse or touch click, give Space back to Jump. A keyboard
       // activation keeps focus where the player put it.

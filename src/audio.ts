@@ -72,7 +72,18 @@ export class Sfx {
         if (Ctor) this.ctx = new Ctor();
       }
       if (!muted) this.loadSamples();
-      if (this.ctx) void (muted ? this.ctx.suspend() : this.ctx.resume());
+      const ctx = this.ctx;
+      if (ctx && muted) void ctx.suspend().catch(() => {});
+      else if (ctx) {
+        // The confirming click waits for the resume: a click played while the
+        // context is still suspended would be lost. Skipped if sound was
+        // turned off again in the meantime.
+        void Promise.resolve(ctx.resume())
+          .then(() => {
+            if (!this.muted && this.ctx === ctx) this.menu();
+          })
+          .catch(() => {});
+      }
     } catch {
       this.ctx = null; // Audio unavailable: stay silent, keep playing.
     }
@@ -298,6 +309,42 @@ export class Sfx {
         break;
       case 'gameover':
         [392, 330, 262].forEach((f, i) => this.tone('square', f, f, 0.18, 0.05, 0.3 + i * 0.18));
+        break;
+      // Below: cues that normally play a recorded sample. These beeps stand in
+      // when the sample is missing or failed to load.
+      case 'splat':
+        this.tone('sawtooth', 220, 80, 0.08, 0.05);
+        this.burst(0.06, 0.05);
+        break;
+      case 'projCharge':
+        for (let i = 0; i < 3; i++) this.tone('square', 240, 220, 0.03, 0.03, i * 0.07);
+        break;
+      case 'taskStep':
+        this.tone('square', 1200, 1200, 0.03, 0.04);
+        break;
+      case 'taskDone':
+        [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, 0.1, 0.05, i * 0.08));
+        break;
+      case 'taskReset':
+        this.tone('square', 330, 220, 0.2, 0.04);
+        break;
+      case 'brassWake':
+        this.tone('sawtooth', 60, 180, 0.6, 0.06);
+        break;
+      case 'brassDash':
+        this.tone('sawtooth', 100, 60, 0.1, 0.05);
+        break;
+      case 'capsuleDrop':
+        this.tone('sine', 1200, 600, 0.2, 0.04);
+        break;
+      case 'panel':
+        this.burst(0.12, 0.025);
+        break;
+      case 'gagRide':
+      case 'gagLift':
+      case 'gagBelt':
+      case 'gagGrounded':
+        this.tone('sine', 300, 600, 0.12, 0.03);
         break;
       case 'clear':
         [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.12, 0.05, 0.5 + i * 0.1));
