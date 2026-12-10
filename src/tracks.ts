@@ -8,6 +8,7 @@ import chemThemeUrl from './assets/audio/chem-theme.mp3';
 import dashThemeUrl from './assets/audio/dash-theme.mp3';
 import bossThemeUrl from './assets/audio/boss-theme.mp3';
 import endingThemeUrl from './assets/audio/ending-theme.mp3';
+import openingThemeUrl from './assets/audio/opening-theme.mp3';
 
 /** "After School Alchemy": an 8 s lead-in, then a 41.3 s loop. */
 export const TITLE_THEME: LoopTrack = {
@@ -63,6 +64,20 @@ export const ENDING_THEME: LoopTrack = {
   volume: 0.4,
 };
 
+/**
+ * "Safety Goggles Required", the opening scene before Level 1. Played once, not looped:
+ * the first 90 s of Nick's 3-minute track, faded over its last 4.5 s. If the scene
+ * runs longer it finishes in silence; if it is skipped the music fades with it.
+ */
+export const OPENING_THEME: LoopTrack = {
+  url: openingThemeUrl,
+  loopStart: 0,
+  loopEnd: 90,
+  onset: 0,
+  volume: 0.4,
+  loop: false,
+};
+
 /** Each level's track by its place in LEVELS (Level 1 first), or null for none yet. */
 export const LEVEL_TRACKS: readonly (LoopTrack | null)[] = [
   LAB_THEME, LAB_THEME,
@@ -74,12 +89,13 @@ export const LEVEL_TRACKS: readonly (LoopTrack | null)[] = [
 /**
  * What a level plays: its track on the objective card and in play, nothing in the
  * scenes, on the results, Game Over and tardy cards, or once the hall's late rush
- * starts (the rush has its own bass line). After the last level is won, its exit
+ * starts (the rush has its own bass line). The opening scene has its own music. After the last level is won, its exit
  * scene and the final results card play the ending theme. When the real ending
  * scene is built, this is the one place to move that to.
  */
-export function levelMusicFor(levelIndex: number, phase: string, inScene: boolean, rush: boolean, lastLevel = false): LoopTrack | null {
+export function levelMusicFor(levelIndex: number, phase: string, scene: string | null, rush: boolean, lastLevel = false): LoopTrack | null {
+  if (scene === 'intro') return OPENING_THEME; // the game's opening scene, before Level 1
   if (lastLevel && (phase === 'outro' || phase === 'results')) return ENDING_THEME;
-  const on = !inScene && (phase === 'stage' || (phase === 'play' && !rush));
+  const on = scene === null && (phase === 'stage' || (phase === 'play' && !rush));
   return on ? (LEVEL_TRACKS[levelIndex] ?? null) : null;
 }

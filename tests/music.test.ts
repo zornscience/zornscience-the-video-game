@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loopPoints } from '../src/music';
-import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
+import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, OPENING_THEME, LAB_THEME, LEVEL_TRACKS, TITLE_THEME, levelMusicFor } from '../src/tracks';
 import { LEVELS } from '../src/levels';
 
 const track = TITLE_THEME;
@@ -59,20 +59,27 @@ describe('level music', () => {
   });
 
   it('plays on the objective card and in play, and fades for scenes, end cards and the late rush', () => {
-    expect(levelMusicFor(0, 'stage', false, false)).toBe(LAB_THEME);
-    expect(levelMusicFor(2, 'play', false, false)).toBe(CHEM_THEME);
-    for (const phase of ['intro', 'outro', 'results', 'gameover', 'tardy']) expect(levelMusicFor(0, phase, false, false)).toBeNull();
-    expect(levelMusicFor(0, 'play', true, false)).toBeNull();
-    expect(levelMusicFor(1, 'play', false, true)).toBeNull();
-    expect(levelMusicFor(99, 'play', false, false)).toBeNull();
+    expect(levelMusicFor(0, 'stage', null, false)).toBe(LAB_THEME);
+    expect(levelMusicFor(2, 'play', null, false)).toBe(CHEM_THEME);
+    for (const phase of ['intro', 'outro', 'results', 'gameover', 'tardy']) expect(levelMusicFor(0, phase, null, false)).toBeNull();
+    expect(levelMusicFor(0, 'play', 'scene', false)).toBeNull();
+    expect(levelMusicFor(1, 'play', null, true)).toBeNull();
+    expect(levelMusicFor(99, 'play', null, false)).toBeNull();
   });
 
   it('after the last level is won, its exit scene and the final results play the ending theme', () => {
     expect(ENDING_THEME.loopEnd - ENDING_THEME.loopStart).toBeCloseTo(47.992, 3);
-    expect(levelMusicFor(8, 'outro', true, false, true)).toBe(ENDING_THEME);
-    expect(levelMusicFor(8, 'results', false, false, true)).toBe(ENDING_THEME);
-    expect(levelMusicFor(8, 'play', false, false, true)).toBe(BOSS_THEME);
-    expect(levelMusicFor(8, 'gameover', false, false, true)).toBeNull();
-    expect(levelMusicFor(3, 'results', false, false, false)).toBeNull();
+    expect(levelMusicFor(8, 'outro', 'basementOutro', false, true)).toBe(ENDING_THEME);
+    expect(levelMusicFor(8, 'results', null, false, true)).toBe(ENDING_THEME);
+    expect(levelMusicFor(8, 'play', null, false, true)).toBe(BOSS_THEME);
+    expect(levelMusicFor(8, 'gameover', null, false, true)).toBeNull();
+    expect(levelMusicFor(3, 'results', null, false, false)).toBeNull();
+  });
+
+  it('the opening scene plays the opening track once, and no other scene does', () => {
+    expect(levelMusicFor(0, 'intro', 'intro', false)).toBe(OPENING_THEME);
+    expect(OPENING_THEME.loop).toBe(false);
+    expect(levelMusicFor(3, 'intro', 'lunchIntro', false)).toBeNull();
+    expect(levelMusicFor(8, 'intro', 'brassAwake', false)).toBeNull();
   });
 });

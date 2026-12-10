@@ -73,6 +73,17 @@ with a hard stop at 64.5 s and peaks at +0.5 dBFS. 11.966 s repeats at 59.958 s
 it plays during the last level's exit scene and the final results card
 (`levelMusicFor` in src/tracks.ts). Move it there when the real ending scene is built.
 
+## opening-theme.mp3 (the opening scene before Level 1)
+
+"Safety Goggles Required", from Nick via Gemini (Dec 10 2026). It was asked for at
+about 80 s, but Gemini made 179 s: a quiet start, then full from 8 s, with dips at
+104-119 s and 168-176 s, and peaks at +0.8 dBFS. Nothing near 80 s is a natural
+break. It plays once, not looped: the first 90 s (lead-in silence trimmed), faded
+over the last 4.5 s, mono, -3 dB, LAME -V7 (a little lower than the others, for
+size). 670 KB. If the scene is skipped, the music fades with it. If the scene runs
+past 90 s, it finishes in silence. `OPENING_THEME` in src/tracks.ts; it is keyed
+to the scene id 'intro', which PR 36's new opening keeps.
+
 Level tracks play at 0.35 gain, the title at 0.5. A track downloads only when
 it is wanted with the sound on, so a level's music is fetched when that level
 starts.
