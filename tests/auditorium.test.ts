@@ -557,7 +557,7 @@ describe('scripted clears of the auditorium (rule 9)', () => {
 });
 
 describe('the campaign, seven levels long', () => {
-  it('Next level carries the lives and score from the gym into the auditorium, which is the last', () => {
+  it('Next level carries the lives and score from the gym into the auditorium, which leads on to the Field House', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 5 });
     const clear = (pick: 'zero' | 'main' | 'all'): void => {
@@ -578,11 +578,12 @@ describe('the campaign, seven levels long', () => {
     expect(game.level.id).toBe('auditorium');
     expect(game.sim).toEqual(createState(L, TUNE, carry));
     expect(game.shownScore).toBe(banked);
-    expect(game.hasNext).toBe(false);
+    expect(game.hasNext).toBe(true);
     clear('all');
     expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
-    expect(game.nextLevel()).toBe(false);
     expect(JSON.parse(storage.data.get(AUDITORIUM_BEST_KEY)!)).toMatchObject({ atoms: 44 });
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level.id).toBe('fieldhouse');
   });
 
   it('arriving from the gym plays the auditorium’s scene first, and nothing moves while it is up', () => {

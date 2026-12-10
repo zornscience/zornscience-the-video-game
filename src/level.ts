@@ -9,8 +9,8 @@ import { SIM_HZ, VIEW } from './tunables';
 
 const T = VIEW.tile;
 
-export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold' | 'steps';
-export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium';
+export type SolidKind = 'floor' | 'wall' | 'stool' | 'table' | 'counter' | 'ledge' | 'bench' | 'bin' | 'case' | 'locker' | 'planter' | 'pedestal' | 'deck' | 'barrier' | 'belt' | 'steel' | 'cabinet' | 'stack' | 'copier' | 'filer' | 'launcher' | 'scaffold' | 'steps' | 'island';
+export type LevelId = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse';
 
 export interface Rect {
   x: number;
@@ -74,6 +74,8 @@ export interface VentDef {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
   waitZone: Rect | null; // marked safe standing area, drawn on the floor
   baseY?: number; // the surface the grille is set into, when that is not the level's floor
+  /** A volley zone (Level 8): the same cycle and hurt box over a mezzanine gap, drawn as a volleyball instead of steam. */
+  volley?: boolean;
 }
 
 export interface ProjectorDef {
@@ -150,7 +152,22 @@ export interface BookCartDef {
    * `dir` is the way it will leave; `offset` is how many seconds into its
    * stop-roll-stop-roll loop it is at that moment.
    */
-  stops?: { offset: number };
+  stops?: {
+    offset: number;
+    /** Seconds stopped at each end, when not `tune.cartDwell`. */
+    dwell?: number;
+    /** No rattle before it sets off: the Field House's carts give no warning (Nick, Dec 6). */
+    quiet?: boolean;
+  };
+  /** px/s, when not `tune.bookCartSpeed`. */
+  speed?: number;
+  /** Its hurt box, when not `tune.bookCartWidth` x `tune.bookCartHeight`. */
+  size?: { w: number; h: number };
+  /**
+   * An equipment cart (Level 8): it hurts on touch and is never ridden. He
+   * jumps over it; landing on top is the same as touching it.
+   */
+  equipment?: boolean;
   /**
    * A ferry (Level 2's wide wet floors): it waits at its left end, `xMin`,
    * until he is standing on it, then carries him across and comes back for
@@ -193,7 +210,7 @@ export interface JamDef {
  * they all go dark again. With `finish`, touching it after every target
  * completes the task. Done targets, like atoms, stay done after a wipeout.
  */
-export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot';
+export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'keys';
 export interface TaskTarget extends Rect {
   id: string;
   /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */
@@ -410,6 +427,14 @@ export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeigh
   return BOOM_PARTS.map((p) => ({ x: x + (dir < 0 ? tune.boomWidth - p.x - p.w : p.x), y: top + p.y, w: p.w, h: p.h }));
 }
 
+/** The Field House's scenery (Level 8). Nothing here is collision; x values are px. */
+export interface FieldhouseDecor {
+  windows: number[]; // left edge of each atrium window panel
+  racks: number[]; // left edge of each equipment rack against the wall
+  banners: { x: number; words: 'house' | 'track' | 'hatch' }[]; // centre of each sign
+  hatch: number; // the maintenance hatch's left edge
+}
+
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */
 export interface AuditoriumDecor {
   entry: number; // centre of the backstage door he came in by
@@ -547,7 +572,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser';
+  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -652,6 +677,7 @@ export interface Level {
   flats?: DropFlatDef[];
   booms?: BoomDef[];
   auditorium?: AuditoriumDecor; // the auditorium's scenery
+  fieldhouse?: FieldhouseDecor; // the Field House's scenery
 }
 
 // ---- Editable layout -------------------------------------------------------
@@ -1115,8 +1141,19 @@ export function doorRect(level: Level, tune: { doorWidth: number; doorHeight: nu
 }
 
 /** Body of a book cart at left edge x. Its top edge is the surface he can stand on. */
-export function bookCartRect(level: Level, tune: { bookCartWidth: number; bookCartHeight: number }, x: number): Rect {
-  return { x, y: level.floorY - tune.bookCartHeight, w: tune.bookCartWidth, h: tune.bookCartHeight };
+export function bookCartRect(level: Level, tune: { bookCartWidth: number; bookCartHeight: number }, x: number, def?: BookCartDef): Rect {
+  const { w, h } = cartSize(def, tune);
+  return { x, y: level.floorY - h, w, h };
+}
+
+/** A cart's hurt box size: its own, or the book cart's. */
+export function cartSize(def: BookCartDef | undefined, tune: { bookCartWidth: number; bookCartHeight: number }): { w: number; h: number } {
+  return def?.size ?? { w: tune.bookCartWidth, h: tune.bookCartHeight };
+}
+
+/** A cart's speed in px/s: its own, or the book cart's. */
+export function cartSpeed(def: BookCartDef, tune: { bookCartSpeed: number }): number {
+  return def.speed ?? tune.bookCartSpeed;
 }
 
 /** Body of the Staticling riding a cart at left edge x: standing in the middle of its top. */

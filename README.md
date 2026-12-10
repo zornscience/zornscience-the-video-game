@@ -75,7 +75,7 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=7` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, or Level 7, the auditorium, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
+| `?level=2` to `?level=8` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the auditorium, or Level 8, the Field House, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. It exists only in the check's own build (`npm run build:check`), never in `npm run build` |
 
@@ -84,7 +84,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles, Coffee and ceiling-drop times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 7: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 7: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins. `src/fieldhouse.ts` holds Level 8: stairs, mezzanine decks, hurdle islands, equipment carts, floor vents, volley zones, keys, Staticlings, both check-ins.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
@@ -196,9 +196,24 @@ The stage past the gym's backstage door, to the loading dock: seven beats, 44 at
 - A lighting boom rolls back and forth along a catwalk. Jump it as it comes at you.
 - Challenge: three spotlights, one over each catwalk. Jump up into each one, any order. The loading dock is locked until all three are on.
 - 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Curtain Call.
-- This is the last level built: its results card offers Replay and Back to Level 1.
+- Its results card offers Next level into the Field House.
 
 [LEVEL-7-NOTES.md](LEVEL-7-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
+
+## Level 8: Field House
+
+The indoor track past the auditorium's loading dock, to the maintenance hatch: seven beats, 44 atoms, 3 equipment carts, 7 floor vents, 2 volleyball gaps, 3 stairs, 6 mezzanine decks, 2 hurdle islands, 6 Staticlings (two drop from the roof), two check-ins, one Coffee. Carts, vents, the volleyball, the track floor, islands, decks, lap-timer posts, the hatch, windows and racks come from the Level 8 sprite pack (cut by `python3 -I scripts/cut-level8.py`); the roof, wall, stairs, keys and signs are drawn in code.
+
+### Rules that are new here
+
+- An equipment cart is quicker than a book cart (100 px/s). It stops 0.6 s at each end of its run and comes straight back, with no warning. It hurts on touch, top included: jump it, never ride it.
+- A hurdle island is always safe. A cart turns back just short of it.
+- A volleyball flies through a mezzanine gap on the vents' 3.0 s beat. Jump the gap when the air is clear. A fall lands on the track, with a stair back up.
+- Challenge: the hatch has three padlocks. The custodian's three keys hang on hooks on the first mezzanine, the infield balcony and the low mezzanine. Walk into each one, any order.
+- 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Lap Stamp.
+- This is the last level built: its results card offers Replay and Back to Level 1.
+
+[LEVEL-8-NOTES.md](LEVEL-8-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
 
 ## Development reference
 

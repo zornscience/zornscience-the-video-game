@@ -35,6 +35,7 @@ import {
   type StaticlingDef,
   type StaticlingThrow,
   type VentDef,
+  type BookCartDef,
 } from './level';
 import { DROP_SETTLE, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawChallengeArt, drawTask } from './challengeart';
@@ -116,6 +117,10 @@ export interface LevelLook {
   spill?(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void;
   /** Vents breathe steam instead of gas. */
   steam?: boolean;
+  /** One vent, drawn the level's own way. Absent: the lab's grille and gas, or steam. */
+  vent?(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: number, tick: number, tune: Tunables): void;
+  /** One cart, drawn the level's own way. Absent: a book cart, or a file cart when it stops. */
+  cart?(ctx: Ctx, cs: BookCartState, def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, tick: number): void;
   /** In front of the hazards and behind the pickups, such as balls in flight. */
   front?(f: Frame): void;
   /** In front of Mr. Zorn and everything in play, such as the frames of the doorways he walks through. */
@@ -594,7 +599,10 @@ export function render(
   });
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
   for (let i = 0; i < level.doors.length; i++) drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
-  for (let i = 0; i < level.vents.length; i++) drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
+  for (let i = 0; i < level.vents.length; i++) {
+    if (look.vent) look.vent(ctx, level.vents[i]!, state.vents[i]!, level, camX, state.tick, tune);
+    else drawVent(ctx, level.vents[i]!, state.vents[i]!, level, camX, look);
+  }
   for (let i = 0; i < level.burners.length; i++) drawBurner(ctx, level.burners[i]!, state.burners[i]!, tune, camX);
   for (let i = 0; i < level.staticlings.length; i++) drawStaticling(ctx, level.staticlings[i]!, state.staticlings[i]!, tune, alpha, camX, state.tick);
   for (const { splat } of state.staticlings) {
@@ -629,7 +637,8 @@ export function render(
   for (let i = 0; i < state.carts.length; i++) {
     const cs = state.carts[i]!;
     const def = level.bookCarts[i]!;
-    if (def.stops) drawFileCart(ctx, cs, def, level, tune, alpha, camX, state.tick);
+    if (look.cart) look.cart(ctx, cs, def, level, tune, alpha, camX, state.tick);
+    else if (def.stops) drawFileCart(ctx, cs, def, level, tune, alpha, camX, state.tick);
     else drawBookCart(ctx, cs, level, tune, alpha, camX, state.tick, state.rush);
   }
   // Paper goes in front of the desks and carts it flies past.
@@ -750,7 +759,7 @@ export function render(
       }),
       ...level.doors.filter((_, i) => state.doors[i]!.phase === 'active').map((d) => doorRect(level, tune, d)),
       ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
-      ...state.carts.map((c) => bookCartRect(level, tune, c.x)),
+      ...state.carts.map((c, i) => bookCartRect(level, tune, c.x, level.bookCarts[i])),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
       ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),

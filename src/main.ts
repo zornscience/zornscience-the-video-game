@@ -202,6 +202,7 @@ function applyLang(): void {
     },
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
+    fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
   };
   lastCaption = '';
   lastChips = '';
@@ -747,6 +748,10 @@ const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 't
     taskDone: { key: 'toastHdmiDone', rank: 7, cancels: ['toastHdmiStep'] },
   },
   hoist: { taskDone: { key: 'toastHoistDone', rank: 7 } },
+  keys: {
+    taskStep: { key: 'toastKeyStep', rank: 5 },
+    taskDone: { key: 'toastKeysDone', rank: 7, cancels: ['toastKeyStep'] },
+  },
   spot: {
     taskStep: { key: 'toastSpotStep', rank: 5 },
     taskDone: { key: 'toastSpotDone', rank: 7, cancels: ['toastSpotStep'] },
@@ -1039,6 +1044,7 @@ function taskChip(middle: number): string {
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
   if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
+  if (task.kind === 'keys') return s.task.n === 0 ? t('hudKeysStart') : t('hudKeys').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
   if (task.kind === 'spot') return s.task.n === 0 ? t('hudSpotStart') : t('hudSpot').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
   return s.task.n === 0 ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
 }

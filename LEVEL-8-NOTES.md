@@ -1,0 +1,61 @@
+# Level 8 notes: Field House
+
+Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-OUTLINE.md` and the Level 8 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
+
+## What is in the build
+
+- Seven beats, 5,888 px long (368 tiles), from the auditorium's loading dock to the maintenance hatch at the far end of the indoor track. The view climbs with him onto the mezzanines, as it does on the auditorium's catwalks.
+- 44 atoms: 32 blue on the main route and 12 gold. All 44 can be taken in one run (the Gold Lap Stamp needs that), and a scripted run does it.
+- 3 equipment carts, 7 floor vents, 2 volleyball gaps, 3 stairs, 6 mezzanine decks (4 high, 2 low), 2 hurdle islands, 6 Staticlings (two of them drop from the roof trusses), 2 check-ins (lap-timer posts), 1 Coffee, 2 Safety Goggles, 1 protein bar.
+- **The equipment cart.** A book cart that is quicker (100 px/s) and lower (32 × 24). It rolls a 240 px run, stops 0.6 s at each end, and comes straight back: a 6.0 s lap, exactly two vent cycles. It hurts on touch, its top included, so it is never ridden. Speed lines are drawn behind it only while it rolls.
+- **The floor vent.** Level 1's vent with the pack's purple plume: the same 3.0 s cycle, no warning.
+- **The volley zone.** A vent placed in a mezzanine gap. While it is active, a volleyball arcs through the gap and the whole air over the gap hurts; that air is drawn as a pale haze with a bright rim for exactly as long as it hurts, so a muted player sees all of it, not just the ball. Nothing is drawn before it starts.
+- **The hurdle island.** A solid block 28 px high. Standing on one, nothing reaches him. A cart's run ends 4 px short of the island's face.
+- **The unlock challenge: three keys.** The maintenance hatch has three padlocks. The custodian's keys hang on hooks on the first mezzanine, the infield balcony and the low mezzanine. He takes one by walking into it, in any order. The hatch stays locked until he has all three, and the locked hatch, the hints and the HUD chip name the decks where keys still hang.
+- Story: an arrival scene and an exit scene of two panels each. The exit carries "There's a basement under the basement?", as the outline proposed; it is said only here.
+- Level 7's results card now offers Next level into the Field House. This level's card offers Replay and Back to Level 1.
+- English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
+
+## Where this departs from the outline
+
+1. **The cart is 100 px/s on a 240 px run with a 0.6 s stop, not 120 px/s on 300 px with 0.5 s.** At the outline's numbers the cart's whole run cannot be in view from a spot just short of it (rule 4): from there the view reaches about 280 px ahead, and the run plus the cart is 332 px. The lap is still 6.0 s, two vent cycles, which is the relation the outline says matters.
+2. **The hurdle island is 80 px wide, not 48.** That is the pack's island at game size; squeezing it to 48 would distort it.
+3. **No warning anywhere.** Your rule is no hazard warning animations. The vent grate's amber lamp is painted dark, the volleyball and its haze do not rise into view during the warn phase (they appear only while the zone hurts, and the plume is drawn at full height from its first active step), and the cart sets off from a stop with no cue. The cycles are fixed, so watching one teaches it.
+4. **The volley zone starts 8 px above the deck line, not on it.** Under the low mezzanine (52 px), his head on the track reaches 6 px above the deck line, so a zone starting at the line would hit him walking underneath. Lifted 8 px, the floor route under the low gap is safe (2 px clear), as the outline intends.
+5. **The keys make the infield balcony gap mandatory.** The outline has the upper route optional. The second key hangs past volleyball gap Z1, and the far deck cannot be reached from the island under it (76 px up, more than his 68 px jump), so every route jumps that gap. The low gap (Z2) can still be skipped: the low mezzanine is a jump up from the track.
+6. **No scripted "fall at every gap" route (rule 9).** Scripted clears cover zero atoms, the main route and all 44. Tests check that each fall has a way back instead: a stair under the second deck, the island and then the stair before the balcony, and a jump up to the low deck.
+7. **Seven floor vents, not six.** The infield needs three under the balcony to make the stretch below it a real alternative to the gap.
+8. **The stair is drawn in code** (the pack has none): a landing on a post with three treads as scenery. He jumps 52 px to the landing, then 52 px to the deck.
+9. **A fall off the low mezzanine's left end lands 5 px clear of vent V7.** Rule 7 holds, but with little room. If you widen anything at that end, recheck it.
+
+## Choices I made that you have not confirmed
+
+- The keys challenge itself (the outline has no unlock challenge; this follows the pattern of Levels 1 to 7).
+- The title "Field House" is the outline's placeholder.
+- The purple plume, as the outline proposes (outline section 10, item 4).
+- The vent cycle stays 3.0 s, not the PDF's 3.2 s (outline section 10, item 3).
+- The arrival and exit scenes, including the basement line moving here (outline section 10, item 1).
+
+## How dense it is
+
+| | Level 6 | Level 7 | Level 8 |
+| --- | --- | --- | --- |
+| Length | 345 tiles | 330 tiles | 368 tiles |
+| Staticlings | 7 | 7 (2 drop in) | 6 (2 drop in) |
+| Timed hazards | 5 launchers, 5 pull-outs | 7 flats, 2 booms | 7 vents, 2 volley gaps, 3 carts |
+| Scripted clear, no hit | 37 to 47 s | about 43 to 44 s | about 40 to 46 s |
+
+## What was verified, and how
+
+All of this is automated. None of it is a person playing.
+
+- **Type check and build:** `npm run build`. Clean.
+- **Unit tests:** `npx vitest run`. 688 pass, 36 of them in `tests/fieldhouse.test.ts`: the cart's size, speed, stop and 6.0 s lap; carts in other levels unchanged; the cart hurts on its top and gives no cue; carts back in step after a wipeout at each check-in; the outline's rules 1 to 8 (a running jump clears each 80 px gap from a take-off window of at least 16 px and a standing jump does not; 20 s on an island is never hit; on an island, even hanging 19 px off an edge, he is clear of every vent; each cart's whole run is in view from just short of it; neighbouring vents turn on at least 0.6 s apart; no Staticling patrol overlaps a cart run, vent, island or check-in; walking off any deck lands clear of every vent and cart run; every main atom is a hop above a surface); the keys and the padlocked hatch; both languages fit the caption lane and the pixel font; scripted clears with 0, 32 and 44 atoms, no hits, 40 to 46 s, deterministic; the auditorium to Field House campaign hand-off and the best-score key.
+- **Browser checks** (`npm run check:browser`, headless Chromium): 691 checks, all passing on a fresh build. New sections `fhDesktop`, `fhPhone` and `fhArtFails` open `?level=8`, watch a cart for a whole lap from just short of its run and get hit standing in it, take a key with the keyboard, stand on an island for a lap, check the locked hatch names the decks where keys hang, play the exit scene to the results card, run the scripted player by keys (all 44) and by emulated touch (main route) on a 360 × 740 phone, and block the sprite sheet to check the artwork card. The campaign section now plays on from the auditorium into the Field House.
+
+## What needs a real device
+
+- Whether a person reads the cart's stop-and-return beat with no cue, and whether jumping a 100 px/s cart head-on feels fair with thumbs on a phone.
+- Whether the volleyball gap's beat can be learned when the ball appears only as the zone turns on.
+- Frame rate on a school Chromebook and a phone (headless Chromium uses software rendering).
+- The Spanish text, read by a Spanish speaker.

@@ -7,6 +7,7 @@
 // Nothing here is collision. What can be touched is in the level's task (level.ts).
 
 import { drawSpots } from './auditoriumart';
+import { drawKeys } from './fieldhouseart';
 import { CHALLENGE_ANCHORS } from './challengepack';
 import { drawTextCentred, textWidth } from './font';
 import type { Level, Rect, TaskDef } from './level';
@@ -64,6 +65,7 @@ export function drawTask(f: Frame): void {
   if (task.kind === 'hdmi') drawHdmi(f, task);
   else if (task.kind === 'hoist') drawHoist(f, task);
   else if (task.kind === 'spot') drawSpots(f, task);
+  else if (task.kind === 'keys') drawKeys(f, task);
   else drawSoup(f, task);
 }
 

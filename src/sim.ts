@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
-import { boomHurtRects, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
+import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -493,7 +493,7 @@ function cartStart(def: BookCartDef, rush: boolean, tune: Tunables, state: SimSt
   const parked = jamCleared(state, level) && !!level.jam?.carts.includes(def.id);
   if (parked) {
     // The jam is cleared: it stands at the end it was heading for, for good.
-    c.x = c.dir === 1 ? def.xMax - tune.bookCartWidth : def.xMin;
+    c.x = c.dir === 1 ? def.xMax - cartSize(def, tune).w : def.xMin;
     c.prevX = c.x;
     c.parked = true;
     return c;
@@ -506,13 +506,19 @@ function cartStart(def: BookCartDef, rush: boolean, tune: Tunables, state: SimSt
 
 /** Steps in a stop-start cart's whole loop: stop, roll, stop, roll back. */
 export function cartLoop(def: BookCartDef, tune: Tunables): number {
-  const roll = Math.round((def.xMax - tune.bookCartWidth - def.xMin) / (tune.bookCartSpeed * DT));
-  return 2 * (frames(tune.cartDwell) + roll);
+  const roll = Math.round((def.xMax - cartSize(def, tune).w - def.xMin) / (cartSpeed(def, tune) * DT));
+  return 2 * (frames(cartDwell(def, tune)) + roll);
 }
 
 /** True while a stopped cart shows that it is about to set off: the last `cartCue` of its stop. */
-export function cartCueing(c: BookCartState, tune: Tunables): boolean {
-  return c.stopped && !c.parked && c.t >= frames(tune.cartDwell) - frames(tune.cartCue);
+export function cartCueing(c: BookCartState, tune: Tunables, def?: BookCartDef): boolean {
+  if (def?.stops?.quiet) return false;
+  return c.stopped && !c.parked && c.t >= frames(cartDwell(def, tune)) - frames(tune.cartCue);
+}
+
+/** Seconds a stop-start cart stands at each end. */
+export function cartDwell(def: BookCartDef | undefined, tune: Tunables): number {
+  return def?.stops?.dwell ?? tune.cartDwell;
 }
 
 /**
@@ -521,18 +527,19 @@ export function cartCueing(c: BookCartState, tune: Tunables): boolean {
  * number of steps, so its loop never drifts against the paper bursts' clock.
  */
 function stepStopStart(c: BookCartState, def: BookCartDef, tune: Tunables): boolean {
-  const hi = def.xMax - tune.bookCartWidth;
+  const hi = def.xMax - cartSize(def, tune).w;
   c.t += 1;
   if (c.stopped) {
     if (c.parked) return false;
-    const cueAt = frames(tune.cartDwell) - frames(tune.cartCue);
-    if (c.t >= frames(tune.cartDwell)) {
+    const dwell = frames(cartDwell(def, tune));
+    const cueAt = dwell - frames(tune.cartCue);
+    if (c.t >= dwell) {
       c.stopped = false;
       c.t = 0;
     }
-    return c.t === cueAt;
+    return !def.stops?.quiet && c.t === cueAt;
   }
-  const roll = Math.round((hi - def.xMin) / (tune.bookCartSpeed * DT));
+  const roll = Math.round((hi - def.xMin) / (cartSpeed(def, tune) * DT));
   const from = c.dir === 1 ? def.xMin : hi;
   const to = c.dir === 1 ? hi : def.xMin;
   if (c.t >= roll) {
@@ -785,10 +792,10 @@ function stepCarts(state: SimState, level: Level, tune: Tunables): void {
       c.rider = 'gather';
       c.riderT = 0;
     }
-    const hi = def.xMax - tune.bookCartWidth;
+    const hi = def.xMax - cartSize(def, tune).w;
     // A ferry stands at its left end until he is aboard.
     const waiting = def.waits && c.dir === 1 && c.x <= def.xMin && state.riding !== i;
-    let next = waiting ? def.xMin : c.x + c.dir * tune.bookCartSpeed * DT;
+    let next = waiting ? def.xMin : c.x + c.dir * cartSpeed(def, tune) * DT;
     if (next <= def.xMin) {
       next = def.xMin;
       c.dir = 1;
@@ -1320,6 +1327,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       return true;
     };
     for (let i = 0; i < state.carts.length; i++) {
+      if (level.bookCarts[i]!.equipment) continue; // an equipment cart is never ridden: its top hurts like the rest of it
       if (!lands(bookCartRect(level, tune, state.carts[i]!.x))) continue;
       state.riding = i;
       // A rider still gathering on this cart gives up the moment he lands; it tries again once he is off.
@@ -1639,14 +1647,15 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (rider && overlaps(body, rider)) return rider;
     if (overlaps(body, tray)) return tray;
   }
-  for (const c of state.carts) {
+  for (let ci = 0; ci < state.carts.length; ci++) {
+    const c = state.carts[ci]!;
     if (c.rider === 'live') {
       const rider = riderRect(level, tune, c.x);
       if (overlaps(body, rider)) return rider;
     }
     // A cart the cleared jam has parked is switched off: its lamp is blue-grey and it hurts nobody.
     if (c.parked) continue;
-    const r = bookCartRect(level, tune, c.x);
+    const r = bookCartRect(level, tune, c.x, level.bookCarts[ci]);
     if (overlaps(body, r)) return r;
   }
   return null;

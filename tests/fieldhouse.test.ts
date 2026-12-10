@@ -1,0 +1,524 @@
+import { describe, expect, it } from 'vitest';
+import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
+import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, KEY, STAIR, VENT, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
+import { FIELDHOUSE_ANCHORS, FIELDHOUSE_FRAMES } from '../src/fieldhousepack';
+import { FONT_CHARS } from '../src/font';
+import { Game, SCENES } from '../src/game';
+import { bookCartRect, cartSize, cartSpeed, plumeRect, type Level, type Rect } from '../src/level';
+import { LEVELS } from '../src/levels';
+import { OBJECTIVES } from '../src/objectives';
+import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
+import { FIELDHOUSE_BEST_KEY } from '../src/storage';
+import { STRINGS, type StringKey } from '../src/strings';
+import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
+import { memoryStorage, readScene } from './helpers';
+
+const L = FIELDHOUSE;
+const T = VIEW.tile;
+const W = TUNE.playerWidth;
+const H = TUNE.playerHeight;
+const FLOOR = L.floorY;
+const tops = L.tops!;
+const decks = tops.filter((t) => t.kind === 'mezzanine');
+const stairs = tops.filter((t) => t.kind === 'stair');
+const islands = L.solids.filter((s) => s.kind === 'island');
+const carts = L.bookCarts;
+const floorVents = L.vents.filter((v) => !v.volley);
+const volleys = L.vents.filter((v) => v.volley);
+const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const body = (x: number, surfaceY: number): Rect => ({ x, y: surfaceY - H, w: W, h: H });
+const RUN = { dir: 1 as const, jumpHeld: false, jumpPressed: false };
+
+/** The Field House with nothing that hurts in it: for testing where he can go. */
+const BARE: Level = buildFieldhouse({ ...FIELDHOUSE_PLAN, carts: [], vents: [], volleys: [], staticlings: [] });
+
+/** The gaps between neighbouring decks at the same height. */
+const gaps = decks.slice(1).flatMap((d, i) => {
+  const prev = decks[i]!;
+  return d.y === prev.y && d.x - (prev.x + prev.w) < 120 ? [{ from: prev, to: d }] : [];
+});
+
+/** The step on which each vent turns active, within its first cycle of an attempt. */
+function activeSteps(level: Level): number[] {
+  const s = createState(level, TUNE);
+  placePlayer(s, level, TUNE, level.spawn.x, FLOOR);
+  const at: number[] = level.vents.map(() => -1);
+  const period = Object.values(ventFrames(TUNE)).reduce((a, b) => a + b, 0);
+  for (let k = 0; k < period * 2; k++) {
+    const before = s.vents.map((v) => v.phase);
+    step(s, NO_INPUT, level, TUNE);
+    s.vents.forEach((v, i) => {
+      if (at[i]! < 0 && v.phase === 'active' && before[i] !== 'active') at[i] = k % period;
+    });
+  }
+  return at;
+}
+
+/** From standing at x on a surface, run right; press jump (held) once he reaches `takeoff`. Where he lands, as the surface y and x. */
+function runJump(level: Level, startX: number, surfaceY: number, takeoff: number | null): { x: number; y: number } {
+  const s = createState(level, TUNE);
+  placePlayer(s, level, TUNE, startX, surfaceY);
+  let jumped = false;
+  for (let i = 0; i < 400; i++) {
+    const go = takeoff !== null && !jumped && s.player.x >= takeoff;
+    if (go) jumped = true;
+    step(s, { dir: 1, jumpHeld: jumped, jumpPressed: go }, level, TUNE);
+    if (jumped && s.player.grounded && i > 2) break;
+    if (takeoff === null && s.player.grounded && s.player.y + H !== surfaceY) break;
+  }
+  return { x: s.player.x, y: s.player.y + H };
+}
+
+describe('the equipment cart (outline 4.1)', () => {
+  it('32 x 24, 100 px/s over a 240 px run, a 0.6 s stop at each end: a 6.0 s lap, two vent cycles', () => {
+    const period = Object.values(ventFrames(TUNE)).reduce((a, b) => a + b, 0);
+    for (const c of carts) {
+      expect(c.equipment).toBe(true);
+      expect(cartSize(c, TUNE)).toEqual({ w: CART.w, h: CART.h });
+      expect(cartSpeed(c, TUNE)).toBe(100);
+      expect(cartDwell(c, TUNE)).toBe(0.6);
+      expect(c.xMax - c.xMin - CART.w).toBe(CART.run);
+      expect(cartLoop(c, TUNE)).toBe(frames(6));
+      expect(cartLoop(c, TUNE)).toBe(2 * period);
+      expect(c.stops?.quiet).toBe(true);
+    }
+  });
+
+  it('a cart with no speed, size or dwell of its own is just as before, in every other level', () => {
+    for (const entry of LEVELS.filter((e) => e.level.id !== 'fieldhouse')) {
+      for (const c of entry.level.bookCarts) {
+        expect(c.speed, `${entry.level.id} ${c.id}`).toBeUndefined();
+        expect(c.size).toBeUndefined();
+        expect(c.equipment).toBeFalsy();
+        expect(cartSpeed(c, TUNE)).toBe(TUNE.bookCartSpeed);
+        expect(cartSize(c, TUNE)).toEqual({ w: TUNE.bookCartWidth, h: TUNE.bookCartHeight });
+        expect(bookCartRect(entry.level, TUNE, 100, c)).toEqual(bookCartRect(entry.level, TUNE, 100));
+        if (c.stops?.dwell === undefined) expect(cartDwell(c, TUNE)).toBe(TUNE.cartDwell);
+        expect(c.stops?.quiet).toBeFalsy();
+      }
+    }
+  });
+
+  it('it hurts on touch, its top included: he never rides it', () => {
+    const s = createState(L, TUNE);
+    const c = carts[0]!;
+    s.carts[0]!.x = c.xMin;
+    s.carts[0]!.stopped = true;
+    // Standing on its top edge.
+    placePlayer(s, L, TUNE, c.xMin + 6, FLOOR - CART.h);
+    s.shieldTimer = 0;
+    s.goggles.worn = false;
+    const hp = s.hp;
+    for (let i = 0; i < 4 && s.hp === hp; i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.hp).toBeLessThan(hp);
+  });
+
+  it('it gives no warning before it sets off: no cue event, ever', () => {
+    const s = createState(L, TUNE);
+    const events = new Set<SimEvent>();
+    for (let i = 0; i < frames(12); i++) {
+      step(s, NO_INPUT, L, TUNE);
+      for (const e of s.events) events.add(e);
+    }
+    expect(events.has('cartCue' as SimEvent)).toBe(false);
+  });
+
+  it('every cart is where it would be at the same time into an attempt, after a wipeout at either check-in', () => {
+    const start = createState(L, TUNE);
+    for (let c = 0; c < L.checkpoints.length; c++) {
+      const s = createState(L, TUNE);
+      placePlayer(s, L, TUNE, L.checkpoints[c]!.x + 4, FLOOR);
+      for (let i = 0; i < 200; i++) step(s, NO_INPUT, L, TUNE);
+      expect(s.checkpointAt).toBe(c);
+      // Walk him into the next cart until he is wiped out.
+      const def = carts.find((d) => d.xMin > s.player.x)!;
+      s.hp = 1;
+      s.shieldTimer = 0;
+      s.goggles.worn = false;
+      for (let i = 0; i < 2000 && s.mode === 'play'; i++) {
+        placePlayer(s, L, TUNE, s.carts[carts.indexOf(def)]!.x + 6, FLOOR);
+        step(s, NO_INPUT, L, TUNE);
+      }
+      expect(s.mode).toBe('hit');
+      for (let i = 0; i < 400 && s.mode === 'hit'; i++) step(s, NO_INPUT, L, TUNE);
+      expect(s.mode).toBe('play');
+      expect(s.carts).toEqual(start.carts);
+    }
+  });
+});
+
+describe('the Field House layout (outline section 6)', () => {
+  it('seven floor vents, two volley zones, three carts, six Staticlings, two check-ins, one Coffee, two islands', () => {
+    expect(floorVents).toHaveLength(7);
+    expect(volleys).toHaveLength(2);
+    expect(carts).toHaveLength(3);
+    expect(L.staticlings).toHaveLength(6);
+    expect(L.checkpoints).toHaveLength(2);
+    expect(L.coffee).not.toBeNull();
+    expect(islands).toHaveLength(2);
+    expect(L.width / T).toBeGreaterThanOrEqual(360);
+    expect(L.top).toBe(FLOOR - 270);
+  });
+
+  it('rule 1: a running full jump clears each 80 px gap from a take-off window of 16 px or more; a standing jump at the edge does not', () => {
+    expect(gaps).toHaveLength(3);
+    for (const { from, to } of gaps) {
+      expect(to.x - (from.x + from.w)).toBe(80);
+      const edge = from.x + from.w;
+      const start = Math.max(from.x + 2, edge - 200);
+      const ok: number[] = [];
+      for (let t = edge - 90; t <= edge; t += 1) {
+        const land = runJump(BARE, start, from.y, t);
+        if (land.y === to.y) ok.push(t);
+      }
+      expect(ok.length, `${from.id} to ${to.id}`).toBeGreaterThanOrEqual(16);
+      for (let i = 1; i < ok.length; i++) expect(ok[i]! - ok[i - 1]!).toBe(1);
+      // From a standstill with his toes at the edge, jumping and pushing right, he comes down short.
+      const s = createState(BARE, TUNE);
+      placePlayer(s, BARE, TUNE, edge - W, from.y);
+      step(s, { dir: 1, jumpHeld: true, jumpPressed: true }, BARE, TUNE);
+      for (let i = 0; i < 300 && !(s.player.grounded && s.player.y + H !== from.y); i++) step(s, { dir: 1, jumpHeld: true, jumpPressed: false }, BARE, TUNE);
+      expect(s.player.y + H, `${from.id}: standing jump`).not.toBe(to.y);
+      expect(s.player.y + H).toBeGreaterThan(from.y);
+    }
+  });
+
+  it('each volley zone is the air over its gap, from 8 px above the deck line, 96 px tall', () => {
+    for (const v of volleys) {
+      const g = gaps.find((k) => k.from.x + k.from.w === v.x)!;
+      expect(g).toBeDefined();
+      expect(v.w).toBe(g.to.x - v.x);
+      expect(v.baseY).toBe(g.from.y - VOLLEY.lift);
+      expect(v.plumeHeight).toBe(VOLLEY.h);
+    }
+    // Walking the floor under the low gap, he is clear of it.
+    const z2 = volleys[1]!;
+    expect(overlaps(body(z2.x + 20, FLOOR), plumeRect(L, z2))).toBe(false);
+  });
+
+  it('rule 2: standing on a hurdle island for 20 s, he is never hit, and no cart ever reaches an island', () => {
+    for (const i of islands) {
+      const s = createState(L, TUNE);
+      placePlayer(s, L, TUNE, i.x + i.w / 2 - W / 2, i.y);
+      s.shieldTimer = 0;
+      s.goggles.worn = false;
+      const hp = s.hp;
+      for (let k = 0; k < 20 * SIM_HZ; k++) {
+        step(s, NO_INPUT, L, TUNE);
+        for (let ci = 0; ci < carts.length; ci++) expect(overlaps(bookCartRect(L, TUNE, s.carts[ci]!.x, carts[ci]), i), `${carts[ci]!.id} into ${i.id}`).toBe(false);
+      }
+      expect(s.hp, i.id).toBe(hp);
+      expect(s.mode).toBe('play');
+    }
+    for (const c of carts) for (const i of islands) expect(c.xMin >= i.x + i.w || c.xMax <= i.x).toBe(true);
+  });
+
+  it('rule 3: on an island, even hanging 19 px off either edge, he is outside every vent’s hurt box', () => {
+    for (const i of islands) {
+      for (const x of [i.x - 19, i.x + i.w - 1]) {
+        for (const v of L.vents) expect(overlaps(body(x, i.y), plumeRect(L, v)), `${i.id} at ${x}, ${v.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('rule 4: standing just short of each cart’s run, or on the island before it, the whole run is in view', () => {
+    for (const c of carts) {
+      const island = islands.find((i) => i.x + i.w <= c.xMin && c.xMin - (i.x + i.w) <= 8);
+      const s = createState(L, TUNE);
+      if (island) placePlayer(s, L, TUNE, island.x + island.w - W, island.y);
+      else placePlayer(s, L, TUNE, c.xMin - W - 4, FLOOR);
+      for (let k = 0; k < 60; k++) step(s, NO_INPUT, L, TUNE);
+      const camX = s.camera.x;
+      expect(c.xMin, c.id).toBeGreaterThanOrEqual(camX);
+      expect(c.xMax, c.id).toBeLessThanOrEqual(camX + VIEW.width);
+    }
+  });
+
+  it('rule 5: neighbouring vents turn on at least 0.6 s apart', () => {
+    const at = activeSteps(L);
+    const period = Object.values(ventFrames(TUNE)).reduce((a, b) => a + b, 0);
+    for (const v of floorVents) expect(at[L.vents.indexOf(v)], v.id).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < floorVents.length; i++) {
+      const a = floorVents[i - 1]!;
+      const b = floorVents[i]!;
+      if (b.x - a.x > 200) continue;
+      const d = Math.abs(at[L.vents.indexOf(a)]! - at[L.vents.indexOf(b)]!) % period;
+      expect(Math.min(d, period - d) / SIM_HZ, `${a.id}, ${b.id}`).toBeGreaterThanOrEqual(0.6 - 1e-9);
+    }
+  });
+
+  it('rule 6: no Staticling patrol overlaps a cart run, a vent, an island or a check-in', () => {
+    for (const z of L.staticlings) {
+      const [from, to] = [z.xMin, z.xMax];
+      for (const c of carts) expect(to <= c.xMin || from >= c.xMax, `${z.id} on ${c.id}`).toBe(true);
+      for (const v of floorVents) expect(to <= v.x || from >= v.x + v.w, `${z.id} on ${v.id}`).toBe(true);
+      for (const i of islands) expect(to <= i.x || from >= i.x + i.w, `${z.id} on ${i.id}`).toBe(true);
+      for (const c of L.checkpoints) expect(to <= c.x - 24 || from >= c.x + 24, `${z.id} at a check-in`).toBe(true);
+    }
+  });
+
+  it('rule 7: walking off either end of any deck at a run, he lands clear of every vent and cart run', () => {
+    for (const d of decks) {
+      for (const dir of [1, -1] as const) {
+        const s = createState(BARE, TUNE);
+        placePlayer(s, BARE, TUNE, dir > 0 ? d.x + d.w - W - 40 : d.x + 40, d.y);
+        for (let i = 0; i < 200 && !(s.player.grounded && s.player.y + H > d.y); i++) step(s, { ...RUN, dir }, BARE, TUNE);
+        expect(s.player.y + H, `${d.id} ${dir}`).toBeGreaterThan(d.y);
+        const r = body(s.player.x, s.player.y + H);
+        for (const v of floorVents) expect(r.x >= v.x + v.w || r.x + W <= v.x, `${d.id} ${dir} onto ${v.id}`).toBe(true);
+        for (const c of carts) expect(r.x >= c.xMax || r.x + W <= c.xMin, `${d.id} ${dir} onto ${c.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('rule 8: every main atom is a hop (55 px or less) above the floor, an island or a deck', () => {
+    const surfaces = [...tops.map((t) => ({ x: t.x, w: t.w, y: t.y })), ...islands.map((i) => ({ x: i.x, w: i.w, y: i.y }))];
+    for (const a of L.atoms.filter((x) => x.kind === 'main')) {
+      const below = surfaces.filter((t) => t.y > a.y && a.x + W > t.x && a.x < t.x + t.w).map((t) => t.y);
+      const surface = Math.min(FLOOR, ...below);
+      expect(surface - a.y - H, a.id).toBeLessThanOrEqual(55);
+    }
+  });
+
+  it('44 atoms: 32 on the main route and 12 gold, and the gold stamp line says so', () => {
+    expect(L.atoms).toHaveLength(44);
+    expect(L.atoms.filter((a) => a.kind === 'main')).toHaveLength(32);
+    expect(L.atoms.filter((a) => a.kind === 'bonus')).toHaveLength(12);
+    expect(STRINGS.en.resultsGoldHintFieldhouse).toContain('44');
+  });
+
+  it('every rise is a jump: stair 52, mezzanine 52 over the stair, low deck 52, island 28', () => {
+    expect(STAIR.on).toBe(52);
+    expect(DECK.on - STAIR.on).toBe(52);
+    expect(DECK.low).toBe(52);
+    expect(ISLAND.h).toBe(28);
+    for (const t of tops) expect(t.kind === 'mezzanine' ? t.w % 16 : 0).toBe(0);
+    // Each high deck has a stair at one end, close enough to step across.
+    for (const d of decks.filter((k) => k.y === FLOOR - DECK.on)) {
+      const near = stairs.some((s) => Math.abs(s.x + s.w - d.x) <= 16 || Math.abs(d.x + d.w - s.x) <= 16 || (s.x >= d.x && s.x + s.w <= d.x + d.w));
+      const gapNeighbour = gaps.some((g) => g.to === d);
+      expect(near || gapNeighbour, d.id).toBe(true);
+    }
+  });
+
+  it('a fall through the first gap has a stair back up under the far deck; the low gap is a jump up either side', () => {
+    const [g1, , g3] = gaps;
+    expect(stairs.some((s) => s.x >= g1!.to.x && s.x + s.w <= g1!.to.x + g1!.to.w)).toBe(true);
+    expect(FLOOR - g3!.to.y).toBeLessThanOrEqual(TUNE.jumpHeight - 10);
+  });
+});
+
+describe('the keys (the unlock challenge)', () => {
+  const task = L.task!;
+  it('three keys, in any order, one on each of three decks, taken by walking into them', () => {
+    expect(task.kind).toBe('keys');
+    expect(task.ordered).toBe(false);
+    expect(task.targets).toHaveLength(3);
+    for (const k of task.targets) {
+      const deck = decks.find((d) => k.x >= d.x && k.x + k.w <= d.x + d.w)!;
+      expect(deck, k.id).toBeDefined();
+      expect(k.y + k.h).toBe(deck.y - KEY.up);
+      // Standing on the deck, he overlaps it. Under a high deck, a full jump from the floor does not reach it.
+      expect(overlaps(body(k.x - 4, deck.y), k)).toBe(true);
+      if (deck.y === FLOOR - DECK.on) expect(FLOOR - H - TUNE.jumpHeight).toBeGreaterThan(k.y + k.h);
+    }
+  });
+
+  it('the hatch stays locked until all three are taken; taken keys stay taken after a wipeout', () => {
+    const s = createState(L, TUNE);
+    expect(exitLocked(s, L)).toBe(true);
+    const k = task.targets[0]!;
+    const deck = decks.find((d) => k.x >= d.x && k.x + k.w <= d.x + d.w)!;
+    placePlayer(s, L, TUNE, k.x - W - 6, deck.y);
+    for (let i = 0; i < 30; i++) step(s, RUN, L, TUNE);
+    expect(s.task.got).toEqual([true, false, false]);
+    expect(exitLocked(s, L)).toBe(true);
+    s.hp = 1;
+    s.shieldTimer = 0;
+    s.goggles.worn = false;
+    for (let i = 0; i < 2000 && s.mode === 'play'; i++) {
+      placePlayer(s, L, TUNE, s.carts[1]!.x + 6, FLOOR);
+      step(s, NO_INPUT, L, TUNE);
+    }
+    for (let i = 0; i < 400 && s.mode === 'hit'; i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.task.got).toEqual([true, false, false]);
+    s.task.got = [true, true, true];
+    s.task.n = 3;
+    s.task.done = true;
+    expect(exitLocked(s, L)).toBe(false);
+  });
+
+  it('the stage card states the objective, and the locked hatch names the keys still out', () => {
+    expect(OBJECTIVES.fieldhouse).toBe('goalKeys');
+    const last = L.captions[L.captions.length - 1]!;
+    expect(last).toMatchObject({ locked: 'hintKeysLocked', missing: true });
+    expect(task.targets.map((t) => t.where)).toEqual(['whereKeyMezz', 'whereKeyInfield', 'whereKeyLow']);
+    for (const lang of ['en', 'es'] as const) {
+      expect(STRINGS[lang].hintKeysLocked).toContain('{list}');
+      for (const t of task.targets) expect(STRINGS[lang].goalKeys).toContain(STRINGS[lang][t.where!]);
+    }
+  });
+});
+
+describe('the Field House’s words', () => {
+  const keys = new Set(L.captions.flatMap((c) => [c.keys, c.touch, ...(c.locked ? [c.locked] : [])]));
+  it('the captions cover the whole track without gaps', () => {
+    const sorted = [...L.captions].sort((a, b) => a.from - b.from);
+    expect(sorted[0]!.from).toBe(-Infinity);
+    expect(sorted[sorted.length - 1]!.to).toBe(Infinity);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.from).toBe(sorted[i - 1]!.to);
+  });
+
+  it('exist in both languages and fit the caption lane', () => {
+    const scenes = [...SCENES.fieldIntro, ...SCENES.fieldOutro].map((p) => p.caption);
+    const extra: StringKey[] = ['toastKeyStep', 'toastKeysDone', 'hudKeys', 'hudKeysStart', 'whereKeyMezz', 'whereKeyInfield', 'whereKeyLow'];
+    for (const lang of ['en', 'es'] as const) {
+      for (const key of [...keys, ...scenes, ...extra]) {
+        expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
+        expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
+      }
+    }
+  });
+
+  it('the words painted in the Field House stay inside the pixel font, in both languages', () => {
+    const words: string[] = Object.values(FIELDHOUSE_WORDS).flat();
+    for (const lang of ['en', 'es'] as const) for (const k of ['wordLapTimer', 'wordHatch', 'wordDown'] as const) words.push(STRINGS[lang][k]);
+    for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
+  });
+
+  it('its page title, results and Game Over have their own lines, and the auditorium points to it', () => {
+    const entry = LEVELS[7]!;
+    expect(LEVELS).toHaveLength(8);
+    expect(entry.level).toBe(L);
+    expect(entry).toMatchObject({ art: 'fieldhouse', intro: 'fieldIntro', outro: 'fieldOutro', bestKey: FIELDHOUSE_BEST_KEY });
+    expect(FIELDHOUSE_BEST_KEY).toBe('zornscience.level8.best.v1');
+    for (const other of LEVELS.slice(0, 7)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
+    expect(STRINGS.en.resultsNextAuditorium).toMatch(/Field House/);
+    expect(STRINGS.en.titleFieldhouse).toMatch(/Field House/);
+  });
+
+  it('the basement line is said once, as he leaves the Field House', () => {
+    const all = Object.values(STRINGS.en).filter((v) => /basement under the basement/i.test(v));
+    expect(all).toHaveLength(1);
+    expect(STRINGS.en.fieldOutro2).toMatch(/basement under the basement/i);
+  });
+
+  it('two arrival panels and two exit panels, long enough to read', () => {
+    expect(SCENES.fieldIntro).toHaveLength(2);
+    expect(SCENES.fieldOutro).toHaveLength(2);
+    for (const p of [...SCENES.fieldIntro, ...SCENES.fieldOutro]) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
+  });
+
+  it('the cut art matches play: cart, island and deck section at their play sizes', () => {
+    const size = (k: keyof typeof FIELDHOUSE_FRAMES): [number, number] => [FIELDHOUSE_FRAMES[k][3] / 2, FIELDHOUSE_FRAMES[k][4] / 2];
+    expect(size('fh-cart-right')).toEqual([CART.w, CART.h]);
+    expect(size('fh-cart-left')).toEqual([CART.w, CART.h]);
+    expect(size('fh-island')).toEqual([ISLAND.w, ISLAND.h]);
+    expect(size('fh-deck')[0]).toBe(DECK.section);
+    expect(FIELDHOUSE_ANCHORS.deck.w).toBe(DECK.section);
+    expect(size('fh-grate')[0]).toBe(VENT.w);
+    // The plume is drawn whole for all of its active phase, so it must be as tall as what hurts.
+    expect(size('fh-plume')).toEqual([VENT.w, VENT.plume]);
+  });
+});
+
+// ---- Scripted clears (rule 9) --------------------------------------------------------
+
+interface Clear {
+  state: SimState;
+  events: { tick: number; event: SimEvent; atoms: number }[];
+}
+
+function play(route: BotRoute): Clear {
+  const state = createState(L, TUNE);
+  const mem = newBotMemory();
+  const out: Clear = { state, events: [] };
+  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
+    step(state, botStep(state, mem, L, TUNE, route), L, TUNE);
+    for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
+  }
+  return out;
+}
+
+describe('scripted clears of the Field House (rule 9)', () => {
+  const R = ROUTES.fieldhouse;
+  const zero = play(R.zero);
+  const main = play(R.main);
+  const all = play(R.all);
+  const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
+
+  it('zero atoms: all three keys, and the hatch opens with nothing collected', () => {
+    expect(zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, lives: 3, wipeouts: 0 });
+    expect(zero.state.task.done).toBe(true);
+  });
+
+  it('the main route: all 32 main atoms and none of the gold', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 32, wipeouts: 0 });
+    expect(L.atoms.every((a, i) => main.state.atoms[i] === (a.kind === 'main'))).toBe(true);
+  });
+
+  it('the high route: all 44 in one run, with the Coffee', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 44, wipeouts: 0 });
+    expect(only(all, 'coffee')).toHaveLength(1);
+  });
+
+  it('none of them took a hit, and each took three keys', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'hurt')).toHaveLength(0);
+      expect(only(c, 'shield')).toHaveLength(0);
+      expect(c.state.hp).toBe(TUNE.health);
+      expect(only(c, 'taskStep')).toHaveLength(3);
+      expect(only(c, 'taskDone')).toHaveLength(1);
+    }
+  });
+
+  it('a practised run takes under a minute and a quarter', () => {
+    for (const c of [zero, main, all]) {
+      expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(30);
+      expect(c.state.run.ticks / SIM_HZ).toBeLessThan(75);
+    }
+  });
+
+  it('the same inputs always give the same run', () => {
+    const again = play(R.all);
+    expect(again.state).toEqual(all.state);
+  });
+});
+
+describe('the campaign, eight levels long', () => {
+  it('Next level carries the lives and score from the auditorium into the Field House, the last level', () => {
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 6 });
+    const clear = (pick: 'zero' | 'main' | 'all'): void => {
+      const mem = newBotMemory();
+      const route = ROUTES[game.level.id][pick];
+      for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
+      expect(game.phase).toBe('outro');
+      game.skipScene();
+      if (game.phase === 'outro') readScene(game);
+      expect(game.phase).toBe('results');
+    };
+    expect(game.level.id).toBe('auditorium');
+    clear('main');
+    expect(game.hasNext).toBe(true);
+    const carry = game.campaign.carry;
+    const banked = game.campaign.banked;
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level).toBe(L);
+    expect(game.sim).toEqual(createState(L, TUNE, carry));
+    expect(game.shownScore).toBe(banked);
+    clear('all');
+    expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
+    expect(JSON.parse(storage.data.get(FIELDHOUSE_BEST_KEY)!)).toMatchObject({ atoms: 44 });
+    expect(game.hasNext).toBe(false);
+    expect(game.nextLevel()).toBe(false);
+  });
+
+  it('arriving from the auditorium plays the Field House’s scene first, and nothing moves while it is up', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 7 });
+    expect(game.scene).toMatchObject({ id: 'fieldIntro', panel: 0 });
+    for (let i = 0; i < 120; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
+    expect(game.sim.tick).toBe(0);
+    expect(game.skipScene()).toBe(true);
+  });
+});
