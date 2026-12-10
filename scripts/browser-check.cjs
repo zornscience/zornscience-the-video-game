@@ -1419,9 +1419,9 @@ async function phonePortrait(browser) {
 
   // Two thumbs at once, released one at a time.
   await rig.down(1, R);
-  await sleep(120);
-  s = await snap(page);
-  check('multi-touch: RIGHT moves right', s.dir === 1 && s.vx > 0);
+  // Wait for the steps, not the clock: a loaded runner can draw too few frames in a fixed 120 ms (CI on PR 35).
+  s = (await waitFor(page, (x) => x.dir === 1 && x.vx > 0, 1500, 'RIGHT to move him').catch(() => null)) ?? (await snap(page));
+  check('multi-touch: RIGHT moves right', s.dir === 1 && s.vx > 0, `dir ${s.dir}, vx ${s.vx}`);
   await rig.down(2, J);
   await sleep(60);
   s = await snap(page);
