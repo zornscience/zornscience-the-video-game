@@ -11,4 +11,5 @@ export const OBJECTIVES: Partial<Record<LevelId, StringKey>> = {
   galleria: 'goalHoist',
   lunch: 'goalSoup',
   office: 'goalLatches',
+  auditorium: 'goalSpot',
 };

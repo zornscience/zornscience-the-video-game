@@ -11,7 +11,8 @@
 //        galleriaDesktop, galleriaPhone and galleriaArtFails, and the Level 4 ones
 //        lunchDesktop, lunchPhone and lunchArtFails, and the Level 5 ones
 //        officeDesktop, officePhone and officeArtFails, and the Level 6 ones
-//        gymDesktop, gymPhone and gymArtFails)
+//        gymDesktop, gymPhone and gymArtFails, and the Level 7 ones
+//        audDesktop, audPhone and audArtFails)
 //
 // Everything here is automated input, of three kinds. The check names say
 // which one was used:
@@ -2309,8 +2310,25 @@ async function campaign(browser) {
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const body6 = await page.textContent('#card-body');
-  check('Level 6 results add to the campaign score and offer the way back to Level 1', body6.includes(Y.en.resultsCampaign) && s.result.campaignScore === banked5 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === Y.en.backToLab, `${s.cardButtons.join()}; ${banked5} + ${s.result.score} = ${s.result.campaignScore}`);
+  check('Level 6 results add to the campaign score and offer Next level first, focused', body6.includes(Y.en.resultsCampaign) && s.result.campaignScore === banked5 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked5} + ${s.result.score} = ${s.result.campaignScore}`);
+  const carried6 = s.result.livesLeft;
+  const banked6 = s.result.campaignScore;
   await shot(page, 'campaign-results-6');
+  await sleep(600);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (x) => x.levelIndex === 6 && x.card === null, 4000, 'the auditorium');
+  await sleep(150);
+  s = await snap(page);
+  const A = await audFacts(page);
+  check('Enter on Next level starts the auditorium with the extra lives and the score carried over', s.levelId === A.id && s.lives === carried6 && s.shownScore === banked6 && s.title === A.en.titleAuditorium && s.phase === 'play', `${s.lives} of ${carried6} extra lives, ${s.title}, ${s.phase}`);
+  const audScene = await reachAudDoor(page, A, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the loading dock has its story over the picture', audScene.caption.includes(A.en.auditoriumOutro1), audScene.caption);
+  await pastLockout(page);
+  await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
+  const body7 = await page.textContent('#card-body');
+  check('Level 7 results add to the campaign score and offer the way back to Level 1', body7.includes(A.en.resultsCampaign) && s.result.campaignScore === banked6 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === A.en.backToLab, `${s.cardButtons.join()}; ${banked6} + ${s.result.score} = ${s.result.campaignScore}`);
+  await shot(page, 'campaign-results-7');
   await sleep(600);
   await page.click('#card-back');
   s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
@@ -4477,7 +4495,7 @@ async function gymDesktop(browser) {
   let s = await snap(page);
   check('?level=6 opens the gymnasium, in play, with its own page title', s.levelId === F.id && s.levelIndex === 5 && s.phase === 'play' && s.title === F.en.titleGym, `${s.levelId}, ${s.title}`);
   check('the first caption says where he is', s.caption === F.en.hintGymStart, s.caption);
-  check('the level is the last: no Next level beyond it', !s.hasNext);
+  check('the auditorium follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'gym-desktop-opening');
 
@@ -4550,7 +4568,7 @@ async function gymDesktop(browser) {
   if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
   const body = await page.textContent('#card-body');
-  check('results card: Gymnasium cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleGym && body.includes(F.en.resultsNextGym) && body.includes(F.en.resultsGoldHintGym) && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  check('results card: Gymnasium cleared, Next level to the auditorium first and Replay', (await page.textContent('#card-title')) === F.en.resultsTitleGym && body.includes(F.en.resultsNextGym) && body.includes(F.en.resultsGoldHintGym) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'gym-desktop-results');
 
   // The scripted player, by keys, all 44 atoms over the high road.
@@ -4634,6 +4652,216 @@ async function gymArtFails(browser) {
   await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   const s = await snap(direct.page);
   check('Try again starts the gym once the sheet loads', s.card === null && s.levelIndex === 5 && s.phase === 'play');
+  await direct.ctx.close();
+}
+
+// ---- Level 7: the auditorium ----------------------------------------------------------
+
+function audFacts(page) {
+  return page.evaluate(() => {
+    const Z = window.__zorn;
+    const L = Z.level;
+    const T = Z.tune;
+    return {
+      id: L.id, floorY: L.floorY, flats: L.flats, booms: L.booms, tops: L.tops, task: L.task, checkpoints: L.checkpoints, exit: L.exit,
+      total: L.atoms.length, mains: L.atoms.filter((a) => a.kind === 'main').length,
+      flatW: T.flatWidth, cycle: T.flatCycle.reduce((a, b) => a + b, 0), w: T.playerWidth, h: T.playerHeight, hp: T.health,
+      en: Z.strings.en, es: Z.strings.es,
+    };
+  });
+}
+
+/** Right held from just before the loading dock, with the spotlights on. */
+async function reachAudDoor(page, F, hold, release) {
+  await stand(page, F.exit.x - 40, F.exit.y + F.exit.h);
+  await hold();
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the loading dock');
+  await release();
+  return s;
+}
+
+/** The deck a spotlight hangs over: its box is 96 to 112 px above it. */
+const spotDeck = (target) => target.y + target.h + 96;
+
+async function audDesktop(browser) {
+  const check = checker('auditorium desktop');
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=7' });
+  const F = await audFacts(page);
+  const flat = (id) => F.flats.find((f) => f.id === id);
+  let s = await snap(page);
+  check('?level=7 opens the auditorium, in play, with its own page title', s.levelId === F.id && s.levelIndex === 6 && s.phase === 'play' && s.title === F.en.titleAuditorium, `${s.levelId}, ${s.title}`);
+  check('the first caption says where he is', s.caption === F.en.hintAudStart, s.caption);
+  check('the level is the last: no Next level beyond it', !s.hasNext);
+  await settle(page);
+  await shot(page, 'aud-desktop-opening');
+
+  // The first flat, watched from the bay before it through a whole cycle: it drops and lifts, he is never touched.
+  const F1 = flat('F1');
+  await stand(page, F1.x - 40, F.floorY);
+  await settle(page);
+  let sawDrop = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < (F.cycle + 0.5) * 1000) {
+    s = await snap(page);
+    if (s.flats[0].phase === 3 && !sawDrop) { // FLAT_PHASES[3] is 'down', resting on the stage
+      sawDrop = true;
+      await shot(page, 'aud-desktop-flat-down');
+    }
+    await sleep(60);
+  }
+  s = await snap(page);
+  check('beside the first flat through a whole cycle: it comes down, and never touches him', sawDrop && s.hp === F.hp, `down seen ${sawDrop}, hp ${s.hp}`);
+
+  // Under it, standing still: the flat comes down on him.
+  await stand(page, F1.x + F.flatW / 2 - F.w / 2, F.floorY);
+  await waitFor(page, (x) => x.hp < F.hp || x.mode !== 'play', (F.cycle + 0.5) * 1000, 'the flat to land on him');
+  s = await snap(page);
+  check('standing under a flat, it lands on him', s.hp < F.hp || s.mode !== 'play', `hp ${s.hp}, ${s.mode}`);
+  await waitFor(page, (x) => x.mode === 'play' && x.flinch === 0, 6000, 'him to be back in play');
+
+  // The first spotlight: from its catwalk, a jump straight up switches it on.
+  const spot0 = F.task.targets[0];
+  await stand(page, spot0.x + spot0.w / 2 - F.w / 2, spotDeck(spot0));
+  await safeFor(page, 4);
+  await settle(page);
+  await capStart(page);
+  await page.keyboard.down('Space'); // held: a tap is a short hop that stops below the lamp
+  let top = 999;
+  let onScreen = Infinity;
+  for (let i = 0; i < 12; i++) { const z = await snap(page); top = Math.min(top, z.y); onScreen = Math.min(onScreen, z.y - z.cameraY); await sleep(50); }
+  await page.keyboard.up('Space');
+  await sleep(500);
+  s = await snap(page);
+  const said = await capStop(page);
+  check('keys: a jump under the first spotlight switches it on, and the caption lane says so', s.task.got[0] && said.includes(F.en.toastSpotStep), `${JSON.stringify(s.task.got)}; ${said.join(' | ')}; head reached y ${top}`);
+  check('the view climbs with the jump: his head never goes above the top of the screen', onScreen >= 0, `head ${onScreen.toFixed(1)} px below the top`);
+  await shot(page, 'aud-desktop-spotlight-on');
+
+  // A lighting boom on the second catwalk, and the prop room.
+  const boom = F.booms[0];
+  for (const [name, x, y] of [
+    ['boom', boom.xMin - 40, boom.y],
+    ['props', F.tops.find((t) => t.kind === 'riser' && t.x > boom.xMax).x + 20, F.tops.find((t) => t.kind === 'riser' && t.x > boom.xMax).y],
+    ['flat-row', flat('F5').x - 30, F.floorY],
+  ]) {
+    await stand(page, x, y);
+    await safeFor(page, 3);
+    await settle(page);
+    await sleep(400);
+    await shot(page, `aud-desktop-${name}`);
+  }
+
+  // The loading dock with two spotlights still off: it stays shut and names them.
+  await page.evaluate(([x, y]) => {
+    const Z = window.__zorn;
+    Z.game.sim.task = { got: [true, false, false], n: 1, t: 0, done: false };
+    Z.place(x / 16, y);
+    Z.game.sim.hp = Z.tune.health;
+  }, [F.exit.x - 60, F.floorY]);
+  await page.keyboard.down('ArrowRight');
+  await sleep(1200);
+  await page.keyboard.up('ArrowRight');
+  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
+  s = await snap(page);
+  const list = [F.en.whereSpotScene, F.en.whereSpotCurtain].join('; ');
+  check('the dock stays locked with spotlights off, and the hint names the ones still off', s.mode === 'play' && s.phase === 'play' && s.caption === F.en.hintSpotLocked.replace('{list}', list), `${s.phase}; ${s.caption}`);
+  await shot(page, 'aud-desktop-dock-locked');
+
+  // The door: through it, three panels, and the results.
+  s = await reachAudDoor(page, F, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the loading dock ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.auditoriumOutro1), s.caption);
+  await sleep(600);
+  await shot(page, 'aud-desktop-outro-1');
+  for (const [n, key] of [[2, 'auditoriumOutro2'], [3, 'auditoriumOutro3']]) {
+    await turnPage(page);
+    s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(F.en[key]), 8000, `panel ${n}`);
+    await sleep(600);
+    await shot(page, `aud-desktop-outro-${n}`);
+  }
+  await pastLockout(page).catch(() => null);
+  if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
+  s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
+  const body = await page.textContent('#card-body');
+  check('results card: Auditorium cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === F.en.resultsTitleAuditorium && body.includes(F.en.resultsGoldHintAuditorium) && !s.hasNext && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
+  await shot(page, 'aud-desktop-results');
+
+  // The scripted player, by keys, all 44 atoms and the three spotlights.
+  await go();
+  const run = await botToExit(page, 'all', 'keys');
+  check('bot, keys: all atoms and three spotlights, out the dock with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Without nointro: the arrival scene, two panels, then Skip.
+  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=7' });
+  s = await snap(arrive.page);
+  check('without nointro the auditorium opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'auditoriumIntro' && s.caption.includes(F.en.auditoriumIntro1), `${s.phase}; ${s.caption}`);
+  await sleep(800);
+  await shot(arrive.page, 'aud-desktop-intro-1');
+  await turnPage(arrive.page);
+  s = await waitFor(arrive.page, (x) => x.caption.includes(F.en.auditoriumIntro2), 8000, 'the second panel');
+  await sleep(800);
+  await shot(arrive.page, 'aud-desktop-intro-2');
+  await arrive.page.click('#btn-skip');
+  await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
+  await sleep(150);
+  s = await snap(arrive.page);
+  check('Skip starts the level at its door', s.levelIndex === 6 && s.scene === null && s.caption === F.en.hintAudStart, s.caption);
+  await arrive.ctx.close();
+}
+
+async function audPhone(browser) {
+  const check = checker('auditorium phone 360x740');
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7&lang=es' });
+  const F = await audFacts(page);
+  const g = await pageGeometry(page);
+  check('the auditorium fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  const s0 = await snap(page);
+  check('in Spanish, the first caption is in Spanish', s0.caption === F.es.hintAudStart, s0.caption);
+  await settle(page);
+  await shot(page, 'aud-phone-opening');
+
+  // The first riser by thumb: Right held, Jump pressed, he lands on it.
+  const rig = await touchRig(page);
+  const R = await rig.centre('pad-right');
+  const J = await rig.centre('pad-jump');
+  const R1 = F.tops.find((t) => t.id === 'R1');
+  await stand(page, R1.x - 40, F.floorY);
+  await safeFor(page, 3);
+  await settle(page);
+  await rig.down(1, R);
+  await sleep(100);
+  await rig.down(2, J);
+  await sleep(300);
+  await rig.up(1);
+  await sleep(100);
+  await rig.up(2);
+  await sleep(700);
+  const s1 = await snap(page);
+  check('two thumbs: Right held and Jump pressed puts him up on a riser', s1.grounded && s1.y + F.h === R1.y, `feet ${s1.y + F.h}, riser ${R1.y}`);
+  await shot(page, 'aud-phone-riser');
+
+  // The scripted player by touch, the main route.
+  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7' });
+  const run = await botToExit(fresh.page, 'main', 'touch');
+  check('bot, touch: the main route to the dock with every main atom and the spotlights on, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
+  await shot(fresh.page, 'aud-phone-dock');
+  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
+  await fresh.ctx.close();
+  await ctx.close();
+}
+
+async function audArtFails(browser) {
+  const check = checker('auditorium art fails');
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=7', sheet: 'auditorium-play-sheet' });
+  const c = await cardText(direct.page);
+  check('?level=7 with the auditorium sheet blocked: the artwork card opens instead of the auditorium', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
+  await shot(direct.page, 'aud-art-fails');
+  await direct.unblock();
+  await direct.page.click('#card-button');
+  await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+  const s = await snap(direct.page);
+  check('Try again starts the auditorium once the sheet loads', s.card === null && s.levelIndex === 6 && s.phase === 'play');
   await direct.ctx.close();
 }
 
@@ -5011,7 +5239,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, continueSave, resultsTally, sceneReadyCue, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

@@ -8,7 +8,7 @@
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
-import { LEDGE_SIZE, bookCartRect, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
+import { LEDGE_SIZE, boomRect, bookCartRect, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
 import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -372,6 +372,60 @@ export const GYM_ALL: BotRoute = {
   gates: GYM_UP_GATES,
 };
 
+// ---- Level 7: the auditorium ----
+// Gates are the safe spots: stage floor clear of every flat and Staticling
+// beat, and the bays between flats. Every route climbs all three catwalks:
+// the spotlights are the way out. Booms and flats are timed by the rehearsal.
+const AUD_GATES = tiles([22, 36, 50, 64, 80, 119, 128, 136, 146, 157.5, 195, 231, 245, 256, 265, 274, 310]);
+const RISE = 52;
+/** Up to each catwalk, and across the prop room's risers. */
+const AUD_MOVES: BotMove[] = [
+  { at: 91.2, on: RISE, aim: 93.5 }, // W2's top tread to C1
+  { at: 158.8, on: 0, aim: 162 }, // onto R1
+  { at: 166.6, on: RISE, aim: 169.8 }, // R1 to C2
+  { at: 196.8, on: 0, aim: 199.8 }, // onto P1
+  { at: 204.7, on: RISE, aim: 211.2 }, // P1 to P2, over Z4
+  { at: 216.7, on: RISE, aim: 223.2 }, // P2 to P3, over Z5
+  { at: 274.8, on: 0, aim: 277.8 }, // onto R2
+  { at: 282.6, on: RISE, aim: 285.2 }, // R2 to C3
+];
+
+/** Auditorium, no atoms: the steps, the catwalks for the spotlights, the risers, no Coffee. */
+export const AUD_ZERO: BotRoute = {
+  name: 'auditorium: zero atoms',
+  atoms: 'none',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: AUD_MOVES.filter((m) => m.at < 190 || m.at > 270), // the prop room on the floor, under the risers, over the Staticlings
+  gates: AUD_GATES,
+};
+
+/** Auditorium, the main route: the same way, hopping for every main atom. */
+export const AUD_MAIN: BotRoute = {
+  name: 'auditorium: main route, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: AUD_MOVES,
+  gates: AUD_GATES,
+};
+
+/** Auditorium, everything: full jumps for the gold atoms over the risers and catwalks, with the Coffee. */
+export const AUD_ALL: BotRoute = {
+  name: 'auditorium: all atoms, with Coffee',
+  atoms: 'all',
+  coffee: true,
+  carefulHops: true,
+  highAtoms: true,
+  lipJumps: {},
+  moves: AUD_MOVES,
+  gates: AUD_GATES,
+};
+
 /** The three routes for each level: no atoms, the main route, and everything. */
 export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotRoute }> = {
   lab: { zero: ROUTE_ZERO, main: ROUTE_MAIN, all: ROUTE_ALL },
@@ -380,6 +434,7 @@ export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotR
   lunch: { zero: LUNCH_ZERO, main: LUNCH_MAIN, all: LUNCH_ALL },
   office: { zero: OFFICE_ZERO, main: OFFICE_MAIN, all: OFFICE_ALL },
   gym: { zero: GYM_ZERO, main: GYM_MAIN, all: GYM_ALL },
+  auditorium: { zero: AUD_ZERO, main: AUD_MAIN, all: AUD_ALL },
 };
 
 export function newBotMemory(): BotMemory {
@@ -738,6 +793,18 @@ function decideRaw(
       if (st.grounded || def.y !== feet) continue;
       const r = staticlingRect(def, tune, st.x);
       if (r.x + r.w > p.x && r.x <= right + 14) hold = FULL;
+    }
+  }
+
+  // A lighting boom on this catwalk: jump it head-on as it comes, or close behind one rolling away (the rehearsal says when).
+  if (hold === 0) {
+    for (let i = 0; i < (level.booms ?? []).length; i++) {
+      const def = level.booms![i]!;
+      if (Math.abs(def.y - feet) > 0.5) continue;
+      const b = state.booms[i]!;
+      const r = boomRect(def, tune, b.x);
+      const gap = r.x - right;
+      if (r.x + r.w > p.x && gap <= (b.dir < 0 ? 40 : 8)) hold = FULL;
     }
   }
 

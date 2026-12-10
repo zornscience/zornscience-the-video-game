@@ -201,6 +201,7 @@ function applyLang(): void {
       posters: posterLines(lang),
     },
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
+    auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
   };
   lastCaption = '';
   lastChips = '';
@@ -746,6 +747,10 @@ const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 't
     taskDone: { key: 'toastHdmiDone', rank: 7, cancels: ['toastHdmiStep'] },
   },
   hoist: { taskDone: { key: 'toastHoistDone', rank: 7 } },
+  spot: {
+    taskStep: { key: 'toastSpotStep', rank: 5 },
+    taskDone: { key: 'toastSpotDone', rank: 7, cancels: ['toastSpotStep'] },
+  },
   soup: {
     taskStep: { key: 'toastSoupStep', rank: 5 },
     taskDone: { key: 'toastSoupDone', rank: 7, cancels: ['toastSoupStep'] },
@@ -1034,6 +1039,7 @@ function taskChip(middle: number): string {
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
   if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
+  if (task.kind === 'spot') return s.task.n === 0 ? t('hudSpotStart') : t('hudSpot').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
   return s.task.n === 0 ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
 }
 
@@ -1455,6 +1461,9 @@ if (DEBUG_HOOK) {
         bellRung: game.sim.bellRung,
         vents: game.sim.vents.map((v) => ({ ...v })),
         projectors: game.sim.projectors.map((p) => ({ ...p })),
+        flats: game.sim.flats.map((f) => ({ ...f })),
+        booms: game.sim.booms.map((b) => ({ ...b })),
+        task: { ...game.sim.task, got: [...game.sim.task.got] },
         runTicks: game.sim.run.ticks,
         atoms: [...game.sim.atoms],
         hud: {

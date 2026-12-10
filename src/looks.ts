@@ -4,6 +4,7 @@
 // look does not compile.
 
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
+import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
 import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
@@ -134,4 +135,19 @@ const GYM: LevelLook = {
   front: ({ ctx, level, tune, camX, state }) => drawBalls(ctx, level, tune, camX, state.tick),
 };
 
-export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM };
+/** Level 7, the auditorium. */
+const AUDITORIUM: LevelLook = {
+  backdrop: ({ ctx, level, camX, state }) => {
+    drawAudWall(ctx, level, camX, state.task.done);
+    drawAudFloor(ctx, level, camX);
+  },
+  furniture: ({ ctx, level, tune, state, camX, alpha }) => {
+    drawAudFurniture(ctx, level, camX);
+    drawFlats(ctx, level, state, tune, camX);
+    drawBooms(ctx, level, state, tune, camX, alpha);
+  },
+  checkpoint: (ctx, x, _surface, floorY, stamped) => drawAudCheckpoint(ctx, x, floorY, stamped),
+  exit: (ctx, x, level, _open, locked) => drawAudDoor(ctx, x, level.floorY, locked),
+};
+
+export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM, auditorium: AUDITORIUM };

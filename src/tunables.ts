@@ -122,6 +122,15 @@ export interface Tunables {
   ballPeriod: number; // s between shots; one ball per launcher is in the air at a time
   ballWarn: number; // s the launcher's amber triangle shows before a shot, and a reticle lights before its landing
 
+  // Drop flats and lighting booms (Level 7). A flat's cycle: up, cue, drop, down, winch.
+  flatCycle: readonly number[]; // s in each phase
+  flatWidth: number; // px, its painted panel: what hurts
+  flatHeight: number;
+  flatUp: number; // px from the stage to its lower edge while it is up
+  boomSpeed: number; // px/s along its catwalk
+  boomWidth: number; // px, the whole rig as drawn
+  boomHeight: number;
+
   // Staticlings that drop through the ceiling
   dropCue: number; // s the ceiling tile rattles before it lets go
   dropGravity: number; // px/s^2 while it falls
@@ -242,6 +251,14 @@ export const TUNE: Tunables = {
   ballSpeed: 128,
   ballPeriod: 3.0,
   ballWarn: 0.6,
+
+  flatCycle: [1.5, 0.7, 0.25, 0.7, 0.45],
+  flatWidth: 80,
+  flatHeight: 41.5,
+  flatUp: 96,
+  boomSpeed: 60,
+  boomWidth: 54,
+  boomHeight: 32,
 
   dropCue: 0.45,
   dropGravity: 900,

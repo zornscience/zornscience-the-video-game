@@ -7,6 +7,7 @@ import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop } from './
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { K as GYM_K, drawGymBackdrop } from './gymart';
+import { drawAudBackdrop } from './auditoriumart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
@@ -569,6 +570,111 @@ const GYM_OUTRO: PanelArt[] = [
   },
 ];
 
+/** A scene's drop flat, big, its lower edge `up` px over the floor, on its cables. */
+function sceneFlat(ctx: Ctx, x: number, up: number): void {
+  const s = pack('flat-idle');
+  const w = (s.width / 2) * 1.5;
+  const h = (s.height / 2) * 1.5;
+  const top = FLOOR - up - h;
+  rect(ctx, '#3a3046', Math.round(x + w * 0.17), 0, 1, Math.max(0, top + 4));
+  rect(ctx, '#3a3046', Math.round(x + w * 0.83), 0, 1, Math.max(0, top + 4));
+  big(ctx, 'flat-idle', x, top, 1.5);
+}
+
+/** A big spotlight hanging at (x, y), lit or dark, with its beam to the floor when lit. */
+function sceneSpot(ctx: Ctx, x: number, y: number, lit: boolean): void {
+  if (lit) {
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = X.brassLight;
+    ctx.beginPath();
+    ctx.moveTo(x + 36, y + 40);
+    ctx.lineTo(x + 50, y + 40);
+    ctx.lineTo(x + 140, FLOOR);
+    ctx.lineTo(x + 20, FLOOR);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  big(ctx, lit ? 'spot-on' : 'spot-off', x, y, 1.4);
+}
+
+const AUD_INTRO: PanelArt[] = [
+  // Through the backstage door: the stage, its scenery going up and down by itself.
+  (ctx, k, tick, words) => {
+    drawAudBackdrop(ctx, FLOOR);
+    const t = (tick % 216) / 216; // one 3.6 s cycle
+    const up = t < 0.61 ? 110 : t < 0.68 ? 110 * (1 - ((t - 0.61) / 0.07) ** 2) : t < 0.875 ? 0 : 110 * ((t - 0.875) / 0.125);
+    sceneFlat(ctx, 250, up);
+    card(ctx, words.auditorium.rehearsal, 360, 12, 9);
+    // The gym's backstage door, open at the left edge; he looks in from it.
+    rect(ctx, C.outline, 0, 30, 34, FLOOR - 30);
+    rect(ctx, '#2f4552', 0, 32, 32, FLOOR - 32);
+    zorn(ctx, 70 + Math.min(1, k * 2) * 20, FLOOR, 3, 1);
+  },
+  // The boot prints cross the stage. He follows them.
+  (ctx, k) => {
+    drawAudBackdrop(ctx, FLOOR);
+    bootPrints(ctx, 120, 470, 1);
+    zorn(ctx, 60 + k * 120, FLOOR, 3, 1, k > 0.1 ? 'run' : 'idle', Math.floor(k * 24) % 4);
+  },
+];
+
+const AUD_OUTRO: PanelArt[] = [
+  // At the stage manager's desk he picks the right input. The flats stop, held up.
+  (ctx, k) => {
+    drawAudBackdrop(ctx, FLOOR);
+    sceneFlat(ctx, 40, 110);
+    big(ctx, 'booth', 250, FLOOR - 80 * 1.1, 2.2);
+    zorn(ctx, 210, FLOOR, 3, 1, k > 0.5 ? 'thumb' : 'idle');
+  },
+  // The screen lights up. "Can everyone see my screen?" One empty seat flips up.
+  (ctx, k, _tick, words) => {
+    drawAudBackdrop(ctx, FLOOR);
+    sceneSpot(ctx, 30, 8, true);
+    // The screen.
+    rect(ctx, C.outline, 150, 18, 220, 96);
+    rect(ctx, '#e9e6f0', 152, 20, 216, 92);
+    label(ctx, words.auditorium.seeScreen, 260, 66, 9, C.outline);
+    // A row of empty seats along the front, one flipping up.
+    for (let i = 0; i < 9; i++) {
+      const x = 60 + i * 44;
+      const up = i === 5 && k > 0.5;
+      rect(ctx, C.outline, x - 1, FLOOR + 6, 32, up ? 24 : 16);
+      rect(ctx, '#7a2a3a', x, FLOOR + 7, 30, up ? 22 : 14);
+      rect(ctx, '#a33c4f', x + 2, FLOOR + 8, 26, 3);
+    }
+    zorn(ctx, 400, FLOOR, 3, -1);
+  },
+  // The archived building survey: two basement levels, the way in under the Field House. The dock door lights.
+  (ctx, k, _tick, words) => {
+    rect(ctx, '#10151c', 0, 0, W, VIEW.height);
+    const sx = 40;
+    const sy = 14;
+    rect(ctx, C.outline, sx - 2, sy - 2, 324, 136);
+    rect(ctx, '#e9e6f0', sx, sy, 320, 132);
+    label(ctx, words.auditorium.survey, sx + 160, sy + 10, 9, C.outline);
+    // Ground level, then two floors below it.
+    rect(ctx, '#5a567a', sx + 20, sy + 30, 120, 26);
+    rect(ctx, '#5a567a', sx + 170, sy + 36, 120, 20);
+    label(ctx, words.auditorium.fieldHouse, sx + 230, sy + 46, 7, '#e9e6f0');
+    rect(ctx, '#8a86a0', sx + 10, sy + 58, 300, 2);
+    for (let i = 0; i < 2; i++) {
+      const y = sy + 72 + i * 26;
+      rect(ctx, '#b4b0c8', sx + 30, y, 260, 18);
+      label(ctx, `${words.auditorium.basement} ${i + 1}`, sx + 90, y + 9, 7, C.outline);
+    }
+    // The way in, marked in red under the Field House.
+    if (k > 0.3) {
+      rect(ctx, '#d8433a', sx + 228, sy + 56, 4, 44);
+      rect(ctx, '#d8433a', sx + 222, sy + 96, 16, 4);
+    }
+    // The dock door's lamp turns green.
+    rect(ctx, C.outline, 392, 40, 70, 110);
+    rect(ctx, '#2f4552', 394, 42, 66, 108);
+    rect(ctx, k > 0.6 ? '#5fe08a' : '#d8433a', 414, 30, 26, 8);
+  },
+];
+
 const PANELS: Record<SceneId, PanelArt[]> = {
   intro: INTRO,
   outro: OUTRO,
@@ -580,6 +686,8 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   officeOutro: OFFICE_OUTRO,
   gymIntro: GYM_INTRO,
   gymOutro: GYM_OUTRO,
+  auditoriumIntro: AUD_INTRO,
+  auditoriumOutro: AUD_OUTRO,
 };
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {

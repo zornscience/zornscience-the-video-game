@@ -44,6 +44,9 @@ import gymRoomUrl from './assets/gym-room-sheet.png';
 import { GYM_FRAMES } from './gympack';
 import gymExtraUrl from './assets/gym-extra-sheet.png';
 import { GYM_EXTRA_FRAMES } from './gymextrapack';
+import audPlayUrl from './assets/auditorium-play-sheet.png';
+import audRoomUrl from './assets/auditorium-room-sheet.png';
+import { AUDITORIUM_FRAMES } from './auditoriumpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
@@ -87,6 +90,9 @@ const SHEETS = {
   gymRoom: gymRoomUrl,
   // The bleacher stands and running track (art prompts 19 and 20), cut by scripts/cut-gym-extras.py.
   gymExtra: gymExtraUrl,
+  // The Level 7 pack, cut and scaled to twice logical density by scripts/cut-level7.py (see LEVEL-7-NOTES.md).
+  audPlay: audPlayUrl,
+  audRoom: audRoomUrl,
   // The shared pack, for every level: Staticlings, ceiling tiles, portals, the protein bar. Cut by scripts/cut-shared.py at twice logical density.
   shared: sharedUrl,
   // The unlock challenges' art (HDMI box, screen, burner, hoist, construction props, soup), cut by scripts/cut-challenges.py at twice logical density.
@@ -249,6 +255,7 @@ const FRAMES = {
   // Level 6, the same way (gympack.ts).
   ...GYM_FRAMES,
   ...GYM_EXTRA_FRAMES,
+  ...AUDITORIUM_FRAMES,
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
@@ -262,15 +269,16 @@ export type PackId = keyof typeof FRAMES;
  * the pickups, the classroom and the scenes. 'hall' is all of that plus the
  * Level 2 pack; 'galleria' is all of 'lab' plus the Level 3 pack; 'lunch' is
  * all of 'lab' plus the Level 4 pack and the rolling cart sheet; 'office' is
- * all of 'lab' plus the Level 5 pack; 'gym' is all of 'lab' plus the Level 6 pack. A later
+ * all of 'lab' plus the Level 5 pack; 'gym' is all of 'lab' plus the Level 6 pack; 'auditorium' is all of 'lab' plus the Level 7 pack. A later
  * level's sheet that fails to load must not stop an earlier level.
  */
-export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym';
+export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
+const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // Only Level 1 draws the prep area and its doorways: no later level waits for that sheet.
@@ -283,6 +291,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
     (set === 'office' || !OFFICE_ONLY.has(id)) &&
     (set === 'gym' || !GYM_ONLY.has(id)) &&
+    (set === 'auditorium' || !AUDITORIUM_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)),
   );
