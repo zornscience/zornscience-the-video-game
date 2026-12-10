@@ -335,17 +335,18 @@ const INTRO: PanelArt[] = [
       label(ctx, '?', x + 1, 67 - bob, 12, '#c8463c');
     }
   },
-  // 5. Down the old stairs, under one swinging bulb.
+  // 5. Down the old stairs, under one swinging bulb, onto the basement floor.
   (ctx, k, tick) => {
-    drawBsBackdrop(ctx, VIEW.height, true);
-    // The stair, top left to bottom right.
+    // The stair, top left to bottom right. Its foot is the basement floor, one drop below the last tread.
     const steps = 12;
     const left = 30;
     const top = 56;
     const tread = 27;
     const drop = 10;
     const end = left + steps * tread;
-    poly(ctx, '#352e2b', [[left, top + 5], [end, top + steps * drop - 3], [end, top + steps * drop + 20], [left, top + 30]]);
+    const floor = top + steps * drop;
+    drawBsBackdrop(ctx, floor, true);
+    poly(ctx, '#352e2b', [[left, top + 5], [end, top + steps * drop - 3], [end, floor], [left + 12, floor], [left, top + 30]]);
     for (let i = 0; i < steps; i++) {
       const sx = left + i * tread;
       const sy = top + i * drop;
@@ -353,12 +354,12 @@ const INTRO: PanelArt[] = [
       openingSprite(ctx, 'opening-step', sx + tread / 2, sy + 11);
     }
     const bx = bulb(ctx, 250, 22, tick, 150);
-    // He walks down, one step at a time.
+    // He walks down, one step at a time, steps off onto the floor and takes a few strides into the dark.
     const t = ease(Math.min(1, k * 1.15));
-    const pos = t * (steps - 1);
-    const step = Math.floor(pos);
+    const pos = t * (steps + 1.5);
+    const step = Math.min(steps, Math.floor(pos));
     const x = left + 8 + pos * tread;
-    const feet = top + (step + ease((pos - step - 0.55) / 0.45)) * drop;
+    const feet = step >= steps ? floor : top + (step + ease((pos - step - 0.55) / 0.45)) * drop;
     zornAt(ctx, x, feet, 1, t < 1 ? 'run' : 'idle', Math.floor(tick / 9));
     // Darkness everywhere the bulb does not reach.
     const g = ctx.createRadialGradient(bx, 40, 30, bx, 40, 260);
