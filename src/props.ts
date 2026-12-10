@@ -115,6 +115,7 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
     case 'launcher': // the gymnasium's launchers are drawn by gymart.ts
     case 'scaffold': // the galleria's construction scaffold is drawn by challengeart.ts
     case 'steps': // the auditorium's wing steps are drawn by auditoriumart.ts
+    case 'island': // the Field House's hurdle islands are drawn by fieldhouseart.ts
       return blank(1, 1);
   }
 }

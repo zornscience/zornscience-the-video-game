@@ -8,6 +8,7 @@ import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { K as GYM_K, drawGymBackdrop } from './gymart';
 import { drawAudBackdrop } from './auditoriumart';
+import { drawFhBackdrop } from './fieldhouseart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
@@ -675,6 +676,57 @@ const AUD_OUTRO: PanelArt[] = [
   },
 ];
 
+const FH_INTRO: PanelArt[] = [
+  // Past the loading dock: the long track, a cart doing a lap by itself, the lap timer counting.
+  (ctx, k, tick, words) => {
+    drawFhBackdrop(ctx, FLOOR);
+    big(ctx, 'fh-timer', 330, FLOOR - 64 * 1.4, 1.4);
+    card(ctx, words.fieldhouse.lapTimer, 368, 14, 9);
+    // A cart rolling to and fro along the track, on its 6 s lap.
+    const t = (tick % 360) / 360;
+    const u = t < 0.1 ? 0 : t < 0.5 ? (t - 0.1) / 0.4 : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+    const right = t < 0.55;
+    big(ctx, right ? 'fh-cart-right' : 'fh-cart-left', 140 + u * 120, FLOOR - 24 * 1.5, 1.5);
+    // The dock door, open at the left edge; he looks in from it.
+    rect(ctx, C.outline, 0, 30, 34, FLOOR - 30);
+    rect(ctx, '#2f4552', 0, 32, 32, FLOOR - 32);
+    zorn(ctx, 70 + Math.min(1, k * 2) * 20, FLOOR, 3, 1);
+  },
+  // The boot prints run along the infield. He follows them.
+  (ctx, k) => {
+    drawFhBackdrop(ctx, FLOOR);
+    bootPrints(ctx, 120, 470, 1);
+    zorn(ctx, 60 + k * 120, FLOOR, 3, 1, k > 0.1 ? 'run' : 'idle', Math.floor(k * 24) % 4);
+  },
+];
+
+const FH_OUTRO: PanelArt[] = [
+  // The maintenance hatch, open. The survey's arrow points straight down.
+  (ctx, k, _tick, words) => {
+    drawFhBackdrop(ctx, FLOOR);
+    big(ctx, 'fh-hatch', 250, FLOOR - 20 * 1.8 + 10, 1.8);
+    card(ctx, words.fieldhouse.hatch, 308, 16, 9);
+    // The arrow.
+    const ay = 70 + Math.round(Math.min(1, k * 2) * 20);
+    rect(ctx, '#d8433a', 304, ay - 30, 6, 30);
+    for (let i = 0; i < 8; i++) rect(ctx, '#d8433a', 299 + i, ay + i - 2, 16 - 2 * i, 1);
+    bootPrints(ctx, 40, 260, Math.min(1, 0.4 + k));
+    zorn(ctx, 150, FLOOR, 3, 1);
+  },
+  // "There's a basement under the basement?" The boot prints go down the ladder.
+  (ctx, k, _tick, words) => {
+    rect(ctx, '#0b0d16', 0, 0, W, VIEW.height);
+    // The shaft: a ladder going down into the purple dark.
+    rect(ctx, '#1d1830', 160, 0, 160, VIEW.height);
+    rect(ctx, '#2d2546', 170, 0, 4, VIEW.height);
+    rect(ctx, '#2d2546', 306, 0, 4, VIEW.height);
+    for (let y = (Math.floor(k * 40) % 24) - 24; y < VIEW.height; y += 24) rect(ctx, '#5a4f80', 196, y, 88, 4);
+    rect(ctx, '#7a5ad8', 180, 230, 120, 40);
+    card(ctx, words.fieldhouse.down, 360, 120, 9);
+    zorn(ctx, 240, 150 + k * 40, 3, 1);
+  },
+];
+
 const PANELS: Record<SceneId, PanelArt[]> = {
   intro: INTRO,
   outro: OUTRO,
@@ -688,6 +740,8 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   gymOutro: GYM_OUTRO,
   auditoriumIntro: AUD_INTRO,
   auditoriumOutro: AUD_OUTRO,
+  fieldIntro: FH_INTRO,
+  fieldOutro: FH_OUTRO,
 };
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {

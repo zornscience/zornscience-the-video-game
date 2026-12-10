@@ -8,7 +8,7 @@
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
-import { LEDGE_SIZE, boomRect, bookCartRect, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
+import { LEDGE_SIZE, boomRect, bookCartRect, cartSpeed, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
 import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
@@ -376,6 +376,58 @@ export const GYM_ALL: BotRoute = {
 // Gates are the safe spots: stage floor clear of every flat and Staticling
 // beat, and the bays between flats. Every route climbs all three catwalks:
 // the spotlights are the way out. Booms and flats are timed by the rehearsal.
+const FH_GATES = tiles([57, 107, 140, 150, 155.4, 186, 197, 210, 226, 231, 244, 266, 275, 286, 297, 301, 306.6, 327.5, 334.3, 351]);
+const FH_DECK = 104;
+const FH_LOW = 52;
+/** Up the stairs to each mezzanine, and across each gap. */
+const FH_MOVES: BotMove[] = [
+  { at: 87.8, on: 0, aim: 90.5 }, // onto S1
+  { at: 90.8, on: FH_LOW, aim: 93.8 }, // S1 to M1
+  { at: 107.2, on: FH_DECK, aim: 114.5 }, // across the first gap
+  { at: 189.8, on: 0, aim: 192.5 }, // onto S3
+  { at: 193, on: FH_LOW, aim: 196.5 }, // S3 to M3
+  { at: 210.2, on: FH_DECK, aim: 217.5 }, // across gap Z1
+  { at: 301.4, on: 0, aim: 303.8, hold: 7 }, // a hop onto island I2
+  { at: 342.2, on: 0, aim: 345.2 }, // onto the low mezzanine
+  { at: 351.2, on: FH_LOW, aim: 358.2 }, // across gap Z2
+];
+
+/** Field House, no atoms: the stairs and decks for the keys, no Coffee. */
+export const FH_ZERO: BotRoute = {
+  name: 'fieldhouse: zero atoms',
+  atoms: 'none',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: FH_MOVES,
+  gates: FH_GATES,
+};
+
+/** Field House, the main route: the same way, hopping for every main atom. */
+export const FH_MAIN: BotRoute = {
+  name: 'fieldhouse: main route, no Coffee',
+  atoms: 'main',
+  coffee: false,
+  strict: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: FH_MOVES,
+  gates: FH_GATES,
+};
+
+/** Field House, everything: full jumps for the gold atoms, with the Coffee. */
+export const FH_ALL: BotRoute = {
+  name: 'fieldhouse: all atoms, with Coffee',
+  atoms: 'all',
+  coffee: true,
+  highAtoms: true,
+  carefulHops: true,
+  lipJumps: {},
+  moves: FH_MOVES,
+  gates: FH_GATES,
+};
+
 const AUD_GATES = tiles([22, 36, 50, 64, 80, 119, 128, 136, 146, 157.5, 195, 231, 245, 256, 265, 274, 310]);
 const RISE = 52;
 /** Up to each catwalk, and across the prop room's risers. */
@@ -435,6 +487,7 @@ export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotR
   office: { zero: OFFICE_ZERO, main: OFFICE_MAIN, all: OFFICE_ALL },
   gym: { zero: GYM_ZERO, main: GYM_MAIN, all: GYM_ALL },
   auditorium: { zero: AUD_ZERO, main: AUD_MAIN, all: AUD_ALL },
+  fieldhouse: { zero: FH_ZERO, main: FH_MAIN, all: FH_ALL },
 };
 
 export function newBotMemory(): BotMemory {
@@ -808,6 +861,20 @@ function decideRaw(
     }
   }
 
+  // An equipment cart ahead on the track: jump it head-on as it comes, or as he reaches one standing still or rolling away.
+  if (hold === 0) {
+    for (let i = 0; i < state.carts.length; i++) {
+      const def = level.bookCarts[i]!;
+      if (!def.equipment) continue;
+      const c = state.carts[i]!;
+      const r = bookCartRect(level, tune, c.x, def);
+      if (feet <= r.y) continue; // up on a deck or the island's top over it: not in his way
+      const gap = r.x - right;
+      const coming = !c.stopped && c.dir < 0;
+      if (r.x + r.w > p.x && gap <= (coming ? 48 : 8)) hold = FULL;
+    }
+  }
+
   // Jump a prop flying toward him. A high shot is easier to run under.
   if (hold === 0) {
     for (const { shot } of state.staticlings) {
@@ -834,7 +901,7 @@ function decideRaw(
     const v0 = jumpSpeed(tune);
     for (let i = 0; i < state.carts.length; i++) {
       const c = state.carts[i]!;
-      if (state.riding === i) continue;
+      if (state.riding === i || level.bookCarts[i]!.equipment) continue;
       const r = bookCartRect(level, tune, c.x);
       const gap = r.x + r.w / 2 - centre;
       if (gap <= 0 || gap > 200) continue;
@@ -853,7 +920,7 @@ function decideRaw(
         // Jump now and steer for the middle of its top: it is too short to land on at a run.
         hold = FULL;
         ferryAim = r.x + r.w / 2;
-      } else if (gap <= (tune.maxSpeed - c.dir * tune.bookCartSpeed) * air) hold = FULL;
+      } else if (gap <= (tune.maxSpeed - c.dir * cartSpeed(def, tune)) * air) hold = FULL;
     }
   }
 

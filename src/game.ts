@@ -81,6 +81,14 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'auditoriumOutro2', seconds: 4.6 },
     { caption: 'auditoriumOutro3', seconds: 5.0 },
   ],
+  fieldIntro: [
+    { caption: 'fieldIntro1', seconds: 4.4 },
+    { caption: 'fieldIntro2', seconds: 4.4 },
+  ],
+  fieldOutro: [
+    { caption: 'fieldOutro1', seconds: 4.2 },
+    { caption: 'fieldOutro2', seconds: 4.8 },
+  ],
 };
 
 

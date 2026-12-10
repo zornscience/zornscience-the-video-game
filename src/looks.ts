@@ -4,6 +4,7 @@
 // look does not compile.
 
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
+import { drawFhCart, drawFhCheckpoint, drawFhFloor, drawFhFurniture, drawFhHatch, drawFhVent, drawFhWall } from './fieldhouseart';
 import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
 import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
@@ -150,4 +151,17 @@ const AUDITORIUM: LevelLook = {
   exit: (ctx, x, level, _open, locked) => drawAudDoor(ctx, x, level.floorY, locked),
 };
 
-export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM, auditorium: AUDITORIUM };
+/** Level 8, the Field House. */
+const FIELDHOUSE: LevelLook = {
+  backdrop: ({ ctx, level, camX }) => {
+    drawFhWall(ctx, level, camX);
+    drawFhFloor(ctx, level, camX);
+  },
+  furniture: ({ ctx, level, camX }) => drawFhFurniture(ctx, level, camX),
+  vent: (ctx, v, vs, level, camX, _tick, tune) => drawFhVent(ctx, v, vs, level, camX, tune),
+  cart: (ctx, cs, def, level, tune, alpha, camX) => drawFhCart(ctx, cs, def, level, tune, alpha, camX),
+  checkpoint: (ctx, x, _surface, floorY, stamped) => drawFhCheckpoint(ctx, x, floorY, stamped),
+  exit: (ctx, x, level, _open, locked) => drawFhHatch(ctx, x, level.floorY, locked),
+};
+
+export const LOOKS: Record<LevelId, LevelLook> = { lab: LAB, hall: HALL, galleria: GALLERIA, lunch: LUNCH, office: OFFICE, gym: GYM, auditorium: AUDITORIUM, fieldhouse: FIELDHOUSE };

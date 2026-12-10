@@ -7,12 +7,13 @@ import { LEVEL, type Level } from './level';
 import { LUNCH } from './lunch';
 import { GYM } from './gym';
 import { AUDITORIUM } from './auditorium';
+import { FIELDHOUSE } from './fieldhouse';
 import { OFFICE } from './office';
 import type { ArtSet } from './pack';
-import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY, AUDITORIUM_BEST_KEY } from './storage';
+import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, OFFICE_BEST_KEY, GYM_BEST_KEY, AUDITORIUM_BEST_KEY, FIELDHOUSE_BEST_KEY } from './storage';
 import type { StringKey } from './strings';
 
-export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro' | 'auditoriumIntro' | 'auditoriumOutro';
+export type SceneId = 'intro' | 'outro' | 'hallOutro' | 'galleriaOutro' | 'lunchIntro' | 'lunchOutro' | 'officeIntro' | 'officeOutro' | 'gymIntro' | 'gymOutro' | 'auditoriumIntro' | 'auditoriumOutro' | 'fieldIntro' | 'fieldOutro';
 
 export interface LevelEntry {
   level: Level;
@@ -142,6 +143,22 @@ export const LEVELS: readonly LevelEntry[] = [
       goldHint: 'resultsGoldHintAuditorium',
       next: 'resultsNextAuditorium',
       gameOver: 'gameOverTextAuditorium',
+    },
+  },
+  {
+    level: FIELDHOUSE,
+    intro: 'fieldIntro',
+    outro: 'fieldOutro',
+    bestKey: FIELDHOUSE_BEST_KEY,
+    art: 'fieldhouse',
+    text: {
+      title: 'titleFieldhouse',
+      canvas: 'canvasLabelFieldhouse',
+      cleared: 'resultsTitleFieldhouse',
+      gold: 'resultsGoldFieldhouse',
+      goldHint: 'resultsGoldHintFieldhouse',
+      next: 'resultsNextFieldhouse',
+      gameOver: 'gameOverTextFieldhouse',
     },
   },
 ];
