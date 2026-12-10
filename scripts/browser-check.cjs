@@ -5568,6 +5568,43 @@ async function drawCosts(browser) {
   }
 }
 
+// ---- Level warm-up (warm.ts) -----------------------------------------------------------------
+// Each level's sprites are built off screen while its objective card is up, so nothing new has to be cut, painted
+// or read back in the middle of play (a hitch on a phone). Checked on a phone-sized touch page with the card shown.
+
+async function warmUp(browser) {
+  const check = checker('warm-up');
+  for (const n of [1, 2, 4]) {
+    const ctx = await browser.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => {
+      window.__canvases = 0;
+      const make = document.createElement.bind(document);
+      document.createElement = (tag, ...rest) => {
+        if (String(tag).toLowerCase() === 'canvas') window.__canvases += 1;
+        return make(tag, ...rest);
+      };
+    });
+    const page = await ctx.newPage();
+    const log = { console: [], failed: [], responses: [] };
+    watch(page, log);
+    await page.goto(`${PAGE}?debug=1&autostart&nointro&level=${n}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn);
+    const t0 = Date.now();
+    await page.waitForFunction(() => window.__zorn.warmLeft() === 0, null, { timeout: 15000, polling: 50 }).catch(() => {});
+    const done = await page.evaluate(() => ({ left: window.__zorn.warmLeft(), phase: window.__zorn.game.phase, id: window.__zorn.level.id }));
+    check(`${done.id}: the whole level is drawn off screen while its objective card is still up`, done.left === 0 && done.phase === 'stage', `${done.left} left after ${Date.now() - t0} ms, phase ${done.phase}`);
+    // Past the card, then the scripted player runs the level for ten seconds.
+    await page.waitForFunction(() => window.__zorn.game.dismissStageCard() || window.__zorn.game.phase === 'play', null, { timeout: 5000, polling: 100 }).catch(() => {});
+    const before = await page.evaluate(() => window.__canvases);
+    await page.evaluate(() => window.__zorn.runBot('main', 'touch'));
+    await sleep(10000);
+    const built = (await page.evaluate(() => window.__canvases)) - before;
+    check(`${done.id}: ten seconds of play build almost no new sprites (each one a possible hitch on a phone)`, built <= 8, `${built} new canvases`);
+    check(`${done.id}: no console errors`, log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
+}
+
 // ---- Between-level scenes off ----------------------------------------------------------
 
 /** Clear the level on screen at once, with no atoms: the challenge done, Mr. Zorn at the exit. */
@@ -5793,7 +5830,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

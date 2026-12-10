@@ -430,6 +430,12 @@ export function frameSize(id: PackId): { w: number; h: number } {
   return { w, h };
 }
 
+/** Every frame cut from the sheets a level draws from, so they can be cut ahead of play (warm.ts). */
+export function packFramesFor(set: ArtSet): PackId[] {
+  const sheets = new Set<SheetId>(sheetsFor(set));
+  return (Object.keys(FRAMES) as PackId[]).filter((id) => sheets.has(FRAMES[id][0]));
+}
+
 /** One frame of the pack, at logical density. Stamp it with put1. */
 export function pack(id: PackId): Sprite {
   const [sheet, x, y, w, h] = FRAMES[id];
