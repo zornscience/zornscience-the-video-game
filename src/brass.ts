@@ -56,6 +56,12 @@ export function brassPoseBox(pose: BrassPose, cx: number, feetY: number, facing:
   return { x: facing === -1 ? cx - ax : cx - w + ax, y: feetY - h, w, h };
 }
 
+export function brassChest(pose: BrassPose, cx: number, feetY: number, facing: -1 | 1, scale: number): { x: number; y: number } {
+  const a = BASEMENT_ANCHORS.brass[pose];
+  const fit = scale * brassPoseFit(pose);
+  return { x: cx - facing * a.chestX * fit, y: feetY - a.chestY * fit };
+}
+
 /**
  * One of the Brassman's chamber poses, its body centred on cx with its feet on
  * feetY, facing -1 (left, as drawn) or 1. `scale` is 1 at its 76 px in play.
@@ -64,10 +70,10 @@ export function brassPoseBox(pose: BrassPose, cx: number, feetY: number, facing:
 export function brassPose(ctx: Ctx, pose: BrassPose, cx: number, feetY: number, facing: -1 | 1, capsule: boolean, scale = 1): void {
   const art = pack(`bs-brass-${pose}`);
   const a = BASEMENT_ANCHORS.brass[pose];
-  scale *= brassPoseFit(pose);
-  const w = (art.width / ART) * scale;
-  const h = (art.height / ART) * scale;
-  const left = facing === -1 ? cx - a.x * scale : cx - w + a.x * scale;
+  const fit = scale * brassPoseFit(pose);
+  const w = (art.width / ART) * fit;
+  const h = (art.height / ART) * fit;
+  const left = facing === -1 ? cx - a.x * fit : cx - w + a.x * fit;
   const top = feetY - h;
   const x = Math.round(left * ART) / ART;
   const y = Math.round(top * ART) / ART;
@@ -80,8 +86,8 @@ export function brassPose(ctx: Ctx, pose: BrassPose, cx: number, feetY: number, 
   } else ctx.drawImage(art, x, y, w, h);
   if (!capsule) return;
   const cap = pack('bs-capsule');
-  const cw = 7 * scale;
+  const cw = 7 * fit;
   const ch = (cap.height / cap.width) * cw;
-  const mx = cx - facing * a.chestX * scale;
-  ctx.drawImage(cap, Math.round((mx - cw / 2) * ART) / ART, Math.round((feetY - a.chestY * scale - ch / 2) * ART) / ART, cw, ch);
+  const chest = brassChest(pose, cx, feetY, facing, scale);
+  ctx.drawImage(cap, Math.round((chest.x - cw / 2) * ART) / ART, Math.round((chest.y - ch / 2) * ART) / ART, cw, ch);
 }
