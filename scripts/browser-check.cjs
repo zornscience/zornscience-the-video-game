@@ -366,7 +366,12 @@ async function delivery(browser) {
   await page.waitForSelector('#stage-goal', { state: 'visible' });
   await sleep(800); // the card ignores a press in its first moments
   const cardBytes = log.responses.reduce((n, r) => n + r.bytes, 0);
-  await page.keyboard.press('Space');
+  // The card's hold counts simulation steps, not wall time, so on a slow runner 800 ms can still be inside it
+  // and the press is ignored. This page has no inspection hook to ask, so press again until the card goes.
+  for (let i = 0; i < 20 && (await page.isVisible('#stage-card')); i++) {
+    await page.keyboard.press('Space');
+    await sleep(300);
+  }
   await page.waitForSelector('#stage-card', { state: 'hidden' });
   await sleep(1500);
   const urls = log.responses.map((r) => r.url);
