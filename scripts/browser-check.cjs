@@ -2508,6 +2508,27 @@ async function prepArtFails(browser) {
   await ctx.close();
 }
 
+async function openingArtFails(browser) {
+  // The opening borrows the basement and galleria sheets. If they fail, Level 1 must still start: the opening is
+  // skipped, never waited on, and with ?nointro they are not needed at all.
+  const check = checker('opening art fails');
+  for (const [label, query] of [['with the opening', ''], ['with ?level=1&nointro', '&level=1&nointro']]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const log = { console: [], failed: [], responses: [] };
+    watch(page, log);
+    await page.route(/\/assets\/(basement-play-sheet|basement-room-sheet|galleria-architecture-sheet)-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&autostart${query}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'Level 1 to start or the artwork card');
+    const c = await cardText(page);
+    check(`${label}: with the basement and galleria sheets blocked, Level 1 plays and no artwork card opens`, s.phase === 'play' && s.levelId === 'lab' && s.card === null && !c.open && s.scene === null, `phase ${s.phase}, level ${s.levelId}, card ${s.card}`);
+    const other = log.console.filter((m) => !/Failed to load resource/.test(m));
+    check(`${label}: no console errors but the blocked requests`, other.length === 0, other.join(' | '));
+    await ctx.close();
+  }
+}
+
 async function hallArtFails(browser) {
   const check = checker('hall art fails');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -5818,7 +5839,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, drawCosts];
+  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

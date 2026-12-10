@@ -11,7 +11,7 @@ import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
 import { BETWEEN_LEVEL_SCENES, LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
-import { loadPack, packReady } from './pack';
+import { loadOpening, loadPack, openingReady, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
@@ -1224,6 +1224,13 @@ function frame(nowMs: number): void {
   if (document.hidden) return;
   if (lastFrameMs >= 0 && !paused) laneMs += Math.min(nowMs - lastFrameMs, 250);
   lastFrameMs = nowMs;
+  // The opening borrows sheets from later levels. If any of them did not load, it is skipped, never waited on:
+  // Level 1 starts at its objective card as it would after Skip, and the sheets are asked for again behind play.
+  if (game.scene?.id === 'intro' && !openingReady() && game.skipScene()) {
+    input.dropQueuedJump();
+    void loadOpening();
+    afterStep(nowMs);
+  }
 
   lastSteps = 0;
   if (paused || finished()) {
@@ -1289,7 +1296,10 @@ function loadArt(): void {
   const retrying = card === 'loaderror';
   if (retrying) fillCard('loaderror');
   const shown = new Promise<void>((resolve) => setTimeout(resolve, retrying ? RETRY_SHOWS_MS : 0));
-  void Promise.all([loadPack(entry.art), shown]).then(([ok]) => {
+  // The opening's borrowed sheets load beside Level 1's, so the opening is ready for its first frame. Their
+  // result never gates the start: a failure only skips the opening (see the frame loop).
+  const opening = purpose === 'start' && game.scene?.id === 'intro' ? loadOpening() : Promise.resolve(true);
+  void Promise.all([loadPack(entry.art), shown, opening]).then(([ok]) => {
     artLoading = false;
     if (purpose === 'next') {
       if (artFor !== 'next') return; // the player replayed or restarted while it was loading

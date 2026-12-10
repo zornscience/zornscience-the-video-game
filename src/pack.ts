@@ -12,7 +12,9 @@
 // sheet of real 60 px frames in that layout drops in with no code change.
 //
 // A level's sheets load before its first frame, and the level waits for all of
-// them. Sheets used in the opening also load with Level 1.
+// them. No level waits for another level's sheets (see ArtSet below). The
+// opening borrows a few sheets from later levels; those load beside Level 1
+// but never gate it (see loadOpening).
 // Each frame is then cut into its own small canvas and cached, so the rest of
 // the code treats it like any other sprite.
 
@@ -300,18 +302,19 @@ const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom'
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep']);
-const OPENING_SHARED: ReadonlySet<SheetId> = new Set<SheetId>(['galArch', 'bsPlay', 'bsRoom']);
+// Later levels' sheets the opening scene borrows. They are not part of Level 1's set: a failure here skips the opening, it never stops the game.
+const OPENING_SHEETS: readonly SheetId[] = ['galArch', 'bsPlay', 'bsRoom'];
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
     (set === 'hall' || !HALL_ONLY.has(id) || (set === 'lunch' && id === 'hallHazards')) &&
-    (set === 'galleria' || !GALLERIA_ONLY.has(id) || (set === 'lab' && OPENING_SHARED.has(id))) &&
+    (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
     (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
     (set === 'office' || !OFFICE_ONLY.has(id)) &&
     (set === 'gym' || !GYM_ONLY.has(id)) &&
     (set === 'auditorium' || !AUDITORIUM_ONLY.has(id)) &&
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
-    (set === 'basement' || !BASEMENT_ONLY.has(id) || (set === 'lab' && OPENING_SHARED.has(id))) &&
+    (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)),
   );
@@ -353,6 +356,16 @@ function loadSheet(id: SheetId): Promise<boolean> {
  */
 export function loadPack(set: ArtSet): Promise<boolean> {
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** Load the later levels' sheets the opening scene draws from, beside Level 1's own. Resolves to false if any failed. */
+export function loadOpening(): Promise<boolean> {
+  return Promise.all(OPENING_SHEETS.map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** True when the opening scene can be drawn: Level 1's sheets and the ones it borrows. */
+export function openingReady(): boolean {
+  return packReady('lab') && OPENING_SHEETS.every((id) => images.has(id));
 }
 
 /** True when every sheet of `set` is in. */
