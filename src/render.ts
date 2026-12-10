@@ -39,6 +39,7 @@ import {
 } from './level';
 import { DROP_SETTLE, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawChallengeArt, drawTask } from './challengeart';
+import { goalTargets, nearestGoal } from './goals';
 import { CHALLENGE_ANCHORS } from './challengepack';
 import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
@@ -742,6 +743,7 @@ export function render(
   }
 
   look.over?.(f);
+  if (state.mode === 'play') drawGoalPointers(ctx, state, level, camX, camY);
 
   if (options.boxes) {
     ctx.lineWidth = 1;
@@ -814,4 +816,67 @@ function splatArt(kind: StaticlingThrow): Sprite | null {
   if (kind === 'meatball') return pack('thrown-splat-meatball');
   if (kind === 'jello') return pack('thrown-splat-jello');
   return null;
+}
+
+// ---- Goal pointers -----------------------------------------------------------
+// A bobbing arrow over each thing still to do for the exit to open (a switch, a
+// key, the next latch), and an arrow at the edge of the view towards the
+// nearest one when none is in view. They point at goals only, never at hazards.
+
+const POINTER = '#ffd84a';
+const POINTER_EDGE = '#3a2200';
+/** How far above a goal's top the arrow's tip sits, px, where the goal's art stands taller than its touch box. */
+const POINTER_LIFT: Partial<Record<string, number>> = { spot: 8, keys: 6, hoist: 8, soup: 8 };
+/** Goals whose art has no room above it (the HDMI switch sits under the projector screen) are pointed at from the left. */
+const POINTER_SIDE: Partial<Record<string, number>> = { hdmi: 19 };
+
+/** A solid arrow, outlined, with its tip at (x, y), pointing down, up, left or right. */
+function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'right'): void {
+  // Drawn pointing down from (0, 0), then turned: a head 11 wide and 6 tall on a shaft 5 wide and 6 tall.
+  const pts: [number, number][] = [[0, 0], [7, -7], [3, -7], [3, -14], [-3, -14], [-3, -7], [-7, -7]];
+  const turn = (px: number, py: number): [number, number] =>
+    dir === 'down' ? [x + px, y + py] : dir === 'up' ? [x + px, y - py] : dir === 'left' ? [x - py, y + px] : [x + py, y - px];
+  const path = (): void => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => {
+      const [tx, ty] = turn(px, py);
+      if (i === 0) ctx.moveTo(tx, ty);
+      else ctx.lineTo(tx, ty);
+    });
+    ctx.closePath();
+  };
+  path();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = POINTER_EDGE;
+  ctx.stroke();
+  ctx.fillStyle = POINTER;
+  ctx.fill();
+}
+
+function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number, camY: number): void {
+  const goals = goalTargets(state, level);
+  if (goals.length === 0) return;
+  const bob = Math.round(Math.sin(state.tick / 9) * 2);
+  const lift = POINTER_LIFT[level.task?.kind ?? ''] ?? 6;
+  let shown = false;
+  for (const g of goals) {
+    const cx = Math.round(g.x + g.w / 2 - camX);
+    if (cx < 4 || cx > VIEW.width - 4) continue;
+    shown = true;
+    const side = POINTER_SIDE[level.task?.kind ?? ''];
+    const tip = Math.round(g.y) - lift;
+    if (tip - 14 < camY + 2) arrow(ctx, cx, camY + 2 - bob, 'up'); // above the view: an arrow at its top edge, pointing up
+    else if (g.y > camY + VIEW.height) arrow(ctx, cx, camY + VIEW.height - 2 + bob, 'down'); // below it
+    else if (side !== undefined) arrow(ctx, cx - side + bob, Math.round(g.y) + 8, 'right');
+    else arrow(ctx, cx, tip + bob, 'down');
+  }
+  if (shown) return;
+  // None in view: one arrow at the edge, towards the nearest, at its height where the view allows.
+  const centre = state.player.x + 9;
+  const near = nearestGoal(goals, centre);
+  if (!near) return;
+  const left = near.x + near.w / 2 < camX;
+  const y = Math.max(camY + 40, Math.min(camY + VIEW.height - 40, Math.round(near.y + near.h / 2)));
+  arrow(ctx, left ? 4 - bob : VIEW.width - 5 + bob, y, left ? 'left' : 'right');
 }
