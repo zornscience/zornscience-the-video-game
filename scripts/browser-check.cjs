@@ -562,6 +562,86 @@ async function titleMenu(browser) {
   await phone.close();
 }
 
+// ---- Title theme ----------------------------------------------------------------
+
+async function titleMusic(browser) {
+  const check = checker('title music');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const theme = () => log.responses.filter((r) => /title-theme.*\.mp3$/.test(r.url));
+  const music = () => page.evaluate(() => window.__music());
+  await page.goto(`${PAGE}?debug=1`);
+  await page.waitForSelector('#title-start', { state: 'visible' });
+  await page.keyboard.press('ArrowDown'); // a press with the sound off
+  await sleep(400);
+  check('muted by default: the theme is not downloaded or played', theme().length === 0 && (await music()).track === null && await page.getAttribute('#title-quick-sound', 'aria-pressed') === 'false');
+  check('the sound switch is on the main panel, outside the arrow-key list', await page.isVisible('#title-quick-sound') && await page.evaluate(() => document.activeElement?.id !== 'title-quick-sound'));
+  await page.click('#title-quick-sound');
+  await page.waitForFunction(() => window.__music().track === 'title', null, { timeout: 5000 }).catch(() => {});
+  let m = await music();
+  check('turning the sound on starts the title theme', m.track === 'title' && m.context === 'running' && theme().length === 1, JSON.stringify(m));
+  check('the decoded theme loops the measured 41.3 s from about 8 s in', m.loop && Math.abs(m.loop[1] - m.loop[0] - 41.285) < 0.005 && Math.abs(m.loop[0] - 8.027) < 0.06, JSON.stringify(m.loop));
+  check('the theme is a small file', theme()[0]?.bytes < 500 * 1024, `${theme()[0]?.bytes} bytes`);
+  await page.keyboard.press('KeyM');
+  m = await music();
+  check('M on the title screen mutes it', m.track === null && await page.getAttribute('#title-quick-sound', 'aria-pressed') === 'false', JSON.stringify(m));
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(() => window.__music().track === 'title', null, { timeout: 5000 }).catch(() => {});
+  check('M again brings it back without a second download', (await music()).track === 'title' && theme().length === 1);
+
+  // The choice is kept: a fresh visit starts with the sound on, waiting for a press.
+  await page.reload();
+  await page.waitForSelector('#title-start', { state: 'visible' });
+  m = await music();
+  check('a return visit remembers the sound is on but waits for a press', await page.getAttribute('#title-quick-sound', 'aria-pressed') === 'true' && m.context === null, JSON.stringify(m));
+  await page.mouse.click(5, 5);
+  await page.waitForFunction(() => window.__music().track === 'title', null, { timeout: 5000 }).catch(() => {});
+  check('the first press starts the theme', (await music()).track === 'title');
+  await page.click('#title-start');
+  await page.waitForFunction(() => window.__zorn);
+  m = await music();
+  const s = await snap(page);
+  check('starting the game fades the theme out and keeps the sound on', m.track === null && !s.muted && s.phase === 'intro', JSON.stringify(m));
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+
+  // Level music, with the sound saved on: Levels 1-2 play the lab track, Levels 3-5 the chemistry one, from the
+  // first press. The Game Over, results and rush fades are unit-tested (levelMusicFor in tests/music.test.ts).
+  for (const [level, want, loopLen] of [[1, 'lab', 46.344], [3, 'chem', 49.641], [6, 'dash', 44.114], [9, 'boss', 34.897]]) {
+    const { ctx: lctx, page: lp, log: ll } = await openPage(browser, { width: 1280, height: 800, query: `&level=${level}&nointro`, init: () => localStorage.setItem('zornscience.sound', 'on') });
+    await lp.keyboard.press('ArrowRight');
+    await lp.waitForFunction((w) => window.__music().track === w, want, { timeout: 5000 }).catch(() => {});
+    const lm = await lp.evaluate(() => window.__music());
+    check(`Level ${level} plays the ${want} track, looping its measured ${loopLen} s`, lm.track === want && lm.loop && Math.abs(lm.loop[1] - lm.loop[0] - loopLen) < 0.005, JSON.stringify(lm));
+    // Music only: the sound effects in sfx/ load with the sound on, whatever the level.
+    const files = ll.responses.filter((r) => /\.mp3$/.test(r.url) && !/\/sfx\//.test(r.url)).map((r) => r.url.replace(/.*\//, ''));
+    check(`Level ${level} downloads only its own music track`, files.length === 1 && files[0].startsWith(`${want}-theme`), files.join(' '));
+    await lctx.close();
+  }
+
+  // A cold visit with the sound saved on: a first press that mutes or leaves the title must not download the theme.
+  for (const [name, act] of [
+    ['M', (p) => p.keyboard.press('KeyM')],
+    ['a click on Start', (p) => p.click('#title-start')],
+    ['Enter on Start', (p) => p.keyboard.press('Enter')],
+  ]) {
+    const cold = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await cold.addInitScript(() => localStorage.setItem('zornscience.sound', 'on'));
+    const p = await cold.newPage();
+    const l = { console: [], failed: [], responses: [] };
+    watch(p, l);
+    await p.goto(`${PAGE}?debug=1`);
+    await p.waitForSelector('#title-start', { state: 'visible' });
+    await act(p);
+    await sleep(800);
+    const fetched = l.responses.filter((r) => /title-theme.*\.mp3$/.test(r.url)).length + (await p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /title-theme/.test(e.name)).length));
+    check(`sound saved on, first press is ${name}: the theme is never downloaded`, fetched === 0, `${fetched} requests`);
+    await cold.close();
+  }
+}
+
 // ---- Desktop: opening scene -----------------------------------------------------
 
 async function desktopIntro(browser) {
@@ -5846,7 +5926,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

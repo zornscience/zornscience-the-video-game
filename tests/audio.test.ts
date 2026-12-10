@@ -14,6 +14,8 @@ class FakeContext {
   constructor() {
     FakeContext.last = this;
   }
+  /** Music listens for state changes (src/music.ts via Sfx.onChange). */
+  addEventListener(): void {}
   /** Resolves only when the test calls settle(), as a real resume can lag the press. */
   resume(): Promise<void> {
     return new Promise((done) => this.pending.push(() => {
@@ -130,6 +132,17 @@ describe('sound effects', () => {
     ctx.settle();
     await flush();
     expect(ctx.started).toBe(2);
+  });
+
+  it('no click when a saved sound setting comes back on at the first press', async () => {
+    const sfx = new Sfx();
+    sfx.muted = false; // main.ts restores 'on' from storage before any press
+    sfx.wake(true); // the first press, which may be a jump
+    const ctx = FakeContext.last!;
+    ctx.settle();
+    await flush();
+    expect(ctx.state).toBe('running');
+    expect(ctx.started).toBe(0);
   });
 
   it('no click if sound is turned off again before the resume finishes', async () => {

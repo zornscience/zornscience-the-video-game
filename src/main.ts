@@ -4,6 +4,8 @@
 import './style.css';
 import './title.css';
 import { Sfx } from './audio';
+import { Music, type LoopTrack } from './music';
+import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
 import { eyesRolling, jokeHeld, thumbsUp } from './gags';
 import { Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
@@ -17,7 +19,7 @@ import { LOOKS } from './looks';
 import { render } from './render';
 import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
-import { CAMPAIGN_KEY, LANG_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
+import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
@@ -104,6 +106,18 @@ const storage = browserStorage();
 const input = new InputState();
 const clock = new FixedStepClock();
 const sfx = new Sfx();
+const music = new Music(() => sfx.context);
+// A press can unlock the sound and, in the same gesture, mute it again or leave
+// the title (M, Start). So the music waits until the press is over and its
+// action has been applied before deciding whether to fetch and start a track.
+let pressing = false;
+const syncMusicSoon = (): void => {
+  if (!sfx.context) music.sync(); // sound off: stopping fetches nothing, so it can happen at once
+  else if (!pressing) setTimeout(() => music.sync(), 0);
+};
+sfx.onChange = syncMusicSoon;
+// A player who turned the sound on last time gets it back. The browser lets it start only at the first press (see wake()).
+if (readSetting(storage, SOUND_KEY) === 'on') sfx.muted = false;
 // ?level=2 starts in the locker hall. There is no level select yet; this is how a tester gets there directly.
 const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('level')) || 1) - 1));
 const game = new Game(LEVELS, TUNE, storage, {
@@ -619,6 +633,7 @@ function syncPauseButton(): void {
 
 function setMuted(muted: boolean): void {
   sfx.setMuted(muted);
+  writeSetting(storage, SOUND_KEY, muted ? 'off' : 'on');
   syncMuteButton();
   titleMenu.refresh();
 }
@@ -860,7 +875,12 @@ function cardOpenLongEnough(): boolean {
 // ---- Keyboard ---------------------------------------------------------------
 
 window.addEventListener('keydown', (e) => {
-  if (app.hidden || e.ctrlKey || e.metaKey || e.altKey) return; // leave menus and browser shortcuts alone
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
+  if (app.hidden) {
+    // M works on the title screen too, so the theme can be turned on or off from there.
+    if (e.code === 'KeyM' && !e.repeat) setMuted(!sfx.muted);
+    return; // the menus handle everything else
+  }
   if (card !== null && e.code === 'Tab') {
     // Tab and Shift+Tab go round the card's own buttons and nowhere else.
     e.preventDefault();
@@ -959,15 +979,29 @@ window.addEventListener(
 // ---- Interruptions ----------------------------------------------------------
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) interrupt();
-  else {
+  if (document.hidden) {
+    interrupt();
+    sfx.sleep();
+  } else {
     clock.reset();
     sfx.wake();
   }
 });
 // Sound that the system suspended while the page was away comes back with the first press.
-window.addEventListener('pointerdown', () => sfx.wake(), { capture: true, passive: true });
-window.addEventListener('keydown', () => sfx.wake(), { capture: true });
+// The effects unlock inside the press; the music decides once the press (and the click or key action it makes) is done.
+const pressStart = (): void => {
+  pressing = true;
+  sfx.wake(true);
+};
+const pressEnd = (): void => {
+  if (!pressing) return;
+  pressing = false;
+  syncMusicSoon();
+};
+window.addEventListener('pointerdown', pressStart, { capture: true, passive: true });
+window.addEventListener('keydown', pressStart, { capture: true });
+for (const type of ['pointerup', 'pointercancel', 'keyup']) window.addEventListener(type, pressEnd, { capture: true, passive: true });
+window.addEventListener('blur', pressEnd);
 window.addEventListener('blur', interrupt);
 window.addEventListener('pagehide', interrupt);
 window.addEventListener('pageshow', () => {
@@ -1268,9 +1302,19 @@ function frame(nowMs: number): void {
     const still = paused || game.phase !== 'play';
     render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
   }
+  // The level's track plays on the objective card and in play. It fades for the scenes, the results and Game Over
+  // cards, and when the hall's late rush starts, so the rush's own bass line stands alone.
+  setLevelMusic(levelMusicFor(game.levelIndex, game.phase, game.scene !== null, game.sim.rush, !game.hasNext));
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
   sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
   updatePage(nowMs);
+}
+
+let levelMusic: LoopTrack | null = null;
+function setLevelMusic(track: LoopTrack | null): void {
+  if (track === levelMusic) return;
+  levelMusic = track;
+  music.want(track, 1);
 }
 
 // ---- Start ------------------------------------------------------------------
@@ -1341,6 +1385,7 @@ function startGame(resume: boolean): void {
 }
 
 function launchGame(): void {
+  music.want(null, 1.2); // the title theme fades as the game begins
   titleMenu.hide();
   app.hidden = false;
   input.clearAll();
@@ -1356,6 +1401,7 @@ if (directLaunch) launchGame();
 else {
   applyLang();
   titleMenu.show();
+  music.want(TITLE_THEME);
   window.addEventListener('storage', (event) => {
     if (app.hidden && event.storageArea === storage && (event.key === CAMPAIGN_KEY || event.key === null)) {
       titleMenu.refreshCampaign();
@@ -1369,6 +1415,12 @@ else {
 // which presses the real keys or touch pads through DOM events.
 
 if (DEBUG_HOOK) {
+  // Readable from the title screen too, before the game hook below exists.
+  (window as unknown as Record<string, unknown>).__music = () => ({
+    track: music.current === TITLE_THEME ? 'title' : music.current === LAB_THEME ? 'lab' : music.current === CHEM_THEME ? 'chem' : music.current === DASH_THEME ? 'dash' : music.current === BOSS_THEME ? 'boss' : music.current === ENDING_THEME ? 'ending' : music.current ? 'other' : null,
+    context: sfx.context?.state ?? null,
+    loop: music.loop,
+  });
   let maxStepsInFrame = 0;
   const watch = (): void => {
     maxStepsInFrame = Math.max(maxStepsInFrame, lastSteps);
