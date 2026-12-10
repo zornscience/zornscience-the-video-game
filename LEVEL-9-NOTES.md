@@ -28,7 +28,6 @@ Built and checked on December 10, 2026, on top of Levels 1 to 8, from `LEVEL-9-O
 ## Choices I made that you have not confirmed
 
 - The relays-and-capsule fight as this level's unlock challenge (the station stays locked until he carries the capsule).
-- Building on PR 34's branch: PR 34 (Level 8) was still open, so this PR includes it.
 - The awakening plays mid-level, at the chamber door, and never again after a wipeout.
 - The title "The Basement Below" and the 1958 plate are the outline's.
 
@@ -38,7 +37,7 @@ All of this is automated. None of it is a person playing.
 
 - **Type check and build:** `npm run build`. Clean.
 - **Unit tests:** `npx vitest run`. 713 pass, 25 of them in `tests/basement.test.ts`: the chamber's numbers; rule 1 at every track pixel against every tier spot (including 19 px over the inner edge) and the whole catwalk; rule 2 (a full jump peaks under its 76 px); rule 3 from every 6 px of both relays against every 8 px of track, moving 0.5 s into the lean; rule 4 from every 8 px of floor; rule 5 on both tiers and the catwalk for 5 s; rule 6 strips, bare floor and a relay struck twice; rule 7; rule 8 (wipeout, respawn at the door, no second awakening; Retry Level after Game Over starts at tile 0); rule 10 from idle and mid-dash, and frozen it hurts no one; rule 11 with scripted clears of 0, 22 and 30 atoms with no hits, relay 2 first, and two wasted dashes first; determinism; the Field House to basement campaign hand-off and the best-score key; captions, pixel-font words, scene lengths and art sizes.
-- **Browser checks** (`npm run check:browser`, headless Chromium): see the PR for the full-suite count. New sections `bsDesktop`, `bsPhone` and `bsArtFails` open `?level=9`, picture each beat, check the Brassman waits while he is on a tier, bait relay 1 by keyboard and check it lights with no hit, check the station refuses him empty-handed, take the capsule, play the exit scene to the results card, run the scripted player by keys (all 30) and by emulated touch (main route) on a 360 × 740 phone, play the arrival and the awakening scene and check play resumes where he stood, and block the sprite sheet to check the artwork card. The campaign section now plays on from the Field House into the basement.
+- **Browser checks** (`npm run check:browser`, headless Chromium): 717 checks, all passing on a fresh build. New sections `bsDesktop`, `bsPhone` and `bsArtFails` open `?level=9`, picture each beat, check the Brassman waits while he is on a tier, bait relay 1 by keyboard and check it lights with no hit, check the station refuses him empty-handed, take the capsule, play the exit scene to the results card, run the scripted player by keys (all 30) and by emulated touch (main route) on a 360 × 740 phone, play the arrival and the awakening scene and check play resumes where he stood, and block the sprite sheet to check the artwork card. The campaign section now plays on from the Field House into the basement.
 
 ## What needs a real device
 
