@@ -23,6 +23,7 @@ import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, r
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
 import { posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
+import { goalTargets } from './goals';
 import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn } from './zorn';
@@ -1506,6 +1507,8 @@ if (DEBUG_HOOK) {
       },
       /** The same scripted run with no page involved, for comparison. */
       dryRun: (name: RouteName) => bot.botDryRun(game.level, TUNE, route(name), game.entryLives),
+      /** What the goal pointers point at now. */
+      goals: () => goalTargets(game.sim, game.level),
       /** Put the player somewhere, standing still. Tiles across, pixels for the feet. */
       place: (tileX: number, feetY: number) => {
         const p = game.sim.player;
