@@ -1,13 +1,65 @@
-// Tiny synthesized sound effects. Nothing is created until the player turns
-// sound on, so the game starts silent and works if audio is blocked.
+// Sound effects: short recorded samples where a real sound sells the joke
+// (the bell, a coffee slurp, a food splat), and tiny synthesized beeps for the
+// rest. Nothing is created or fetched until the player turns sound on, so the
+// game starts silent and works if audio is blocked. A sample that is missing
+// or fails to load falls back to its synthesized beep.
 
 import type { GameEvent } from './game';
+
+/** What a recorded sample is played for: a game event, or a menu press. */
+export type SampleCue = GameEvent | 'menu';
+
+/** One recorded sample: its file in public/sfx/ and its volume (0 to 1). */
+interface SampleDef {
+  file: string;
+  vol: number;
+}
+
+/**
+ * The samples, by cue. Files live in public/sfx/ and are listed with their
+ * Pixabay sources in public/sfx/CREDITS.md. Events not listed here keep the
+ * synthesized beep. Several cues may share one file.
+ */
+export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
+  bell: { file: 'bell.mp3', vol: 0.55 },
+  notice: { file: 'chime.mp3', vol: 0.5 },
+  coffee: { file: 'sip.mp3', vol: 0.7 },
+  protein: { file: 'bite.mp3', vol: 0.7 },
+  ventActive: { file: 'hiss.mp3', vol: 0.4 },
+  burnerActive: { file: 'burner.mp3', vol: 0.35 },
+  splat: { file: 'splat.mp3', vol: 0.5 },
+  ballBounce: { file: 'bounce.mp3', vol: 0.5 },
+  ballLaunch: { file: 'bounce.mp3', vol: 0.6 },
+  flatLand: { file: 'crash.mp3', vol: 0.5 },
+  projCharge: { file: 'cart.mp3', vol: 0.4 },
+  cartCue: { file: 'cart.mp3', vol: 0.35 },
+  jetActive: { file: 'paper.mp3', vol: 0.5 },
+  brassStrike: { file: 'stomp.mp3', vol: 0.7 },
+  brassDash: { file: 'stomp.mp3', vol: 0.4 },
+  doorOpen: { file: 'door.mp3', vol: 0.45 },
+  dropCue: { file: 'buzz.mp3', vol: 0.3 },
+  hurt: { file: 'ouch.mp3', vol: 0.5 },
+  taskStep: { file: 'click.mp3', vol: 0.6 },
+  taskDone: { file: 'unlock.mp3', vol: 0.5 },
+  taskReset: { file: 'wrong.mp3', vol: 0.4 },
+  brassWake: { file: 'wake.mp3', vol: 0.55 },
+  capsuleDrop: { file: 'portal.mp3', vol: 0.4 },
+  home: { file: 'portal.mp3', vol: 0.5 },
+  panel: { file: 'whoosh.mp3', vol: 0.25 },
+  gagRide: { file: 'boing.mp3', vol: 0.35 },
+  gagLift: { file: 'boing.mp3', vol: 0.35 },
+  gagBelt: { file: 'boing.mp3', vol: 0.35 },
+  gagGrounded: { file: 'boing.mp3', vol: 0.35 },
+  menu: { file: 'menu.mp3', vol: 0.4 },
+};
 
 type AudioCtor = typeof AudioContext;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
+  private samples = new Map<string, AudioBuffer>();
+  private loading = false;
   muted = true;
 
   /** Call from a click or key press so the browser allows audio to start. */
@@ -19,6 +71,7 @@ export class Sfx {
           window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext;
         if (Ctor) this.ctx = new Ctor();
       }
+      if (!muted) this.loadSamples();
       if (this.ctx) void (muted ? this.ctx.suspend() : this.ctx.resume());
     } catch {
       this.ctx = null; // Audio unavailable: stay silent, keep playing.
@@ -42,6 +95,46 @@ export class Sfx {
     }
   }
 
+  /** Fetch and decode every sample once, in the background. Failures are skipped: those cues keep their beeps. */
+  private loadSamples(): void {
+    const ctx = this.ctx;
+    if (this.loading || !ctx || typeof fetch !== 'function') return;
+    this.loading = true;
+    const files = new Set(Object.values(SAMPLES).map((d) => d!.file));
+    for (const file of files) {
+      fetch(new URL(`sfx/${file}`, document.baseURI).href)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => {
+          this.samples.set(file, buffer);
+        })
+        .catch(() => {
+          // Missing or undecodable: the synthesized beep stays.
+        });
+    }
+  }
+
+  /** Play a cue's recorded sample. False if it has none or it isn't loaded, so the caller can beep instead. */
+  private sample(cue: SampleCue): boolean {
+    const def = SAMPLES[cue];
+    const ctx = this.ctx;
+    const buffer = def ? this.samples.get(def.file) : undefined;
+    if (!def || !ctx || !buffer) return false;
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buffer;
+    gain.gain.value = def.vol;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    return true;
+  }
+
+  /** A menu or overlay button was pressed. */
+  menu(): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (!this.sample('menu')) this.tone('square', 880, 880, 0.03, 0.03);
+  }
+
   /** One atom counted on the results card: a blip that climbs as the count goes on. */
   tallyTick(n: number): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
@@ -58,6 +151,7 @@ export class Sfx {
 
   play(event: GameEvent): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.sample(event)) return;
     switch (event) {
       case 'jump':
         this.tone('square', 330, 520, 0.09, 0.05);

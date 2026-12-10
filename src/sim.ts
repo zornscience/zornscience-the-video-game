@@ -58,6 +58,7 @@ export type SimEvent =
   | 'taskStep' // touched one of the challenge's targets
   | 'taskReset' // the challenge's window ran out: its targets go dark again
   | 'taskDone' // the challenge is done and the exit unlocks
+  | 'splat' // thrown food hit a wall, floor or table (sound only)
   | 'tardy' // the bell rang on a countdown level before he reached the exit: the level starts over
   | 'ballWarn' // a ball launcher shows its amber triangle: a shot is coming
   | 'ballLaunch' // a ball leaves the barrel
@@ -885,7 +886,7 @@ const STATIC_THROW = {
 } as const;
 const SPLAT_FRAMES = 36;
 
-function stepStaticlingShot(st: StaticlingState, level: Level): void {
+function stepStaticlingShot(st: StaticlingState, level: Level, state: SimState): void {
   if (st.splat) {
     st.splat.t -= 1;
     if (st.splat.t <= 0) st.splat = null;
@@ -904,6 +905,7 @@ function stepStaticlingShot(st: StaticlingState, level: Level): void {
     // Food lands with a splat on whatever it hit, flat on its top or against its side.
     const top = shot.prevY + shot.h <= hit.y + 1;
     st.splat = { x: shot.x + shot.w / 2, y: top ? hit.y : shot.y + shot.h / 2, kind: shot.kind, t: SPLAT_FRAMES };
+    if (inEarshot(state, shot.x)) state.events.push('splat');
   }
   if (shot.ticks <= 0 || hit) st.shot = null;
 }
@@ -915,7 +917,7 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
     const st = state.staticlings[i]!;
     const def = level.staticlings[i]!;
     st.prevX = st.x;
-    stepStaticlingShot(st, level);
+    stepStaticlingShot(st, level, state);
     if (def.drop && st.drop !== 'none') {
       stepDrop(state, st, def, def.drop, tune);
       continue;

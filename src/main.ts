@@ -817,6 +817,7 @@ function onButton(button: HTMLButtonElement, action: () => void): void {
     pointerActivation = e.detail > 0;
     try {
       action();
+      sfx.menu(); // after the action, so turning sound on is heard and turning it off is not
     } finally {
       // After a mouse or touch click, give Space back to Jump. A keyboard
       // activation keeps focus where the player put it.
