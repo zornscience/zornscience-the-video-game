@@ -7,7 +7,7 @@ import { Sfx } from './audio';
 import { Music, type LoopTrack } from './music';
 import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, OPENING_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
 import { eyesRolling, thumbsUp } from './gags';
-import { Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
+import { AUTO_SCENES, Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
@@ -1225,7 +1225,10 @@ function frameWork(nowMs: number): void {
 
   warmLevel();
   // The page-turn cue sits beside the hint, below the picture, where no caption can cover it.
-  sceneControls.classList.toggle('ready', game.scene !== null && game.scene.panelT > frames(PANEL_HOLD));
+  // The opening turns its own pages, so it shows neither the page-turn hint nor the cue: only Skip.
+  const autoScene = game.scene !== null && AUTO_SCENES.has(game.scene.id);
+  sceneControls.classList.toggle('auto', autoScene);
+  sceneControls.classList.toggle('ready', game.scene !== null && !autoScene && game.scene.panelT > frames(PANEL_HOLD));
   if (game.scene) {
     drawScene(ctx, game.scene, screenWords);
   } else {

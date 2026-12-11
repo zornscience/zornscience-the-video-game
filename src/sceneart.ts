@@ -85,21 +85,28 @@ function chevrons(ctx: Ctx, x: number, y: number, color: string, count: number, 
   }
 }
 
-/** Power cord at the wall outlet. The unplugged position leaves a visible gap. */
-function wallPower(ctx: Ctx, x: number, y: number, plugged: boolean): void {
+/**
+ * The wall outlet, and the device's power cord once the device is on the bench:
+ * `cord` is 'none' before it is set down (no cord, no plug anywhere), 'loose'
+ * hanging off the bench, or 'plugged'. The cord runs from the plug to (toX, toY)
+ * on the device's side. The unplugged position leaves a visible gap.
+ */
+function wallPower(ctx: Ctx, x: number, y: number, cord: 'none' | 'loose' | 'plugged', toX = 0, toY = 0): void {
   rect(ctx, C.outline, x - 1, y - 1, 19, 25);
   rect(ctx, C.paper, x, y, 17, 23);
   for (const top of [y + 4, y + 14]) {
     rect(ctx, C.outline, x + 5, top, 2, 4);
     rect(ctx, C.outline, x + 10, top, 2, 4);
   }
+  if (cord === 'none') return;
+  const plugged = cord === 'plugged';
   const plug = plugged ? x + 3 : x + 32;
   const plugY = plugged ? y + 11 : y + 19;
   ctx.strokeStyle = C.outline;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(plug + 12, plugY + 4);
-  ctx.bezierCurveTo(plug + 34, plugY + 5, x + 32, y - 8, x + 80, y - 6);
+  ctx.bezierCurveTo(plug + 30, plugY + 5, toX - 14, toY + 10, toX, toY);
   ctx.stroke();
   if (!plugged) {
     rect(ctx, C.steel, plug - 6, plugY + 1, 7, 2);
@@ -111,7 +118,7 @@ function wallPower(ctx: Ctx, x: number, y: number, plugged: boolean): void {
 
 function demonstrator(ctx: Ctx, x: number, y: number, scale: number, carrying: boolean): void {
   put1(ctx, pack(carrying ? 'intro-demonstrator' : 'intro-demonstrator-empty'), x, y, false, scale);
-  if (carrying) label(ctx, 'Pu', Math.round(x + 113 * scale), Math.round(y + 97 * scale), 6, C.outline);
+  if (carrying && scale >= 0.3) label(ctx, 'Pu', Math.round(x + 113 * scale), Math.round(y + 97 * scale), 6, C.outline);
 }
 
 /** The portal grows in place with a slow change in size and steady light. */
@@ -233,11 +240,40 @@ function brownout(ctx: Ctx, k: number, a: number, b: number): void {
   rect(ctx, `rgba(8, 6, 20, ${(0.3 * depth).toFixed(3)})`, 0, 0, W, VIEW.height);
 }
 
-/** The classroom with its back wall, used by beats 7 to 9: the box on the bench, the door at the right. */
-const DEMO_X = 128;
-const DEMO_SCALE = 0.55;
+/**
+ * The classroom with its back wall, used by beats 7 to 9: the box on the bench, the door at the right.
+ * The device is one size everywhere it appears (on the crate, in his arms, on the bench):
+ * about 27 x 21 px beside his 60 px, a case he can carry in both arms.
+ */
+const DEMO_SCALE = 0.17;
+const DEMO_W = 156 * DEMO_SCALE;
+const DEMO_H = 122 * DEMO_SCALE;
+const DEMO_CX = 150;
+const DEMO_X = DEMO_CX - DEMO_W / 2;
 const BENCH_TOP = FLOOR - 48;
-const DEMO_TOP = BENCH_TOP - 122 * DEMO_SCALE;
+const DEMO_TOP = BENCH_TOP - DEMO_H;
+/** Where its cord leaves the case: low on its left side. */
+const CORD_X = DEMO_X + 2;
+const CORD_Y = BENCH_TOP - 4;
+/** The capsule bay of a device drawn with its bottom middle at (cx, bottom). */
+const bayAt = (cx: number, bottom: number): { x: number; y: number } => ({
+  x: cx - DEMO_W / 2 + 113 * DEMO_SCALE,
+  y: bottom - DEMO_H + 97 * DEMO_SCALE,
+});
+
+/**
+ * The carry frames have a small copy of the device painted in his arms. The
+ * device is drawn over it at its one size, held in front of his chest:
+ * its middle this far ahead of the sprite's centre in each frame, its bottom
+ * CARRY_BOTTOM above his feet.
+ */
+const CARRY_AHEAD = [10.5, 12, 14, 13] as const;
+const CARRY_BOTTOM = 23;
+
+function carrying(ctx: Ctx, frame: 0 | 1 | 2 | 3, cx: number, flip: boolean): void {
+  openingSprite(ctx, `opening-zorn-carry-${frame}`, cx, FLOOR, flip);
+  boxAt(ctx, cx + (flip ? -1 : 1) * CARRY_AHEAD[frame], FLOOR - CARRY_BOTTOM, DEMO_SCALE);
+}
 
 function classroom(ctx: Ctx): void {
   room(ctx);
@@ -260,6 +296,85 @@ function pourOut(i: number, u: number, mouthX: number): { x: number; y: number; 
   const y = mouthFeet + (FLOOR - mouthFeet) * t * t - Math.sin(t * Math.PI) * (17 + (i % 3) * 5);
   const frame = t < 0.5 ? 'fall-a' : t < 1 ? 'fall-b' : 'walk-a';
   return { x, y, frame, flip: to < mouthX };
+}
+
+// The Brassman's walk: the awake frame cut at the hips into a body and two
+// legs. Each leg swings from its hip, the phase tied to the distance walked
+// so a planted boot does not slide, the body dips as the legs spread, and the
+// swinging leg lifts its boot as it passes.
+const BRASS_CELL = { w: 110, h: 96 } as const; // the opening sheet's cell, anchored bottom middle
+const BRASS_HIP_Y = 73;
+const BRASS_LEG = BRASS_CELL.h - BRASS_HIP_Y; // hip to sole
+const BRASS_PIECES = {
+  body: { x: 0, y: 0, w: 110, h: 75 },
+  near: { x: 36, y: 71, w: 22, h: 25, hipX: 47 }, // the leg on the left of the picture, in front
+  far: { x: 57, y: 71, w: 22, h: 25, hipX: 67 },
+} as const;
+const BRASS_SWING = 0.5; // radians either side of straight down
+const BRASS_STEP = 2 * BRASS_LEG * Math.sin(BRASS_SWING); // ground covered by one step
+const BRASS_GREEN = '#59ff7c';
+
+function brassPiece(piece: keyof typeof BRASS_PIECES, green: boolean): HTMLCanvasElement {
+  return sprite(`scene:brass-walk:${piece}:${green ? 'green' : 'brass'}`, () => {
+    const p = BRASS_PIECES[piece];
+    const g = blank(p.w, p.h);
+    g.drawImage(pack('opening-brass-awake'), p.x, p.y, p.w, p.h, 0, 0, p.w, p.h);
+    if (green) {
+      g.globalCompositeOperation = 'source-atop';
+      rect(g, BRASS_GREEN, 0, 0, p.w, p.h);
+    }
+    return g;
+  });
+}
+
+/**
+ * The Brassman walking right, feet at (cx, feetY), `walked` px along his way.
+ * `glow` 0..1 washes him green, with a halo and a few motes rising off him:
+ * one slow swell, never a flash.
+ */
+function brassWalking(ctx: Ctx, cx: number, feetY: number, walked: number, glow: number, tick: number): void {
+  const phase = (walked / BRASS_STEP) * Math.PI;
+  const swing = BRASS_SWING * Math.sin(phase);
+  const left = cx - BRASS_CELL.w / 2;
+  // The planted leg is at an angle, so the hips sit lower than when standing.
+  const hipY = feetY - BRASS_LEG * Math.cos(swing);
+  const dip = BRASS_LEG - BRASS_LEG * Math.cos(swing);
+  const top = feetY - BRASS_CELL.h + dip;
+  if (glow > 0) {
+    const g = ctx.createRadialGradient(cx, feetY - 52, 6, cx, feetY - 52, 64);
+    g.addColorStop(0, `rgba(89, 255, 124, ${(0.5 * glow).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(89, 255, 124, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - 64, feetY - 116, 128, 128);
+  }
+  const layers: [boolean, number][] = [[false, 1]];
+  if (glow > 0) layers.push([true, 0.42 * glow]);
+  for (const [green, alpha] of layers) {
+    ctx.globalAlpha = alpha;
+    // Far leg, near leg, then the body over both hips. A leg swinging forward (toward +x) lifts its boot.
+    for (const [piece, angle, lift] of [
+      ['far', -swing, 3 * Math.max(0, -Math.cos(phase))],
+      ['near', swing, 3 * Math.max(0, Math.cos(phase))],
+    ] as const) {
+      const p = BRASS_PIECES[piece];
+      ctx.save();
+      ctx.translate(left + p.hipX, hipY - (walked > 0 ? lift : 0));
+      ctx.rotate(-angle);
+      ctx.drawImage(brassPiece(piece, green), p.x - p.hipX, p.y - BRASS_HIP_Y);
+      ctx.restore();
+    }
+    ctx.drawImage(brassPiece('body', green), Math.round(left * 2) / 2, Math.round(top * 2) / 2);
+  }
+  ctx.globalAlpha = 1;
+  if (glow > 0) {
+    for (let i = 0; i < 6; i++) {
+      const rise = (tick * 0.5 + i * 17) % 50;
+      const mx = cx - 24 + ((i * 19) % 48);
+      ctx.globalAlpha = glow * (1 - rise / 50);
+      rect(ctx, BRASS_GREEN, Math.round(mx), Math.round(feetY - 30 - rise), 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 const INTRO: PanelArt[] = [
@@ -391,16 +506,20 @@ const INTRO: PanelArt[] = [
     } else if (pulled) openingSprite(ctx, 'opening-cloth-floor', 175, FLOOR);
 
     const lifted = span(k, 0.66, 0.92);
-    if (lifted === 1) openingSprite(ctx, 'opening-zorn-carry-0', 252, FLOOR);
+    const crateTop = FLOOR - 36;
+    if (lifted === 1) carrying(ctx, 0, 252, false);
     else {
       if (lifted > 0) openingSprite(ctx, 'opening-zorn-lunge', 252 - lifted * 5, FLOOR);
       else walker(ctx, k, 0, 0.36, 60, 252, FLOOR, tick);
-      if (pulled) boxAt(ctx, 308 - 34 * lifted, FLOOR - 36 + lifted * 8, 0.42 - lifted * 0.10);
+      // Lifted off the crate into his arms, the same size all the way.
+      const held = 252 + CARRY_AHEAD[0];
+      if (pulled) boxAt(ctx, 308 + (held - 308) * lifted, crateTop + (FLOOR - CARRY_BOTTOM - crateTop) * lifted, DEMO_SCALE);
     }
     // The glint on the capsule.
     if (pulled && lifted === 0 && tick % 51 < 10) {
-      const gx = 323;
-      const gy = FLOOR - 46;
+      const bay = bayAt(308, crateTop);
+      const gx = Math.round(bay.x);
+      const gy = Math.round(bay.y);
       rect(ctx, '#fff6c0', gx - 4, gy, 9, 1);
       rect(ctx, '#fff6c0', gx, gy - 4, 1, 9);
     }
@@ -414,26 +533,29 @@ const INTRO: PanelArt[] = [
   // 7. Back in class: he sets the box on the bench and plugs it in. The lights stutter; a portal tears open.
   (ctx, k, tick) => {
     classroom(ctx);
+    // The cord comes with the device: nothing on the bench or by the outlet until it is set down.
+    const placed = k >= 0.30;
     const plugged = k > 0.45;
-    wallPower(ctx, 84, 105, plugged);
-    if (k >= 0.30) demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
+    wallPower(ctx, 84, 105, plugged ? 'plugged' : placed ? 'loose' : 'none', CORD_X, CORD_Y);
+    if (placed) demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
+    const setDown = 176; // where he stands to put it on the bench
     if (k < 0.24) {
-      const x = 330 - span(k, 0, 0.24) * 113;
-      const frame = (Math.floor(tick / 9) % 4) as 0 | 1 | 2 | 3;
-      openingSprite(ctx, `opening-zorn-carry-${frame}`, x, FLOOR, true);
+      const x = 330 - span(k, 0, 0.24) * (330 - setDown);
+      carrying(ctx, (Math.floor(tick / 9) % 4) as 0 | 1 | 2 | 3, x, true);
     } else if (k < 0.30) {
       const place = span(k, 0.24, 0.30);
-      zornAt(ctx, 217, FLOOR, -1, 'idle');
-      boxAt(ctx, 193 + (DEMO_X + 78 * DEMO_SCALE - 193) * place, FLOOR - 28 - 20 * place, 0.32 + (DEMO_SCALE - 0.32) * place);
+      zornAt(ctx, setDown, FLOOR, -1, 'idle');
+      const from = setDown - CARRY_AHEAD[0];
+      boxAt(ctx, from + (DEMO_CX - from) * place, FLOOR - CARRY_BOTTOM + (BENCH_TOP - FLOOR + CARRY_BOTTOM) * place, DEMO_SCALE);
     } else if (k < 0.41) {
-      walker(ctx, k, 0.30, 0.41, 217, 119, FLOOR, tick);
+      walker(ctx, k, 0.30, 0.41, setDown, 119, FLOOR, tick);
     } else if (k < 0.55) {
       openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
     } else if (k < 0.63) zornAt(ctx, 113, FLOOR, 1);
     else openingSprite(ctx, 'opening-zorn-startled', 113, FLOOR);
     // Sparks off the box once it has power.
     if (plugged && k < 0.62) {
-      for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', 150 + ((i * 29 + tick * 3) % 70), 18 + ((i * 17 + tick) % 30), 2, 2);
+      for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', DEMO_X - 6 + ((i * 29 + tick * 3) % 40), DEMO_TOP - 16 + ((i * 17 + tick) % 14), 2, 2);
     }
     const open = span(k, 0.55, 0.95);
     if (open > 0) introPortal(ctx, 340, 80, 0.2 + open * 0.8);
@@ -442,7 +564,7 @@ const INTRO: PanelArt[] = [
   // 8. They pour out of the portal: one, then two, then a crowd, hopping into every corner of the room.
   (ctx, k, tick) => {
     classroom(ctx);
-    wallPower(ctx, 84, 105, true);
+    wallPower(ctx, 84, 105, 'plugged', CORD_X, CORD_Y);
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
     const count = 8;
@@ -463,7 +585,7 @@ const INTRO: PanelArt[] = [
   // 9. One lands on the box: the capsule pops out, another catches it and runs out the door.
   (ctx, k, tick) => {
     classroom(ctx);
-    wallPower(ctx, 84, 105, true);
+    wallPower(ctx, 84, 105, 'plugged', CORD_X, CORD_Y);
     const popped = k > 0.3;
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, !popped);
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
@@ -472,11 +594,11 @@ const INTRO: PanelArt[] = [
       blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, FLOOR - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0);
     }
     // The first Staticling hits the case, then drops into the aisle.
-    const boxTop = DEMO_TOP + 5;
+    const boxTop = DEMO_TOP + 2;
     const impact = 0.30;
     const rebound = span(k, impact, 0.52);
     const drop = Math.min(1, k / impact);
-    const bounceX = 158 + drop * 8 - rebound * 70;
+    const bounceX = DEMO_CX - 5 + drop * 8 - rebound * 70;
     const bounceY = k < impact ? -8 + drop * drop * (boxTop + 8)
       : boxTop + rebound * (FLOOR - boxTop) - Math.sin(rebound * Math.PI) * 52;
     if (k < impact) blob(ctx, 'fall-a', bounceX, bounceY, true);
@@ -488,9 +610,8 @@ const INTRO: PanelArt[] = [
     const catchX = 272;
     if (popped && k < catchAt) {
       const arc = Math.min(1, (k - impact) / (catchAt - impact));
-      const bayX = DEMO_X + 113 * DEMO_SCALE;
-      const bayY = DEMO_TOP + 97 * DEMO_SCALE;
-      capsuleAt(ctx, bayX + (catchX - bayX) * arc, bayY + (FLOOR - 27 - bayY) * arc - Math.sin(arc * Math.PI) * 47, 0.5);
+      const { x: bayX, y: bayY } = bayAt(DEMO_CX, BENCH_TOP);
+      capsuleAt(ctx, bayX + (catchX - bayX) * arc, bayY + (FLOOR - 27 - bayY) * arc - Math.sin(arc * Math.PI) * 47, 0.24);
     }
     if (k > 0.36 && k < 0.98) {
       const toward = span(k, 0.36, catchAt);
@@ -515,12 +636,11 @@ const INTRO: PanelArt[] = [
     if (k < wakes) {
       openingSprite(ctx, 'opening-brass-dormant', cx, top);
     } else {
-      const step = span(k, 0.64, 0.75);
-      const x = cx + stride * 288;
-      const footfall = Math.floor(stride * 19);
-      const y = top + step * (FLOOR - top) - (stride > 0 && stride < 1 ? 2 * (footfall % 2) : 0);
-      const pose = stride === 0 ? 'awake' : step < 1 ? 'step' : footfall % 2 === 0 ? 'stride-a' : 'stride-b';
-      openingSprite(ctx, `opening-brass-${pose}`, x, y);
+      // He lights up green as he wakes, holds it a moment, and it fades as he walks away.
+      const glow = span(k, wakes, wakes + 0.05) * (1 - span(k, 0.7, 0.86));
+      const walked = stride * 300;
+      const y = top + span(k, 0.64, 0.75) * (FLOOR - top);
+      brassWalking(ctx, cx + walked, y, walked, glow, tick);
     }
 
     // Empty chest window in the dormant sprite, measured from its foot anchor.
@@ -539,8 +659,6 @@ const INTRO: PanelArt[] = [
       const feet = gripFeet + (FLOOR - gripFeet) * off - Math.sin(off * Math.PI) * 15;
       blob(ctx, off < 1 ? 'fall-b' : 'smug', chestX - 13 - off * 57, feet, true);
     }
-    // He runs in at the end, just in time to see it go.
-    walker(ctx, k, 0.72, 0.95, -30, 70, FLOOR, tick);
   },
 ];
 

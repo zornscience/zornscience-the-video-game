@@ -651,6 +651,11 @@ button[aria-pressed='true'] {
   color: var(--accent);
 }
 
+/* The opening turns its own pages: no hint, no cue, only Skip. */
+#scene-controls.auto #scene-hint {
+  visibility: hidden;
+}
+
 #scene-controls.ready #scene-ready {
   visibility: visible;
   animation: scene-ready-blink 1s steps(2, jump-none) infinite;

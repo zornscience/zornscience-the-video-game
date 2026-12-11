@@ -25,8 +25,8 @@ export interface Panel {
 
 // Panels with captions. A panel stays up until the player turns the page with
 // a fresh Jump or Right press, so every caption can be read at the reader's own
-// pace, except in AUTO_SCENES (the opening), which turn by themselves once the
-// caption has had time to be read. Only the Skip button ends a scene early.
+// pace, except in AUTO_SCENES (the opening), which turn by themselves as each
+// panel's animation ends and ignore presses. Only the Skip button ends a scene early.
 export const SCENES: Record<SceneId, Panel[]> = {
   // The opening, before Level 1: an animated story in ten beats.
   intro: [
@@ -113,19 +113,25 @@ export const SCENES: Record<SceneId, Panel[]> = {
 
 
 /**
- * Scenes that play through on their own: each panel holds for its animation plus
- * time to read its caption, then turns by itself. A press still turns the page
- * early, and Skip ends the scene. Every other scene waits for the reader.
+ * Scenes that play through on their own (Nick, Dec 11): each panel turns by
+ * itself a moment after its animation ends. Presses do not turn the page; only
+ * Skip ends the scene, all of it at once. Every other scene waits for the reader.
  */
 export const AUTO_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(['intro']);
-/** Reading time after a panel's animation: per character of the longer of its English and Spanish captions, with a floor. */
+/** The last frame of a self-playing panel stays up this long before the next one comes on. */
+export const AUTO_TAIL = 0.8;
+/**
+ * A caption is on screen from the panel's first frame. A long one keeps its
+ * panel up for at least this much reading time, per character of the longer of
+ * its English and Spanish versions, plus READ_LEAD to find it.
+ */
 export const READ_PER_CHAR = 0.05;
-export const READ_MIN = 2.5;
+export const READ_LEAD = 1.0;
 
-/** How long a panel of a self-playing scene stays up, in seconds: its animation, then time to read its caption. */
+/** How long a panel of a self-playing scene stays up, in seconds: its animation and a short beat, or its caption's reading time if that is longer. */
 export function autoPanelSeconds(panel: Panel): number {
   const chars = Math.max(...Object.values(STRINGS).map((t) => t[panel.caption].length));
-  return panel.seconds + Math.max(READ_MIN, chars * READ_PER_CHAR);
+  return Math.max(panel.seconds + AUTO_TAIL, READ_LEAD + chars * READ_PER_CHAR);
 }
 
 /** After the exit, presses are ignored this long so a jump through the door cannot skip the scene by accident. */
@@ -515,10 +521,12 @@ export class Game {
     const open = (this.phase === 'intro' || sc.t > frames(OUTRO_LOCKOUT)) && sc.panelT > frames(PANEL_HOLD);
     // Only a press that starts during the scene counts. A Jump or direction
     // still held from play does nothing, and a press that turns the page is
-    // used up here, so it cannot also start a jump. Nothing advances by itself.
-    const wantNext = open && (input.jumpPressed || (input.dir === 1 && this.prevDir !== 1));
+    // used up here, so it cannot also start a jump. Outside AUTO_SCENES nothing advances by itself.
+    // A self-playing scene ignores presses altogether: it turns on its own clock.
+    const auto = AUTO_SCENES.has(sc.id);
+    const wantNext = !auto && open && (input.jumpPressed || (input.dir === 1 && this.prevDir !== 1));
     const panel = SCENES[sc.id][sc.panel]!;
-    const timeUp = AUTO_SCENES.has(sc.id) && sc.panelT >= frames(autoPanelSeconds(panel));
+    const timeUp = auto && sc.panelT >= frames(autoPanelSeconds(panel));
     if (!wantNext && !timeUp) return;
     if (sc.panel + 1 >= SCENES[sc.id].length) {
       this.endScene();

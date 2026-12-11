@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, autoPanelSeconds, formatTime } from '../src/game';
+import { AUTO_TAIL, Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, autoPanelSeconds, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
 import { LEVELS, soloEntry } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
@@ -140,17 +140,18 @@ describe('stage cards', () => {
 });
 
 describe('opening scene', () => {
-  it('plays its ten story beats on its own: each panel holds for its animation plus reading time, then turns', () => {
+  it('plays its ten story beats on its own: each panel turns a moment after its animation ends', () => {
     expect(SCENES.intro).toHaveLength(10);
     for (const p of SCENES.intro) {
       expect(p.seconds).toBeLessThanOrEqual(7);
-      // At least 2.5 s to read after the animation, and 50 ms per character of the longer language.
       const chars = Math.max(STRINGS.en[p.caption].length, STRINGS.es[p.caption].length);
-      expect(autoPanelSeconds(p) - p.seconds).toBeGreaterThanOrEqual(Math.max(2.5, chars * 0.05) - 1e-9);
+      // The last frame holds 0.8 s, unless the caption needs longer: 1 s to find it plus 50 ms per character.
+      expect(autoPanelSeconds(p)).toBeCloseTo(Math.max(p.seconds + AUTO_TAIL, 1 + chars * 0.05), 9);
+      expect(autoPanelSeconds(p) - p.seconds).toBeLessThanOrEqual(1.5);
     }
     const total = SCENES.intro.reduce((n, p) => n + autoPanelSeconds(p), 0);
-    expect(total).toBeGreaterThanOrEqual(70);
-    expect(total).toBeLessThanOrEqual(100);
+    expect(total).toBeGreaterThanOrEqual(50);
+    expect(total).toBeLessThanOrEqual(80);
     const game = newGame(true);
     expect(game.phase).toBe('intro');
     // Left alone, each panel stays up for exactly its time, then the next comes on.
@@ -165,30 +166,18 @@ describe('opening scene', () => {
     expect(game.phase).toBe('play');
   });
 
-  it('each panel turns on a fresh Jump press, and the last press hands over control', () => {
+  it('presses never turn its pages, fresh or held, Jump or Right: it keeps its own time, and only Skip ends it', () => {
     const game = newGame(true);
-    for (let p = 0; p < SCENES.intro.length; p++) {
-      expect(game.scene!.panel).toBe(p);
-      for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
-      game.step(PRESS);
-      if (p + 1 < SCENES.intro.length) expect(game.events).toContain('panel');
-    }
-    expect(game.phase).toBe('play');
-    expect(game.events).toContain('sceneEnd');
-  });
-
-  it('a press while a panel is new does nothing, so mashing cannot flip past a caption unread', () => {
-    const game = newGame(true);
-    for (let i = 0; i < HOLD; i++) game.step(i % 2 === 0 ? PRESS : NO_INPUT);
+    const right: SimInput = { dir: 1, jumpHeld: false, jumpPressed: false };
+    const hold = frames(autoPanelSeconds(SCENES.intro[0]!));
+    for (let i = 0; i < hold - 1; i++) game.step(i % 3 === 0 ? PRESS : i % 3 === 1 ? right : NO_INPUT);
     expect(game.scene!.panel).toBe(0);
-    game.step(NO_INPUT);
     game.step(PRESS);
-    expect(game.scene!.panel).toBe(1);
-    game.step(NO_INPUT);
-    game.step(PRESS); // straight away on the new panel
-    expect(game.scene!.panel).toBe(1);
+    expect(game.scene!.panel).toBe(1); // turned by its clock, on time, not early
+    expect(game.skipScene()).toBe(true);
+    expect(game.phase).toBe('play');
+    expect(game.scene).toBeNull();
   });
-
   it('nothing in the level moves during the scene', () => {
     const game = newGame(true);
     const before = structuredClone(game.sim);
@@ -225,9 +214,53 @@ describe('opening scene', () => {
     expect(game.scene!.panel).toBe(0);
   });
 
+  it('watching and skipping start play from the identical state', () => {
+    const watched = newGame(true);
+    readScene(watched, 90);
+    const skipped = newGame(true);
+    skipped.skipScene();
+    expect(watched.phase).toBe('play');
+    expect(skipped.sim).toEqual(watched.sim);
+    expect(skipped.sim).toEqual(createState(LEVEL, TUNE));
+    expect(skipped.sim.run.ticks).toBe(0);
+  });
+});
+
+describe('scenes the reader pages through (all but the opening)', () => {
+  const right: SimInput = { dir: 1, jumpHeld: false, jumpPressed: false };
+  function exitScene(): Game {
+    const game = clearWith(ROUTE_ZERO);
+    passLockout(game);
+    expect(game.scene).toMatchObject({ id: 'outro', panel: 0 });
+    return game;
+  }
+
+  it('each panel turns on a fresh Jump press, and the last press ends the scene', () => {
+    const game = exitScene();
+    for (let p = 0; p < SCENES.outro.length; p++) {
+      expect(game.scene!.panel).toBe(p);
+      for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
+      game.step(PRESS);
+      if (p + 1 < SCENES.outro.length) expect(game.events).toContain('panel');
+    }
+    expect(game.phase).toBe('results');
+    expect(game.events).toContain('sceneEnd');
+  });
+
+  it('a press while a panel is new does nothing, so mashing cannot flip past a caption unread', () => {
+    const game = exitScene();
+    for (let i = game.scene!.panelT; i < HOLD; i++) game.step(i % 2 === 0 ? PRESS : NO_INPUT);
+    expect(game.scene!.panel).toBe(0);
+    game.step(NO_INPUT);
+    game.step(PRESS);
+    expect(game.scene!.panel).toBe(1);
+    game.step(NO_INPUT);
+    game.step(PRESS); // straight away on the new panel
+    expect(game.scene!.panel).toBe(1);
+  });
+
   it('Right shows the next panel once per press; the Skip button ends it', () => {
-    const game = newGame(true);
-    const right: SimInput = { dir: 1, jumpHeld: false, jumpPressed: false };
+    const game = exitScene();
     for (let i = 0; i < HOLD; i++) game.step(NO_INPUT);
     game.step(right);
     expect(game.scene!.panel).toBe(1);
@@ -238,19 +271,8 @@ describe('opening scene', () => {
     game.step(right);
     expect(game.scene!.panel).toBe(2);
     game.skipScene();
-    expect(game.phase).toBe('play');
+    expect(game.phase).toBe('results');
     expect(game.scene).toBeNull();
-  });
-
-  it('watching and skipping start play from the identical state', () => {
-    const watched = newGame(true);
-    readScene(watched, 90);
-    const skipped = newGame(true);
-    skipped.skipScene();
-    expect(watched.phase).toBe('play');
-    expect(skipped.sim).toEqual(watched.sim);
-    expect(skipped.sim).toEqual(createState(LEVEL, TUNE));
-    expect(skipped.sim.run.ticks).toBe(0);
   });
 });
 

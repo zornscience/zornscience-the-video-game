@@ -1,6 +1,6 @@
 import type { AtomDef, Level, Point, ProjectorDef, Solid, VentDef } from '../src/level';
 import { testLevel } from '../src/measure';
-import { PANEL_HOLD, type Game } from '../src/game';
+import { AUTO_SCENES, PANEL_HOLD, type Game } from '../src/game';
 import { NO_INPUT, step, type SimEvent, type SimInput, type SimState } from '../src/sim';
 import type { StorageLike } from '../src/storage';
 import { TUNE, frames, type Tunables } from '../src/tunables';
@@ -126,11 +126,14 @@ export function blockedStorage(): StorageLike {
 
 /**
  * Read a scene to its end the way a player does: wait on each panel for
- * `wait` steps, then turn the page with a fresh Jump press. Scenes never
- * advance by themselves. Returns the number of steps taken.
+ * `wait` steps, then turn the page with a fresh Jump press. A self-playing
+ * scene (the opening) ignores presses, so it is watched to its end instead.
+ * Returns the number of steps taken.
  */
 export function readScene(game: Game, wait = frames(PANEL_HOLD) + 1): number {
   let steps = 0;
+  const auto = game.scene && AUTO_SCENES.has(game.scene.id) ? game.scene : null;
+  for (let guard = 0; auto && game.scene === auto && guard < 60 * 300; guard++, steps++) game.step(NO_INPUT);
   for (let guard = 0; guard < 50 && game.scene; guard++) {
     for (let i = 0; i < wait && game.scene; i++, steps++) game.step(NO_INPUT);
     if (!game.scene) break;
