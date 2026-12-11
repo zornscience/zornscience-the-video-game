@@ -146,10 +146,10 @@ export const HALL_ALL: BotRoute = {
 // ---- Level 3: the galleria ----
 // Gates stand clear of every steam grille and Staticling beat. Lifts need none:
 // he waits for a lift wherever one is the way on.
-// Two are on the benches under the bleachers.
+// Two are on the benches under the bleachers. The work yard needs none: yardDetour takes him through it.
 const GALLERIA_GATES = tiles([
-  40, 60.5, 67, 76.5, 90.5, 95.5, 119.5, 125, 136, 144.75, 150.5, 176.5, 186.5, 204.5, 210.5, 213, 219.5, 224.5, 229.25, 239, 244.75, 251, 263, 272.75, 278.5, 285.5, 291, 300.5, 305,
-  313.5,
+  40, 60.5, 67, 76.5, 90.5, 95.5, 119.5, 125, 136, 144.75, 150.5, 176.5, 186.5, 204.5, 210.5, 213, 219.5, 224.5, 229.25, 239, 244.75, 251, 263, 272.75, 278.5, 285.5, 291, 300.5,
+  316,
 ]);
 
 /** Galleria, the plain way through. No atoms; takes the Coffee through the three grilles. */
@@ -616,6 +616,45 @@ function taskGoal(state: SimState, level: Level, tune: Tunables, centre: number,
   return null;
 }
 
+/**
+ * The galleria's hoist switch is on the floor of the work yard, under the
+ * gallery's last stretch. Before it is thrown he rides the third well's near
+ * lift down and walks to it (and turns back if he is on the stretch by the
+ * pit); after, he stands in the far lift's shaft until it picks him up, rides it
+ * to the top and walks off onto the gallery. Null leaves him to the usual play.
+ */
+function yardDetour(state: SimState, level: Level, centre: number, feet: number): BotInput | null {
+  const p = state.player;
+  if (!p.grounded) return null;
+  const d = level.galleria!;
+  const yard = d.yard!;
+  const well = d.wells.find((w) => w.x === yard.x);
+  if (!well) return null;
+  const top = d.gallery;
+  const inWell = (l: LiftDef): boolean => l.x >= well.x && l.x + l.w <= well.x + well.w;
+  const near = level.lifts.findIndex((l) => inWell(l) && l.x === well.x);
+  const far = level.lifts.findIndex((l, i) => inWell(l) && i !== near);
+  if (near < 0 || far < 0) return null;
+  const middle = (i: number): number => level.lifts[i]!.x + level.lifts[i]!.w / 2;
+  const inYard = centre > yard.x && centre < yard.x + yard.w;
+  if (!state.task.done) {
+    const sw = level.task!.targets[0]!;
+    // On the gallery's last stretch, the pit ahead and the switch below: back into the well.
+    if (Math.abs(feet - top) < 0.5 && centre >= well.x + well.w) return { dir: -1, jump: false };
+    if (state.lift === near || state.lift === far) {
+      const def = level.lifts[state.lift]!;
+      // At the bottom, off and on to the switch; otherwise ride it, wherever it is going.
+      if (state.lifts[state.lift]!.y === def.bottom) return { dir: steer(centre, sw.x + sw.w / 2), jump: false };
+      return { dir: steer(centre, middle(state.lift)), jump: false };
+    }
+    if (inYard && feet > top + 1) return { dir: steer(centre, sw.x + sw.w / 2), jump: false };
+    return null;
+  }
+  if (!inYard || feet <= top + 1) return null;
+  // Up again by the far lift: on it, ride it to the top (the usual play walks him off it there); off it, stand in its shaft to be picked up.
+  return { dir: steer(centre, middle(far)), jump: false };
+}
+
 /** Which way to lean to bring his centre over x. */
 function steer(centre: number, x: number): -1 | 0 | 1 {
   return x - centre > 3 ? 1 : x - centre < -3 ? -1 : 0;
@@ -670,6 +709,11 @@ function decideRaw(
 
   // The Brassman's chamber has its own plan.
   if (level.brass && centre >= level.brass.room.from + 24) return brassDecide(state, mem, level, tune, route.fight ?? { first: 0, waste: 0 }, route.coffee === true);
+  // The galleria's work yard: down to the hoist's switch and back up.
+  if (level.galleria?.yard && level.task?.kind === 'hoist') {
+    const d = yardDetour(state, level, centre, feet);
+    if (d) return d;
+  }
   if (p.grounded && state.lift >= 0 && !route.skipLifts?.includes(level.lifts[state.lift]!.id)) {
     const def = level.lifts[state.lift]!;
     const ls = state.lifts[state.lift]!;

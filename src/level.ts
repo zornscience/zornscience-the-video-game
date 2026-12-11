@@ -225,6 +225,8 @@ export interface TaskDef {
   /** A floor from above only, there once the task has been done for `bridgeAfter` seconds (the galleria's beam). */
   bridge?: Rect;
   bridgeAfter?: number;
+  /** px: how far above the bridge it hangs before the task is done (the galleria's beam, in plain view over the pit). */
+  hang?: number;
   /** Falling into one of these is a wipeout at once, whatever is left of the life bar. */
   pits?: Rect[];
   room: { from: number; to: number }; // px, player centre: where the task's chip shows
@@ -557,11 +559,11 @@ export interface GalleriaDecor {
   upper: number; // left edge of the pack's scenic strip, placed once at the top of the atrium
   signs: number[]; // centre of each hanging sign to the cafeteria, over the gallery
   speakers: number[]; // centre of each PA speaker on the gallery wall
-  plaque: number; // centre of the keep-dry plaque beside the Cardboard Champion
   tear: Point; // centre of the fading tear near the exit
   farDoor: number; // x of the doorway on the far gallery
   rails: { x: number; w: number }[]; // guardrails along the back of the gallery
   wells: { x: number; w: number }[]; // the open wells in the gallery floor, pier to pier: their floors are the concourse
+  yard?: { x: number; w: number }; // the work yard on the concourse, where the hoist's switch is
   /** The school is under construction: site dressing, all scenery. y is the surface each stands on, or a sheet's or sign's top. */
   construction?: {
     cones: { x: number; y: number; kind: 'cone' | 'barrel' }[];
@@ -569,7 +571,7 @@ export interface GalleriaDecor {
     sheets: { x: number; y: number; w: number; h: number }[];
     tape: { x: number; y: number; w: number }[];
     signs: { x: number; y: number }[];
-    lamps: { x: number; y: number }[];
+    lamps: { x: number; y: number; from: number }[]; // y is the lamp's top; its rod hangs from y `from`, a ceiling
   };
 }
 

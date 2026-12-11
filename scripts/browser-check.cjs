@@ -2854,26 +2854,60 @@ async function galleriaDesktop(browser) {
   s = await snap(page);
   check('keys: walking past it stamps it and the bar refills, with no caption', s.hp === F.hp && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
 
-  // The Cardboard Champion: watched through a whole cycle, then stood on.
-  const C = F.ledges.findIndex((l) => l.kind === 'champion');
-  const ch = F.ledges[C];
-  await stand(page, ch.x - 46, F.gallery);
+  // The construction zone. The gallery runs on to the pit, where the beam hangs out of reach; the hoist's switch is down
+  // in the work yard under the gallery's last stretch; from the switch he sees the beam swing down; a lift takes him back up.
+  const Z = await page.evaluate(() => {
+    const L = window.__zorn.level;
+    const t = L.task;
+    return { sw: t.targets[0], bridge: t.bridge, pit: t.pits[0], hang: t.hang, yard: L.galleria.yard, lifts: L.lifts.map((l, i) => ({ ...l, i })) };
+  });
+  // Put him down without the browser check's usual unlock: here the challenge is the point.
+  const put = (x, y) => page.evaluate(([px, fy]) => {
+    const Zn = window.__zorn;
+    Zn.place(px / 16, fy);
+    Zn.game.sim.hp = Zn.tune.health;
+    Zn.game.sim.shieldTimer = 0;
+  }, [x, y]);
+  const inView = (s, r) => r.x + r.w > s.cameraX && r.x < s.cameraX + 480 && r.y + (r.h ?? 0) > s.cameraY && r.y < s.cameraY + 270;
+  await put(Z.pit.x - 24, F.gallery);
   await settle(page);
-  s = await waitFor(page, (x) => x.ledges[C].phase === 0 && x.ledges[C].t > 6 && x.ledges[C].t < 60, 9000, 'the Champion dry');
-  check('standing up dry, the Cardboard Champion is scenery: nothing to stand on, nothing that hurts', s.ledgeRects[C] === null && s.hp === F.hp);
-  await shot(page, 'galleria-desktop-champion-dry');
-  const fold = phaseOrder(await traceSim(page, 6000), C);
-  check('the Champion runs its cycle in order: dry, damp, flopping, folded, drying', inCycleOrder(fold, 5), fold.join(' '));
-  await waitFor(page, (x) => x.ledges[C].phase === 1 && x.ledges[C].t > 3 && x.ledges[C].t < 12, 9000, 'the drip to land');
-  await shot(page, 'galleria-desktop-champion-damp');
-  s = await waitFor(page, (x) => x.ledges[C].phase === 3 && x.ledges[C].t > 2 && x.ledges[C].t < 12, 9000, 'the Champion folded');
-  await shot(page, 'galleria-desktop-champion-folded');
-  r = s.ledgeRects[C];
-  await stand(page, r.x + r.w / 2, r.y);
-  s = await waitFor(page, (x) => x.ledge === C && x.grounded, 1000, 'standing on the folded Champion');
-  check('folded flat, its wings are a ledge: he stands on it', Math.abs(feet(s) - r.y) < 0.01 && r.y < F.gallery - 20, `${F.gallery - r.y} px above the gallery`);
-  s = await waitFor(page, (x) => x.ledges[C].phase !== 3 && x.grounded && x.ledge === -1, 6000, 'the Champion to stand back up');
-  check('when it stands back up he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, life ${s.hp}`);
+  s = await snap(page);
+  const hanging = { x: Z.bridge.x, y: Z.bridge.y - Z.hang, w: Z.bridge.w, h: 8 };
+  check('at the pit’s edge, before the switch: the beam hangs in view over the gap and the exit is locked', !s.task.done && inView(s, hanging) && inView(s, Z.pit), `camera ${Math.round(s.cameraX)},${Math.round(s.cameraY)}`);
+  check('there the caption says the switch is down in the work yard, and the switch itself is out of view below', s.caption === F.en.hintHoistLocked && !inView(s, Z.sw) && Z.sw.y > s.cameraY + 270, s.caption);
+  const goalsAtEdge = await page.evaluate(() => window.__zorn.goals().map((g) => g.id));
+  check('the goal pointer still names the hoist switch', goalsAtEdge.join() === 'HOIST', goalsAtEdge.join());
+  await shot(page, 'galleria-desktop-pit-edge');
+  // Walking on is a wipeout: the floor really ends.
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.wipeouts > 0 || x.mode === 'hit', 3000, 'a fall into the pit');
+  await page.keyboard.up('ArrowRight');
+  check('walking off the edge before the switch is a wipeout in the pit', s.wipeouts > 0 || s.mode === 'hit', `wipeouts ${s.wipeouts}, mode ${s.mode}`);
+  await waitFor(page, (x) => x.mode === 'play', 4000, 'the respawn');
+  // Down in the yard: walk into the switch, and watch the beam come down.
+  await put(Z.yard.x + 4 * 16, F.floorY);
+  await settle(page);
+  s = await snap(page);
+  check('the work yard is open floor under the gallery, with the switch in it', s.grounded && Math.abs(feet(s) - F.floorY) < 0.01 && s.hp === F.hp, `feet ${feet(s)}`);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.task.done, 4000, 'the hoist switch');
+  await page.keyboard.up('ArrowRight');
+  await sleep(500);
+  s = await snap(page);
+  check('throwing the switch, the beam is in view from the switch as it swings down', inView(s, Z.bridge) && inView(s, hanging), `camera ${Math.round(s.cameraX)},${Math.round(s.cameraY)}`);
+  await shot(page, 'galleria-desktop-beam-swinging');
+  await sleep(1500);
+  await shot(page, 'galleria-desktop-beam-down');
+  // Back up: stand in the far lift's shaft until it picks him up, and ride it to the gallery.
+  const far = Z.lifts.filter((l) => l.x >= Z.yard.x && l.x + l.w <= Z.yard.x + Z.yard.w).sort((a, b) => b.x - a.x)[0];
+  await put(far.x + far.w / 2, F.floorY);
+  s = await waitFor(page, (x) => x.lift === far.i && Math.abs(feet(x) - F.gallery) < 0.5, 15000, 'the far lift to carry him up');
+  check('the far lift in the third well carries him from the yard back up to the gallery', s.hp === F.hp, `life ${s.hp}`);
+  const fell = s.wipeouts;
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.x > Z.pit.x + Z.pit.w + 8 || x.wipeouts > fell, 6000, 'across the beam');
+  await page.keyboard.up('ArrowRight');
+  check('with the beam down he walks across the pit on it, no wipeout', s.x > Z.pit.x + Z.pit.w && s.wipeouts === fell && s.mode === 'play', `x ${Math.round(s.x)}, wipeouts ${s.wipeouts - fell}`);
 
   // The cafeteria doors, up on the gallery.
   await stand(page, F.exit.x - 200, F.gallery);
@@ -2975,11 +3009,10 @@ async function galleriaPhone(browser) {
   check('up on the gallery the view has risen and all of him is on screen', s.grounded && s.hp === F.hp && s.cameraY < 0 && s.y - s.cameraY >= 0 && feet(s) - s.cameraY <= 270, `camera ${s.cameraY}`);
   await waitFor(page, (x) => x.ledges[X].phase === 3 && x.ledges[X].t > 2 && x.ledges[X].t < 30, 8000, 'the bleacher out');
   await shot(page, 'galleria-phone-bleacher-out');
-  const C = F.ledges.findIndex((l) => l.kind === 'champion');
-  await stand(page, F.ledges[C].x - 46, F.gallery);
+  const yard = await page.evaluate(() => window.__zorn.level.galleria.yard);
+  await page.evaluate(([x, y]) => window.__zorn.place(x / 16, y), [yard.x + yard.w - 48, F.floorY]);
   await settle(page);
-  await waitFor(page, (x) => x.ledges[C].phase === 3 && x.ledges[C].t > 2 && x.ledges[C].t < 20, 9000, 'the Champion folded');
-  await shot(page, 'galleria-phone-champion-folded');
+  await shot(page, 'galleria-phone-work-yard');
   await stand(page, F.exit.x - 60, F.gallery);
   await settle(page);
   await shot(page, 'galleria-phone-exit');
@@ -2991,7 +3024,7 @@ async function galleriaPhone(browser) {
   await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, bleachers and Champion included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
+  check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, bleachers, pallet and the work yard included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
   check('results card fits on screen without scrolling; buttons at least 48 CSS px', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'galleria-phone-results');
@@ -3035,7 +3068,7 @@ async function galleriaPhone(browser) {
   g = await pageGeometry(page);
   s = await snap(page);
   check('Spanish: on the floor of a well nothing is written', s.caption === '', s.caption);
-  await stand(page, F.ledges[C].x - 46, F.gallery);
+  await stand(page, F.solids.PL.x - 30, F.gallery);
   await settle(page);
   await shot(page, 'galleria-phone-es');
   await reachCafeteria(page, F, thumb.hold, thumb.release);

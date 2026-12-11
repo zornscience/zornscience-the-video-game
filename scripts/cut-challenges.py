@@ -41,6 +41,7 @@ BARRICADE_W = 26
 CONE_W = 12
 PALLET_W = 42
 LAMP_W = 12
+TOOLBOX_W = 24  # the galleria check-in: a site toolbox with a hard hat on its lid
 FOOD_W = 18  # the widest of the four
 POT_W = 46
 
@@ -195,7 +196,7 @@ k = SCAFFOLD_PLANK_W * ART / (max(row) - min(row) + 1)
 frames['scaffold'] = scaled(scaffold.crop(sb), k)
 anchors['scaffold'] = {'x': r2((min(row) - sb[0]) * k / ART), 'y': r2((plank - sb[1]) * k / ART)}
 
-for name, idx, width in [('barricade', 2, BARRICADE_W), ('cone', 3, CONE_W), ('pallet', 6, PALLET_W), ('lamp', 8, LAMP_W)]:
+for name, idx, width in [('barricade', 2, BARRICADE_W), ('cone', 3, CONE_W), ('pallet', 6, PALLET_W), ('lamp', 8, LAMP_W), ('toolbox', 7, TOOLBOX_W)]:
     c = props[idx]
     b = bbox(c)
     k = width * ART / (b[2] - b[0])
