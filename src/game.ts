@@ -9,7 +9,7 @@ import { createGags, stepGags, type GagEvent, type GagState } from './gags';
 import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
 import { OBJECTIVES } from './objectives';
-import { bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
+import { atomCounter, bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
 import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
 import { STRINGS, type StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
@@ -202,7 +202,7 @@ export class Game {
    * and `carry` the extra lives the next level starts with. Both change only
    * when a level is cleared as part of the run, never on a replay.
    */
-  campaign: { banked: number; carry: number };
+  campaign: { banked: number; carry: number; atoms: number };
   /** A voluntary replay of a cleared level: a stand-alone run that adds nothing to the campaign. */
   standalone = false;
   /** Extra lives this level was entered with. Restart goes back to these; Retry after Game Over gives the starting three. */
@@ -240,10 +240,10 @@ export class Game {
     const resume = options.resume;
     this.levelIndex = Math.max(0, Math.min(levels.length - 1, resume ? resume.level : (options.start ?? 0)));
     const carry = resume ? Math.min(resume.carry, tune.maxLives) : tune.startLives;
-    this.campaign = { banked: resume ? resume.banked : 0, carry };
+    this.campaign = { banked: resume ? resume.banked : 0, carry, atoms: resume?.atoms ?? 0 };
     this.entryLives = carry;
     this.bankedAtEntry = this.campaign.banked;
-    this.sim = createState(this.level, tune, this.entryLives);
+    this.sim = createState(this.level, tune, this.entryLives, this.campaign.atoms);
     this.gags = createGags(this.level, this.attempt);
     this.phase = 'play';
     this.intros = options.intro;
@@ -371,7 +371,7 @@ export class Game {
     this.saveRev = null; // a new campaign, chosen by the player
     this.levelIndex = 0;
     this.standalone = false;
-    this.campaign = { banked: 0, carry: this.tune.startLives };
+    this.campaign = { banked: 0, carry: this.tune.startLives, atoms: 0 };
     this.entryLives = this.tune.startLives;
     this.bankedAtEntry = 0;
     this.begin();
@@ -404,7 +404,7 @@ export class Game {
     this.saveRev = save.rev ?? 0;
     this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
     this.standalone = false;
-    this.campaign = { banked: save.banked, carry: Math.min(save.carry, this.tune.maxLives) };
+    this.campaign = { banked: save.banked, carry: Math.min(save.carry, this.tune.maxLives), atoms: save.atoms ?? 0 };
     this.entryLives = this.campaign.carry;
     this.bankedAtEntry = this.campaign.banked;
     this.begin();
@@ -450,7 +450,8 @@ export class Game {
   }
 
   private begin(): void {
-    this.sim = createState(this.level, this.tune, this.entryLives);
+    // A replay of a cleared level counts its atoms from 0 and adds nothing to the campaign's counter.
+    this.sim = createState(this.level, this.tune, this.entryLives, this.standalone ? 0 : this.campaign.atoms);
     this.phase = 'play';
     this.scene = null;
     this.midScene = false;
@@ -472,6 +473,7 @@ export class Game {
       // The level's points are banked once, here, and its unused extra lives go on to the next level.
       this.campaign.banked = this.bankedAtEntry + s.score;
       this.campaign.carry = s.lives;
+      this.campaign.atoms = atomCounter(s, this.tune);
       // Continue picks up at the next level. Past the last one there is nothing to continue.
       if (this.saves) this.saveProgress(this.hasNext ? { level: this.levelIndex + 1, ...this.campaign } : null);
     }

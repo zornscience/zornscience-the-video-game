@@ -271,7 +271,7 @@ export const TUNE: Tunables = {
   coffeeSpeed: 210,
   startLives: 3,
   atomPoints: 100,
-  atomsPerLife: 10,
+  atomsPerLife: 100, // Nick, Dec 11: a running count across the levels; every 100 atoms is an extra life
   maxLives: 9,
   lifeBonus: 500,
   atomHalf: 6,

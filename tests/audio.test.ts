@@ -47,6 +47,7 @@ class FakeContext {
       stop() {},
       frequency: { setValueAtTime() {}, linearRampToValueAtTime() {} },
       gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} },
+      playbackRate: { value: 1 },
       type: '',
       buffer: null as unknown,
     };
@@ -117,6 +118,30 @@ describe('sound effects', () => {
       else sfx.play(cue);
       expect(ctx.started, cue).toBeGreaterThan(before);
     }
+  });
+
+  it('every stomp on a Staticling makes the same sound, not just the first (Nick, Dec 11)', async () => {
+    fetchStatus = 200; // the crackle sample is loaded
+    const sfx = new Sfx();
+    sfx.setMuted(false);
+    const ctx = FakeContext.last!;
+    ctx.settle();
+    await flush();
+    await flush();
+    const per: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const before = ctx.started;
+      sfx.play('stomp');
+      per.push(ctx.started - before);
+    }
+    expect(per).toEqual([3, 3, 3, 3]); // pop, its rise, and the crackle, every time
+    // The first stomp's gag line plays no sound of its own any more, so the first stomp is not louder or different.
+    expect(SAMPLES.gagGrounded).toBeUndefined();
+    expect(SAMPLES.stomp).toMatchObject({ file: 'buzz.mp3' });
+    expect(SAMPLES.stomp!.rate).toBeGreaterThan(1.5); // faster and higher than the drop warning's buzz
+    const before = ctx.started;
+    sfx.play('gagGrounded');
+    expect(ctx.started).toBe(before);
   });
 
   it('turning sound on clicks once audio has resumed, also on, off, on', async () => {

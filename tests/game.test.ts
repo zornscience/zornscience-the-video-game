@@ -283,7 +283,7 @@ describe('clearing the level', () => {
     expect(game.events).toContain('clear');
     expect(game.events).toContain('sceneStart');
     expect(game.clearsRecorded).toBe(1);
-    expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 7 });
+    expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 3 });
     expect(game.result!.timeTicks).toBe(game.sim.run.ticks);
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 4000, atoms: 40, timeTicks: game.result!.timeTicks });
   });
