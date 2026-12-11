@@ -106,6 +106,7 @@ export interface StaticlingDef {
   xMax: number;
   startX: number; // left edge at the start of an attempt
   dir: -1 | 1;
+  speed?: number; // px/s; tune.staticSpeed when unset (the gym's runners are faster)
   throws?: StaticlingThrow;
   /**
    * A Staticling that is not there at the start. When his centre first reaches
@@ -274,7 +275,6 @@ export interface GymDecor {
   pads: { x: number; w: number }[]; // runs of wall padding
   banks: { x: number; w: number }[]; // folded bleacher banks against the wall
   scoreboards: number[]; // centre of each scoreboard on the wall (not the check-ins)
-  pa: number; // centre of the PA horn over the equipment room
   banners: number[]; // centre of each pennant hanging from the roof beams
   lapSigns: number[]; // centre of each laps-to-a-mile sign over the running track
   school: number; // centre of the FAIR VERONA sign

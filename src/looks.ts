@@ -7,7 +7,7 @@ import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoin
 import { drawBsCheckpoint, drawBsFloor, drawBsFront, drawBsFurniture, drawBsHatch, drawBsOver, drawBsWall } from './basementart';
 import { drawFhCart, drawFhCheckpoint, drawFhFloor, drawFhFurniture, drawFhHatch, drawFhVent, drawFhWall } from './fieldhouseart';
 import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
-import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
+import { drawBalls, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallStudents, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
@@ -122,10 +122,9 @@ const OFFICE: LevelLook = {
 
 /** Level 6, the gymnasium. */
 const GYM: LevelLook = {
-  backdrop: ({ ctx, level, tune, camX, camY, state }) => {
+  backdrop: ({ ctx, level, camX, camY }) => {
     drawGymWall(ctx, level, camX, camY);
     drawGymFloor(ctx, level, camX);
-    drawWallCues(ctx, level, tune, camX, state.tick);
   },
   furniture: ({ ctx, level, tune, state, camX }) => {
     drawNets(ctx, level, tune, camX);

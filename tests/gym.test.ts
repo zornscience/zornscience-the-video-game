@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
+import { GYM_TRACK, ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
 import { ROOM } from '../src/gymart';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
-import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, SAFE_BOX, SPAN_TILES, TIER, TRACK } from '../src/gym';
+import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, RUNNER, SAFE_BOX, SPAN_TILES, TIER, TRACK } from '../src/gym';
 import { GYM_FRAMES } from '../src/gympack';
-import { WALL_LAMP_OFF, drawWallCues, wallLamps } from '../src/gymart';
+import * as gymart from '../src/gymart';
 import {
   ballAge,
   ballLandings,
@@ -262,22 +262,26 @@ describe('the outline’s layout rules', () => {
   it('the running track: its gap is a jump, its ends come down clear of the rings, and nothing on the floor is under its joggers’ reach', () => {
     const level = bare();
     const track = tops.filter((t) => t.kind === 'track');
-    expect(track.map((t) => t.id)).toEqual(['R1', 'R2', 'R3', 'R4']);
+    expect(track.map((t) => t.id)).toEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']);
     for (const t of track) expect(FLOOR - t.y).toBe(TRACK.on);
-    // R1 to R2: a running jump from R1's end lands on R2.
-    const r1 = track[0]!;
-    const state = createState(level, TUNE);
-    put(state, r1.x + r1.w - W - 4, r1.y);
-    state.player.vx = TUNE.maxSpeed;
-    let pressed = false;
-    for (let i = 0; i < 120; i++) {
-      const jump = !pressed;
-      pressed = true;
-      step(state, { dir: 1, jumpHeld: i < 30, jumpPressed: jump }, level, TUNE);
-      if (i > 5 && state.player.grounded) break;
+    // Each gap of 4 tiles or less between pieces: a running jump from one end lands on the next piece.
+    const jumps = track.slice(1).filter((t, i) => t.x - (track[i]!.x + track[i]!.w) <= 4 * T);
+    expect(jumps.map((t) => t.id)).toEqual(['R2', 'R4', 'R7']);
+    for (const next of jumps) {
+      const from = track[track.indexOf(next) - 1]!;
+      const state = createState(level, TUNE);
+      put(state, from.x + from.w - W - 4, from.y);
+      state.player.vx = TUNE.maxSpeed;
+      let pressed = false;
+      for (let i = 0; i < 120; i++) {
+        const jump = !pressed;
+        pressed = true;
+        step(state, { dir: 1, jumpHeld: i < 30, jumpPressed: jump }, level, TUNE);
+        if (i > 5 && state.player.grounded) break;
+      }
+      expect(state.player.y + H, `${from.id} to ${next.id}`).toBe(from.y);
+      expect(state.player.x, `${from.id} to ${next.id}`).toBeGreaterThan(next.x);
     }
-    expect(state.player.y + H).toBe(r1.y);
-    expect(state.player.x).toBeGreaterThan(track[1]!.x);
     // Off each end of each piece, at full speed, letting go of Right the moment his feet leave it:
     // he comes down clear of every ring and every floor Staticling's beat (or on the next surface).
     // (A pull-out's own ends are the timed crossing the outline designs, between the boxes, and are not in this check.)
@@ -385,7 +389,6 @@ describe('the outline’s layout rules', () => {
       ...d.lapSigns.map((x, i) => ({ id: `laps ${i}`, x: x - sign(GYM_WORDS.laps).w / 2, y: FLOOR - ROOM.lapSign, ...sign(GYM_WORDS.laps) })),
       { id: 'school sign', x: d.school - sign(GYM_WORDS.school).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.school) },
       { id: 'gym sign', x: d.entry + 80 - sign(GYM_WORDS.gym).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.gym) },
-      { id: 'PA', x: d.pa - 8, y: FLOOR - 190, w: 16, h: 18 },
     ];
     for (let i = 0; i < scenery.length; i++) {
       for (let j = i + 1; j < scenery.length; j++) expect(overlaps(scenery[i]!, scenery[j]!), `${scenery[i]!.id} and ${scenery[j]!.id}`).toBe(false);
@@ -628,52 +631,74 @@ describe('the campaign, six levels long', () => {
   });
 });
 
-describe('the wall cues over the court', () => {
-  const twins = launchers.filter((l) => l.x === launchers[launchers.length - 1]!.x);
+describe('two ways across: the floor or the running track', () => {
+  const track = tops.filter((t) => t.kind === 'track');
+  const runners = GYM.staticlings.filter((z) => z.y !== FLOOR);
 
-  /** The colour last painted at a point on screen, by the wall-cue renderer alone. */
-  function colourAt(tick: number, worldX: number, y: number): string | null {
-    let fill = '';
-    let hit: string | null = null;
-    const ctx = {
-      set fillStyle(c: string) {
-        fill = c;
-      },
-      get fillStyle() {
-        return fill;
-      },
-      fillRect(x: number, ry: number, w: number, h: number) {
-        if (worldX - CAM >= x && worldX - CAM < x + w && y >= ry && y < ry + h) hit = fill;
-      },
-    } as unknown as CanvasRenderingContext2D;
-    drawWallCues(ctx, GYM, TUNE, CAM, tick);
-    return hit;
-  }
-  const CAM = twins[0]!.x - VIEW.width + 40; // the twins' whole span is on screen
-
-  it('the twin launchers share their landing spots, and each spot has one lamp', () => {
-    expect(twins).toHaveLength(2);
-    const xs = wallLamps(GYM, TUNE, 0).map((l) => l.x);
-    expect(new Set(xs).size).toBe(xs.length);
+  it('nothing on the wall or the court marks where a ball lands or where it is safe', () => {
+    expect(Object.keys(gymart)).not.toContain('drawWallCues');
+    expect(Object.keys(gymart)).not.toContain('wallLamps');
+    expect(Object.keys(gymart)).not.toContain('wallPlates');
   });
 
-  it('a shared lamp is lit, and painted amber, while either twin’s ball is about to land there', () => {
-    for (const twin of twins) {
-      // Find a tick inside this twin's warning for its first landing, outside the other's.
-      const other = twins.find((t) => t !== twin)!;
-      let tick = 0;
-      while (!(reticleLit(twin, TUNE, tick, 0) && !reticleLit(other, TUNE, tick, 0))) tick++;
-      const x = Math.round(twin.x + twin.dir * ballLandings(TUNE)[0]!.at);
-      expect(wallLamps(GYM, TUNE, tick).find((l) => l.x === x)!.lit, twin.id).toBe(true);
-      expect(colourAt(tick, x, FLOOR - 26 + 3), twin.id).toBe('#ffb637');
+  it('the track is over the first span, the second and the twins; the third has the pull-outs', () => {
+    for (const span of spans) {
+      const def = span[0]!;
+      const net = def.x - ballSpan(TUNE);
+      if (def.id === 'B3') continue; // the pull-outs carry the track over it
+      expect(track.some((t) => t.x <= net && t.x + t.w >= def.x), def.id).toBe(true);
     }
   });
 
-  it('a lamp neither ball is about to reach is dark', () => {
-    const [a, b] = twins;
-    let tick = 0;
-    while (reticleLit(a!, TUNE, tick, 0) || reticleLit(b!, TUNE, tick, 0)) tick++;
-    const x = Math.round(a!.x + a!.dir * ballLandings(TUNE)[0]!.at);
-    expect(colourAt(tick, x, FLOOR - 26 + 3)).toBe(WALL_LAMP_OFF);
+  it('there is a climb up to the track in beats 1, 4 and 6: a high step with an upper row beside it and the track over it', () => {
+    const uppers = tops.filter((t) => t.kind === 'tier' && FLOOR - t.y === TIER.upper);
+    expect(uppers.map((t) => t.id)).toEqual(['U0', 'U1', 'U2']);
+    for (const u of uppers) {
+      const high = tops.find((t) => t.kind === 'tier' && FLOOR - t.y === TIER.high && t.x > u.x && t.x - (u.x + u.w) < 2 * T)!;
+      expect(high, u.id).toBeDefined();
+      expect(track.some((r) => r.x >= u.x + u.w && r.x < high.x + high.w), u.id).toBe(true);
+    }
+  });
+
+  it('runners run the track, several times a walker’s speed, and leave each piece’s ends clear', () => {
+    expect(runners.length).toBeGreaterThanOrEqual(6);
+    expect(RUNNER).toBeGreaterThan(2.5 * TUNE.staticSpeed);
+    expect(RUNNER).toBeLessThan(TUNE.maxSpeed);
+    for (const z of runners) {
+      expect(z.speed, z.id).toBe(RUNNER);
+      const on = track.find((t) => z.xMin >= t.x && z.xMax <= t.x + t.w)!;
+      expect(on, z.id).toBeDefined();
+      expect(z.xMin - on.x, z.id).toBeGreaterThanOrEqual(3 * T);
+      expect(on.x + on.w - z.xMax, z.id).toBeGreaterThanOrEqual(3 * T - 1);
+    }
+    // Every piece but the short one past B2's barrel and the one up to the pull-outs has a runner.
+    for (const t of track.filter((o) => !['R4', 'R5'].includes(o.id))) expect(runners.some((z) => z.xMin >= t.x && z.xMax <= t.x + t.w), t.id).toBe(true);
+    // A runner covers ground in step with its speed.
+    const state = createState(GYM, TUNE);
+    const i = GYM.staticlings.indexOf(runners[0]!);
+    const x0 = state.staticlings[i]!.x;
+    for (let k = 0; k < 30; k++) step(state, NO_INPUT, GYM, TUNE);
+    expect(Math.abs(state.staticlings[i]!.x - x0)).toBeCloseTo(RUNNER / 2, 0);
+  });
+
+  it('the backstage door stands on the floor, not on the bleachers', () => {
+    expect(GYM.exit.y + GYM.exit.h).toBe(FLOOR);
+    expect(tops.some((t) => t.x < GYM.exit.x + GYM.exit.w && t.x + t.w > GYM.exit.x)).toBe(false);
+  });
+
+  it('a scripted player takes every piece of the track, past every runner, to the door with no hit', () => {
+    const c = play(GYM_TRACK);
+    expect(c.state.mode).toBe('cleared');
+    expect(c.events.filter((e) => e.event === 'hurt' || e.event === 'shield')).toHaveLength(0);
+    const onTrack = new Set<string>();
+    const state = createState(GYM, TUNE);
+    const mem = newBotMemory();
+    for (let i = 0; i < 60 * 240 && state.mode !== 'cleared'; i++) {
+      step(state, botStep(state, mem, GYM, TUNE, GYM_TRACK), GYM, TUNE);
+      const feet = state.player.y + H;
+      const cx = state.player.x + W / 2;
+      if (state.player.grounded) for (const t of track) if (feet === t.y && cx >= t.x && cx <= t.x + t.w) onTrack.add(t.id);
+    }
+    expect([...onTrack].sort()).toEqual(track.map((t) => t.id));
   });
 });

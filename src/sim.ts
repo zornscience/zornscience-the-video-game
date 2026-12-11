@@ -958,7 +958,7 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
       if (staticlingTaunting(st)) continue;
     }
     const hi = def.xMax - tune.staticWidth;
-    let next = st.x + st.dir * tune.staticSpeed * DT;
+    let next = st.x + st.dir * (def.speed ?? tune.staticSpeed) * DT;
     if (next <= def.xMin) {
       next = def.xMin;
       st.dir = 1;

@@ -258,6 +258,12 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
     rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 4, 1, 1);
     return;
   }
+  if (def.speed && def.speed > tune.staticSpeed) {
+    // A runner: quick strides with a bounce, leaning into the run.
+    const stride = Math.floor(tick / 4) % 2;
+    drawStaticArt(ctx, stride ? 'walk-b' : 'walk-a', cx, def.y - stride, flip);
+    return;
+  }
   drawStaticArt(ctx, def.throws && staticlingTaunting(st) ? 'smug' : staticWalk(tick), cx, def.y, flip);
 }
 

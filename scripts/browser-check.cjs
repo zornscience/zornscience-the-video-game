@@ -4515,7 +4515,7 @@ async function gymDesktop(browser) {
   await settle(page);
   await shot(page, 'gym-desktop-opening');
 
-  // The first launcher, watched from the safe spot before its span: the warning, the ball, the lit rings. Its line is said once.
+  // The first launcher, watched from the safe spot before its span: the warning and the ball. Its line is said once.
   const B1 = L('B1');
   await stand(page, B1.x - F.span - 3 * 16 - F.w / 2, F.floorY);
   await settle(page);
@@ -4541,14 +4541,19 @@ async function gymDesktop(browser) {
     if (i === 1) await shot(page, 'gym-desktop-box');
   }
 
-  // The pull-outs over the Staticlings, the balcony, the running track over B2, the upper row.
+  // The climb in beat 1, the track over B1 with its runner, the pull-outs over the Staticlings, the balcony,
+  // the running track over B2, the upper row, the track over the twins, the door on the floor.
   for (const [name, x, y] of [
+    ['climb', top('U0').x + 10, top('U0').y],
+    ['track-b1', top('R2').x + 140, top('R2').y],
     ['pullouts', F.ledges.find((l) => l.id === 'X2').x - 40, F.floorY],
     ['balcony', top('BAL').x + 20, top('BAL').y],
     ['upper-row', top('U1').x + 10, top('U1').y],
-    ['track', top('R1').x + 60, top('R1').y],
+    ['track', top('R3').x + 60, top('R3').y],
     ['equipment', top('E3').x + 10, top('E3').y],
-    ['rally', top('R3').x + 30, top('R3').y],
+    ['rally', top('R5').x + 30, top('R5').y],
+    ['track-twins', top('R7').x + 8, top('R7').y],
+    ['exit', F.exit.x - 140, F.floorY],
   ]) {
     await stand(page, x, y);
     await safeFor(page, 3);
@@ -4557,10 +4562,11 @@ async function gymDesktop(browser) {
     await shot(page, `gym-desktop-${name}`);
   }
   // On the running track over the span through two shots: the ball never reaches it.
-  await stand(page, top('R1').x + 160, top('R1').y);
+  await stand(page, top('R3').x + 24, top('R3').y);
   await sleep(6200);
   s = await snap(page);
-  check('up on the running track over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('R1').y, `hp ${s.hp}, feet ${s.y + F.h}`);
+  check('up on the running track over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('R3').y, `hp ${s.hp}, feet ${s.y + F.h}`);
+  check('the backstage door stands on the floor', F.exit.y + F.exit.h === F.floorY, `door foot ${F.exit.y + F.exit.h}, floor ${F.floorY}`);
 
   // The twins share a span; their boxes are still safe.
   const B4 = L('B4');
@@ -4652,7 +4658,12 @@ async function gymPhone(browser) {
   const run = await botToExit(fresh.page, 'main', 'touch');
   check('bot, touch: the floor route to the door with every main atom, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
   await shot(fresh.page, 'gym-phone-door');
-  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
+  // And the other way: the running track wherever there is one, past every runner, by touch.
+  const high = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=6' });
+  const trackRun = await botToExit(high.page, 'track', 'touch');
+  check('bot, touch: the running track to the door past every runner, no hit', trackRun.atExit.phase === 'outro' && trackRun.atExit.wipeouts === 0 && trackRun.atExit.hp === F.hp, `${trackRun.atExit.phase}, hp ${trackRun.atExit.hp}`);
+  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0 && high.log.console.length === 0, [...log.console, ...fresh.log.console, ...high.log.console].join(' | '));
+  await high.ctx.close();
   await fresh.ctx.close();
   await ctx.close();
 }
