@@ -520,7 +520,7 @@ const en = {
 
   // ---- Level 9: the basement below ----
   titleBasement: 'ZornScience: The Basement Below',
-  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, wait out the steam, then light both floor relays with its stamping boot and take the capsule home to the 1958 box.',
+  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, wait out the steam, then light both floor relays with its stamping boot and take the capsule home to the strange device.',
   goalBrass: 'Lure the Brassman onto both relays, then carry the capsule to the box.',
   paBasement: '“The mascot is asked to remain on its pedestal.”',
   hintBsStairs: 'Down the old stairs: shelves, warm lamps, and quiet.',
@@ -546,10 +546,10 @@ const en = {
 
   basementIntro1: 'Down the ladder from the Field House hatch. The boot prints go on into the dark.',
   basementIntro2: 'Shelves, pipes and warm lamps. Somewhere below, something brass is pacing.',
-  brassAwake1: 'He slides the 1958 box into its station by the door. The pointer reads AWAY.',
+  brassAwake1: 'He slides the strange device into its station by the door. The pointer reads AWAY.',
   brassAwake2: 'The Brassman plants its feet before the arch, the capsule in its chest.',
   brassAwake3: 'A Staticling peers from behind a pipe and points at the homeward arrow.',
-  basementOutro1: 'The capsule clicks into the 1958 box. The pointer swings to HOME.',
+  basementOutro1: 'The capsule clicks into the strange device. The pointer swings to HOME.',
   basementOutro2: 'The Brassman stops mid-stride, one boot in the air. The basement is quiet.',
 
   resultsTitleBasement: 'The Basement Below cleared',
@@ -1106,7 +1106,7 @@ const es: Strings = {
 
   // ---- Nivel 9: el sótano de abajo ----
   titleBasement: 'ZornScience: El sótano de abajo',
-  canvasLabelBasement: 'El sótano de abajo y el Brassman. Sube en los montacargas, espera al vapor, enciende los dos relés del suelo con su bota y lleva la cápsula a la caja de 1958.',
+  canvasLabelBasement: 'El sótano de abajo y el Brassman. Sube en los montacargas, espera al vapor, enciende los dos relés del suelo con su bota y lleva la cápsula al extraño aparato.',
   goalBrass: 'Haz que el Brassman pise los dos relés y lleva la cápsula a la caja.',
   paBasement: '«Se ruega a la mascota que permanezca en su pedestal».',
   hintBsStairs: 'Por la escalera vieja: estantes, lámparas cálidas y silencio.',
@@ -1132,10 +1132,10 @@ const es: Strings = {
 
   basementIntro1: 'Escalera abajo desde la trampilla del pabellón. Las huellas siguen en lo oscuro.',
   basementIntro2: 'Estantes, tuberías y lámparas cálidas. Abajo, algo de latón da vueltas.',
-  brassAwake1: 'Mete la caja de 1958 en su base junto a la puerta. La aguja marca FUERA.',
+  brassAwake1: 'Mete el extraño aparato en su base junto a la puerta. La aguja marca FUERA.',
   brassAwake2: 'El Brassman se planta ante el arco, con la cápsula en el pecho.',
   brassAwake3: 'Un estático asoma tras una tubería y señala la flecha de vuelta a casa.',
-  basementOutro1: 'La cápsula encaja en la caja de 1958. La aguja gira hasta CASA.',
+  basementOutro1: 'La cápsula encaja en el extraño aparato. La aguja gira hasta CASA.',
   basementOutro2: 'El Brassman se detiene a medio paso, con una bota en el aire. Silencio.',
 
   resultsTitleBasement: 'Sótano de abajo superado',
