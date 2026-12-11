@@ -14,6 +14,14 @@ Built and checked on December 10, 2026, on top of Levels 1 to 6, from `LEVEL-7-O
 - Level 6's results card now offers Next level into the auditorium. This level's card offers Replay and Back to Level 1.
 - English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
 
+## December 11 changes (Nick's notes on the stage)
+
+- **Curtains hang full height.** Each bay of the grand curtain now runs from the top of the wall (y 60) down to the stage, 164 px, about 2.8 times Zorn's height, and is 208 px wide. `scripts/cut-level7.py` cuts the pack's curtain into three bands (rod and swags, plain drape, fringed hem); the game stretches the plain drape down the wall (its folds run straight down, so there is no seam). Three bays (tiles 39, 66 and 309.5), each where nothing else stands in front: no flat, catwalk, booth, sign, rail or door. A test checks this.
+- **The stage manager's booth is bigger.** 132 × 75 px (it was 72 × 41), so the desk is about hip height and Zorn fits inside it. The second check-in moved half a tile (243 to 243.5) to sit in the bay between F4 and F5; the fly rail at tile 128 moved to 132 to clear the first booth.
+- **A Staticling rides each lighting boom**, on the base behind the mast, facing the way it rolls. It is part of the boom's hurt box (`BOOM_PARTS`, `BOOM_RIDER` in `src/level.ts`), so touching it hurts. It sits lower than the lamp, so the jump that clears a boom is unchanged, and the open space under the arm still does not hurt.
+- **No projection screen.** The screen that lit up after the third spotlight is gone. The last spotlight just unlocks the exit (its lamp turns green). The objective card reads "Switch on 3 spotlights to unlock the exit: first catwalk, second catwalk, third catwalk." The locked-door line and the done line say "exit" instead of "dock". Goal pointers are unchanged: they point at the spotlights still off, and stop once the exit is open.
+- **No LOADING DOCK / CARGA sign.**
+
 ## Where this departs from the outline
 
 1. **Flat size comes from the art.** The outline has 48 × 112 px flats. The pack's flat panel is about 80 × 42 at game size, and stretching it to 48 × 112 would distort it. The flat is 80 wide; up, its lower edge is 96 px above the stage as the outline asks.
@@ -22,7 +30,7 @@ Built and checked on December 10, 2026, on top of Levels 1 to 6, from `LEVEL-7-O
 4. **Catwalks never run over a flat.** A dropping flat would pass through the deck. A test checks this.
 5. **The spotlight challenge is new.** The outline has the spotlight frame as steady scenery and says lighting never changes in play. Here each spotlight switches on once, when he jumps into it, and stays on: no blackouts, flashes or strobes. If you would rather keep the stage lighting fixed, the challenge can become three switches on the catwalk rails.
 6. **Booms are required, not optional.** Because the spotlights are on the catwalks, every route crosses at least two booms.
-7. **No seats.** The outline allows seats as backdrop. I left them out; the stage, curtains, battens and fly ropes fill the wall.
+7. **No seats.** The outline allows seats as backdrop. I left them out; the stage, curtains, battens and fly ropes fill the wall. (Dec 11: the curtains hang full height.)
 8. **Atoms moved so the zero-atom route can stay at zero.** Hover atoms over steps, Staticling jumps and catwalk walk-off columns were taken by accident on the floor route, so they sit where only a deliberate hop reaches them.
 
 ## Choices I made that you have not confirmed

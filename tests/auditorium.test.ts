@@ -5,7 +5,7 @@ import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
 import { GYM } from '../src/gym';
-import { BOOM_PARTS, FLAT_PHASES, boomHurtRects, boomRect, flatHurts, flatLift, flatRect, type Rect } from '../src/level';
+import { BOOM_PARTS, BOOM_RIDER, FLAT_PHASES, boomHurtRects, boomRect, flatHurts, flatLift, flatRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
 import { NO_INPUT, createState, exitLocked, flatFrames, flatNow, hazardTouched, placePlayer, step, type SimEvent, type SimState } from '../src/sim';
@@ -252,6 +252,48 @@ describe('the auditorium layout (outline section 6)', () => {
     for (const s of d.signs) expect(Math.abs(s.x - (L.exit.x + L.exit.w / 2))).toBeGreaterThan(0);
     for (const r of d.ropes) for (const t of tops) expect(r + 64 <= t.x || r >= t.x + t.w, `rail at ${r / T}`).toBe(true);
   });
+
+  it('each curtain bay hangs the full height of the wall, at least 2.5 times his height, with nothing in front of it', () => {
+    const d = L.auditorium!;
+    const c = AUDITORIUM_ANCHORS.curtain;
+    expect(d.curtains.length).toBeGreaterThan(0);
+    // Hung from the top of the wall (y 60) down to the stage.
+    expect(FLOOR - 60).toBeGreaterThanOrEqual(2.5 * H);
+    expect(c.top + c.hem).toBeLessThan(FLOOR - 60);
+    const clear = (x: number, a: number, b: number): boolean => x + c.w <= a || x >= b;
+    const boothW = AUDITORIUM_FRAMES.booth[3] / 2;
+    for (const x of d.curtains) {
+      const at = `curtain at ${x / T}`;
+      for (const f of flats) expect(clear(x, f.x, f.x + TUNE.flatWidth), `${at}, flat ${f.id}`).toBe(true);
+      for (const t of tops) expect(clear(x, t.x, t.x + t.w), `${at}, ${t.id}`).toBe(true);
+      for (const k of L.checkpoints) expect(clear(x, k.x - boothW / 2, k.x + boothW / 2), `${at}, booth`).toBe(true);
+      const doorW = AUDITORIUM_FRAMES.dock[3] / 2;
+      const door = L.exit.x + L.exit.w / 2;
+      expect(clear(x, door - doorW / 2, door + doorW / 2), `${at}, door`).toBe(true);
+      for (const r of d.ropes) expect(clear(x, r, r + 64), `${at}, rail`).toBe(true);
+      for (const s of d.signs) expect(clear(x, s.x - 40, s.x + 40), `${at}, sign ${s.words}`).toBe(true);
+      for (const o of d.curtains) if (o !== x) expect(clear(x, o, o + c.w), `${at}, curtain`).toBe(true);
+    }
+  });
+
+  it('the stage manager\'s booth is big enough to stand in, and clear of every flat and rail', () => {
+    const [, , , w, h] = AUDITORIUM_FRAMES.booth;
+    expect(h / 2).toBeGreaterThan(H + 10);
+    const d = L.auditorium!;
+    for (const k of L.checkpoints) {
+      const a = k.x - w / 4;
+      const b = k.x + w / 4;
+      for (const f of flats) expect(b <= f.x || a >= f.x + TUNE.flatWidth, `booth at ${k.x / T}, flat ${f.id}`).toBe(true);
+      for (const r of d.ropes) expect(b <= r || a >= r + 64, `booth at ${k.x / T}, rail`).toBe(true);
+    }
+  });
+
+  it('no projection screen and no LOADING DOCK sign: the last spotlight just unlocks the exit', () => {
+    const d = L.auditorium! as unknown as Record<string, unknown>;
+    expect(d.screen).toBeUndefined();
+    expect(Object.keys(AUDITORIUM_WORDS)).not.toContain('dock');
+    for (const lang of ['en', 'es'] as const) expect(STRINGS[lang].goalSpot).toMatch(lang === 'en' ? /exit/ : /salida/);
+  });
 });
 
 describe('the view over the catwalks', () => {
@@ -317,6 +359,25 @@ describe('the lighting boom (rule 5)', () => {
     const right = boomHurtRects(b, TUNE, 0, 1);
     const left = boomHurtRects(b, TUNE, 0, -1);
     for (let i = 0; i < BOOM_PARTS.length; i++) expect(left[i]!.x).toBe(TUNE.boomWidth - right[i]!.x - right[i]!.w);
+  });
+
+  it('a Staticling rides each boom behind the mast, and touching it hurts like the rest of the boom', () => {
+    const rider = BOOM_PARTS[BOOM_PARTS.length - 1]!;
+    // The rider's box holds its drawn walk frames (about 12 px either way at this scale), feet on the base.
+    expect(rider.y + rider.h).toBe(BOOM_RIDER.feet);
+    expect(rider.x).toBeLessThanOrEqual(BOOM_RIDER.x - 6.5);
+    expect(rider.x + rider.w).toBeGreaterThanOrEqual(BOOM_RIDER.x + 6.5);
+    // Behind the mast, not under the arm.
+    expect(rider.x + rider.w).toBeLessThanOrEqual(BOOM_PARTS[1]!.x);
+    const b = booms[0]!;
+    for (const dir of [1, -1] as const) {
+      const s = createState(L, TUNE);
+      s.booms[0]!.x = b.xMin;
+      s.booms[0]!.dir = dir;
+      const r = boomHurtRects(b, TUNE, b.xMin, dir)[BOOM_PARTS.length - 1]!;
+      // A foot just over the rider's head, overlapping only its box, by 1 px.
+      expect(hazardTouched(s, L, TUNE, { x: r.x + 2, y: r.y + 1 - H, w: 4, h: H }), `dir ${dir}`).toEqual(r);
+    }
   });
 
   it('a full jump up through the catwalk into the open space under the lamp arm is not hit', () => {
