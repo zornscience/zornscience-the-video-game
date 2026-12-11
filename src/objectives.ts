@@ -10,7 +10,7 @@ export const OBJECTIVES: Partial<Record<LevelId, StringKey>> = {
   hall: 'goalBell',
   galleria: 'goalHoist',
   lunch: 'goalSoup',
-  office: 'goalLatches',
+  office: 'goalJam',
   auditorium: 'goalSpot',
   fieldhouse: 'goalKeys',
   basement: 'goalBrass',

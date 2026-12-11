@@ -342,7 +342,7 @@ export class Sfx {
       case 'home':
         [392, 523, 659, 784].forEach((f, i) => this.tone('sine', f, f, 0.16, 0.05, i * 0.12));
         break;
-      case 'latch':
+      case 'jamHit':
         this.tone('square', 200, 120, 0.06, 0.08);
         this.tone('square', 600, 600, 0.06, 0.04, 0.07);
         break;

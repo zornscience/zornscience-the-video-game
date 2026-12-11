@@ -351,7 +351,7 @@ async function touchRig(page) {
 async function botToExit(page, route, mode) {
   await page.evaluate(([r, m]) => window.__zorn.runBot(r, m), [route, mode]);
   await recStart(page);
-  const atExit = await waitFor(page, (s) => s.phase === 'outro' || s.phase === 'gameover', 90000, `the ${route} bot to reach the exit`);
+  const atExit = await waitFor(page, (s) => s.phase === 'outro' || s.phase === 'gameover', 150000, `the ${route} bot to reach the exit`);
   const rows = await recStop(page);
   await page.evaluate((m) => window.__zorn.stopBot(m), mode);
   return { atExit, rows };
@@ -4306,7 +4306,7 @@ function officeFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, jets: L.jets, latches: L.latches, tops: L.tops, carts: L.bookCarts, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      id: L.id, floorY: L.floorY, jets: L.jets, roamer: L.roamer, jam: L.jam, tops: L.tops, carts: L.bookCarts, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -4316,7 +4316,7 @@ function officeFacts(page) {
 
 /** The jam cleared by hand, then Right held from just before the door. */
 async function reachOfficeDoor(page, F, hold, release) {
-  await page.evaluate((n) => { window.__zorn.game.sim.latch = n; }, F.latches.length);
+  await page.evaluate((n) => { window.__zorn.game.sim.latch = n; }, F.jam.hits);
   await stand(page, F.exit.x - 40, F.floorY);
   await hold();
   const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the office door');
@@ -4338,7 +4338,7 @@ async function officeDesktop(browser) {
   check('play opens with no caption', s.caption === '', s.caption);
   check('the gymnasium follows: Next level is offered beyond it', s.hasNext);
   const chip0 = await latchChip(page);
-  check('no latch chip at the start: the latches are not met yet', chip0 === '', chip0);
+  check('no jam chip at the start: the jammed copier is not met yet', chip0 === '', chip0);
   await settle(page);
   await shot(page, 'office-desktop-opening');
 
@@ -4387,33 +4387,45 @@ async function officeDesktop(browser) {
     await shot(page, `office-desktop-${name}`);
   }
 
-  // The latches: out of order does nothing; in order they close and the jam clears.
-  const L = F.latches.map((l) => l.top);
-  await stand(page, L[0].x - 60, F.floorY);
-  await settle(page);
-  await shot(page, 'office-desktop-latches');
-  const chip1 = await latchChip(page);
-  check('in the shared copier’s room the HUD says which latch is next', chip1 === F.en.hudLatch.replace('{n}', '1'), chip1);
-  await capStart(page);
-  await stand(page, L[1].x + 3, L[1].y - 1);
+  // The jammed copier: up on the platform, then three landings on its lid, each one throwing him off.
+  const pad = F.tops.find((t) => t.kind === 'shelf');
+  await stand(page, pad.x + pad.w - F.w - 1, pad.y);
   await safeFor(page, 30);
-  await sleep(400);
-  s = await snap(page);
-  check('landing on latch 2 before latch 1 does nothing', s.latch === 0, `latch ${s.latch}`);
-  for (let i = 0; i < 3; i++) {
-    await stand(page, L[i].x + 3, L[i].y - 1);
-    await safeFor(page, 30);
-    await sleep(500);
+  await settle(page);
+  await shot(page, 'office-desktop-platform');
+  const chip1 = await latchChip(page);
+  check('in the jammed copier’s room the HUD counts the landings', chip1 === F.en.hudJam.replace('{n}', '0').replace('{of}', String(F.jam.hits)), chip1);
+  const lidGoal = await page.evaluate(() => { const Z = window.__zorn; const r = Z.game.sim.roamer; return { goals: Z.goals(), x: r.x, y: Z.level.floorY - Z.level.roamer.h }; });
+  check('the goal pointer is over the copier’s lid, wherever it is', lidGoal.goals.length === 1 && Math.abs(lidGoal.goals[0].x - lidGoal.x) < 4 && lidGoal.goals[0].y === lidGoal.y, JSON.stringify(lidGoal.goals));
+  await capStart(page);
+  for (let i = 0; i < F.jam.hits; i++) {
+    await page.evaluate(() => {
+      const Z = window.__zorn;
+      const g = Z.game;
+      const r = g.sim.roamer;
+      Z.teleport(r.x + g.level.roamer.w / 2 - Z.tune.playerWidth / 2, g.level.floorY - g.level.roamer.h - 2);
+      g.sim.shieldTimer = 1800;
+    });
+    if (i === 0) {
+      await waitFor(page, (x) => x.latch === 1, 2000, 'the first landing');
+      await sleep(100);
+      s = await snap(page);
+      check('a landing on its lid counts once and throws him off, away from the platform', s.latch === 1 && !s.grounded && s.vx > 0, `latch ${s.latch}, vx ${s.vx}`);
+      await shot(page, 'office-desktop-jam-thrown');
+      s = await waitFor(page, (x) => x.grounded, 4000, 'him to come down');
+      check('he comes down on the floor, not back on the lid', s.y + F.h === F.floorY && s.latch === 1, `feet ${s.y + F.h}`);
+    }
+    await waitFor(page, (x) => x.grounded && x.latch === i + 1, 4000, `landing ${i + 1}`);
   }
   s = await snap(page);
   const seen = await capStop(page);
   const chip3 = await latchChip(page);
-  check('landing on them in order closes all three and clears the jam, and only the cleared jam is announced', s.latch === 3 && !seen.includes(F.en.toastLatch) && seen.includes(F.en.toastJam), `latch ${s.latch}; ${seen.join(' | ')}`);
-  check('once the jam is cleared the latch chip goes away', chip3 === '', chip3);
+  check('three landings clear the jam, and only the cleared jam is announced', s.latch === F.jam.hits && seen.includes(F.en.toastJam) && seen.length === 1, `landings ${s.latch}; ${seen.join(' | ')}`);
+  check('once the jam is cleared the jam chip goes away', chip3 === '', chip3);
+  const r1 = await page.evaluate(() => ({ ...window.__zorn.game.sim.roamer }));
   await sleep(1500);
-  const bigL = await jetPhase(page, 'BIGL');
-  const bigR = await jetPhase(page, 'BIGR');
-  check('the shared copier’s bursts stop', bigL === 'safe' && bigR === 'safe', `${bigL} ${bigR}`);
+  const r2 = await page.evaluate(() => ({ ...window.__zorn.game.sim.roamer }));
+  check('the jammed copier stops where it is and its paper stops', r1.x === r2.x && r2.phase === 'safe', `${r1.x} -> ${r2.x}, ${r2.phase}`);
   await shot(page, 'office-desktop-jam-cleared');
 
   // The door: through it, two panels, and the results.
@@ -4447,7 +4459,7 @@ async function officeDesktop(browser) {
   // The scripted player, by keys, all 49 atoms.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms, the latches in order, out the door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === G.total && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${G.total}, latch ${run.atExit.latch}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, three landings on the jammed copier, out the door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === G.total && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${G.total}, landings ${run.atExit.latch}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -4501,7 +4513,7 @@ async function officePhone(browser) {
   const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=5' });
   const run = await botToExit(fresh.page, 'main', 'touch');
   const mains = await fresh.page.evaluate(() => window.__zorn.level.atoms.filter((a) => a.kind === 'main').length);
-  check('bot, touch: the main route to the door, the latches closed, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === mains && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${mains}, latch ${run.atExit.latch}`);
+  check('bot, touch: the main route to the door, three landings on the jammed copier, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === mains && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${mains}, landings ${run.atExit.latch}`);
   await shot(fresh.page, 'office-phone-door');
   check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
   await fresh.ctx.close();
@@ -5702,7 +5714,7 @@ async function jumpToExit(page) {
   await page.evaluate(() => {
     const Z = window.__zorn;
     const g = Z.game;
-    if (g.level.latches) g.sim.latch = g.level.latches.length;
+    if (g.level.jam) g.sim.latch = g.level.jam.hits;
     if (g.level.task) g.sim.task = { got: g.level.task.targets.map(() => true), n: g.level.task.targets.length, t: 600, done: true };
     const e = g.level.exit;
     Z.teleport(e.x + e.w / 2 - 10, e.y + e.h);
@@ -5821,7 +5833,7 @@ async function clearWithAtoms(page, atoms) {
     const g = Z.game;
     g.sim.atomCount = n;
     g.sim.score = n * Z.tune.atomPoints;
-    if (g.level.latches) g.sim.latch = g.level.latches.length; // the office door opens once the jam is cleared
+    if (g.level.jam) g.sim.latch = g.level.jam.hits; // the office door opens once the jam is cleared
     if (g.level.task) g.sim.task = { got: g.level.task.targets.map(() => true), n: g.level.task.targets.length, t: 600, done: true }; // and each level's challenge is done
     const e = g.level.exit;
     Z.teleport(e.x + e.w / 2 - 10, e.y + e.h);

@@ -198,17 +198,31 @@ export interface PaperJetDef extends Rect {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
 }
 
-/** One of the shared copier's numbered latches: a plate he stands on. They are closed in order by landing on them. */
-export interface LatchDef {
+/**
+ * The jammed copier (Level 5): it rolls about its stretch of floor on its own and throws paper out of one side or the
+ * other at random, with the same amber warning as every burst. Its body is scenery he walks in front of; its lid is a
+ * top he lands on. Each landing knocks the jam loose a little and throws him off, away from the platform he jumped
+ * from, so he has to climb back up and jump again. `hits` landings clear the jam.
+ */
+export interface RoamerDef {
   id: string;
-  top: Rect; // also one of the level's tops
+  xMin: number; // px: the range of its left edge
+  xMax: number;
+  startX: number;
+  near: number; // px past xMin: every other trip ends somewhere in here, within a jump of the platform
+  w: number;
+  h: number; // its lid is h px above the floor
+  band: { len: number; low: number; high: number }; // its bursts: how far out of its side, and from how high to how high above the floor
+  away: -1 | 1; // the way a landing throws him off
+  seed: number;
 }
 
 /** What clearing the jam switches off: these bursts go safe and stay safe, and these carts park at the end they are heading for. */
 export interface JamDef {
   jets: readonly string[];
   carts: readonly string[];
-  room: { from: number; to: number }; // px, player centre: where the latch chip shows
+  room: { from: number; to: number }; // px, player centre: where the jam chip shows
+  hits: number; // landings on the jammed copier that clear it
 }
 
 /**
@@ -615,7 +629,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe';
+  kind: 'round' | 'long' | 'desk' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -704,9 +718,9 @@ export interface Level {
   trays?: TrayDef[];
   tops?: TopDef[];
   lunch?: LunchDecor; // the cafeteria's scenery
-  /** Paper bursts, the shared copier's latches, and what the jam switches off (Level 5). */
+  /** Paper bursts, the jammed copier, and what the jam switches off (Level 5). */
   jets?: PaperJetDef[];
-  latches?: LatchDef[];
+  roamer?: RoamerDef;
   jam?: JamDef;
   office?: OfficeDecor; // the staff office's scenery
   /** The unlock challenge (Levels 1, 3 and 4). */

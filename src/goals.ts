@@ -1,12 +1,12 @@
 // What the player still has to do before the exit opens, as places on the map.
 // The renderer hangs a bobbing pointer over each one that is on screen, and an
-// edge arrow towards the nearest one that is not, so a switch, key or latch is
+// edge arrow towards the nearest one that is not, so a switch, key or jammed copier is
 // never walked past unseen. These point at goals, not at hazards: nothing here
 // warns of danger, and nothing is drawn on the floor.
 
 import { capsuleLanded, capsuleRect } from './brassfight';
 import type { Level, Rect } from './level';
-import { exitLocked, type SimState } from './sim';
+import { exitLocked, roamerLid, type SimState } from './sim';
 
 /** Every place still to visit for the exit to open, in world px. Empty once the exit is open. */
 export function goalTargets(state: SimState, level: Level): Rect[] {
@@ -28,8 +28,9 @@ export function goalTargets(state: SimState, level: Level): Rect[] {
     if (left.length === 0 && task.finish) return [task.finish];
     return left;
   }
-  const latch = level.latches?.[state.latch];
-  return latch ? [latch.top] : [];
+  // The jammed copier's lid, wherever it has rolled to.
+  if (level.roamer && state.roamer) return [roamerLid(level.roamer, level.floorY, state.roamer.x)];
+  return [];
 }
 
 /** The goal nearest to x, by its centre, or null when there is none. */

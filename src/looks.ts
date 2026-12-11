@@ -12,7 +12,7 @@ import { ANCHOR, drawHallFloor, drawHallStudents, drawHallWall } from './hallart
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawServiceDoor } from './lunchart';
-import { drawCartRimsOverTables, drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
+import { drawJammedCopier, drawJammedCopierBurst, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor } from './challengeart';
 import { drawDoorwayWalls, drawDoorways, drawPrepArea } from './prepart';
 import { GALLERIA_WORDS } from './galleria';
@@ -107,15 +107,13 @@ const OFFICE: LevelLook = {
     drawOfficeWall(ctx, level, camX, state.tick, words.office.posters);
     drawOfficeFloor(ctx, level, camX);
   },
-  furniture: ({ ctx, level, state, camX }) => {
+  furniture: ({ ctx, level, state, alpha, camX }) => {
     for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
-    drawOfficeTops(ctx, level, state, camX);
+    drawOfficeTops(ctx, level, camX);
+    drawJammedCopier(ctx, level, state, alpha, camX, state.tick);
   },
-  // The work tables over the cart lanes stand in front of the carts that roll under them.
-  front: ({ ctx, level, state, tune, alpha, camX }) => {
-    drawLaneTables(ctx, level, camX);
-    drawCartRimsOverTables(ctx, level, state, tune, alpha, camX);
-  },
+  // The jammed copier's paper flies in front of the carts and furniture, like every burst.
+  front: ({ ctx, level, state, tune, alpha, camX }) => drawJammedCopierBurst(ctx, level, state, tune, alpha, camX, state.tick),
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawOfficeCheckpoint(ctx, x, floorY, stamped),
   exit: (ctx, x, level, _open, locked, tick) => drawOfficeDoor(ctx, x, level.floorY, locked, tick),
 };

@@ -1117,10 +1117,10 @@ function updatePage(nowMs: number): void {
   const coffeeLeft = s.coffee.timer / 60;
   const coffeeText = s.coffee.timer > 0 ? `${t('hudCoffee')} ${coffeeLeft < 2 ? coffeeLeft.toFixed(1) : Math.ceil(coffeeLeft)} s` : '';
   const gogglesText = s.goggles.worn ? t('hudGoggles') : s.shieldTimer > 0 ? t('hudShield') : '';
-  // The jam: in the shared copier's room, which latch is next, until all three are closed.
+  // The jam: in the jammed copier's room, how many landings so far, until it is cleared.
   const middle = s.player.x + TUNE.playerWidth / 2;
   const inJamRoom = !!level.jam && middle >= level.jam.room.from && middle < level.jam.room.to;
-  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : taskChip(middle);
+  const latchText = level.jam && inJamRoom && !jamCleared(s, level) ? t('hudJam').replace('{n}', String(s.latch)).replace('{of}', String(level.jam.hits)) : taskChip(middle);
   const chips = `${gogglesText}|${coffeeText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
@@ -1505,6 +1505,8 @@ if (DEBUG_HOOK) {
         carts: game.sim.carts.map((c) => ({ ...c })),
         jets: game.sim.jets.map((j) => ({ ...j })),
         latch: game.sim.latch,
+        roamer: game.sim.roamer ? { ...game.sim.roamer } : null,
+        thrown: game.sim.thrown,
         bellRung: game.sim.bellRung,
         vents: game.sim.vents.map((v) => ({ ...v })),
         projectors: game.sim.projectors.map((p) => ({ ...p })),

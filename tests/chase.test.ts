@@ -58,7 +58,7 @@ describe('the Brassman leaves each level ahead of him', () => {
         expect(s.inView, pick).toBe(true);
         expect(run.t, pick).toBe(chaseLength(run)); // it finished: gone through before the results
       }
-    });
+    }, 30_000);
   }
 
   it('Level 9: it never runs; the Brassman waits in its chamber', () => {
