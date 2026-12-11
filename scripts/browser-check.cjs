@@ -208,13 +208,30 @@ async function wipeoutOnVent(page, F) {
 }
 
 /**
+ * Bring the opening's current panel to its last third of a second, so its own
+ * clock turns the page soon. The opening ignores presses (Nick, Dec 11), so
+ * this is how the checks get through it without waiting a minute.
+ */
+const nearPanelEnd = (page) =>
+  page.evaluate(() => {
+    const z = window.__zorn;
+    const sc = z.game.scene;
+    if (sc && sc.id === 'intro') sc.panelT = Math.max(sc.panelT, Math.round(z.autoPanelSeconds(z.scenes.intro[sc.panel]) * 60) - 20);
+  });
+
+/**
  * Turn a scene's page as a player does: wait out the new panel's hold, then a
- * fresh Jump press. Scenes never turn by themselves. Returns the state after.
+ * fresh Jump press. The opening turns its own pages and ignores presses, so
+ * there its clock is brought near the panel's end instead. Returns the state after.
  */
 async function turnPage(page) {
   const s = await waitFor(page, (x) => !x.scene || (x.scene.panelT > 50 && (x.phase === 'intro' || x.scene.t > 20)), 4000, 'the panel to take a press');
   if (!s.scene) return s;
   const { id, panel } = s.scene;
+  if (id === 'intro') {
+    await nearPanelEnd(page);
+    return waitFor(page, (x) => !x.scene || x.scene.id !== id || x.scene.panel !== panel, 3000, 'the opening to turn its page');
+  }
   await page.evaluate(() => window.__zorn.input.keyDown('Space'));
   const after = await waitFor(page, (x) => !x.scene || x.scene.id !== id || x.scene.panel !== panel, 2000, 'the page to turn');
   await page.evaluate(() => window.__zorn.input.keyUp('Space'));
@@ -655,23 +672,23 @@ async function desktopIntro(browser) {
 
   let s = await snap(page);
   check('starts on the opening scene, muted, with nothing simulated', s.phase === 'intro' && s.muted && s.tick === 0 && s.runTicks === 0);
-  check('Skip is visible with its icon, and focus stays on the playfield so Space turns the page', (await page.isVisible('#btn-skip')) && (await page.isVisible('#btn-skip .skip-icon')) && s.focus === 'game', s.focus);
+  check('Skip is visible with its icon, and focus stays on the playfield', (await page.isVisible('#btn-skip')) && (await page.isVisible('#btn-skip .skip-icon')) && s.focus === 'game', s.focus);
+  check('the opening shows no page-turn hint or Next cue: it turns its own pages', !(await page.isVisible('#scene-hint')) && !(await page.isVisible('#scene-ready')));
   check('the first story caption overlays the artwork', s.caption === F.en.intro1 && await page.locator('#picture > #caption').count() === 1, s.caption);
   check('touch deck is hidden on a keyboard-and-mouse desktop', !(await page.isVisible('#pad-left')));
   await shot(page, 'desktop-intro');
 
-  // The opening turns its own pages, but not before the first panel's drawing and reading time (7.5 s) are up.
-  await waitFor(page, (x) => x.scene && x.scene.t > 60 * 6, 9000, 'six seconds of the opening');
-  s = await snap(page);
-  check('six seconds in, the first caption is still up: it has its reading time', s.phase === 'intro' && s.scene.panel === 0 && s.caption === F.en.intro1, `panel ${s.scene && s.scene.panel}`);
-
+  // The opening turns its own pages as each panel's drawing ends (5.8 s for the first). Presses do nothing.
+  const firstHold = await page.evaluate(() => window.__zorn.autoPanelSeconds(window.__zorn.scenes.intro[0]));
+  await waitFor(page, (x) => x.scene && x.scene.t > 60 * 4, 9000, 'four seconds of the opening');
   await page.keyboard.press('Space');
-  s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 2000, 'the second panel');
-  check('keys: Space on the playfield turns to the next panel', s.caption === F.en.intro2, s.caption);
-  await page.keyboard.press('Space');
-  await sleep(150);
+  await page.keyboard.press('ArrowRight', { delay: 70 });
+  await page.keyboard.press('ArrowUp');
+  await sleep(200);
   s = await snap(page);
-  check('keys: a second press while the new panel is fresh does nothing', s.scene && s.scene.panel === 1, `panel ${s.scene && s.scene.panel}`);
+  check('keys: Space, Right and Jump do not turn the opening\'s page or skip it', s.phase === 'intro' && s.scene.panel === 0 && s.caption === F.en.intro1, `panel ${s.scene && s.scene.panel}`);
+  s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 4000, 'the opening to turn to its second panel');
+  check('the first panel turns by itself once its drawing has played', s.caption === F.en.intro2 && s.scene.t >= Math.round(firstHold * 60) && s.scene.t < Math.round(firstHold * 60) + 30, `turned at step ${s.scene.t}, hold ${firstHold} s`);
   await page.keyboard.press('KeyP');
   const p1 = await snap(page);
   await sleep(500);
@@ -682,22 +699,25 @@ async function desktopIntro(browser) {
   s = await snap(page);
   check('resuming gives focus back to the playfield', !s.paused && s.focus === 'game', s.focus);
 
-  // Read to the end, a page at a time; the last turn is a Jump key held across the scene boundary.
+  // Watch to the end (each panel's clock brought near its end); Jump is held down as the last panel runs out.
   const seen = new Set([0, 1]);
   for (let i = 0; i < 8; i++) {
     s = await turnPage(page);
     if (s.scene) seen.add(s.scene.panel);
   }
-  await waitFor(page, (x) => x.scene && x.scene.panelT > 50, 3000, 'the last panel to take a press');
-  await recStart(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 9 && x.scene.panelT > 50, 3000, 'the last panel');
   await page.keyboard.down('ArrowUp');
-  const natural = await waitFor(page, (x) => x.phase === 'play', 2000, 'Jump on the last panel to start play');
+  await sleep(150);
+  check('a Jump held on the last panel does not end it', (await snap(page)).phase === 'intro');
+  await recStart(page);
+  await nearPanelEnd(page);
+  const natural = await waitFor(page, (x) => x.phase === 'play', 3000, 'the last panel to run out and play to start');
   await sleep(450);
   const held = await snap(page);
   const rows = await recStop(page);
   const playRows = rows.filter((r) => r.phase === 'play');
-  check('read to the end: ten panels, then a press on the last starts play', seen.size === 10 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
-  check('that Jump, still held across the scene boundary, does not make the player jump', held.jumpHeld && playRows.length > 10 && playRows.every((r) => r.grounded), `${playRows.length} frames watched`);
+  check('watched to the end: ten panels, then play starts by itself', seen.size === 10 && natural.phase === 'play', `panels seen: ${[...seen].join(',')}`);
+  check('a Jump held across the scene boundary does not make the player jump', held.jumpHeld && playRows.length > 10 && playRows.every((r) => r.grounded), `${playRows.length} frames watched`);
   await page.keyboard.up('ArrowUp');
   await sleep(60);
   await page.keyboard.down('ArrowUp');
@@ -718,12 +738,12 @@ async function desktopIntro(browser) {
   check('mouse: Skip starts play at once', s.phase === 'play' && s.runTicks === 0 && s.tick < 60 && s.focus === 'game', `tick ${s.tick}, focus ${s.focus}`);
   check('skipped and read openings start the level identically', JSON.stringify(start(s)) === naturalStart, `${JSON.stringify(start(s))} vs ${naturalStart}`);
 
-  // Right for the next panel; Jump presses never skip.
+  // Presses never turn the opening's page.
   await go();
   await sleep(1000);
   await page.keyboard.press('ArrowRight', { delay: 70 });
   s = await snap(page);
-  check('keys: Right shows the next panel', s.phase === 'intro' && s.scene.panel === 1 && s.caption === F.en.intro2, `panel ${s.scene && s.scene.panel}`);
+  check('keys: Right does not turn the opening\'s page', s.phase === 'intro' && s.scene.panel === 0 && s.caption === F.en.intro1, `panel ${s.scene && s.scene.panel}`);
 
   // Space with the Skip button focused (reached with the keyboard) presses Skip.
   await page.focus('#btn-skip');
@@ -1333,19 +1353,21 @@ async function phonePortrait(browser) {
   await shot(page, 'phone-360-intro');
   await sleep(1000);
   await rig.down(2, J);
-  let s = await waitFor(page, (x) => x.scene && x.scene.panel === 1, 2000, 'touch JUMP to turn the page');
-  check('multi-touch: a fresh JUMP touch turns the page, and does not skip the opening', s.phase === 'intro' && s.scene.panel === 1);
+  await sleep(250);
+  let s = await snap(page);
+  check('multi-touch: a JUMP touch neither turns the opening\'s page nor skips it', s.phase === 'intro' && s.scene.panel === 0);
   await rig.up(2);
-  for (let i = 0; i < 8; i++) await turnPage(page);
-  await waitFor(page, (x) => x.scene && x.scene.panel === 9 && x.scene.panelT > 50, 3000, 'the last panel to take a press');
-  await recStart(page);
+  for (let i = 0; i < 9; i++) await turnPage(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 9 && x.scene.panelT > 50, 3000, 'the last panel');
   await rig.down(2, J);
-  await waitFor(page, (x) => x.phase === 'play', 2000, 'touch JUMP on the last panel to start play');
+  await recStart(page);
+  await nearPanelEnd(page);
+  await waitFor(page, (x) => x.phase === 'play', 3000, 'the last panel to run out and play to start');
   await sleep(400);
   s = await snap(page);
   let rows = (await recStop(page)).filter((r) => r.phase === 'play');
-  check('multi-touch: a fresh JUMP touch on the last panel starts play', s.phase === 'play');
-  check('that touch, still held, does not make the player jump', s.jumpHeld && rows.length > 10 && rows.every((r) => r.grounded), `${rows.length} frames watched`);
+  check('the opening ends by itself on the last panel and play starts', s.phase === 'play');
+  check('a JUMP touch held across the end does not make the player jump', s.jumpHeld && rows.length > 10 && rows.every((r) => r.grounded), `${rows.length} frames watched`);
   await rig.up(2);
 
   // Layout in play.
@@ -5685,7 +5707,7 @@ async function betweenScenesOff(browser) {
 async function sceneReadyCue(browser) {
   for (const [w, h, touch, lang] of [[320, 568, true, 'es'], [360, 740, true, 'en'], [1280, 800, false, 'en']]) {
     const check = checker(`page-turn cue ${w}x${h} ${lang}`);
-    const { ctx, page } = await openPage(browser, { width: w, height: h, touch, query: `&lang=${lang}` });
+    const { ctx, page, go } = await openPage(browser, { width: w, height: h, touch, query: `&lang=${lang}` });
     const cue = () => page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, h: b.height }; };
       const ready = document.getElementById('scene-ready');
@@ -5703,9 +5725,16 @@ async function sceneReadyCue(browser) {
     const apart = (a, b) => a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
     await sleep(100);
     let c = await cue();
-    check('hidden while the new panel ignores presses', !c.visible);
-    // The longest opening caption, on the ninth panel, runs to more than one line on a phone.
+    check('the opening never shows it: it turns its own pages', !c.visible);
     for (let i = 0; i < 8; i++) await turnPage(page);
+    await waitFor(page, (x) => x.scene && x.scene.panelT > 55, 3000, 'the ninth panel to play');
+    c = await cue();
+    check('still hidden on the opening\'s ninth panel after its drawing has played', !c.visible && (await snap(page)).phase === 'intro');
+    // A scene the reader pages through: the staff office's arrival, whose first caption runs to more than one line on a phone.
+    await go(`&lang=${lang}&level=5`);
+    await waitFor(page, (x) => x.scene && x.scene.id === 'officeIntro', 3000, 'the office arrival scene');
+    c = await cue();
+    check('hidden while the new panel ignores presses', !c.visible);
     await waitFor(page, (x) => x.scene && x.scene.panelT > 55, 3000, 'the panel to take a press');
     c = await cue();
     check('lit once a press will turn the page, beside the hint, clear of the caption and Skip, inside the page', c.visible && apart(c.ready, c.caption) && apart(c.ready, c.skip) && c.ready.bottom <= c.vh && c.ready.right <= c.vw && !c.controlsClip && c.sw <= c.vw && c.sh <= c.vh, JSON.stringify({ text: c.text, lines: c.lines, ready: c.ready, caption: c.caption, clip: c.controlsClip }));
