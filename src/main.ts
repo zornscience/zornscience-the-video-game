@@ -1340,10 +1340,26 @@ function startGame(resume: boolean): void {
   launchGame();
 }
 
+/**
+ * Once the game is up, a pinch or a double tap must not zoom the page: a
+ * zoomed page crops the playfield and the touch pads, and players did it by
+ * accident with two thumbs on the glass. The title screen stays zoomable.
+ * Chrome on Android follows the viewport tag (and drops a zoom already made);
+ * Safari ignores user-scalable=no, so its pinch is stopped at gesturestart.
+ * The CSS sets touch-action: none on the game screen for double taps.
+ */
+function lockZoom(): void {
+  document
+    .querySelector('meta[name="viewport"]')
+    ?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+
 function launchGame(): void {
   music.want(null, 1.2); // the title theme fades as the game begins
   titleMenu.hide();
   app.hidden = false;
+  lockZoom();
   input.clearAll();
   applyLang();
   syncScene();

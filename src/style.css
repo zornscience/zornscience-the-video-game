@@ -48,6 +48,9 @@ body {
     'play play';
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   overflow: hidden;
+  /* No pinch, double-tap zoom or pan anywhere on the game screen: a stray
+     second thumb on the status or beside the picture used to zoom the page. */
+  touch-action: none;
 }
 
 /* ---- Logo --------------------------------------------------------------- */
@@ -808,6 +811,7 @@ button[aria-pressed='true'] {
   z-index: 10;
   display: flex;
   overflow: auto;
+  touch-action: pan-y; /* a tall card can still scroll; no zoom */
   padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom))
     calc(12px + var(--safe-left));
   background: rgba(8, 12, 17, 0.8);
@@ -1417,5 +1421,70 @@ button[aria-pressed='true'] {
   #card .tally.done .tally-score,
   #scene-controls.ready #scene-ready {
     animation: none;
+  }
+}
+
+/* ---- Phone on its side ---------------------------------------------------
+   A landscape phone has little height and spare width either side of the
+   playfield. A top bar would cost the picture about a sixth of its size, so
+   the bar goes away: the status stacks at the top of the left thumb column,
+   Pause and Mute at the top of the right one, and the playfield gets the whole
+   height. The thumb zones still fill their columns; the status lets touches
+   through to the Left/Right zone underneath it. */
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  #app {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'move stage jump';
+  }
+
+  #play {
+    display: contents;
+  }
+
+  #stage {
+    padding-bottom: var(--safe-bottom);
+  }
+
+  #status {
+    grid-area: move;
+    z-index: 1;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0;
+    width: 0;
+    min-width: 100%;
+    height: auto;
+    max-height: calc(100% - 128px - var(--safe-bottom));
+    padding: 6px 4px 0 10px;
+    line-height: 22px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  #status .stat.big b {
+    font-size: 20px;
+  }
+
+  #status .chip {
+    margin-top: 3px;
+    line-height: 18px;
+  }
+
+  #buttons {
+    grid-area: jump;
+    z-index: 1;
+    align-self: start;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 6px 8px 0;
+  }
+
+  .zone {
+    padding-top: 0;
   }
 }
