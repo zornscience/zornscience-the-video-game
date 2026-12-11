@@ -413,13 +413,18 @@ export function boomRect(def: BoomDef, tune: { boomWidth: number; boomHeight: nu
  * The parts of the boom's art that are drawn, in px from the top left of its 54 x 32 frame with the lamp
  * to the right, each less its outline: the rolling base, the mast, the arm and the lamp. The space under
  * the arm, between the mast and the lamp, is empty, so a jump up through the catwalk there is not hit.
+ * A Staticling rides the base behind the mast; it is drawn, so it hurts too.
  */
 export const BOOM_PARTS: readonly Rect[] = [
   { x: 1, y: 19, w: 28, h: 13 }, // base and wheels
   { x: 14, y: 4, w: 5, h: 15 }, // mast
   { x: 19, y: 2, w: 23, h: 4 }, // arm
   { x: 41, y: 1, w: 12, h: 14 }, // lamp
+  { x: 1, y: 5, w: 13, h: 14 }, // the Staticling riding the base, behind the mast (BOOM_RIDER): it hurts like the rest
 ];
+
+/** The Staticling that rides each boom: its feet on the base behind the mast, in the boom's frame, drawn this much smaller than a walking one. */
+export const BOOM_RIDER = { x: 7.5, feet: 19, scale: 0.55 } as const;
 
 /** What hurts on a boom with its left edge at x: its drawn parts, mirrored when it rolls left (the art flips to lead with the lamp). */
 export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number, dir: number): Rect[] {
@@ -468,11 +473,10 @@ export interface BasementDecor {
 
 export interface AuditoriumDecor {
   entry: number; // centre of the backstage door he came in by
-  curtains: number[]; // left edge of each bay of the grand curtain on the upstage wall
+  curtains: number[]; // left edge of each bay of the grand curtain, hung the full height of the upstage wall to the stage
   battens: { x: number; w: number }[]; // pipes in the fly loft with dark stage lights on them
   ropes: number[]; // left edge of each fly rail of ropes and sandbags on the wall
-  screen: number; // centre of the projection screen over the stage manager's desk
-  signs: { x: number; words: 'stage' | 'quiet' | 'dock' }[]; // centre of each sign on the wall
+  signs: { x: number; words: 'stage' | 'quiet' }[]; // centre of each sign on the wall
 }
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */

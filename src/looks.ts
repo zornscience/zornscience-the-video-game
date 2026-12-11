@@ -140,8 +140,8 @@ const GYM: LevelLook = {
 
 /** Level 7, the auditorium. */
 const AUDITORIUM: LevelLook = {
-  backdrop: ({ ctx, level, camX, state }) => {
-    drawAudWall(ctx, level, camX, state.task.done);
+  backdrop: ({ ctx, level, camX }) => {
+    drawAudWall(ctx, level, camX);
     drawAudFloor(ctx, level, camX);
   },
   furniture: ({ ctx, level, tune, state, camX, alpha }) => {
