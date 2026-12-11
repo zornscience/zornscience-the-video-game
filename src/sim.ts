@@ -11,7 +11,7 @@ import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, Stat
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
-import { brassRect, brassStart, pickUpCapsule, sendHome, stepBrass, type BrassState } from './brassfight';
+import { brassHurts, brassRect, brassStart, pickUpCapsule, sendHome, stepBrass, type BrassState } from './brassfight';
 
 export interface SimInput {
   dir: -1 | 0 | 1;
@@ -66,11 +66,10 @@ export type SimEvent =
   | 'flatDrop' // a scenery flat lets go and drops to the stage (no sound before it: the rhythm is learned)
   | 'flatLand' // it hits the stage
   | 'brassWake' // he passed the chamber door for the first time this attempt: the awakening scene
-  | 'brassCue' // the Brassman leans: it has picked its spot (no sound: the lean is its only tell)
+  | 'brassCue' // the Brassman lowers its head: it has picked its wall (no sound: the lean is its only tell)
   | 'brassDash'
-  | 'brassStrike' // its boot comes down
-  | 'relay' // a strike lit a floor relay
-  | 'capsuleDrop' // the second relay lit: the capsule drops onto the catwalk
+  | 'brassCrash' // it slammed into a wall's stone face
+  | 'capsuleDrop' // the third crash: out cold, the capsule flies out onto the floor
   | 'capsule' // he picked the capsule up
   | 'home' // the capsule is in the box: the Brassman freezes
   | 'wipeout'
@@ -1164,7 +1163,7 @@ function stepCamera(state: SimState, level: Level, tune: Tunables): void {
   let next = cam.x;
   if (target > centre + tune.cameraDeadZone) next = target - tune.cameraDeadZone - VIEW.width / 2;
   else if (target < centre - tune.cameraDeadZone) next = target + tune.cameraDeadZone - VIEW.width / 2;
-  // Inside the Brassman's chamber the view holds the whole room: tiers, catwalk, both relays and the station.
+  // Inside the Brassman's chamber the view holds the whole room: tiers, catwalk, the Brassman and the station.
   if (inChamberView(state, level, tune)) next = level.brass!.room.from;
   cam.x = clampCamera(approach(cam.x, next, tune.cameraMaxSpeed * DT), level);
 }
@@ -1489,7 +1488,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     // the clock already rang it. On a countdown level an early arrival is on
     // time, and the bell has not rung.
     state.mode = 'cleared';
-    if (level.brass) sendHome(state); // the pointer swings to HOME and the Brassman stops mid-stride
+    if (level.brass) sendHome(state); // the pointer swings to HOME; the Brassman stays out cold
     if (level.bell && !state.bellRung && !level.countdown) {
       state.bellRung = true;
       state.events.push('bell');
@@ -1669,7 +1668,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (overlaps(body, r)) return r;
   }
   const brass = state.brass;
-  if (level.brass && brass && brass.phase !== 'frozen') {
+  if (level.brass && brass && brassHurts(brass)) {
     const r = brassRect(level.brass, level.floorY, brass.x);
     if (overlaps(body, r)) return r;
   }

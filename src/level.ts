@@ -438,19 +438,18 @@ export interface FieldhouseDecor {
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */
 /**
  * The Brassman's chamber (Level 9): the room between two walls at the end of
- * the level. The Brassman paces a track on its floor; the two relays are
- * floor strips its boot lights; the capsule drops onto a patch of the catwalk;
- * the station that holds the 1958 box is on the wall by the door. x values are px.
+ * the level. The Brassman charges across its floor into the side tiers' stone
+ * faces; after the third crash it is out cold and the capsule rolls loose on the
+ * floor; the station that holds the 1958 box is on the wall by the door. x values are px.
  */
 export interface BrassDef {
   room: { from: number; to: number }; // the chamber's floor, wall to wall: he is "on the chamber floor" with his feet on it between these
   door: number; // passing this (his centre) the first time in an attempt wakes the Brassman: the awakening scene
-  track: { min: number; max: number }; // the left edge of its body stays between these
+  track: { min: number; max: number }; // the left edge of its body stays between these: each is where a charge slams into a wall
   startX: number; // left edge at the start of an attempt
   w: number;
   h: number;
-  relays: Rect[]; // floor strips: a strike with its centre over one lights it
-  patch: Rect; // the capsule's box once it drops onto the catwalk: walking into it picks it up
+  capsule: { w: number; h: number }; // the capsule's box once it is knocked loose onto the floor
   station: Rect; // the 1958 box on the wall: carrying the capsule into it sends it home (also the level's exit)
 }
 

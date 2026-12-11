@@ -18,7 +18,7 @@ import { blank, poly, put, put1, ring, sprite } from './pix';
 import { furniture, groundMark } from './props';
 import { drawSchoolExterior } from './schoolart';
 import { drawStaticArt, staticWalk } from './staticart';
-import { FROZEN_POSE, brassPose, brassman } from './brass';
+import { brassDown, brassPose, brassman } from './brass';
 import { C, rect, type Ctx } from './render';
 import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -1276,11 +1276,11 @@ const BS_OUTRO: PanelArt[] = [
     label(ctx, words.basement.year, 370, 64, 10, '#120d0a');
     zorn(ctx, 100, FLOOR, 3, 1);
   },
-  // The Brassman stops mid-stride, one boot in the air: the same pose gameplay freezes it in.
+  // The Brassman lies out cold on the chamber floor, as it fell in play.
   (ctx) => {
     drawBsBackdrop(ctx, FLOOR, true);
     big(ctx, 'bs-arch-lit', 240 - 83, FLOOR - 144, 1.1);
-    brassPose(ctx, FROZEN_POSE, 250, FLOOR, -1, false, 1.6);
+    brassDown(ctx, 170, FLOOR, 1, false, 1.6);
     zorn(ctx, 60, FLOOR, 3, 1);
   },
 ];
