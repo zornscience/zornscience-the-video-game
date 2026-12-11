@@ -54,6 +54,8 @@ import { BASEMENT_FRAMES } from './basementpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
+import hallStudentsUrl from './assets/hall-students-sheet.png';
+import { HALL_STUDENT_FRAMES } from './hallstudentspack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingBasementUrl from './assets/opening-basement-kit.png';
@@ -93,6 +95,8 @@ const SHEETS = {
   lunchScene: lunchSceneUrl,
   // The food fight (art prompts 16 to 18): students, thrown food, the tray curtain. Cut by scripts/cut-lunch-fight.py.
   lunchFight: lunchFightUrl,
+  // The hallway's running students, made by scripts/cut-hall-students.py at Mr. Zorn's density.
+  hallStudents: hallStudentsUrl,
   openingStudents: openingStudentsUrl,
   openingZorn: openingZornUrl,
   openingBasement: openingBasementUrl,
@@ -286,6 +290,7 @@ const FRAMES = {
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
+  ...HALL_STUDENT_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
@@ -301,7 +306,7 @@ export type PackId = keyof typeof FRAMES;
  * level's sheet that fails to load must not stop an earlier level.
  */
 export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse' | 'basement';
-const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx']);
+const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx', 'hallStudents']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);

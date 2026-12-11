@@ -6,15 +6,15 @@
 // pixels to a logical pixel, so they are stamped with put). What the pack has
 // no art for is drawn in code here, in the pack's colours: the stone between
 // the windows, the tiled dado, the moving slats, the hatch a tray comes out
-// of, the signs and the spilled milk. All of it is original art for the
+// of, and the signs. All of it is original art for the
 // fictional Fair Verona High School.
 
 import { drawTextCentred, textWidth } from './font';
-import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type SpillDef } from './level';
+import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid } from './level';
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, outline, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { ART, blank, put, put1, px, sprite, wash, type Sprite } from './pix';
 import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
 import { drawStaticArt, staticWalk } from './staticart';
 import { SIM_HZ, VIEW, type Tunables } from './tunables';
@@ -38,9 +38,6 @@ export const K = {
   steelHi: '#f0f0f0',
   steelLo: '#3f4557',
   slat: '#6f7688',
-  milk: '#f6f2e6',
-  milkLo: '#cfc8b6',
-  milkEdge: '#8d8676',
   lampOff: '#5a3b2a',
   lampOn: '#ffb637',
   lampGlow: '#fff0b0',
@@ -150,24 +147,6 @@ function board(words: readonly [string, string]): Sprite {
     rect(g, K.railLo, 1, 1, w - 2, 1);
     drawTextCentred(g, words[0], w / 2, 4, C.signText);
     drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
-    return g;
-  });
-}
-
-/** Spilled milk lying on the floor line: 3 px of it stand above the floor, the rest lies on the boards. w x 9. */
-function milk(w: number, frame: number): Sprite {
-  return sprite(`lunch:milk:${w}:${frame}`, () => {
-    const g = blank(w, 9);
-    px(g, K.milk, 3, 1, w - 6, 7);
-    px(g, K.milk, 1, 3, w - 2, 4);
-    px(g, C.white, 4, 1, w - 8, 1);
-    px(g, K.milkLo, 2, 6, w - 4, 1);
-    // A slow ripple along the top.
-    for (let x = 6; x < w - 6; x += 11) {
-      const up = (Math.floor(x / 11) + frame) % 2;
-      px(g, C.white, x, up ? 0 : 2, 3, 2);
-    }
-    outline(g, K.milkEdge);
     return g;
   });
 }
@@ -503,12 +482,6 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     });
     put1(ctx, hatch(lit), x, b.y - ROOM.hatch.h - 5, b.dir > 0);
   }
-}
-
-export function drawMilk(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: number): void {
-  const x = sp.x - camX;
-  if (!on(x, sp.w)) return;
-  put1(ctx, milk(sp.w, Math.floor(tick / 30) % 2), x, level.floorY - 3);
 }
 
 /** The service door, standing on `floorY` and centred on cx, under its board. */

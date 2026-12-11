@@ -60,7 +60,6 @@ import {
   chargeMark,
   chevron,
   door,
-  doorMark,
   furniture,
   goggles as gogglesSprite,
   grate,
@@ -297,11 +296,10 @@ function drawDropHole(ctx: Ctx, drop: NonNullable<StaticlingDef['drop']>, left: 
 /**
  * A locker in play: the pack's four frames, placed by the frame's anchor so
  * the body is exactly its solid and the open door exactly doorRect. Shut, it
- * is furniture. It rattles through the warning, with marks stacking up where
- * the door will stand, then the door swings out to the right.
+ * is furniture. It rattles through the warning, then the door swings out to
+ * the right.
  */
 function drawLocker(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tune: Tunables, camX: number): void {
-  const r = doorRect(level, tune, d);
   const x = d.x - camX;
   if (x > VIEW.width + 40 || x + 60 < -40) return;
   const floorY = level.floorY;
@@ -309,7 +307,6 @@ function drawLocker(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tun
   const len = doorFrames(tune);
   const fx = x + 3 - ANCHOR.locker.x;
   const fy = floorY - ANCHOR.locker.y;
-  const dx = r.x - camX;
 
   rect(ctx, SHADE, x - 2, floorY - 1, LOCKER.w + 4, 3);
 
@@ -326,15 +323,9 @@ function drawLocker(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tun
   }
   if (t >= len.warn - SWING) put1(ctx, pack('locker-opening'), fx, fy);
   else put1(ctx, pack('locker-rattle'), fx + (Math.floor(t / 4) % 2 === 0 ? 0 : 1), fy);
-  // The pack's cue above the cap, and bars stacking up from the floor until
-  // they span the open door: how long is left, and exactly where it will stand.
+  // The pack's cue above the cap.
   const cue = pack('locker-cue');
   put1(ctx, cue, x + LOCKER.w / 2 - cue.width / 2, floorY - LOCKER.h - 9 - (Math.floor(t / 6) % 2));
-  const count = 4;
-  const shown = Math.min(count, 1 + Math.floor((t / len.warn) * count));
-  const spacing = (r.h - 5) / (count - 1);
-  const mark = doorMark(r.w);
-  for (let i = 0; i < shown; i++) put1(ctx, mark, dx, floorY - 5 - Math.round(i * spacing));
 }
 
 /** Which of the pack's cart frames to show: an easy roll, or the quicker, wobblier one of the late rush. */
@@ -470,6 +461,7 @@ export function drawProjector(
   const half = Math.floor(body.width / 2);
   rect(ctx, SHADE, x - 1, floorY - 1, w + 2, 3);
   put1(ctx, body, Math.round(x) + w / 2 - (d === 1 ? half : body.width - half), floorY - body.height - jolt, d === -1);
+  drawProjectorRiders(ctx, x + w / 2, floorY - body.height - jolt, pr, tick);
 
   if (pr.phase === 'charge') {
     // Speed lines trailing behind.
@@ -514,6 +506,24 @@ export function drawProjector(
       ctx.fillRect(sx + (d === 1 ? 0 : 4), floorY + 4, 12, 1);
       for (let i = 0; i < 3; i++) ctx.fillRect(sx + i * 6, floorY + 7, 3, 1);
     }
+  }
+}
+
+/**
+ * Two small Staticlings riding on top of the projector cart, facing the way it
+ * rolls. Scenery: what hurts is still the charging cart itself. They hop while
+ * it moves, lean into a charge, and sit dazed while it recovers.
+ */
+export const PROJECTOR_RIDER_SCALE = 0.85;
+function drawProjectorRiders(ctx: Ctx, cx: number, top: number, pr: Pick<ProjectorState, 'dir' | 'phase' | 't'>, tick: number): void {
+  const flip = pr.dir === -1;
+  const moving = pr.phase === 'roll' || pr.phase === 'charge';
+  for (let i = 0; i < 2; i++) {
+    const off = (i === 0 ? -8 : 8) * pr.dir;
+    const hop = moving ? (Math.floor((tick + i * 7) / (pr.phase === 'charge' ? 4 : 8)) % 2) : 0;
+    const lean = pr.phase === 'charge' ? pr.dir * 2 : 0;
+    const frame = pr.phase === 'recover' ? 'out' : moving ? staticWalk(tick + i * 5) : 'smug';
+    drawStaticArt(ctx, frame, Math.round(cx + off + lean), top + 5 - hop, flip, PROJECTOR_RIDER_SCALE);
   }
 }
 
