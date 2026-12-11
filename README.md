@@ -217,13 +217,13 @@ The indoor track past the auditorium's loading dock, to the maintenance hatch: s
 
 ## Level 9: The Basement Below
 
-Down the ladder from the Field House hatch, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the relays, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
+Down the ladder from the Field House hatch, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
 
 ### Rules that are new here
 
-- The Brassman stands in its chamber. While he is on the floor it leans (1.5 s), charges to where he stood, stamps and rests. It cannot be jumped. On a side tier or the catwalk it never reaches him, and it waits while he is up there.
-- Challenge: light both floor relays by baiting the Brassman onto them, in either order. The capsule drops onto the catwalk; take it to the station by the door. The station does nothing without it.
-- A wipeout in the chamber starts the fight over (both relays dark). The awakening scene plays once.
+- The Brassman stands in its chamber: a bullfight. While he is on the floor it lowers its head (1.2 s), then charges (300 px/s) all the way to the wall on his side and slams into the stone face of that side tier. It cannot be jumped: jump up onto the tier before it hits. Dazed for 2 s after each crash. On a side tier or the catwalk it never reaches him, and it waits while he is up there.
+- Challenge: three crashes knock it out cold on the floor and the capsule falls out of its chest; take it to the station by the door. The station does nothing without it.
+- A wipeout in the chamber starts the fight over (no crashes, capsule back in its chest). The awakening scene plays once.
 - 22 blue atoms on the main route and 8 gold. All 30 in one run earns the Gold Capsule Stamp.
 - This is the last level built: its results card offers Replay and Back to Level 1. The ending scene comes in a later milestone.
 

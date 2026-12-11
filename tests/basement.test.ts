@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BASEMENT, BASEMENT_WORDS, CAPSULE, CHAMBER } from '../src/basement';
 import { brassPoseNow } from '../src/basementart';
 import { BASEMENT_FRAMES } from '../src/basementpack';
-import { FROZEN_POSE, brassPoseBox, type BrassPose } from '../src/brass';
-import { BRASS_TIME, brassRect, brassStart, relayUnder, sendHome } from '../src/brassfight';
-import { ROUTES, botStep, newBotMemory, type BotRoute, type BrassPlan } from '../src/bot';
+import { brassPoseBox, type BrassPose } from '../src/brass';
+import { BRASS_HITS, BRASS_TIME, CAPSULE_ROLL, brassRect, brassStart, capsuleRect } from '../src/brassfight';
+import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
 import type { Rect } from '../src/level';
@@ -49,7 +49,8 @@ describe('the basement chamber (outline section 3 and 4)', () => {
   it('sits in the last thirty tiles, all of it inside one view', () => {
     expect(D.room.to).toBe(L.width);
     expect(D.room.to - D.room.from).toBe(VIEW.width);
-    for (const r of [TL, TR, CW, ...D.relays, D.patch, D.station]) {
+    const landed = [D.track.min, D.track.max].map((x, i) => ({ x: x + D.w / 2 + (i === 0 ? CAPSULE_ROLL : -CAPSULE_ROLL) - D.capsule.w / 2, y: FLOOR - D.capsule.h, ...D.capsule }));
+    for (const r of [TL, TR, CW, D.station, ...landed]) {
       expect(r.x).toBeGreaterThanOrEqual(ROOM);
       expect(r.x + r.w).toBeLessThanOrEqual(D.room.to);
       expect(r.y).toBeGreaterThan(FLOOR - VIEW.height + 40);
@@ -60,16 +61,16 @@ describe('the basement chamber (outline section 3 and 4)', () => {
     expect([TL.x - ROOM, TL.x + TL.w - ROOM, FLOOR - TL.y]).toEqual([16, 84, 52]);
     expect([TR.x - ROOM, TR.x + TR.w - ROOM, FLOOR - TR.y]).toEqual([396, 464, 52]);
     expect([CW.x - ROOM, CW.x + CW.w - ROOM, FLOOR - CW.y]).toEqual([148, 332, 104]);
-    expect(D.relays.map((r) => [r.x - ROOM, r.x + r.w - ROOM])).toEqual([
-      [96, 176],
-      [304, 384],
-    ]);
-    // The track: the body's left edge from 108 to 332, so its right edge stops at 372, 24 px short of each tier.
-    expect([D.track.min - ROOM, D.track.max + D.w - ROOM]).toEqual([108, 372]);
+    // The tiers are stone from the floor up: their inner faces are the walls it charges into.
+    const base = (id: string) => L.solids.find((s) => s.id === id)!;
+    expect([base('TLB').x - ROOM, base('TLB').x + base('TLB').w - ROOM, base('TLB').y, base('TLB').y + base('TLB').h]).toEqual([16, 84, TL.y, FLOOR]);
+    expect([base('TRB').x - ROOM, base('TRB').x + base('TRB').w - ROOM, base('TRB').y, base('TRB').y + base('TRB').h]).toEqual([396, 480, TR.y, FLOOR]);
+    // A charge stops with its body 20 px short of either face.
+    expect([D.track.min - ROOM, D.track.max + D.w - ROOM]).toEqual([104, 376]);
     expect([D.w, D.h]).toEqual([CHAMBER.brass.w, CHAMBER.brass.h]);
-    expect(BRASS_TIME).toMatchObject({ idle: 1.0, cue: 1.5, strike: 0.3, recover: 1.5, recoverLast: 2.5, speed: 260 });
+    expect(BRASS_TIME).toMatchObject({ idle: 1.0, cue: 1.2, dazed: 2.0, fall: 0.6, speed: 300 });
+    expect(BRASS_HITS).toBe(3);
     expect(D.startX).toBe(D.track.max);
-    expect(D.patch.x + D.patch.w / 2 - ROOM).toBe(280);
   });
 });
 
@@ -105,7 +106,7 @@ describe('layout rules (outline section 6)', () => {
     let cueAt = -1;
     let hurt = false;
     let held = 0;
-    for (let i = 0; i < SIM_HZ * 6 && !(s.brass!.phase === 'recover' && s.player.grounded); i++) {
+    for (let i = 0; i < SIM_HZ * 6 && !(s.brass!.phase === 'dazed' && s.player.grounded); i++) {
       let input: SimInput = NO_INPUT;
       const up = s.player.grounded && FLOOR - (s.player.y + H) > 50;
       if (cueAt >= 0 && i - cueAt >= frames(delay) && !up) {
@@ -122,19 +123,25 @@ describe('layout rules (outline section 6)', () => {
     return { hurt, up: FLOOR - (s.player.y + H) };
   }
 
-  it('rule 3: from either relay strip, starting 0.5 s into the lean, he reaches the tier on his side of it untouched', () => {
-    for (const r of D.relays) {
-      for (let x = r.x; x <= r.x + r.w - W; x += 6) {
+  it('rule 3: back to either tier’s face, starting 0.5 s into the lean, he gets up onto it untouched and it slams into the face', () => {
+    for (const left of [true, false]) {
+      const face = left ? TL.x + TL.w : TR.x;
+      for (let d = 0; d <= 40; d += 4) {
+        const x = left ? face + d : face - W - d; // his body's left edge, d px out from the face
         for (let bx = D.track.min; bx <= D.track.max; bx += 8) {
-          if (overlaps(brassRect(D, FLOOR, bx), body(x - 24, FLOOR)) || overlaps(brassRect(D, FLOOR, bx), body(x + 24, FLOOR))) continue; // it stands on him, or next to him
-          const nearer: -1 | 1 = x + W / 2 - ROOM < 240 ? -1 : 1;
           const bc = bx + D.w / 2;
-          if ((bc - (x + W / 2)) * nearer > 0) continue; // it stands between him and the nearer tier: rule 4 covers it
-          const got = escape(x, bx, 0.5, nearer);
+          if ((bc - (x + W / 2)) * (left ? 1 : -1) < 60) continue; // it must stand off to his open side
+          const got = escape(x, bx, 0.5, left ? -1 : 1);
           expect(got, `him ${x - ROOM}, brass ${bx - ROOM}`).toEqual({ hurt: false, up: 52 });
         }
       }
     }
+    // And the crash: dazed, against the face below him.
+    const s = inChamber(TL.x + TL.w + 4, FLOOR, D.track.max);
+    for (let i = 0; i < SIM_HZ * 3 && !s.events.includes('brassCue'); i++) step(s, NO_INPUT, L, TUNE);
+    placePlayer(s, L, TUNE, TL.x + 8, TL.y);
+    for (let i = 0; i < SIM_HZ * 3 && !s.events.includes('brassCrash'); i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.brass).toMatchObject({ phase: 'dazed', x: D.track.min, hits: 1, capsule: 'chest' });
   });
 
   it('rule 4: from anywhere on the chamber floor, starting 0.5 s into the lean, he gets clear of the dash', () => {
@@ -164,56 +171,65 @@ describe('layout rules (outline section 6)', () => {
     }
   });
 
-  it('rule 6: a strike centred on a strip lights that relay, anywhere else nothing; a lit relay stays lit until a wipeout', () => {
-    for (const [i, r] of D.relays.entries()) {
-      expect(relayUnder(D, r.x - D.w / 2)).toBe(i);
-      expect(relayUnder(D, r.x + r.w - 1 - D.w / 2)).toBe(i);
-      expect(relayUnder(D, r.x - 1 - D.w / 2)).toBe(-1);
-      expect(relayUnder(D, r.x + r.w - D.w / 2)).toBe(-1);
-    }
-    // In play: bait it onto the bare floor, then onto relay 1, then onto relay 1 again. He steps up onto a tier as it leans.
+  /** Stand on the floor with his back to the face away from it until it lowers its head, then step up onto that tier; run until it crashes. */
+  function bait(s: SimState): void {
+    const left = s.brass!.x + D.w / 2 - ROOM >= 240;
+    placePlayer(s, L, TUNE, left ? TL.x + TL.w + 4 : TR.x - W - 4, FLOOR);
+    for (let i = 0; i < SIM_HZ * 8 && !s.events.includes('brassCue'); i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.brass!.phase).toBe('cue');
+    placePlayer(s, L, TUNE, left ? TL.x + 8 : TR.x + 8, TL.y);
+    for (let i = 0; i < SIM_HZ * 8 && !s.events.includes('brassCrash'); i++) step(s, NO_INPUT, L, TUNE);
+  }
+
+  it('rule 6: three crashes into the walls knock it out: dazed for 2 s after the first two, then down for good, the capsule out on the floor', () => {
     const s = inChamber(ROOM + 230, FLOOR, D.track.max);
-    const bait = (x: number): void => {
-      placePlayer(s, L, TUNE, x, FLOOR);
-      for (let i = 0; i < SIM_HZ * 8 && !s.events.includes('brassCue'); i++) step(s, NO_INPUT, L, TUNE);
-      expect(s.brass!.phase).toBe('cue');
-      placePlayer(s, L, TUNE, TL.x + 4, TL.y);
-      for (let i = 0; i < SIM_HZ * 8 && !s.events.includes('brassStrike'); i++) step(s, NO_INPUT, L, TUNE);
-      expect(s.brass!.phase).toBe('strike');
-      for (let i = 0; i < SIM_HZ * 8 && s.brass!.phase !== 'idle'; i++) step(s, NO_INPUT, L, TUNE);
-    };
-    bait(ROOM + 230);
-    expect(s.brass!.relays).toEqual([false, false]);
-    bait(ROOM + 120);
-    expect(s.brass!.relays).toEqual([true, false]);
-    bait(ROOM + 160);
-    expect(s.brass!.relays).toEqual([true, false]);
+    for (let n = 1; n < BRASS_HITS; n++) {
+      bait(s);
+      expect(s.brass).toMatchObject({ phase: 'dazed', hits: n, capsule: 'chest' });
+      let dazed = 0;
+      for (; dazed < SIM_HZ * 4 && s.brass!.phase === 'dazed'; dazed++) step(s, NO_INPUT, L, TUNE);
+      expect(dazed).toBe(frames(BRASS_TIME.dazed));
+      expect(s.brass!.phase).toBe('idle');
+    }
+    const wall = s.brass!.x === D.track.min ? D.track.max : D.track.min;
+    bait(s);
+    expect(s.events).toContain('capsuleDrop');
+    expect(s.brass).toMatchObject({ phase: 'down', hits: BRASS_HITS, capsule: 'loose', x: wall });
+    // The capsule lands away from the wall it hit, on open floor.
+    const cx = s.brass!.capX - ROOM;
+    expect(cx).toBe(wall === D.track.min ? 104 + 20 + CAPSULE_ROLL : 336 + 20 - CAPSULE_ROLL);
+    // Down, it stays down and hurts no one, even stood on.
+    placePlayer(s, L, TUNE, s.brass!.x + 10, FLOOR);
+    for (let i = 0; i < SIM_HZ * 5; i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.brass!.phase).toBe('down');
     expect(s.hp).toBe(TUNE.health);
   });
 
-  it('rule 7: no capsule before both relays are lit, and the station does nothing without it', () => {
-    const s = inChamber(D.patch.x - 4, CW.y, D.track.max);
+  it('rule 7: no capsule before the third crash, the station does nothing without it, and it is his once it lands', () => {
+    const s = inChamber(CW.x + 20, CW.y, D.track.max);
     for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('chest');
     expect(exitLocked(s, L)).toBe(true);
-    s.brass!.relays = [true, false];
+    s.brass!.hits = 2;
     for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('chest');
     // Into the station empty-handed: nothing.
     placePlayer(s, L, TUNE, D.station.x + D.station.w / 2 - W / 2, TL.y);
     for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
     expect(s.mode).toBe('play');
-    // Loose on its patch: walked into, it is his; then the station takes it and the level is done.
-    s.brass!.relays = [true, true];
-    s.brass!.capsule = 'loose';
-    placePlayer(s, L, TUNE, D.patch.x - 2, CW.y);
+    // Knocked loose: in the air it cannot be taken; landed, walked into, it is his; then the station takes it.
+    Object.assign(s.brass!, { phase: 'down', t: 0, hits: 3, capsule: 'loose', capX: ROOM + 208 });
+    const r = capsuleRect(D, s.brass!, FLOOR);
+    placePlayer(s, L, TUNE, r.x - 2, FLOOR);
     step(s, NO_INPUT, L, TUNE);
+    expect(s.brass!.capsule).toBe('loose');
+    for (let i = 0; i < frames(BRASS_TIME.fall); i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('carried');
     expect(exitLocked(s, L)).toBe(false);
     placePlayer(s, L, TUNE, D.station.x + D.station.w / 2 - W / 2, TL.y);
     step(s, NO_INPUT, L, TUNE);
     expect(s.mode).toBe('cleared');
-    expect(s.brass!.capsule).toBe('home');
+    expect(s.brass).toMatchObject({ capsule: 'home', phase: 'down' });
   });
 
   it('rule 8: a wipeout puts him at the chamber door and the chamber back as it was, without the awakening again', () => {
@@ -228,7 +244,7 @@ describe('layout rules (outline section 6)', () => {
       if (s.events.includes('brassWake')) woke += 1;
     }
     expect(woke).toBe(1);
-    s.brass!.relays = [true, false];
+    s.brass!.hits = 1;
     // Stand on the floor until it runs him down.
     placePlayer(s, L, TUNE, ROOM + 200, FLOOR);
     s.hp = 1;
@@ -264,21 +280,6 @@ describe('layout rules (outline section 6)', () => {
     expect(game.sim.brass).toEqual(brassStart(D));
   });
 
-  it('rule 10: sending the capsule home freezes it in the one shared pose, from idle and from mid-dash', () => {
-    for (const phase of ['idle', 'dash'] as const) {
-      const s = inChamber(ROOM + 200, FLOOR, D.track.max);
-      if (phase === 'dash') {
-        for (let i = 0; i < SIM_HZ * 4 && !(s.brass!.phase === 'dash' && s.brass!.t > 5); i++) step(s, NO_INPUT, L, TUNE);
-      }
-      expect(s.brass!.phase).toBe(phase);
-      const x = s.brass!.x;
-      sendHome(s);
-      for (let i = 0; i < 30; i++) step(s, NO_INPUT, L, TUNE);
-      expect(s.brass).toMatchObject({ phase: 'frozen', frozeFrom: phase, x, capsule: 'home' });
-      expect(brassPoseNow(s, L, TUNE)).toBe(FROZEN_POSE);
-    }
-  });
-
   it('every pose is drawn exactly as tall as what hurts (PR 35 review)', () => {
     const poses: BrassPose[] = ['stand', 'turn', 'scrape', 'lean', 'dash0', 'dash1', 'strike', 'recover', 'frozen'];
     for (const pose of poses) {
@@ -301,7 +302,7 @@ describe('layout rules (outline section 6)', () => {
         const jump = i >= 10 && i < 40;
         step(s, { dir: 1, jumpHeld: jump, jumpPressed: i === 10 }, L, TUNE);
         const b = s.brass!;
-        if (b.phase === 'frozen') break;
+        if (b.phase === 'down') break;
         const me = { x: s.player.x, y: s.player.y, w: W, h: H };
         if (!overlaps(me, brassRect(D, FLOOR, b.x))) continue;
         touches += 1;
@@ -311,14 +312,6 @@ describe('layout rules (outline section 6)', () => {
       }
     }
     expect(touches).toBeGreaterThan(0);
-  });
-
-  it('frozen, it hurts no one', () => {
-    const s = inChamber(ROOM + 200, FLOOR, ROOM + 200);
-    sendHome(s);
-    s.mode = 'play';
-    for (let i = 0; i < 30; i++) step(s, NO_INPUT, L, TUNE);
-    expect(s.hp).toBe(TUNE.health);
   });
 });
 
@@ -357,38 +350,24 @@ describe('scripted clears of the basement (rule 11)', () => {
     expect(count(all, 'coffee')).toBe(1);
     for (const c of [zero, main, all]) {
       expect(count(c, 'hurt') + count(c, 'shield')).toBe(0);
-      expect(count(c, 'relay')).toBe(2);
+      expect(count(c, 'brassCrash')).toBe(BRASS_HITS);
+      expect(count(c, 'capsuleDrop')).toBe(1);
+      expect(count(c, 'capsule')).toBe(1);
       expect(count(c, 'home')).toBe(1);
       expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(30);
       expect(c.state.run.ticks / SIM_HZ).toBeLessThan(75);
     }
   });
 
-  const orders: [string, BrassPlan, number][] = [
-    ['relay 2 then relay 1', { first: 1, waste: 0 }, 1],
-    ['two dashes wasted on the bare floor first', { first: 0, waste: 2 }, 2],
-  ];
-  for (const [name, fight, wasted] of orders) {
-    it(`the fight in another order: ${name}`, () => {
-      const c = play({ ...R.main, fight });
-      expect(c.state).toMatchObject({ mode: 'cleared', atomCount: 22, wipeouts: 0 });
-      expect(count(c, 'hurt') + count(c, 'shield')).toBe(0);
-      const strikes = c.events.flatMap((e, i) => (e === 'brassStrike' ? [c.events.slice(i, i + 4).includes('relay')] : []));
-      expect(strikes.filter((lit) => !lit)).toHaveLength(wasted);
-      expect(strikes.filter(Boolean)).toHaveLength(2);
-    });
-  }
-
-  it('relay 2 is lit first when that is the plan', () => {
+  it('the bot baits it into the left wall, then the right, then the left again', () => {
     const s = createState(L, TUNE);
     const mem = newBotMemory();
-    const route = { ...R.main, fight: { first: 1 as const, waste: 0 } };
-    let first: boolean[] | null = null;
-    for (let i = 0; i < 60 * 120 && s.mode === 'play' && !first; i++) {
-      step(s, botStep(s, mem, L, TUNE, route), L, TUNE);
-      if (s.events.includes('relay')) first = [...s.brass!.relays];
+    const walls: number[] = [];
+    for (let i = 0; i < 60 * 180 && s.mode === 'play'; i++) {
+      step(s, botStep(s, mem, L, TUNE, R.main), L, TUNE);
+      if (s.events.includes('brassCrash')) walls.push(s.brass!.x);
     }
-    expect(first).toEqual([false, true]);
+    expect(walls).toEqual([D.track.min, D.track.max, D.track.min]);
   });
 
   it('the same inputs always give the same run', () => {
@@ -412,13 +391,13 @@ describe('the basement’s words, scenes and art', () => {
 
   it('its captions fit, in both languages', () => {
     const keys: StringKey[] = L.captions.flatMap((c) => [c.keys, c.touch]);
-    keys.push('hintBrass2', 'hintCapsule', 'toastCapsule');
+    keys.push('hintBrass2', 'hintBrass3', 'hintCapsule', 'toastCapsule', 'hintStationLocked', 'goalBrass');
     for (const lang of ['en', 'es'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
   });
 
   it('the words painted in the chamber stay inside the pixel font, in both languages', () => {
     const words: string[] = Object.values(BASEMENT_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordService', 'wordYear', 'wordHome', 'wordAway'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en', 'es'] as const) for (const k of ['wordYear', 'wordHome', 'wordAway'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 
@@ -432,7 +411,6 @@ describe('the basement’s words, scenes and art', () => {
   it('the art is cut to the sizes the rules use', () => {
     const size = (k: keyof typeof BASEMENT_FRAMES): [number, number] => [BASEMENT_FRAMES[k][3] / 2, BASEMENT_FRAMES[k][4] / 2];
     expect(size('bs-brass-stand')[1]).toBe(D.h);
-    expect(size('bs-relay-dark')[0]).toBe(D.relays[0]!.w);
     expect(size('bs-capsule')).toEqual([CAPSULE.w, CAPSULE.h]);
     // No warning art: the hatch rattle and the target mark were left out of the cut.
     expect(Object.keys(BASEMENT_FRAMES).some((k) => /rattle|mark|target/.test(k))).toBe(false);

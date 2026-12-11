@@ -1,13 +1,14 @@
 // The basement below (Level 9): stone foundation walls, old equipment shelves,
 // pipe runs, caged utility lamps, two service lifts, steam vents, service
 // hatches, then rough stone and the Brassman's chamber: side tiers, the
-// catwalk, the two floor relays, the copper-rimmed arch, the 1958 box in its
-// station by the door, and the Brassman. The stone, shelves, pipes, lamps,
-// arch, tiers, catwalk, hatch, station, relays, plate, capsule and the
+// catwalk, the copper-rimmed arch, the 1958 box in its station by the door,
+// and the Brassman. The stone, shelves, pipes, lamps,
+// arch, tiers, catwalk, hatch, station, plate, capsule and the
 // Brassman's poses are the Level 9 sprite pack's frames, cut at art density by
 // scripts/cut-level9.py (stamp them with put). What the pack has no art for is
 // drawn in code here, in the pack's colours: the steps, the lifts, the hatch's
-// open door, the fuse-box check-ins and the chamber's walls. All of it is
+// open door, the fuse-box check-ins, the chamber's walls, the Brassman's dazed
+// stars and the way it lies once it is out cold (its standing pose, laid flat). All of it is
 // original art for the fictional Fair Verona High School.
 //
 // No hazard gives a warning: a hatch does not rattle before it opens, a vent
@@ -16,12 +17,12 @@
 
 import { BASEMENT_ANCHORS } from './basementpack';
 import { BASEMENT_WORDS, PIPE, SHELF } from './basement';
-import { brassPose, type BrassPose } from './brass';
-import { BRASS_TIME, onChamberFloor } from './brassfight';
+import { brassDown, brassPose, type BrassPose } from './brass';
+import { BRASS_TIME, capsuleRect, onChamberFloor } from './brassfight';
 import { drawTextCentred } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
-import { C, rect, type Ctx } from './palette';
+import { rect, type Ctx } from './palette';
 import { ART, put } from './pix';
 import type { Frame } from './render';
 import type { SimState, VentState } from './sim';
@@ -143,7 +144,7 @@ export function drawBsFloor(ctx: Ctx, level: Level, camX: number): void {
 }
 
 /** A service lift: a steel platform with its guard rail, hung from two chains up to the ceiling. */
-function drawLift(ctx: Ctx, x: number, y: number, w: number, words: string, showWords: boolean): void {
+function drawLift(ctx: Ctx, x: number, y: number, w: number): void {
   const X = Math.round(x);
   const Y = Math.round(y);
   rect(ctx, K.ink, X + 3, 0, 3, Y);
@@ -156,10 +157,9 @@ function drawLift(ctx: Ctx, x: number, y: number, w: number, words: string, show
   rect(ctx, K.iron, X, Y, w, 6);
   rect(ctx, K.rim, X, Y, w, 1);
   rect(ctx, K.ironHi, X, Y + 3, w, 1);
-  if (showWords) drawTextCentred(ctx, words, X + w / 2, Y + 8, C.signTextLo);
 }
 
-/** Shelves, pipes, the landing, the sill, the lifts, the chamber's tiers, catwalk, relays and the station. */
+/** Shelves, pipes, the landing, the sill, the lifts, the chamber's tiers, catwalk and the station. */
 export function drawBsFurniture(f: Frame): void {
   const { ctx, level, camX, state, alpha } = f;
   const floorY = level.floorY;
@@ -181,27 +181,11 @@ export function drawBsFurniture(f: Frame): void {
     const y = ls.prevY + (ls.y - ls.prevY) * alpha;
     // The shaft: a darker slot in the wall.
     rect(ctx, 'rgba(0, 0, 0, 0.3)', Math.round(x), def.top - 40, def.w, floorY - def.top + 40);
-    drawLift(ctx, x, y, def.w, f.words.basement.service, y > floorY - 30);
+    drawLift(ctx, x, y, def.w);
   }
-  // The relays, set into the chamber floor: dark until a strike lights them. Lit, both show the way home.
   const def = level.brass;
   const b = state.brass;
   if (def && b) {
-    def.relays.forEach((r, i) => {
-      const x = r.x - camX;
-      if (!on(x, r.w)) return;
-      const lit = b.relays[i]!;
-      const dark = pack('bs-relay-dark');
-      const top = floorY - 5;
-      if (lit) {
-        const art = pack('bs-relay-lit');
-        put(ctx, art, x, top + dark.height / ART - art.height / ART);
-      } else put(ctx, dark, x, top);
-      if (b.relays.every(Boolean)) {
-        const arrow = pack('bs-arrow');
-        put(ctx, arrow, x + r.w / 2 - arrow.width / ART / 2, floorY - 30, true);
-      }
-    });
     // The station on the wall by the door: empty until the awakening, then the box, then HOME.
     const st = def.station;
     const sx = st.x - camX;
@@ -226,13 +210,8 @@ function drawTop(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
     rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   } else if (t.kind === 'pipe') {
     put(ctx, pack('bs-pipe'), x, t.y - PIPE.art.top);
-    rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   } else if (t.kind === 'tier') {
-    // A stone shelf on two posts.
-    for (const px of [6, t.w - 12]) {
-      rect(ctx, K.ink, Math.round(x + px) - 1, t.y + 8, 8, floorY - t.y - 8);
-      rect(ctx, K.stoneLo, Math.round(x + px), t.y + 8, 6, floorY - t.y - 8);
-    }
+    // The tier's ledge on its stone base (a solid, drawn with the other stone).
     put(ctx, pack('bs-tier'), x, t.y);
     rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   } else if (t.kind === 'catwalk') {
@@ -265,21 +244,20 @@ export function drawBsHatch(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Le
   for (const ry of [4, r.h - 6]) rect(ctx, '#c9a04a', dx + r.w - 4, r.y + ry, 2, 2);
 }
 
-/** Which pose the Brassman shows. Waiting while he is up off the floor, it scrapes a boot now and then. */
+/** Which pose the Brassman shows while it is on its feet. Waiting while he is up off the floor, it scrapes a boot now and then. */
 export function brassPoseNow(state: SimState, level: Level, tune: Tunables): BrassPose {
   const b = state.brass;
   if (!b) return 'stand';
   switch (b.phase) {
-    case 'frozen':
-      return 'frozen';
     case 'cue':
       return 'lean';
     case 'dash':
       return Math.floor(b.t / 6) % 2 === 0 ? 'dash0' : 'dash1';
-    case 'strike':
-      return 'strike';
-    case 'recover':
-      return 'recover';
+    case 'dazed':
+      // The crash, then it reels.
+      return b.t < BRASS_DAZED_SLAM ? 'strike' : 'recover';
+    case 'down':
+      return 'recover'; // drawn laid flat (drawBsFront): this is for tests and the hurt box only
     case 'idle': {
       if (!state.brassWoke) return 'stand';
       const waiting = b.t >= frames(BRASS_TIME.idle) && !onChamberFloor(state, level, tune);
@@ -288,7 +266,28 @@ export function brassPoseNow(state: SimState, level: Level, tune: Tunables): Bra
   }
 }
 
-/** The Brassman, the loose capsule on the catwalk and its glow. */
+/** Steps of the slam pose at the start of a daze. */
+export const BRASS_DAZED_SLAM = 12;
+
+/** A little four-point star. */
+function star(ctx: Ctx, x: number, y: number, colour: string): void {
+  const X = Math.round(x);
+  const Y = Math.round(y);
+  rect(ctx, colour, X - 1, Y, 3, 1);
+  rect(ctx, colour, X, Y - 1, 1, 3);
+}
+
+/** Stars circling over its head while it is dazed. */
+function dazedStars(ctx: Ctx, cx: number, topY: number, tick: number): void {
+  for (let i = 0; i < 3; i++) {
+    const a = tick * 0.12 + (i * Math.PI * 2) / 3;
+    const x = cx + Math.cos(a) * 13;
+    const y = topY - 5 + Math.sin(a) * 3;
+    star(ctx, x, y, Math.sin(a) > 0 ? K.amber : '#fff3c4');
+  }
+}
+
+/** The Brassman (on its feet, dazed with its stars, or flat out), and the capsule flying loose and lying on the floor. */
 export function drawBsFront(f: Frame): void {
   const { ctx, level, camX, state, alpha, tune } = f;
   const def = level.brass;
@@ -296,12 +295,34 @@ export function drawBsFront(f: Frame): void {
   if (!def || !b) return;
   const x = b.prevX + (b.x - b.prevX) * alpha;
   const cx = x + def.w / 2 - camX;
-  if (on(cx - 40, 80)) brassPose(ctx, brassPoseNow(state, level, tune), cx, level.floorY, b.dir, b.capsule === 'chest');
+  const floorY = level.floorY;
+  if (b.phase === 'down') {
+    // Knocked flat on its back, its boots to the wall it hit.
+    if (on(cx - 90, 180)) {
+      const feet = b.dir === -1 ? x - camX + 4 : x - camX + def.w - 4;
+      brassDown(ctx, feet, floorY, (-b.dir) as -1 | 1, b.capsule === 'chest');
+    }
+  } else if (on(cx - 40, 80)) {
+    // Dazed, it sways a pixel each way.
+    const sway = b.phase === 'dazed' && b.t >= BRASS_DAZED_SLAM ? Math.round(Math.sin(b.t * 0.25)) : 0;
+    brassPose(ctx, brassPoseNow(state, level, tune), cx + sway, floorY, b.dir, b.capsule === 'chest');
+    if (b.phase === 'dazed') dazedStars(ctx, cx + sway, floorY - def.h, b.t);
+  }
   if (b.capsule === 'loose') {
-    const r = def.patch;
-    const px = r.x - camX;
-    rect(ctx, K.glow, Math.round(px - 4), r.y - 4, r.w + 8, r.h + 6);
-    put(ctx, pack('bs-capsule'), px, r.y);
+    const r = capsuleRect(def, b, floorY);
+    const cap = pack('bs-capsule');
+    const fall = frames(BRASS_TIME.fall);
+    let px = r.x - camX;
+    let py = r.y;
+    if (b.phase === 'down' && b.t < fall) {
+      // Out of its chest in a short arc to the floor.
+      const k = b.t / fall;
+      const fromX = x + def.w / 2 - camX - def.capsule.w / 2;
+      const fromY = floorY - 44;
+      px = fromX + (px - fromX) * k;
+      py = fromY + (py - fromY) * k - Math.sin(k * Math.PI) * 30;
+    } else rect(ctx, K.glow, Math.round(px - 4), r.y - 4, r.w + 8, r.h + 6);
+    put(ctx, cap, px, py);
   }
 }
 

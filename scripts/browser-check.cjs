@@ -5231,7 +5231,8 @@ const bsPut = (page, x, feetY, chamber = {}) =>
 /** Into the station with the capsule in his hands: the exit scene. */
 async function reachStation(page, B) {
   const st = B.exit;
-  await bsPut(page, st.x - 20, st.y + st.h + 8, { capsule: 'carried', relays: [true, true], woke: true });
+  const D = B.brass;
+  await bsPut(page, st.x - 20, st.y + st.h + 8, { capsule: 'carried', phase: 'down', t: 600, hits: 3, x: D.track.min, prevX: D.track.min, dir: -1, woke: true });
   await page.keyboard.down('ArrowRight');
   const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the station');
   await page.keyboard.up('ArrowRight');
@@ -5280,22 +5281,28 @@ async function bsDesktop(browser) {
   await shot(page, 'bs-desktop-chamber');
   check("the whole chamber is on screen: the camera has stopped at the level’s right edge", Math.round(s.cameraX) === B.width - 480, `camera ${s.cameraX}`);
 
-  // Down onto relay 1: it leans; back up the tier; the boot lights relay 1, and the caption lane says what next.
+  // Down onto the floor, back to the left tier's face: it lowers its head; he jumps back up (by key); it slams
+  // into the face below him, dazed, and the caption lane says what next.
   await capStart(page);
-  await bsPut(page, D.relays[0].x + 40, B.floorY, { woke: true });
+  await bsPut(page, TL.x + TL.w + 16, B.floorY, { woke: true });
   s = await waitFor(page, (x) => x.brass.phase === 'cue', 2000, 'the lean');
   await sleep(200);
   await shot(page, 'bs-desktop-lean');
-  await bsPut(page, TL.x + 30, TL.y);
-  s = await waitFor(page, (x) => x.brass.phase === 'strike', 4000, 'the strike');
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('Space');
+  await sleep(450);
+  await page.keyboard.up('Space');
+  await sleep(200);
+  await page.keyboard.up('ArrowLeft');
+  s = await waitFor(page, (x) => x.brass.phase === 'dazed', 4000, 'the crash');
   await sleep(100);
-  await shot(page, 'bs-desktop-strike');
-  await sleep(1200);
+  await shot(page, 'bs-desktop-crash');
+  await sleep(700);
+  await shot(page, 'bs-desktop-dazed');
   s = await snap(page);
   const said = await capStop(page);
-  check('relay 1: he leaves it when it leans, it lights under the boot, and he was never touched', s.brass.relays[0] && !s.brass.relays[1] && s.hp === B.hp, `${JSON.stringify(s.brass.relays)}, hp ${s.hp}`);
-  check('the caption lane says what the relay did', said.includes(B.en.hintBrass2), said.join(' | '));
-  await shot(page, 'bs-desktop-relay-lit');
+  check('the bullfight: he jumps up onto the tier as it charges, it slams into the wall dazed, and he was never touched', s.brass.hits === 1 && s.brass.phase === 'dazed' && s.brass.x === D.track.min && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, x ${s.brass.x - room}, hp ${s.hp}`);
+  check('the caption lane says what the crash did', said.includes(B.en.hintBrass2), said.join(' | '));
 
   // The station does nothing without the capsule.
   await bsPut(page, D.station.x - 10, TL.y);
@@ -5305,8 +5312,12 @@ async function bsDesktop(browser) {
   s = await snap(page);
   check('into the station empty-handed: nothing happens', s.phase === 'play' && s.mode === 'play', `${s.phase}, ${s.mode}`);
 
-  // Both lit: the capsule on its patch, picked up by walking into it.
-  await bsPut(page, D.patch.x - 60, CW.y, { relays: [true, true], capsule: 'loose' });
+  // Out cold after the third crash, against the right wall: a picture, from the left tier.
+  await bsPut(page, TL.x + 30, TL.y, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: D.track.max + 20 - 84, x: D.track.max, prevX: D.track.max, dir: 1 });
+  await sleep(500);
+  await shot(page, 'bs-desktop-down');
+  // Out cold after the third crash: the capsule on the floor, picked up by walking into it.
+  await bsPut(page, room + 208 - 60, B.floorY, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1 });
   await safeFor(page, 3);
   await sleep(400);
   await shot(page, 'bs-desktop-capsule-loose');
@@ -5318,9 +5329,9 @@ async function bsDesktop(browser) {
   await sleep(300);
   await shot(page, 'bs-desktop-capsule-carried');
 
-  // Home: the station takes it, the Brassman freezes, two panels, and the results.
+  // Home: the station takes it, the Brassman stays out cold, two panels, and the results.
   s = await reachStation(page, B);
-  check('the station ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(B.en.basementOutro1) && s.brass.phase === 'frozen', `${s.caption}; ${s.brass.phase}`);
+  check('the station ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(B.en.basementOutro1) && s.brass.phase === 'down', `${s.caption}; ${s.brass.phase}`);
   await sleep(600);
   await shot(page, 'bs-desktop-outro-1');
   await turnPage(page);
@@ -5337,7 +5348,7 @@ async function bsDesktop(browser) {
   // The scripted player, by keys, all 30 atoms and the fight.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms, both relays and the capsule home, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'home', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, three crashes and the capsule home, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'home', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 

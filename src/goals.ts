@@ -4,6 +4,7 @@
 // never walked past unseen. These point at goals, not at hazards: nothing here
 // warns of danger, and nothing is drawn on the floor.
 
+import { capsuleLanded, capsuleRect } from './brassfight';
 import type { Level, Rect } from './level';
 import { exitLocked, type SimState } from './sim';
 
@@ -13,10 +14,9 @@ export function goalTargets(state: SimState, level: Level): Rect[] {
   const brass = level.brass;
   if (brass && state.brass) {
     const b = state.brass;
-    if (b.capsule === 'loose') return [brass.patch];
+    if (b.capsule === 'loose') return capsuleLanded(b) ? [capsuleRect(brass, b, level.floorY)] : [];
     if (b.capsule === 'carried') return [brass.station];
-    if (b.capsule === 'home') return [];
-    return brass.relays.filter((_, i) => !b.relays[i]);
+    return []; // the fight itself: the Brassman is in plain sight, and pointing at it would be a hazard warning
   }
   const task = level.task;
   if (task && !state.task.done) {

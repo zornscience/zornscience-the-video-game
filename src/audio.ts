@@ -42,7 +42,7 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   projCharge: { file: 'cart.mp3', vol: 0.2 },
   cartCue: { file: 'cart.mp3', vol: 0.18 },
   jetActive: { file: 'paper.mp3', vol: 0.81 },
-  brassStrike: { file: 'stomp.mp3', vol: 0.31 },
+  brassCrash: { file: 'crash.mp3', vol: 0.4 },
   brassDash: { file: 'stomp.mp3', vol: 0.15 },
   // Landing on a Staticling (Nick, Dec 11: a new sound, on every stomp). A quick, sped-up crackle of
   // static under a synth "pop" (see play()): the electric blob shorting out. Short and high, so it is
@@ -331,12 +331,10 @@ export class Sfx {
       case 'ballBounce':
         this.tone('sine', 140, 70, 0.07, 0.07);
         break;
-      case 'brassStrike':
-        // The boot comes down on the stone.
-        this.tone('sawtooth', 120, 50, 0.18, 0.08);
-        break;
-      case 'relay':
-        [330, 494, 659].forEach((f, i) => this.tone('square', f, f * 1.02, 0.07, 0.04, i * 0.06));
+      case 'brassCrash':
+        // Brass into stone.
+        this.tone('sawtooth', 140, 40, 0.25, 0.09);
+        this.burst(0.12, 0.06);
         break;
       case 'capsule':
         this.tone('triangle', 523, 1047, 0.18, 0.05);

@@ -18,6 +18,7 @@ import { loadOpening, loadPack, openingReady, packFramesFor, packReady } from '.
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
+import { BRASS_HITS } from './brassfight';
 import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
@@ -218,7 +219,7 @@ function applyLang(): void {
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
-    basement: { service: t('wordService'), year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
+    basement: { year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
   };
   // Not '': an empty lane is a real caption state, and a toast cleared by the switch must still be wiped from the page.
@@ -676,7 +677,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   bell: { key: 'toastBell', rank: 8 },
   jamCleared: { key: 'toastJam', rank: 7 },
   // The Brassman's chamber: what to do next, at the moment it becomes true.
-  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2'] },
+  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3'] },
   capsule: { key: 'toastCapsule', rank: 7, cancels: ['hintCapsule'] },
 };
 /** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
@@ -708,8 +709,8 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         ? BELL_LATE
         : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
           ? TASK_TOASTS[game.level.task.kind][event]
-          : event === 'relay' && game.sim.brass?.relays.filter(Boolean).length === 1
-            ? { key: 'hintBrass2', rank: 6 } // the first relay; the second one's news is the capsule dropping
+          : event === 'brassCrash' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
+            ? { key: game.sim.brass.hits === 1 ? 'hintBrass2' : 'hintBrass3', rank: 6, cancels: ['hintBrass2'] } // the third crash's news is the capsule
             : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
@@ -1010,7 +1011,7 @@ function taskChip(middle: number): string {
   if (brass && s.brass && middle >= brass.room.from && s.brass.capsule !== 'home') {
     if (s.brass.capsule === 'carried') return t('hudCapsule');
     if (s.brass.capsule === 'loose') return t('hudCapsuleLoose');
-    return t('hudRelays').replace('{n}', String(s.brass.relays.filter(Boolean).length));
+    return t('hudHits').replace('{n}', String(s.brass.hits));
   }
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
@@ -1499,7 +1500,7 @@ if (DEBUG_HOOK) {
         ledgeRects: game.level.ledges.map((d, i) => ledgeRect(d, game.sim.ledges[i]!.phase)),
         cameraY: game.sim.camera.y,
         doors: game.sim.doors.map((d) => ({ ...d })),
-        brass: game.sim.brass ? { ...game.sim.brass, relays: [...game.sim.brass.relays] } : null,
+        brass: game.sim.brass ? { ...game.sim.brass } : null,
         brassWoke: game.sim.brassWoke,
         carts: game.sim.carts.map((c) => ({ ...c })),
         jets: game.sim.jets.map((j) => ({ ...j })),
