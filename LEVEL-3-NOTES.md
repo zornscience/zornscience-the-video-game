@@ -156,3 +156,14 @@ Phone, portrait, two thumbs, sound off:
 7. Turn the phone sideways. Is the gallery still readable with less height above him?
 
 Anything that felt unfair, unclear, or too small is what the next round should fix.
+
+## December 11: the construction zone, reworked
+
+From Nick's playtest notes ("the player never sees the beam that needs to move or it moving"; "it's too linear").
+
+- **The gap first, the switch below.** The scaffold tower and its switch on the gallery are gone. The gallery now runs past a third well (tiles 304–313, its own pair of lifts, G and H) and on to the edge of the pit (321). The beam hangs 48 px over the gallery's level, so it is in plain view from the pit's edge, and the locked caption there says its switch is down in the work yard. The goal pointer points down at it.
+- **The work yard.** Under the gallery's last stretch, on the concourse, from the third well to a new pier beside the pit's shaft (304–319). The hoist switch stands on its floor at 315.5. From there the view takes in the pit's shaft, so he sees the beam swing down when he throws it; it now takes 1.6 s instead of 1 s. Either lift takes him back up. Nothing in the yard hurts.
+- **Removed:** the scaffold tower, the planter and Staticling before the pit (P6, Z12), the Staticling and grille in the new well's place (Z11, V10), the Cardboard Champion with its pipe and KEEP DRY plaque. Ten Staticlings and eleven grilles now; eight lifts.
+- **Art swaps.** Nick flagged two sprites as not matching. The Champion's step up to its gold atom is now a pallet of drywall from the December 7 construction art. The check-in stand (the dark sign) is now that sheet's site toolbox with a hard hat, plus a code-drawn beacon that turns green.
+- **Lights.** Every work lamp hangs on a drop rod from the roof truss, or from the gallery's underside over the yard. The CAFETERIA and PARDON OUR DUST signs hang on wires from the truss too.
+- The scripted player has a work-yard detour (bot.ts yardDetour): rides the near lift down, throws the switch, stands in the far lift's shaft to be carried back up.
