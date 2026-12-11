@@ -48,6 +48,9 @@ body {
     'play play';
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   overflow: hidden;
+  /* No pinch, double-tap zoom or pan anywhere on the game screen: a stray
+     second thumb on the status or beside the picture used to zoom the page. */
+  touch-action: none;
 }
 
 /* ---- Logo --------------------------------------------------------------- */
@@ -808,6 +811,7 @@ button[aria-pressed='true'] {
   z-index: 10;
   display: flex;
   overflow: auto;
+  touch-action: pan-y; /* a tall card can still scroll; no zoom */
   padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom))
     calc(12px + var(--safe-left));
   background: rgba(8, 12, 17, 0.8);

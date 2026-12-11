@@ -1353,7 +1353,8 @@ function pageGeometry(page) {
       canvas: r('game'), left: r('pad-left'), right: r('pad-right'), jump: r('pad-jump'),
       zoneMove: r('zone-move'), zoneJump: r('zone-jump'), status: r('status'), caption: r('caption'), skip: r('btn-skip'),
       vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
-      touchAction: { body: getComputedStyle(document.body).touchAction, canvas: ta('game'), zoneMove: ta('zone-move'), zoneJump: ta('zone-jump'), buttons: ta('btn-pause'), caption: ta('caption') },
+      touchAction: { app: ta('app'), overlay: ta('overlay'), canvas: ta('game'), zoneMove: ta('zone-move'), zoneJump: ta('zone-jump') },
+      viewport: document.querySelector('meta[name="viewport"]').content,
       captionClipped: document.getElementById('caption').scrollHeight > document.getElementById('caption').clientHeight + 1,
     };
   });
@@ -1401,7 +1402,7 @@ async function phonePortrait(browser) {
   const minPad = Math.min(g.left.w, g.left.h, g.right.w, g.right.h, g.jump.w, g.jump.h);
   check('LEFT, RIGHT, JUMP pads are at least 48 CSS px', minPad >= 48, `smallest side ${minPad.toFixed(0)} px`);
   check('pads stay inside the viewport with a bottom margin', g.jump.right <= g.vw && g.left.x >= 0 && g.left.bottom <= g.vh - 8, `bottom gap ${(g.vh - g.left.bottom).toFixed(0)} px`);
-  check('gesture blocking is limited to the playfield and the touch deck', g.touchAction.body === 'auto' && g.touchAction.caption === 'auto' && g.touchAction.canvas === 'none' && g.touchAction.zoneMove === 'none' && g.touchAction.zoneJump === 'none' && g.touchAction.buttons === 'manipulation', JSON.stringify(g.touchAction));
+  check('no pinch or double-tap zoom on the game screen; a card can still scroll', g.touchAction.app === 'none' && g.touchAction.overlay === 'pan-y' && g.touchAction.canvas === 'none' && g.touchAction.zoneMove === 'none' && g.touchAction.zoneJump === 'none' && /user-scalable=no/.test(g.viewport) && /maximum-scale=1/.test(g.viewport), `${JSON.stringify(g.touchAction)} ${g.viewport}`);
   let bar = await toolbarFits(page);
   check('toolbar buttons are at least 48 CSS px and no label is clipped (English)', bar.length === 2 && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   s = await snap(page);
@@ -1665,6 +1666,8 @@ async function phoneLandscapeShort(browser) {
       let f = await fits('title-quick-sound');
       check(`${width}x${height} ${lang}: title menu with Continue fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh && f.smallest >= 40, `page ${f.sh}, sound button ends ${f.bottom.toFixed(0)} of ${f.vh}, smallest button ${f.smallest.toFixed(0)} px`);
       if (lang === 'en') await shot(page, `landscape-short-title-${width}`);
+      const vp = await page.evaluate(() => document.querySelector('meta[name="viewport"]').content);
+      check(`${width}x${height} ${lang}: the title screen can still be zoomed`, !/user-scalable=no|maximum-scale/.test(vp), vp);
       await page.tap('#title-options');
       f = await fits('title-options-back');
       check(`${width}x${height} ${lang}: Options fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh, `back ends ${f.bottom.toFixed(0)} of ${f.vh}`);
