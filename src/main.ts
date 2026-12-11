@@ -221,7 +221,8 @@ function applyLang(): void {
     basement: { service: t('wordService'), year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
   };
-  lastCaption = '';
+  // Not '': an empty lane is a real caption state, and a toast cleared by the switch must still be wiped from the page.
+  lastCaption = '\u0000';
   lastChips = '';
   lastHealth = '';
   lastTimeLabel = '';
