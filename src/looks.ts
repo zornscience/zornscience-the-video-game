@@ -8,10 +8,10 @@ import { drawBsCheckpoint, drawBsFloor, drawBsFront, drawBsFurniture, drawBsHatc
 import { drawFhCart, drawFhCheckpoint, drawFhFloor, drawFhFurniture, drawFhHatch, drawFhVent, drawFhWall } from './fieldhouseart';
 import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
 import { drawBalls, drawWallCues, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
-import { ANCHOR, drawHallFloor, drawHallWall } from './hallart';
+import { ANCHOR, drawHallFloor, drawHallStudents, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
-import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawMilk, drawServiceDoor } from './lunchart';
+import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawServiceDoor } from './lunchart';
 import { drawCartRimsOverTables, drawLaneTables, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor } from './challengeart';
 import { drawDoorwayWalls, drawDoorways, drawPrepArea } from './prepart';
@@ -53,6 +53,8 @@ const HALL: LevelLook = {
   backdrop: ({ ctx, level, camX, state, words }) => {
     drawHallWall(ctx, level, camX, state.tick, state.rush, words);
     drawHallFloor(ctx, level.floorY, camX);
+    // Students late for class run past, behind everything he can touch.
+    drawHallStudents(ctx, level, camX, state.tick);
   },
   // The pack's hall check-in: a wooden stand whose lamp turns green once it is set.
   checkpoint: (ctx, x, _surface, floorY, stamped) =>
@@ -96,7 +98,6 @@ const LUNCH: LevelLook = {
     drawLunchBelts(ctx, level, tune, state.tick, camX);
   },
   exit: (ctx, x, level) => drawServiceDoor(ctx, x, level.floorY),
-  spill: drawMilk,
   steam: true,
 };
 

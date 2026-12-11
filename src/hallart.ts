@@ -14,6 +14,7 @@
 // them on the floor in a brighter blue with a dark outline and a pale cap.
 
 import { brassman } from './brass';
+import { HALL_STUDENT_ANCHOR } from './hallstudentspack';
 import { drawText, drawTextCentred, textWidth } from './font';
 import { HALL_WORDS } from './hall';
 import type { ScreenWords } from './labart';
@@ -596,4 +597,52 @@ export function drawHallBackdrop(ctx: Ctx, floorY: number): void {
 /** A bank of n wall lockers for a cutscene, standing at the foot of the wall behind `floorY`. `scale` 2 is a close-up. */
 export function drawBank(ctx: Ctx, x: number, floorY: number, n: number, scale = 1): void {
   put1(ctx, bank(n, 1), x, floorY - HALL_BACK - BANK_H * scale, false, scale);
+}
+
+// ---- Students late for class ---------------------------------------------------
+
+/**
+ * Students running left to right down the hall to their next class. Scenery
+ * only: they are not in the simulation, nothing touches them and they touch
+ * nothing. Where each one is comes from the tick alone, so a replay or a
+ * paused frame draws them the same. One sets off from the far left every
+ * couple of seconds, each at its own pace, a little faster than Mr. Zorn
+ * can run with Coffee.
+ */
+export const HALL_STUDENTS = { every: 120, speedMin: 200, speedMax: 245, from: -80 } as const;
+
+function hash(n: number): number {
+  let h = (n * 2654435761) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822519) >>> 0;
+  h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+
+/** The students on the hall at `tick`: world x of each one's feet, which student, and its frame. */
+export function hallStudents(tick: number, end: number): { x: number; who: number; frame: number }[] {
+  const out: { x: number; who: number; frame: number }[] = [];
+  const every = HALL_STUDENTS.every;
+  const last = Math.floor(tick / every);
+  const longest = Math.ceil(((end - HALL_STUDENTS.from) / HALL_STUDENTS.speedMin) * 60 / every) + 1;
+  for (let k = last; k >= 0 && k > last - longest; k--) {
+    const id = k;
+    const r = hash(id);
+    const speed = HALL_STUDENTS.speedMin + r * (HALL_STUDENTS.speedMax - HALL_STUDENTS.speedMin);
+    const t = (tick - k * every) / 60;
+    const x = HALL_STUDENTS.from + speed * t;
+    if (x > end + 80) continue;
+    out.push({ x, who: Math.floor(hash(id + 7) * 4), frame: Math.floor((tick - k * every) / 6 + r * 4) % 4 });
+  }
+  return out;
+}
+
+/** Draw the running students, behind everything in play. */
+export function drawHallStudents(ctx: Ctx, level: Level, camX: number, tick: number): void {
+  const A = HALL_STUDENT_ANCHOR;
+  for (const s of hallStudents(tick, level.exit.x)) {
+    const x = Math.round(s.x - camX) - A.x;
+    if (x + A.w < 0 || x > VIEW.width) continue;
+    put1(ctx, pack(`hall-student-${s.who}-run-${s.frame}` as PackId), x, level.floorY - A.y);
+  }
 }

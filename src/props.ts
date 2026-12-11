@@ -480,17 +480,6 @@ export function door(w: number, h: number): Sprite {
 // Level 2 sprite pack (see render.ts and hallart.ts). What is left here is the
 // art the pack does not have, drawn at the pack's pixel size.
 
-/** One bar of the door's warning: as wide as the open door. */
-export function doorMark(w: number): Sprite {
-  return sprite(`doorMark:${w}`, () => {
-    const g = blank(w, 5);
-    px(g, C.warn, 1, 1, w - 2, 3);
-    outline(g, C.warnEdge);
-    return g;
-  });
-}
-
-
 /** A fold-out wet-floor sign with a warning mark. 14 x 20, standing on the floor. */
 export function wetSign(): Sprite {
   return sprite('wetSign', () => {

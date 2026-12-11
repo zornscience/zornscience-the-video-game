@@ -944,7 +944,7 @@ let lastChips = '';
 let lastHealth = '';
 let lastTimeLabel = '';
 
-/** The life bar: a box per segment, then a round one while the Safety Goggles are worn. */
+/** The life bar: a heart per segment, then a blue one while the Safety Goggles are worn. */
 function drawHealth(hp: number, armor: boolean): void {
   const key = `${hp}|${armor}`;
   if (key === lastHealth) return;

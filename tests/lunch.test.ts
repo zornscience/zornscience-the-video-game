@@ -570,7 +570,7 @@ describe('Level 4 layout', () => {
     for (const [a, b] of [[0, 1], [3, 4]] as const) expect(L.vents[b]!.x - (L.vents[a]!.x + L.vents[a]!.w)).toBeGreaterThanOrEqual(2 * T);
   });
 
-  it('spilled milk lies on open floor, never under a table or furniture, and has to be jumped', () => {
+  it('spills lie on open floor, never under a table or furniture, and has to be jumped', () => {
     expect(L.spills).toHaveLength(2);
     for (const s of L.spills) {
       const r = spillRect(L, TUNE, s);

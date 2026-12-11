@@ -131,7 +131,7 @@ const PLAN = {
     { id: 'V5', x: 361.5, plume: 72, offset: 1.0, wait: null },
   ] as { id: string; x: number; plume: number; offset: number; wait: { x: number; wide: number } | null }[],
 
-  // Spilled milk on open floor, never under a table: and never where a drop from a table's end lands.
+  // Spills (the lab's purple solution and its glassware) on open floor, never under a table: and never where a drop from a table's end lands.
   spills: [
     { id: 'W1', x: 147.5, wide: 2 }, // past the grilles, before the first belt
     { id: 'W2', x: 109.75, wide: 2 }, // after the first check-in, before the step up to the serving counter
