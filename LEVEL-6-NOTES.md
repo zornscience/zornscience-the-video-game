@@ -107,3 +107,13 @@ Nick's playtest note: objects overlapped, and he asked for bleachers and a runni
 - **New font glyphs:** W, X, Z, É, Ú, 0, 4–9 and some punctuation.
 
 Not proven by a person: whether the 3-tile gap and the joggers feel fair, and whether the climbing view is comfortable. The camera lift is one number in `src/gym.ts`.
+
+## December 11 rework (Nick's notes)
+
+- **No landing marks.** The cyan down-arrow plates and the wall lamps over the landings are gone. Nothing on the wall or the court shows where a ball lands or where it is safe. The safe spots still exist in the simulation and the tests (rule 1, rule 2); they are just not painted. The launcher still swaps to its amber warning frame before each shot (Nick did not name it).
+- **The gray box with a black stem** was the PA horn over the equipment room. Removed, with its `pa` decor field.
+- **The running track runs most of the room.** Seven pieces at 192 px: R1 and R2 over beat 1 and B1's span, R3 and R4 over B2's span (as before), R5 and R6 with the pull-outs over B3, and R7 over the twins. Climbs up to it in beats 1 (new U0 over T1), 4 and 6; 3 to 4 tile gaps that a running jump crosses and that drop him to safe floor if he walks off. So the floor is the way under the balls, and the track is the way past the runners.
+- **Runners.** Six Staticlings on the track run at 96 px/s (a walker is 34, he runs 160), drawn with a quicker stride and a bounce. Each piece keeps 3 tiles clear at both ends for landing and waiting.
+- **The backstage door is on the floor** at the far end; the T13/T14 steps are gone. Its main atom moved to the floor at 335.
+- Atom totals are unchanged (44: 32 main, 12 gold). The new track pieces (R1, R2, R7) carry no atoms, so the all-atom run still drops through R6's gap for the twins' floor atoms.
+- A fourth scripted route, `GYM_TRACK`, takes every piece of the track; a unit test and the phone browser check (by touch) clear the level with it without a hit.

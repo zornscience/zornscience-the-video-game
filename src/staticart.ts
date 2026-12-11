@@ -10,8 +10,8 @@ import { SHARED_ANCHORS } from './sharedpack';
 export type StaticFrame = 'walk-a' | 'walk-b' | 'fall-a' | 'fall-b' | 'land' | 'smug' | 'out' | 'out-sparks';
 
 /** The walking frame for this tick. */
-export function staticWalk(tick: number): StaticFrame {
-  return Math.floor(tick / 8) % 2 ? 'walk-b' : 'walk-a';
+export function staticWalk(tick: number, every = 8): StaticFrame {
+  return Math.floor(tick / every) % 2 ? 'walk-b' : 'walk-a';
 }
 
 /**

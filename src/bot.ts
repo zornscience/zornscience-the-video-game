@@ -283,9 +283,9 @@ export const OFFICE_ALL: BotRoute = {
 
 // ---- Level 6: the gymnasium ----
 // Gates are the safe spots: plain floor clear of every span and Staticling
-// beat, the painted boxes, and the tiers. Past a launcher's barrel is safe:
-// its ball only goes the other way. Up on the tiers and pull-outs nothing
-// reaches him, so the high road needs no gates of its own.
+// beat, the safe spots between landings, and the tiers. Past a launcher's
+// barrel is safe: its ball only goes the other way. Up on the track the safe
+// spots are each piece's ends, clear of its runner's laps.
 const GYM_FLOOR_GATES = tiles([
   22, 34, 49, 60, 68, 79, 86, 99, 116, 125, 135, 146, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 255, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
 ]);
@@ -297,11 +297,11 @@ const LOW = 52;
 const HIGH = 104;
 const UPPER = 148;
 const TRACK = 192;
-/** Up the steps at the backstage door: onto T13 short of its atom, and on to T14. */
-const GYM_EXIT_MOVES: BotMove[] = [
-  { at: 330, on: 0, aim: 331.2 },
-  { at: 334.3, on: LOW, aim: 337.5 },
-];
+/** The high road takes the track wherever it is: R2's end over the pull-outs, R3 with its runner, and from R6 on over the twins. */
+const GYM_ALL_GATES = tiles([
+  17.5, 34, 49, 60, 68, 79, 86, 99, 116, 125, 143.8, 171.5, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 278.5, 297, 302, 312, 320, 329.5,
+]);
+const GYM_TRACK_GATES = tiles([17.5, 41.5, 48, 82, 86, 99, 116, 125, 143.8, 171.5, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 278.5, 293.8, 300.5, 332.5]);
 /** Beat 1's steps, the balcony and the observation tier, the equipment room's zigzag, and beat 6's steps. */
 const GYM_STEPS = {
   beat1: [
@@ -333,7 +333,6 @@ export const GYM_ZERO: BotRoute = {
   strict: true,
   carefulHops: true,
   lipJumps: {},
-  moves: GYM_EXIT_MOVES,
   gates: GYM_FLOOR_GATES,
 };
 
@@ -345,7 +344,7 @@ export const GYM_MAIN: BotRoute = {
   strict: true,
   carefulHops: true,
   lipJumps: {},
-  moves: [...GYM_STEPS.beat1, ...GYM_STEPS.beat4, ...GYM_STEPS.beat5, ...GYM_STEPS.beat6, ...GYM_EXIT_MOVES],
+  moves: [...GYM_STEPS.beat1, ...GYM_STEPS.beat4, ...GYM_STEPS.beat5, ...GYM_STEPS.beat6],
   gates: GYM_UP_GATES,
 };
 
@@ -377,9 +376,38 @@ export const GYM_ALL: BotRoute = {
     { at: 262.6, on: TRACK, aim: 265.6, ledge: 'P1' },
     { at: 266.7, on: TRACK, aim: 273.75, ledge: 'P2' },
     { at: 275, on: TRACK, aim: 278 },
-    ...GYM_EXIT_MOVES,
   ],
-  gates: GYM_UP_GATES,
+  gates: GYM_ALL_GATES,
+};
+
+/**
+ * Gymnasium, the running track wherever there is one: up in beat 1 over the first span, down before the pull-outs,
+ * up again in beat 4, the floor of the equipment room, up in beat 6, and over the twins to the door. Past every runner.
+ * Not one of the three routes the game keeps: the tests use it to show the track is a way through on its own.
+ */
+export const GYM_TRACK: BotRoute = {
+  name: 'gym: the running track, every piece of it',
+  atoms: 'none',
+  coffee: false,
+  lipJumps: {},
+  moves: [
+    ...GYM_STEPS.beat1,
+    { at: 17.5, on: HIGH, aim: 12, stop: true },
+    { at: 12, on: UPPER, aim: 16, stop: true },
+    { at: 41.5, on: TRACK, aim: 47.5 },
+    ...GYM_STEPS.beat4,
+    { at: 143.5, on: HIGH, aim: 138.5, stop: true },
+    { at: 138.5, on: UPPER, aim: 142.5, stop: true },
+    { at: 172, on: TRACK, aim: 177.5 },
+    ...GYM_STEPS.beat6,
+    { at: 253, on: HIGH, aim: 247.5, stop: true },
+    { at: 247.5, on: UPPER, aim: 251.5, stop: true },
+    { at: 262.6, on: TRACK, aim: 265.6, ledge: 'P1' },
+    { at: 266.7, on: TRACK, aim: 273.75, ledge: 'P2' },
+    { at: 275, on: TRACK, aim: 278 },
+    { at: 294, on: TRACK, aim: 300.5 },
+  ],
+  gates: GYM_TRACK_GATES,
 };
 
 // ---- Level 7: the auditorium ----
@@ -913,7 +941,9 @@ function decideRaw(
       const def = level.staticlings[i]!;
       if (st.grounded || def.y !== feet) continue;
       const r = staticlingRect(def, tune, st.x);
-      if (r.x + r.w > p.x && r.x <= right + 14) hold = FULL;
+      // A runner coming at him closes fast: jump it from further off.
+      const ahead = st.dir === -1 && (def.speed ?? tune.staticSpeed) > tune.staticSpeed ? 40 : 14;
+      if (r.x + r.w > p.x && r.x <= right + ahead) hold = FULL;
     }
   }
 

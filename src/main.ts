@@ -1384,8 +1384,10 @@ if (DEBUG_HOOK) {
   requestAnimationFrame(watch);
 
   void Promise.all([import('./bot'), artReady]).then(([bot]) => {
-    type RouteName = 'zero' | 'main' | 'all';
-    const route = (name: RouteName): import('./bot').BotRoute => bot.ROUTES[game.level.id][name];
+    type RouteName = 'zero' | 'main' | 'all' | 'track';
+    // 'track' is the gym's running-track route, for the browser check; elsewhere it means the main route.
+    const route = (name: RouteName): import('./bot').BotRoute =>
+      name === 'track' ? (game.level.id === 'gym' ? bot.GYM_TRACK : bot.ROUTES[game.level.id].main) : bot.ROUTES[game.level.id][name];
     let held = { dir: 0 as -1 | 0 | 1, jump: false };
 
     const key = (type: 'keydown' | 'keyup', code: string): void => {
