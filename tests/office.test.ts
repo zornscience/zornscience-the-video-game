@@ -7,11 +7,11 @@ import { HALL } from '../src/hall';
 import { HR_POSTERS, POSTER_KINDS, bookCartRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
-import { BIG, COPIER, DESK, FILER, OFFICE, OFFICE_WORDS, posterLines } from '../src/office';
+import { BIG, COPIER, DESK, FILER, JAM_HITS, OFFICE, OFFICE_WORDS, posterLines } from '../src/office';
 import { POSTER, ROOM, overCartLane, posterWidth } from '../src/officeart';
 import { OFFICE_ANCHORS, OFFICE_FRAMES } from '../src/officepack';
 import { frameSize } from '../src/pack';
-import { NO_INPUT, cartCueing, cartLoop, createState, exitLocked, hazardTouched, jamCleared, jetFrames, step, type SimEvent, type SimState } from '../src/sim';
+import { NO_INPUT, cartCueing, cartLoop, createState, exitLocked, hazardTouched, jamCleared, jetFrames, roamerJet, roamerLid, step, type SimEvent, type SimState } from '../src/sim';
 import { OFFICE_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
@@ -22,7 +22,6 @@ const W = TUNE.playerWidth;
 const H = TUNE.playerHeight;
 const FLOOR = OFFICE.floorY;
 const jets = OFFICE.jets!;
-const latches = OFFICE.latches!;
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const copiers = OFFICE.solids.filter((s) => s.kind === 'copier');
 const filers = OFFICE.solids.filter((s) => s.kind === 'filer');
@@ -82,32 +81,6 @@ describe('paper bursts', () => {
         }
       }
     }
-  });
-
-  it('nobody is stranded past the shared copier: a desk and a cabinet climb back to its lid', () => {
-    const big = OFFICE.solids.find((s) => s.id === 'BIG')!;
-    const f4 = OFFICE.solids.find((s) => s.id === 'F4')!;
-    const d17 = desks.find((t) => t.id === 'D17')!;
-    expect(f4.x).toBe(big.x + big.w); // flush: from its top, a jump left lands on the lid
-    expect(d17.x).toBeGreaterThanOrEqual(f4.x + f4.w);
-    const rise = (from: number, to: number) => from - to;
-    const full = 68;
-    expect(rise(FLOOR, d17.y)).toBeLessThan(full);
-    expect(rise(d17.y, f4.y)).toBeLessThan(full);
-    expect(rise(f4.y, big.y)).toBeLessThan(full);
-    // And in play: from the floor past the desk, Left held with a full jump at each step lands him on the lid.
-    const state = createState(OFFICE, TUNE);
-    state.latch = 3; // the climb back is the same before; this keeps the bursts out of it
-    put(state, d17.x + d17.w + 8, FLOOR);
-    let held = 0;
-    for (let i = 0; i < 60 * 6 && !(state.player.grounded && state.player.y + H === big.y); i++) {
-      const p = state.player;
-      const press = p.grounded && held === 0;
-      if (press) held = 40;
-      if (held > 0) held -= 1;
-      step(state, { dir: -1, jumpHeld: held > 0, jumpPressed: press }, OFFICE, TUNE);
-    }
-    expect(state.player.y + H).toBe(big.y);
   });
 
   it('does reach the floor and the desks beside a copier: the burst is what makes the desk next to it a timed spot', () => {
@@ -183,46 +156,173 @@ describe('stop-start file carts', () => {
   });
 });
 
-// ---- Latches, the jam and the locked door --------------------------------------------
+// ---- The jammed copier, the jam and the locked door ------------------------------------
 
-describe('the shared copier’s latches', () => {
-  const big = OFFICE.solids.find((s) => s.id === 'BIG')!;
+describe('the jammed copier', () => {
+  const def = OFFICE.roamer!;
+  const pad = OFFICE.tops!.find((t) => t.kind === 'shelf')!;
+  const d17 = desks.find((t) => t.id === 'D17')!;
+  const full = TUNE.jumpHeight;
 
-  /** Drop him onto a latch from just above it, safe from the bursts, and let him settle. */
-  function landOn(state: SimState, i: number): void {
-    const top = latches[i]!.top;
+  /** Drop him onto its lid from just above it, wherever it is now, and step until he lands or 10 steps pass. */
+  function dropOnLid(state: SimState): SimEvent[] {
+    const lid = roamerLid(def, FLOOR, state.roamer!.x);
     state.shieldTimer = 60 * 60;
-    put(state, top.x + top.w / 2 - W / 2, top.y - 2);
-    for (let k = 0; k < 10; k++) step(state, NO_INPUT, OFFICE, TUNE);
+    state.thrown = false;
+    state.knock = 0;
+    put(state, lid.x + lid.w / 2 - W / 2, lid.y - 2);
+    const seen: SimEvent[] = [];
+    for (let k = 0; k < 10; k++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      seen.push(...state.events);
+      if (seen.includes('jamHit') || state.player.grounded) break;
+    }
+    return seen;
   }
 
-  it('three latches up the copier’s left side, each higher than the last, the third flush against it', () => {
-    expect(latches.map((l) => l.id)).toEqual(['L1', 'L2', 'L3']);
-    for (let i = 1; i < 3; i++) expect(latches[i]!.top.y).toBeLessThan(latches[i - 1]!.top.y);
-    expect(latches[2]!.top.x + latches[2]!.top.w).toBe(big.x);
-    expect(latches[2]!.top.y).toBeGreaterThan(big.y); // the lid is one more jump up
+  it('rolls about its own stretch of floor, and every other stop is a jump from the platform', () => {
+    const state = createState(OFFICE, TUNE);
+    let nearStops = 0;
+    let prev = state.roamer!.x;
+    let wasRolling = false;
+    for (let i = 0; i < 60 * 90; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      const r = state.roamer!;
+      expect(r.x).toBeGreaterThanOrEqual(def.xMin);
+      expect(r.x).toBeLessThanOrEqual(def.xMax);
+      expect(Math.abs(r.x - prev)).toBeLessThanOrEqual(TUNE.roamSpeed / SIM_HZ + 1e-9);
+      if (r.phase !== 'safe') expect(r.x, 'it stands still to fire').toBe(prev);
+      const rolling = r.x !== prev;
+      if (wasRolling && !rolling && r.x <= def.xMin + def.near) nearStops += 1;
+      wasRolling = rolling;
+      prev = r.x;
+    }
+    expect(nearStops).toBeGreaterThanOrEqual(6);
   });
 
-  it('close in order: landing on the lit one closes it; landing on another does nothing', () => {
+  it('its body is scenery, not a wall: he walks the floor past it either way', () => {
+    expect(OFFICE.solids.some((s) => s.id === def.id)).toBe(false);
     const state = createState(OFFICE, TUNE);
-    landOn(state, 1);
-    expect(state.latch).toBe(0);
-    landOn(state, 0);
+    state.latch = JAM_HITS; // no paper
+    put(state, def.xMin - 40, FLOOR);
+    for (let i = 0; i < 60 * 4; i++) step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, OFFICE, TUNE);
+    expect(state.player.x).toBeGreaterThan(state.roamer!.x + def.w);
+  });
+
+  it('fires out of either side at random, always after a full amber warning, standing still', () => {
+    const state = createState(OFFICE, TUNE);
+    const sides = new Set<number>();
+    let warn = 0;
+    let bursts = 0;
+    for (let i = 0; i < 60 * 90; i++) {
+      const before = state.roamer!.phase;
+      step(state, NO_INPUT, OFFICE, TUNE);
+      const r = state.roamer!;
+      if (before === 'safe' && r.phase === 'warn') warn = 0;
+      if (r.phase === 'warn') warn += 1;
+      if (before === 'warn' && r.phase === 'active') {
+        expect(warn).toBe(frames(TUNE.jetWarn));
+        bursts += 1;
+        sides.add(r.dir);
+      }
+    }
+    expect(bursts).toBeGreaterThan(15);
+    expect([...sides].sort()).toEqual([-1, 1]);
+  });
+
+  it('a burst hurts only while active, only in its low band beside it, and never on its lid', () => {
+    expect(def.band.high).toBeLessThan(def.h - 6);
+    const state = createState(OFFICE, TUNE);
+    for (let i = 0; i < 60 * 30 && state.roamer!.phase !== 'active'; i++) step(state, NO_INPUT, OFFICE, TUNE);
+    const r = state.roamer!;
+    const band = roamerJet(def, FLOOR, r.x, r.dir);
+    expect(hazardTouched(state, OFFICE, TUNE, body(band.x + 20, FLOOR))).toEqual(band);
+    const lid = roamerLid(def, FLOOR, r.x);
+    for (let x = lid.x - W + 1; x < lid.x + lid.w; x += 4) expect(hazardTouched(state, OFFICE, TUNE, body(x, lid.y))).toBeNull();
+    r.phase = 'warn';
+    expect(hazardTouched(state, OFFICE, TUNE, body(band.x + 20, FLOOR))).toBeNull();
+  });
+
+  it('the platform is one jump up from the floor or the desk, and the lid one jump up from the platform', () => {
+    expect(FLOOR - d17.y).toBeLessThan(full);
+    expect(d17.y - pad.y).toBeLessThan(full);
+    expect(FLOOR - pad.y).toBeLessThan(full - 4); // a full jump from the floor reaches it too
+    expect(pad.y - roamerLid(def, FLOOR, def.xMin).y).toBeLessThan(full - 12);
+    expect(FLOOR - roamerLid(def, FLOOR, def.xMin).y).toBeGreaterThan(full); // never from the floor
+    // Its nearest stops are a running jump from the platform's end; the copier never meets the platform or the desk.
+    expect(def.xMin - (pad.x + pad.w)).toBeGreaterThan(24);
+    expect(def.xMin + def.near - (pad.x + pad.w)).toBeLessThan(110);
+    expect(d17.x + d17.w).toBeLessThanOrEqual(pad.x);
+    // Its burst reaches the platform only when it is near: so the platform is a timed spot, and the desk never is.
+    const near = roamerJet(def, FLOOR, def.xMin, -1);
+    expect(overlaps(body(pad.x + pad.w - W, pad.y), near)).toBe(true);
+    expect(overlaps(body(d17.x + d17.w - W, d17.y), near)).toBe(false);
+  });
+
+  it('in play: a full jump from the floor under the platform lands on it', () => {
+    const state = createState(OFFICE, TUNE);
+    state.latch = JAM_HITS;
+    put(state, pad.x + pad.w / 2 - W / 2, FLOOR);
+    for (let i = 0; i < 60; i++) step(state, { dir: 0, jumpHeld: i < 30, jumpPressed: i === 0 }, OFFICE, TUNE);
+    expect(state.player.grounded).toBe(true);
+    expect(state.player.y + H).toBe(pad.y);
+  });
+
+  it('a landing counts once and throws him off, away from the platform, down to the floor', () => {
+    const state = createState(OFFICE, TUNE);
+    const seen = dropOnLid(state);
+    expect(seen).toContain('jamHit');
     expect(state.latch).toBe(1);
-    landOn(state, 0); // already closed
+    expect(state.player.grounded).toBe(false);
+    expect(state.player.vx).toBeGreaterThan(0);
+    // Holding Left against the throw does nothing at first, and the lid never catches him on the way down.
+    for (let i = 0; i < 60 * 3 && !state.player.grounded; i++) {
+      step(state, { dir: -1, jumpHeld: false, jumpPressed: false }, OFFICE, TUNE);
+      expect(state.events).not.toContain('jamHit');
+    }
+    expect(state.player.y + H).toBe(FLOOR);
     expect(state.latch).toBe(1);
-    landOn(state, 2);
-    expect(state.latch).toBe(1);
-    landOn(state, 1);
-    landOn(state, 2);
-    expect(state.latch).toBe(3);
+  });
+
+  it('three landings clear the jam: it stops where it is, its paper stops at once, and then its lid holds him', () => {
+    const state = createState(OFFICE, TUNE);
+    const seen: SimEvent[] = [];
+    for (let n = 0; n < JAM_HITS; n++) {
+      // Wait for a burst under way for the last landing: it must stop at once.
+      if (n === JAM_HITS - 1) for (let i = 0; i < 60 * 30 && state.roamer!.phase !== 'active'; i++) step(state, NO_INPUT, OFFICE, TUNE);
+      seen.push(...dropOnLid(state));
+      for (let i = 0; i < 90; i++) step(state, NO_INPUT, OFFICE, TUNE);
+    }
+    expect(seen.filter((e) => e === 'jamHit')).toHaveLength(JAM_HITS);
+    expect(seen.filter((e) => e === 'jamCleared')).toHaveLength(1);
     expect(jamCleared(state, OFFICE)).toBe(true);
+    expect(state.roamer!.fired).toBe(true); // spent paper drifts down
+    const x = state.roamer!.x;
+    for (let i = 0; i < 60 * 10; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      expect(state.roamer!.phase).toBe('safe');
+      expect(state.roamer!.x).toBe(x);
+    }
+    const band = roamerJet(def, FLOOR, x, -1);
+    state.shieldTimer = 0;
+    expect(hazardTouched(state, OFFICE, TUNE, body(band.x + 10, FLOOR))).toBeNull();
+    const after = dropOnLid(state);
+    expect(after).not.toContain('jamHit');
+    for (let i = 0; i < 30; i++) step(state, NO_INPUT, OFFICE, TUNE);
+    expect(state.player.grounded).toBe(true);
+    expect(state.player.y + H).toBe(roamerLid(def, FLOOR, x).y);
   });
 
-  it('stay closed after a wipeout, like atoms', () => {
+  it('landings count after a wipeout, like atoms, and each attempt plays a different pattern', () => {
     const state = createState(OFFICE, TUNE);
-    landOn(state, 0);
-    landOn(state, 1);
+    dropOnLid(state);
+    dropOnLid(state);
+    const first: number[] = [];
+    const probe = structuredClone(state);
+    for (let i = 0; i < 600; i++) {
+      step(probe, NO_INPUT, OFFICE, TUNE);
+      first.push(probe.roamer!.x);
+    }
     state.shieldTimer = 0;
     state.hp = 1;
     const d = jets.find((j) => j.id === 'C1L')!;
@@ -233,9 +333,16 @@ describe('the shared copier’s latches', () => {
     expect(state.wipeouts).toBe(1);
     for (let i = 0; i < 60 * 5 && state.mode !== 'play'; i++) step(state, NO_INPUT, OFFICE, TUNE);
     expect(state.latch).toBe(2);
+    expect(state.roamer!.x).toBe(def.startX);
+    const second: number[] = [];
+    for (let i = 0; i < 600; i++) {
+      step(state, NO_INPUT, OFFICE, TUNE);
+      second.push(state.roamer!.x);
+    }
+    expect(second).not.toEqual(first);
   });
 
-  it('the door is locked until the third latch closes, then it is the exit', () => {
+  it('the door is locked until the third landing, then it is the exit', () => {
     const at = (state: SimState): void => {
       const e = OFFICE.exit;
       put(state, e.x + e.w / 2 - W / 2, FLOOR);
@@ -245,65 +352,33 @@ describe('the shared copier’s latches', () => {
     expect(exitLocked(locked, OFFICE)).toBe(true);
     at(locked);
     expect(locked.mode).toBe('play');
-    locked.latch = 3;
+    locked.latch = 2;
+    at(locked);
+    expect(locked.mode).toBe('play');
+    locked.latch = JAM_HITS;
     expect(exitLocked(locked, OFFICE)).toBe(false);
     at(locked);
     expect(locked.mode).toBe('cleared');
   });
 
-  it('closing latch 3 on the first active step of the left burst: no damage that step or after, and the paper drifts down', () => {
-    const state = createState(OFFICE, TUNE);
-    const j = jets.findIndex((d) => d.id === 'BIGL');
-    const top = latches[2]!.top;
-    // Dropped onto latch 3 a few steps early, so that he lands on it as the burst starts.
-    for (let lead = 1; lead < 8; lead++) {
-      const probe = createState(OFFICE, TUNE);
-      const warnEnd = jetFrames(TUNE).warn;
-      for (let i = 0; i < 2 * PERIOD && !(probe.jets[j]!.phase === 'warn' && probe.jets[j]!.t === warnEnd - lead); i++) step(probe, NO_INPUT, OFFICE, TUNE);
-      probe.latch = 2;
-      put(probe, top.x + top.w / 2 - W / 2, top.y - 1);
-      for (let i = 0; i < lead && probe.latch < 3; i++) step(probe, NO_INPUT, OFFICE, TUNE);
-      if (probe.latch === 3 && probe.events.includes('jamCleared')) {
-        Object.assign(state, structuredClone(probe));
-        break;
-      }
-    }
-    expect(state.latch).toBe(3);
-    expect(state.events).toContain('jamCleared');
-    expect(state.events).toContain('jamCleared');
-    const hp = state.hp;
-    // Hold Left off the latch, down through the band, for the rest of the burst and beyond.
-    const band = jets[j]!;
-    let inBand = 0;
-    for (let i = 0; i < 120; i++) {
-      // Left off the latch and down into the band, then stand there.
-      step(state, { dir: i < 12 ? -1 : 0, jumpHeld: false, jumpPressed: false }, OFFICE, TUNE);
-      if (overlaps({ x: state.player.x, y: state.player.y, w: W, h: H }, band)) inBand += 1;
-      expect(state.events, `${i}`).not.toContain('hurt');
-      expect(state.jets[j]!.phase).toBe('safe');
-    }
-    expect(inBand).toBeGreaterThan(frames(TUNE.jetActive)); // he stood in the band for longer than a whole burst
-    expect(state.hp).toBe(hp);
-    expect(state.jets[j]!.fired).toBe(true); // drawn as spent paper drifting down
-    // A body anywhere in either band touches nothing.
-    for (const d of jets.filter((d) => OFFICE.jam!.jets.includes(d.id))) {
-      expect(hazardTouched(state, OFFICE, TUNE, { x: d.x, y: d.y, w: d.w, h: d.h })).toBeNull();
-    }
+  it('the copier never reaches the door, and he is never thrown into a wall', () => {
+    const art = OFFICE_ANCHORS['big-copier'];
+    const right = def.xMax + def.w + (frameSize('big-copier-idle').w / 2 - art.left - art.w);
+    expect(right).toBeLessThan(OFFICE.exit.x - 40);
   });
 
   it('a parked cart stays at the end it parked at through a wipeout, whichever end that is', () => {
     const k7 = OFFICE.bookCarts.findIndex((c) => c.id === 'K7');
-    const def = OFFICE.bookCarts[k7]!;
+    const cart = OFFICE.bookCarts[k7]!;
     const ends = new Set<number>();
     for (let wait = 0; wait < 2 * PERIOD; wait += 24) {
       const state = createState(OFFICE, TUNE);
       for (let i = 0; i < wait; i++) step(state, NO_INPUT, OFFICE, TUNE);
-      state.latch = 3;
+      state.latch = JAM_HITS;
       for (let i = 0; i < PERIOD; i++) step(state, NO_INPUT, OFFICE, TUNE);
       const parkedAt = state.carts[k7]!.x;
       expect(state.carts[k7]!.parked).toBe(true);
       ends.add(parkedAt);
-      // A wipeout on the first burst, far from the cart.
       state.hp = 1;
       const d = jets.find((j) => j.id === 'C1L')!;
       for (let i = 0; i < 60 * 10 && state.wipeouts === 0; i++) {
@@ -314,31 +389,24 @@ describe('the shared copier’s latches', () => {
       for (let i = 0; i < 60 * 5 && state.mode !== 'play'; i++) step(state, NO_INPUT, OFFICE, TUNE);
       expect(state.carts[k7]).toMatchObject({ x: parkedAt, parked: true });
     }
-    expect([...ends].sort((a, b) => a - b)).toEqual([def.xMin, def.xMax - TUNE.bookCartWidth]); // both ends were tried
+    expect([...ends].sort((a, b) => a - b)).toEqual([cart.xMin, cart.xMax - TUNE.bookCartWidth]);
   });
 
-  it('clearing the jam stops its bursts at once, and parks the cart on the approach', () => {
+  it('clearing the jam parks the cart on the approach, and the other copiers keep going', () => {
     for (let wait = 0; wait < PERIOD; wait += 16) {
       const state = createState(OFFICE, TUNE);
       for (let i = 0; i < wait; i++) step(state, NO_INPUT, OFFICE, TUNE);
-      state.latch = 3;
-      const held = jets.map((d, i) => (OFFICE.jam!.jets.includes(d.id) ? i : -1)).filter((i) => i >= 0);
-      expect(held).toHaveLength(2);
+      state.latch = JAM_HITS;
       step(state, NO_INPUT, OFFICE, TUNE);
       const k7 = OFFICE.bookCarts.findIndex((c) => c.id === 'K7');
-      for (let i = 0; i < 3 * PERIOD; i++) {
-        step(state, NO_INPUT, OFFICE, TUNE);
-        for (const j of held) expect(state.jets[j]!.phase, `${wait} ${i}`).toBe('safe');
-      }
+      for (let i = 0; i < 3 * PERIOD; i++) step(state, NO_INPUT, OFFICE, TUNE);
       const x = state.carts[k7]!.x;
       for (let i = 0; i < PERIOD; i++) step(state, NO_INPUT, OFFICE, TUNE);
       expect(state.carts[k7]!.x).toBe(x);
       expect(state.carts[k7]!.parked).toBe(true);
-      // Parked, it is switched off: touching it costs nothing.
       const r = bookCartRect(OFFICE, TUNE, state.carts[k7]!.x);
       expect(hazardTouched(state, OFFICE, TUNE, { x: r.x - W + 4, y: FLOOR - H, w: W, h: H })).toBeNull();
-      // The other copiers keep going.
-      expect(state.jets.some((j, i) => !held.includes(i) && j.phase !== 'safe') || state.jets.some((j, i) => !held.includes(i) && j.t > 0)).toBe(true);
+      expect(state.jets.some((j) => j.phase !== 'safe') || state.jets.some((j) => j.t > 0)).toBe(true);
     }
   });
 });
@@ -447,14 +515,15 @@ describe('Level 5 captions and words', () => {
 
   it('exist in both languages and fit the caption lane', () => {
     const scenes = [...SCENES.officeIntro, ...SCENES.officeOutro].map((p) => p.caption);
-    const toasts: StringKey[] = ['toastBurst', 'toastCart', 'toastLatch', 'toastJam', 'hintJamLocked'];
+    const toasts: StringKey[] = ['toastBurst', 'toastCart', 'toastJam', 'hintJamLocked', 'goalJam'];
     for (const key of [...used, ...toasts, ...scenes]) expect(keys).toContain(key);
     for (const lang of ['en', 'es'] as const) {
       for (const key of [...used, ...toasts, ...scenes]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
       }
-      expect(STRINGS[lang].hudLatch).toContain('{n}');
+      expect(STRINGS[lang].hudJam).toContain('{n}');
+      expect(STRINGS[lang].hudJam).toContain('{of}');
     }
   });
 
@@ -511,7 +580,7 @@ describe('Level 5 captions and words', () => {
     }
   });
 
-  it('a desk over a cart lane is drawn as an open work table, so the cart rolls under it; the rest are desks', () => {
+  it('a desk over a cart lane is a counter fixed to the wall, with no legs for the cart to roll through; the rest are desks', () => {
     const tables = desks.filter((t) => overCartLane(OFFICE, t)).map((t) => t.id);
     expect(tables).toEqual(['D6', 'D7', 'D8', 'D16']);
   });
@@ -584,9 +653,9 @@ describe('scripted clears of the office', () => {
     }
   });
 
-  it('each closes the three latches in order, clears the jam once, passes both check-ins, and ends at the door', () => {
+  it('each lands on the jammed copier three times, clears the jam once, passes both check-ins, and ends at the door', () => {
     for (const c of [zero, main, all]) {
-      expect(only(c, 'latch')).toHaveLength(3);
+      expect(only(c, 'jamHit')).toHaveLength(JAM_HITS);
       expect(only(c, 'jamCleared')).toHaveLength(1);
       expect(only(c, 'checkpoint')).toHaveLength(2);
       expect(c.events[c.events.length - 1]!.event).toBe('clear');
@@ -600,10 +669,12 @@ describe('scripted clears of the office', () => {
     }
   });
 
-  it('a practised run takes about a minute', () => {
+  it('a careful run takes a minute or so: the jammed copier is a real fight, but not a long wait', () => {
     for (const c of [zero, main, all]) {
-      expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(40);
-      expect(c.state.run.ticks / SIM_HZ).toBeLessThan(70);
+      expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(50);
+      expect(c.state.run.ticks / SIM_HZ).toBeLessThan(95);
+      const hits = only(c, 'jamHit').map((e) => e.tick);
+      for (let i = 1; i < hits.length; i++) expect((hits[i]! - hits[i - 1]!) / SIM_HZ).toBeLessThan(25);
     }
   });
 

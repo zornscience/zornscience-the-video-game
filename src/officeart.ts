@@ -1,23 +1,23 @@
 // The staff office (Level 5): a painted wall over a sage dado, office carpet,
-// desks, filing cabinets, copiers, file carts and the shared copier with its
-// three latches. The desks, cabinets, copiers, carts, paper, time clock, door,
+// desks, filing cabinets, copiers, file carts and the jammed shared copier
+// that rolls about the far end. The desks, cabinets, copiers, carts, paper, time clock, door,
 // bulletin boards, key rack and carpet are the Level 5 sprite pack's frames,
 // cut for the game at art density (two sprite pixels to a logical pixel, so
 // they are stamped with put) by scripts/cut-level5.py. What the pack has no
 // art for is drawn in code here, in the pack's colours: the wall, the mail
-// slots, the windows, the signs, the latches and their stands, the lamps and
+// slots, the windows, the signs, the wall counters, the jam lamps, the lamps and
 // chevrons that warn of a burst or a cart about to roll, the paper critters'
 // eyes, and the lock on the door. All of it is original art for the fictional
 // Fair Verona High School.
 
-import { drawText, drawTextCentred, textWidth } from './font';
+import { drawTextCentred, textWidth } from './font';
 import { HR_POSTERS, bookCartRect, type BookCartDef, type Level, type PaperJetDef, type PosterKind, type Solid, type TopDef } from './level';
-import { BIG, COPIER, DESK, OFFICE_WORDS } from './office';
+import { BIG, COPIER, DESK, OFFICE_WORDS, PLATFORM } from './office';
 import { OFFICE_ANCHORS } from './officepack';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { blank, put, put1, sprite, type Sprite } from './pix';
-import { cartCueing, exitLocked, jamCleared, jetFrames, type BookCartState, type JetState, type SimState } from './sim';
+import { cartCueing, exitLocked, jamCleared, jetFrames, roamerJet, type BookCartState, type JetState, type SimState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
 
 const W = VIEW.width;
@@ -294,25 +294,6 @@ function windowPane(): Sprite {
   });
 }
 
-/** A latch: a plate on a stand, with its number. Lit is next; closed is done. */
-function latchPlate(n: number, state: 'dark' | 'lit' | 'closed', w: number): Sprite {
-  return sprite(`office:latch:${n}:${state}:${w}`, () => {
-    const g = blank(w, 22);
-    // The plate he stands on: its top row is the latch's top.
-    rect(g, K.ink, 0, 0, w, 6);
-    rect(g, state === 'lit' ? K.amber : state === 'closed' ? K.spent : '#b8b2a0', 1, 1, w - 2, 4);
-    rect(g, state === 'lit' ? K.amberHi : '#e8e2d0', 1, 1, w - 2, 1);
-    // The number plate under it, 12 px across.
-    const x = Math.round(w / 2 - 7);
-    rect(g, K.ink, x, 7, 14, 14);
-    rect(g, state === 'lit' ? K.amber : state === 'closed' ? K.spentLo : '#4b4a52', x + 1, 8, 12, 12);
-    if (state === 'closed') {
-      drawText(g, '✓', x + 4, 10, '#e8edf2');
-    } else drawTextCentred(g, String(n), x + 7, 10, state === 'lit' ? K.ink : '#c8c2b0');
-    return g;
-  });
-}
-
 // ---- The room ------------------------------------------------------------------------
 
 export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>): void {
@@ -413,11 +394,11 @@ export function copierPose(level: Level, state: SimState, id: string): CopierPos
 }
 
 /** A copier, its cabinet exactly on its solid. */
-export function drawCopier(ctx: Ctx, x: number, floorY: number, big: boolean, pose: CopierPose, tick: number): void {
+export function drawCopier(ctx: Ctx, x: number, floorY: number, big: boolean, pose: CopierPose, tick: number, shudder = false): void {
   const a = big ? OFFICE_ANCHORS['big-copier'] : OFFICE_ANCHORS.copier;
   const w = big ? BIG.w : COPIER.w;
   const art = pack(`${big ? 'big-copier' : 'copier'}-${pose}`);
-  const shiver = pose === 'warning' ? (Math.floor(tick / 4) % 2 === 0 ? -1 : 1) * (big ? 1 : 0.5) : 0;
+  const shiver = pose === 'warning' || shudder ? (Math.floor(tick / (shudder ? 2 : 4)) % 2 === 0 ? -1 : 1) * (big ? (shudder ? 2 : 1) : 0.5) : 0;
   rect(ctx, K.shade, x - 3, floorY - 1, w + 6, 3);
   put(ctx, art, x + w / 2 - (a.left + a.w / 2) + shiver, floorY - art.height / 2);
 }
@@ -426,25 +407,38 @@ export function drawOfficeSolid(ctx: Ctx, s: Solid, level: Level, state: SimStat
   const x = s.x - camX;
   if (x > W + 60 || x + s.w < -60) return;
   if (s.kind === 'copier') {
-    const big = s.w === BIG.w && s.h === BIG.h;
-    drawCopier(ctx, x, level.floorY, big, big && jamCleared(state, level) ? 'idle' : copierPose(level, state, s.id), tick);
+    drawCopier(ctx, x, level.floorY, false, copierPose(level, state, s.id), tick);
   } else if (s.kind === 'filer') {
     rect(ctx, K.shade, x - 2, level.floorY - 1, s.w + 4, 3);
     put(ctx, pack('filing-cabinet'), x, s.y);
   }
 }
 
-/** Desks, and the latches on their stands. He is drawn after them: walking the floor he passes in front of a desk, and standing on one he is on it. */
-export function drawOfficeTops(ctx: Ctx, level: Level, state: SimState, camX: number): void {
+/**
+ * Desks, the wall counters over the cart lanes, and the platform by the jammed copier. He is drawn after them:
+ * walking the floor he passes in front of a desk, and standing on one he is on it. The carts are drawn after them too.
+ */
+export function drawOfficeTops(ctx: Ctx, level: Level, camX: number): void {
   const desk = pack('staff-desk');
   for (const t of level.tops ?? []) {
     const x = t.x - camX;
+    if (t.kind === 'shelf') {
+      // The platform: two filing cabinets side by side, their tops level.
+      if (!on(x, PLATFORM.w)) continue;
+      const cab = pack('filing-cabinet');
+      rect(ctx, K.shade, x - 2, level.floorY - 1, t.w + 4, 3);
+      put(ctx, cab, x, t.y);
+      put(ctx, cab, x + t.w - cab.width / 2, t.y);
+      continue;
+    }
     if (!on(x - DESK.inset, DESK.w)) continue;
-    if (t.kind === 'desk' && overCartLane(level, t)) continue; // a work table, drawn in front of the cart that rolls under it
-    if (t.kind === 'desk') {
-      rect(ctx, K.shade, x - DESK.inset, level.floorY - 1, DESK.w, 3);
-      put(ctx, desk, x - DESK.inset, t.y);
-    } else if (t.kind === 'latch') drawLatch(ctx, level, state, t, x);
+    if (t.kind !== 'desk') continue;
+    if (overCartLane(level, t)) {
+      wallCounter(ctx, t, x - DESK.inset);
+      continue;
+    }
+    rect(ctx, K.shade, x - DESK.inset, level.floorY - 1, DESK.w, 3);
+    put(ctx, desk, x - DESK.inset, t.y);
   }
 }
 
@@ -454,62 +448,71 @@ export function overCartLane(level: Level, t: TopDef): boolean {
 }
 
 /**
- * The desks over a cart lane are open work tables: the desk's top on steel legs, with nothing under it,
- * drawn after the carts so a cart reads as rolling under the table, not through a desk.
+ * A desk over a cart lane is a counter fixed to the wall: the desk's top on two brackets into the dado, with nothing
+ * standing on the floor. The cart rolls along in front of it and never meets a leg.
  */
-export function drawLaneTables(ctx: Ctx, level: Level, camX: number): void {
+function wallCounter(ctx: Ctx, t: TopDef, x: number): void {
   const desk = pack('staff-desk');
-  for (const t of level.tops ?? []) {
-    if (t.kind !== 'desk' || !overCartLane(level, t)) continue;
-    const x = t.x - camX - DESK.inset;
-    if (!on(x, DESK.w)) continue;
-    // The top: the desk picture's top, cut off under its edge band.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, t.y - 1, DESK.w, TABLE_TOP);
-    ctx.clip();
-    put(ctx, desk, x, t.y);
-    ctx.restore();
-    // Legs at each end, a foot on the floor, and a brace across the back at knee height.
-    const legTop = t.y + TABLE_TOP - 1;
-    for (const lx of [x + 3, x + DESK.w - 7]) {
-      rect(ctx, K.ink, lx, legTop, 4, level.floorY - legTop);
-      rect(ctx, K.tealHi, lx + 1, legTop, 2, level.floorY - legTop - 1);
-      rect(ctx, K.ink, lx - 1, level.floorY - 2, 6, 2);
-    }
-    rect(ctx, K.ink, x + 6, legTop + 2, DESK.w - 12, 3);
-    rect(ctx, K.teal, x + 7, legTop + 3, DESK.w - 14, 1);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, t.y - 1, DESK.w, TABLE_TOP);
+  ctx.clip();
+  put(ctx, desk, x, t.y);
+  ctx.restore();
+  // Brackets: a steel arm under each end, angled back into the wall, and its plate on the dado.
+  const under = t.y + TABLE_TOP - 1;
+  for (const bx of [x + 8, x + DESK.w - 14]) {
+    rect(ctx, K.ink, bx, under, 6, 3);
+    rect(ctx, K.tealHi, bx + 1, under, 4, 1);
+    for (let k = 0; k < 8; k++) rect(ctx, K.ink, bx + 1 + Math.floor(k / 3), under + 2 + k, 2, 1);
+    rect(ctx, K.dadoLo, bx - 1, under + 10, 8, 2);
   }
+  // Its shadow on the dado.
+  rect(ctx, K.shade, x + 2, under, DESK.w - 4, 2);
+}
+
+/** How much of the desk picture's top a wall counter keeps, px. */
+const TABLE_TOP = 8;
+
+// ---- The jammed copier --------------------------------------------------------------------
+
+/** Where the jammed copier is drawn this frame, in world px. */
+function roamerX(state: SimState, alpha: number): number {
+  const r = state.roamer!;
+  return Math.round(r.prevX + (r.x - r.prevX) * alpha);
 }
 
 /**
- * A cart passing under a work table keeps its landing rim in view: the rim is drawn again over the table's top,
- * so what he can stand on is always visible.
+ * The jammed copier, wherever it has rolled to. A row of lamps under its lid counts the landings still needed:
+ * amber for each one to go, green for each one done.
  */
-export function drawCartRimsOverTables(ctx: Ctx, level: Level, state: SimState, tune: Tunables, alpha: number, camX: number): void {
-  const tables = (level.tops ?? []).filter((t) => t.kind === 'desk' && overCartLane(level, t));
-  for (let i = 0; i < state.carts.length; i++) {
-    if (!level.bookCarts[i]!.stops) continue;
-    const cs = state.carts[i]!;
-    const wx = Math.round(cs.prevX + (cs.x - cs.prevX) * alpha);
-    const r = bookCartRect(level, tune, wx);
-    if (!tables.some((t) => r.x < t.x + t.w + DESK.inset && r.x + r.w > t.x - DESK.inset)) continue;
-    rim(ctx, wx - camX, r.y, r.w);
+export function drawJammedCopier(ctx: Ctx, level: Level, state: SimState, alpha: number, camX: number, tick: number): void {
+  const def = level.roamer;
+  const r = state.roamer;
+  if (!def || !r) return;
+  const x = roamerX(state, alpha) - camX;
+  if (x > W + 60 || x + def.w < -60) return;
+  const cleared = jamCleared(state, level);
+  const pose: CopierPose = cleared ? 'idle' : r.phase === 'active' ? 'firing' : r.phase === 'warn' ? 'warning' : 'idle';
+  drawCopier(ctx, x, level.floorY, true, pose, tick, r.shake > 0);
+  const n = level.jam?.hits ?? 0;
+  const top = level.floorY - def.h + 9;
+  for (let i = 0; i < n; i++) {
+    const lx = Math.round(x + def.w / 2 - (n * 12) / 2 + i * 12 + 2);
+    rect(ctx, K.ink, lx - 1, top - 1, 10, 7);
+    rect(ctx, i < state.latch ? K.lit : K.amber, lx, top, 8, 5);
+    rect(ctx, i < state.latch ? '#c8ffd8' : K.amberHi, lx + 1, top + 1, 3, 1);
   }
 }
 
-/** How much of the desk picture's top a work table keeps, px. */
-const TABLE_TOP = 8;
-
-function drawLatch(ctx: Ctx, level: Level, state: SimState, t: TopDef, x: number): void {
-  const i = level.latches!.findIndex((l) => l.id === t.id);
-  const look = i < state.latch ? 'closed' : i === state.latch ? 'lit' : 'dark';
-  // The stand: a steel post from the floor up to the plate.
-  const mid = Math.round(x + t.w / 2);
-  rect(ctx, K.ink, mid - 3, t.y + 20, 6, level.floorY - t.y - 20);
-  rect(ctx, '#9aa2ad', mid - 2, t.y + 20, 4, level.floorY - t.y - 20);
-  rect(ctx, K.ink, mid - 8, level.floorY - 3, 16, 3);
-  put1(ctx, latchPlate(i + 1, look, t.w), x, t.y);
+/** The jammed copier's burst, out of whichever side it fires from, drawn like every other burst. */
+export function drawJammedCopierBurst(ctx: Ctx, level: Level, state: SimState, tune: Tunables, alpha: number, camX: number, tick: number): void {
+  const def = level.roamer;
+  const r = state.roamer;
+  if (!def || !r) return;
+  const band = roamerJet(def, level.floorY, roamerX(state, alpha), r.dir);
+  const jet: PaperJetDef = { id: def.id, copier: def.id, dir: r.dir, offset: 0, ...band };
+  drawJet(ctx, jet, { phase: r.phase, t: r.t, fired: r.fired }, tune, camX, tick, level.floorY);
 }
 
 // ---- Paper bursts -----------------------------------------------------------------------
@@ -542,21 +545,51 @@ export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables
       chevron(ctx, cx2, mid - 6, def.dir);
     }
   } else if (js.phase === 'active') {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, def.y, def.w, def.h);
-    ctx.clip();
     const art = pack(def.dir < 0 ? 'paper-burst-left' : 'paper-burst-right');
     // The volley scrolls outward, 2 px a step, wrapping inside the band.
     const travel = (Math.floor(tick / 2) * 4) % 24;
-    for (const k of [-1, 0, 1]) put(ctx, art, x + def.dir * (travel + k * 24) + (def.w - art.width / 2) / 2, mid - art.height / 4);
-    // Paper critters: a pair of eyes on a few of the sheets.
-    for (let i = 0; i < 3; i++) {
-      const ex = x + wrap((def.dir * (travel + i * 34) + 10), def.w - 8);
-      rect(ctx, K.ink, ex, mid - 3 + (i % 2) * 4, 2, 2);
-      rect(ctx, K.ink, ex + 4, mid - 3 + (i % 2) * 4, 2, 2);
+    const volley = (): void => {
+      for (const k of [-1, 0, 1]) put(ctx, art, x + def.dir * (travel + k * 24) + (def.w - art.width / 2) / 2, mid - art.height / 4);
+      // Paper critters: a pair of eyes on a few of the sheets.
+      for (let i = 0; i < 3; i++) {
+        const ex = x + wrap(def.dir * (travel + i * 34) + 10, def.w - 8);
+        rect(ctx, K.ink, ex, mid - 3 + (i % 2) * 4, 2, 2);
+        rect(ctx, K.ink, ex + 4, mid - 3 + (i % 2) * 4, 2, 2);
+      }
+    };
+    // No hard edges: the paper squeezes out of the tray's slot and opens to the band's full height,
+    // and the far end of the volley thins out instead of stopping at a line.
+    for (const [from, to, alpha] of BURST_FADE) {
+      const a = from < 0 ? def.w + from : from;
+      const b = to <= 0 ? def.w + to : to;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      const throat = def.h * 0.3; // the slot: 40% of the band's height
+      const open = 18; // px from the slot to the full band
+      if (def.dir < 0) {
+        ctx.moveTo(mouth, def.y + throat);
+        ctx.lineTo(mouth - open, def.y);
+        ctx.lineTo(x, def.y);
+        ctx.lineTo(x, def.y + def.h);
+        ctx.lineTo(mouth - open, def.y + def.h);
+        ctx.lineTo(mouth, def.y + def.h - throat);
+      } else {
+        ctx.moveTo(mouth, def.y + throat);
+        ctx.lineTo(mouth + open, def.y);
+        ctx.lineTo(x + def.w, def.y);
+        ctx.lineTo(x + def.w, def.y + def.h);
+        ctx.lineTo(mouth + open, def.y + def.h);
+        ctx.lineTo(mouth, def.y + def.h - throat);
+      }
+      ctx.closePath();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.rect(def.dir < 0 ? mouth - b : mouth + a, def.y, b - a, def.h);
+      ctx.clip();
+      volley();
+      ctx.restore();
     }
-    ctx.restore();
     lamp(ctx, mouth, def.y - 8, K.amber);
   } else {
     lamp(ctx, mouth, def.y - 8, K.spent);
@@ -570,6 +603,16 @@ export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables
     }
   }
 }
+
+/** A burst drawn in strips out from the tray: [from, to, alpha], px from the mouth (negative: from the far end). */
+const BURST_FADE: readonly (readonly [number, number, number])[] = [
+  [0, 4, 0.55],
+  [4, 8, 0.85],
+  [8, -26, 1],
+  [-26, -16, 0.75],
+  [-16, -8, 0.45],
+  [-8, 0, 0.2],
+];
 
 /** A small lamp on a copier's tray, 6 px across. */
 function lamp(ctx: Ctx, mouthX: number, y: number, color: string): void {

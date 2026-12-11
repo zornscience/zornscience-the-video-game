@@ -9,7 +9,7 @@
 // real run then matches the rehearsal step for step.
 
 import { LEDGE_SIZE, boomRect, bookCartRect, cartSpeed, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
-import { createState, staticlingRect, step, type SimInput, type SimState } from './sim';
+import { createState, jamCleared, roamerLid, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface BotRoute {
@@ -57,6 +57,15 @@ export interface BotMemory {
   aim: number; // px: where he is steering his centre to in this jump, -1 when he just holds right
   move: number; // index of the next set jump in the route's moves
   wasted: number; // Brassman dashes baited onto bare floor so far
+  plan: JamPlan | null; // a jump at the jammed copier's end of the office, played out step by step exactly as it was rehearsed
+}
+
+/** A jump in the jammed copier's room: Jump held for `hold` steps, steering for `aim` until a landing on the copier throws him. */
+export interface JamPlan {
+  hold: number;
+  aim: number;
+  t: number;
+  latch: number; // landings on the copier when the jump started
 }
 
 export interface BotInput {
@@ -236,7 +245,7 @@ export const LUNCH_ALL: BotRoute = {
 // desk over the cart in copy alley, and the third latch.
 const OFFICE_GATES = tiles([
   15, 38, 60, 71.2, 86, 90.5, 107.5, 123.5, 137, 146, 160, 169.2, 177.5, 191.5, 197, 204.6, 211.85, 219.35, 228, 238, 248, 253, 263.2, 276.25, 285.2, 305.5, 310,
-  316.5, 330.5, 341, 351.2, 354.75, 364,
+  316.5, 330.5, 334.5,
 ]);
 
 /** Office, the floor and the copier lids. No atoms; takes the Coffee from the desk. */
@@ -553,7 +562,7 @@ export const ROUTES: Record<LevelId, { zero: BotRoute; main: BotRoute; all: BotR
 };
 
 export function newBotMemory(): BotMemory {
-  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1, move: 0, wasted: 0 };
+  return { gate: 0, hold: 0, holdDir: 1, prevJump: false, aim: -1, move: 0, wasted: 0, plan: null };
 }
 
 /** An atom this route wants that only a jump from the top of cart `i` reaches. */
@@ -667,6 +676,11 @@ function decideRaw(
   // In the air after a jump for a lift or a ledge: steer for the spot he picked on it.
   if (p.grounded) mem.aim = -1;
   else if (mem.aim >= 0) return { dir: steer(centre, mem.aim), jump: false };
+
+  // So does the jammed copier's end of the office, until the jam is cleared.
+  if (mem.plan && mem.plan.t > 2 && p.grounded) mem.plan = null;
+  if (mem.plan) return planInput(state, mem.plan, tune);
+  if (level.roamer && !jamCleared(state, level) && centre >= level.roamer.xMin - JAM_ZONE) return jamDecide(state, mem, level, tune, route);
 
   // The Brassman's chamber has its own plan.
   if (level.brass && centre >= level.brass.room.from + 24) return brassDecide(state, mem, level, tune, route.fight ?? { first: 0, waste: 0 }, route.coffee === true);
@@ -811,22 +825,8 @@ function decideRaw(
     }
   }
 
-  // The shared copier's latches: stand short of the lit one and jump for it, one after another.
-  const lit = level.latches?.[state.latch];
-  if (lit) {
-    const L = lit.top;
-    const rise = feet - L.y;
-    if (rise > 0 && rise <= tune.jumpHeight - 8 && centre >= L.x - 60 && centre <= L.x + L.w) {
-      if (centre < L.x - 22) return { dir: 1, jump: false };
-      if (Math.abs(p.vx) > 40 && centre > L.x - 10) return { dir: 0, jump: false };
-      mem.hold = FULL - 1;
-      mem.aim = L.x + L.w / 2;
-      return { dir: 1, jump: true };
-    }
-  }
-
   const tables = route.tables;
-  const tops = tables ? (level.tops ?? []).filter((t) => t.kind !== 'latch' && (tables === true || tables.includes(t.id))) : [];
+  const tops = tables ? (level.tops ?? []).filter((t) => !(level.roamer && t.kind === 'shelf') && (tables === true || tables.includes(t.id))) : [];
   const on = tops.find((t) => t.y === feet && right > t.x && p.x < t.x + t.w);
   if (route.tables) {
     if (on) {
@@ -1166,13 +1166,124 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
   return go(CW.to + 12);
 }
 
+// ---- The jammed copier ----
+// He gets up onto the platform (a full jump from the floor, straight up), waits at its right end, and jumps for the
+// copier's lid when a rehearsal says the jump lands on it and nothing hurts him for a while after. Every move in the
+// room is rehearsed first: a walk, a wait, a jump. Of the moves he would like, the first that is safe is the one he makes.
+
+const JAM_ZONE = 11.5 * T; // px left of the copier's range where this plan takes over
+const LOOK = 48; // steps a walk or a wait is rehearsed for
+
+function hurtBy(events: readonly string[]): boolean {
+  return events.some((e) => e === 'shield' || e === 'hurt' || e === 'wipeout' || e === 'gameover');
+}
+
+/** The next step of a planned jump. Clears the plan when he is down again. */
+function planInput(state: SimState, plan: JamPlan, tune: Tunables): BotInput {
+  const p = state.player;
+  const centre = p.x + tune.playerWidth / 2;
+  const jump = plan.t < plan.hold;
+  const dir = state.latch > plan.latch ? 0 : steer(centre, plan.aim);
+  plan.t += 1;
+  return { dir, jump };
+}
+
+/** Rehearse a jump plan, then `after` steps standing still. The landings gained, or -1 if anything hurt him. */
+function tryPlan(state: SimState, mem: BotMemory, level: Level, tune: Tunables, plan: JamPlan, after: number): { gained: number; feet: number } | null {
+  const s = structuredClone(state);
+  const pl = { ...plan };
+  let prev = mem.prevJump;
+  for (let i = 0; i < 150; i++) {
+    const inp = planInput(s, pl, tune);
+    step(s, { dir: inp.dir, jumpHeld: inp.jump, jumpPressed: inp.jump && !prev }, level, tune);
+    prev = inp.jump;
+    if (hurtBy(s.events)) return null;
+    if (pl.t > 2 && s.player.grounded) break;
+  }
+  if (!s.player.grounded) return null;
+  const feet = s.player.y + tune.playerHeight;
+  for (let i = 0; i < after; i++) {
+    step(s, { dir: 0, jumpHeld: false, jumpPressed: false }, level, tune);
+    if (hurtBy(s.events)) return null;
+  }
+  return { gained: s.latch - state.latch, feet };
+}
+
+/** Rehearse holding one direction (0: standing) for LOOK steps. True if nothing hurts him. */
+function safeHold(state: SimState, level: Level, tune: Tunables, dir: -1 | 0 | 1): boolean {
+  const s = structuredClone(state);
+  for (let i = 0; i < LOOK; i++) {
+    step(s, { dir, jumpHeld: false, jumpPressed: false }, level, tune);
+    if (hurtBy(s.events)) return false;
+  }
+  return true;
+}
+
+/** Of the directions he would like to hold, in order, the first that is safe; the last one if none is. */
+function firstSafe(state: SimState, level: Level, tune: Tunables, dirs: (-1 | 0 | 1)[]): BotInput {
+  for (const dir of dirs) if (safeHold(state, level, tune, dir)) return { dir, jump: false };
+  return { dir: dirs[dirs.length - 1]!, jump: false };
+}
+
+function startPlan(mem: BotMemory, plan: JamPlan, state: SimState, tune: Tunables): BotInput {
+  mem.plan = plan;
+  return planInput(state, plan, tune);
+}
+
+function jamDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute): BotInput {
+  const p = state.player;
+  if (!p.grounded) return { dir: 0, jump: false };
+  mem.plan = null;
+  const def = level.roamer!;
+  const pad = (level.tops ?? []).find((t) => t.kind === 'shelf')!;
+  const centre = p.x + tune.playerWidth / 2;
+  const feet = p.y + tune.playerHeight;
+  const onPad = Math.abs(feet - pad.y) < 0.5 && p.x + tune.playerWidth > pad.x && p.x < pad.x + pad.w;
+  const away = (d: -1 | 0 | 1): -1 | 0 | 1 => (d === 0 ? -1 : (-d as -1 | 1));
+
+  if (onPad) {
+    // A wanted atom over the platform: jump straight up for it, when that is safe.
+    const atom = level.atoms.findIndex((a, k) => !state.atoms[k] && a.x > pad.x && a.x < pad.x + pad.w && (route.atoms === 'all' || (route.atoms === 'main' && a.kind === 'main')));
+    if (atom >= 0 && !mem.prevJump) {
+      const ax = level.atoms[atom]!.x;
+      if (Math.abs(centre - ax) > 3) return firstSafe(state, level, tune, [steer(centre, ax), 0, -1]);
+      const plan: JamPlan = { hold: FULL, aim: ax, t: 0, latch: state.latch };
+      const r = tryPlan(state, mem, level, tune, plan, 20);
+      if (r && Math.abs(r.feet - pad.y) < 0.5) return startPlan(mem, plan, state, tune);
+      return firstSafe(state, level, tune, [0, -1, 1]);
+    }
+    const spot = pad.x + pad.w - tune.playerWidth / 2 - 1;
+    if (centre < spot - 3) return firstSafe(state, level, tune, [1, 0, -1]);
+    if (!mem.prevJump) {
+      const lid = roamerLid(def, level.floorY, state.roamer!.x);
+      const plan: JamPlan = { hold: FULL, aim: lid.x + lid.w / 2, t: 0, latch: state.latch };
+      const r = tryPlan(state, mem, level, tune, plan, 30);
+      if (r && r.gained > 0) return startPlan(mem, plan, state, tune);
+    }
+    return firstSafe(state, level, tune, [0, -1, 1]);
+  }
+
+  // On the floor (or the desk): under the platform's middle, then straight up onto it.
+  const target = pad.x + pad.w / 2;
+  if (Math.abs(centre - target) > 3) {
+    const d = steer(centre, target);
+    return firstSafe(state, level, tune, [d, 0, away(d)]);
+  }
+  if (!mem.prevJump && Math.abs(p.vx) < 12) {
+    const plan: JamPlan = { hold: FULL, aim: target, t: 0, latch: state.latch };
+    const r = tryPlan(state, mem, level, tune, plan, 24);
+    if (r && Math.abs(r.feet - pad.y) < 0.5) return startPlan(mem, plan, state, tune);
+  }
+  return firstSafe(state, level, tune, [0, -1, 1]);
+}
+
 /** Play a copy of the game ahead to the next gate. True if nothing touched the bot unprotected. */
 function rehearse(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute): boolean {
   const s = structuredClone(state);
   const unwanted = (): number =>
     route.atoms === 'none' ? s.atomCount : route.atoms === 'main' ? level.atoms.filter((a, i) => s.atoms[i] && a.kind !== 'main').length : 0;
   const before = route.strict ? unwanted() : 0;
-  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim, move: mem.move, wasted: mem.wasted };
+  const m: BotMemory = { gate: mem.gate + 1, hold: 0, holdDir: 1, prevJump: mem.prevJump, aim: mem.aim, move: mem.move, wasted: mem.wasted, plan: mem.plan && { ...mem.plan } };
   const target = route.gates[mem.gate + 1] ?? Infinity;
   for (let i = 0; i < 1800; i++) {
     step(s, toSimInput(decide(s, m, level, tune, route, false), m), level, tune);

@@ -10,14 +10,16 @@
 //   It reaches the floor and the desks beside the copier, never its lid.
 //   File carts stop at each end of their patrol, and show a lamp and rattle
 //   before they set off again.
-//   The shared copier at the end has three numbered latches. He lands on them
-//   in the order they light, and that clears the jam and unlocks the exit.
+//   The shared copier at the end is jammed, and it rolls about its end of the
+//   room on its own, throwing paper out of one side or the other at random.
+//   He climbs a pair of filing cabinets and jumps onto its lid. Each landing
+//   throws him off again; three clear the jam and unlock the exit.
 //
 // Desks, copiers, carts, cabinets and the door take their sizes from the
 // Level 5 sprite pack as cut for the game (see scripts/cut-level5.py and
 // pack.ts), so what is drawn is what can be stood on or what hurts.
 
-import { ATOM_HOVER, POSTER_KINDS, roomSolids, withDrops, type AtomKind, type Caption, type Level, type LatchDef, type PaperJetDef, type PosterKind, type Solid, type TopDef } from './level';
+import { ATOM_HOVER, POSTER_KINDS, roomSolids, withDrops, type AtomKind, type Caption, type Level, type PaperJetDef, type RoamerDef, type PosterKind, type Solid, type TopDef } from './level';
 import { STRINGS, type Lang, type StringKey } from './strings';
 import { VIEW } from './tunables';
 
@@ -27,9 +29,12 @@ const T = VIEW.tile;
 export const DESK = { w: 62, inset: 2, high: 34, thick: 6 } as const;
 /** A copier: solid, and its lid is always safe. Its side trays stick out `tray` px each side of the box, at the height of the burst. */
 export const COPIER = { w: 38, h: 48, tray: 11 } as const;
-/** The shared copier at the end of the level, and its three latches. */
+/** The shared copier at the end of the level: jammed, it rolls about on its own. */
 export const BIG = { w: 88, h: 110 } as const;
-export const LATCH = { w: 26, thick: 6, high: [24, 56, 96] } as const;
+/** Landings on its lid that clear the jam. */
+export const JAM_HITS = 3;
+/** The platform he jumps onto it from: two filing cabinets side by side, a top he walks past in front of, like a desk. */
+export const PLATFORM = { w: 70, high: 62 } as const;
 /** A filing cabinet: solid, too tall to jump onto from the floor. A desk is the step up. */
 export const FILER = { w: 35, h: 62 } as const;
 /** A paper burst's band: how far out of the side of its copier it reaches, and from how high to how high above the copier's base. */
@@ -84,14 +89,13 @@ const PLAN = {
     { id: 'D14', x: 214 },
     { id: 'D15', x: 266.5 }, // beat 6: copy alley, copier top to copier top
     { id: 'D16', x: 274.75 },
-    { id: 'D17', x: 359.75 }, // past the shared copier: with F4, the way back up to its lid
+    { id: 'D17', x: 335 }, // the step up to the platform by the jammed copier
   ],
 
   filers: [
     { id: 'F1', x: 203.25 },
     { id: 'F2', x: 210.75 },
     { id: 'F3', x: 218.25 },
-    { id: 'F4', x: 357.5 }, // flush with the shared copier's right side, so nobody is stranded past it
   ],
 
   // Copiers stand on the floor. Each burst comes out of one side.
@@ -102,8 +106,10 @@ const PLAN = {
     { id: 'C4', x: 284, jets: [{ dir: -1, offset: 1.6 }, { dir: 1, offset: 0.4 }] as JetPlan[] },
   ],
 
-  // The shared copier, and its latches up its left side in the order they light.
-  big: { id: 'BIG', x: 352, jets: [{ dir: -1, offset: 0.6 }, { dir: 1, offset: 2.2 }] as JetPlan[] },
+  // The jammed copier rolls with its left edge anywhere from `from` to `to`. Every other stop is within
+  // `near` tiles of `from`, a jump from the platform. The platform's right edge is 34 px short of `from`.
+  big: { id: 'BIG', from: 345.5, to: 367, start: 356, near: 3, seed: 0x5eed05 },
+  platform: { x: 339 },
 
   // Stop-start file carts. Each travels 144 px (11 tiles of lane, less its own width),
   // so its loop is 6.4 s: two burst cycles. `start` is the end it stands at first,
@@ -125,7 +131,6 @@ const PLAN = {
     { id: 'Z3', on: ON.floor, from: 213, to: 218.25, start: 216, dir: -1 },
     { id: 'Z4', on: ON.floor, from: 230, to: 236, start: 233, dir: -1 },
     { id: 'Z5', on: ON.floor, from: 240, to: 246, start: 242, dir: 1 },
-    { id: 'Z6', on: ON.floor, from: 332, to: 338, start: 335, dir: -1 },
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
   // Check-ins: after the carts, and after copy alley.
@@ -182,10 +187,10 @@ const PLAN = {
 
     { kind: 'main', beat: 7, x: 314, on: ON.floor },
     { kind: 'main', beat: 7, x: 330.5, on: ON.floor },
-    { kind: 'main', beat: 7, x: 342, on: ON.floor },
-    { kind: 'bonus', beat: 7, x: 354.75, on: ON.big },
-    { kind: 'main', beat: 7, x: 367, on: ON.floor },
-    { kind: 'main', beat: 7, x: 370, on: ON.floor },
+    { kind: 'main', beat: 8, x: 373, on: ON.floor }, // past the jammed copier's reach, before the door
+    { kind: 'bonus', beat: 7, x: 341.2, on: PLATFORM.high, height: HIGH_ATOM }, // over the platform: a full jump from it
+    { kind: 'main', beat: 8, x: 375, on: ON.floor },
+    { kind: 'main', beat: 8, x: 377, on: ON.floor },
 
     { kind: 'main', beat: 8, x: 374, on: ON.floor },
     { kind: 'main', beat: 8, x: 376, on: ON.floor },
@@ -208,7 +213,7 @@ const PLAN = {
     entry: 2,
     signs: [
       { x: 6, words: 'office' },
-      { x: 342, words: 'jam' },
+      { x: 358, words: 'jam' },
       { x: 300, words: 'school' },
     ] as { x: number; words: 'office' | 'jam' | 'school' }[],
     // Wall pieces sit between the dado and the ceiling. A test keeps every one clear of the others and of anything tall in front of it.
@@ -267,7 +272,7 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
     plain(306, 316, 'hintOfficeCheckpoint2'),
     plain(316, 330, 'hintSharedApproach'),
     plain(330, 341, 'hintSharedCopier'),
-    plain(341, 352, 'hintLatches'),
+    plain(341, 352, 'hintJamHits'),
     { ...plain(352, 372, 'hintJamPast'), locked: 'hintJamLocked' },
     { ...plain(372, 384, 'hintOfficeExit'), to: Infinity, locked: 'hintJamLocked' },
   ];
@@ -290,18 +295,24 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
     }
   };
   for (const c of plan.copiers) addCopier(c.id, px(c.x), COPIER.w, COPIER.h, JET, c.jets);
-  addCopier(plan.big.id, px(plan.big.x), BIG.w, BIG.h, BIG_JET, plan.big.jets);
   for (const f of plan.filers) solids.push({ id: f.id, kind: 'filer', x: px(f.x), y: at(FILER.h), w: FILER.w, h: FILER.h });
 
   const tops: TopDef[] = plan.desks.map((d) => ({ id: d.id, kind: 'desk', x: px(d.x) + DESK.inset, y: at(DESK.high), w: DESK.w - 2 * DESK.inset, h: DESK.thick }));
-  // Latches up the shared copier's left side: the last one flush with its side, so a step right from it meets the machine.
-  const bigX = px(plan.big.x);
-  const latchLeft = [bigX - 100, bigX - 66, bigX - LATCH.w];
-  const latches: LatchDef[] = LATCH.high.map((h, i) => ({
-    id: `L${i + 1}`,
-    top: { x: latchLeft[i]!, y: at(h), w: LATCH.w, h: LATCH.thick },
-  }));
-  for (const l of latches) tops.push({ id: l.id, kind: 'latch', ...l.top });
+  // The platform: two cabinets' tops, a jump short of the jammed copier's nearest stops.
+  const platform: TopDef = { id: 'P1', kind: 'shelf', x: px(plan.platform.x), y: at(PLATFORM.high), w: PLATFORM.w, h: DESK.thick };
+  tops.push(platform);
+  const roamer: RoamerDef = {
+    id: plan.big.id,
+    xMin: px(plan.big.from),
+    xMax: px(plan.big.to),
+    startX: px(plan.big.start),
+    near: px(plan.big.near),
+    w: BIG.w,
+    h: BIG.h,
+    band: BIG_JET,
+    away: 1,
+    seed: plan.big.seed,
+  };
 
   const bookCarts = plan.carts.map((c) => {
     const xMin = px(c.from);
@@ -352,11 +363,12 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
     galleria: null,
     tops,
     jets,
-    latches,
+    roamer,
     jam: {
-      jets: jets.filter((j) => j.copier === plan.big.id).map((j) => j.id),
+      jets: [],
       carts: ['K7'],
       room: { from: px(316), to: width },
+      hits: JAM_HITS,
     },
     office: {
       entry: px(d.entry),
@@ -371,4 +383,4 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
 }
 
 // Some of the floor Staticlings come down through the ceiling as he nears them.
-export const OFFICE: Level = withDrops(buildOffice(), { Z4: 9, Z6: 9 });
+export const OFFICE: Level = withDrops(buildOffice(), { Z4: 9, Z5: 9 });

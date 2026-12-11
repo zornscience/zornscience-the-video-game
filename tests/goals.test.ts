@@ -4,7 +4,7 @@ import { buildLevel } from '../src/level';
 import { buildOffice } from '../src/office';
 import { buildBasement } from '../src/basement';
 import { buildHall } from '../src/hall';
-import { createState } from '../src/sim';
+import { NO_INPUT, createState, roamerLid, step } from '../src/sim';
 import { TUNE } from '../src/tunables';
 
 describe('goal pointers', () => {
@@ -19,13 +19,13 @@ describe('goal pointers', () => {
     expect(goalTargets(s, level)).toEqual([]);
   });
 
-  it('the office points only at the lit latch', () => {
+  it('the office points at the jammed copier’s lid, wherever it has rolled, until the jam is cleared', () => {
     const level = buildOffice();
     const s = createState(level, TUNE);
-    expect(goalTargets(s, level)).toEqual([level.latches![0]!.top]);
-    s.latch = 2;
-    expect(goalTargets(s, level)).toEqual([level.latches![2]!.top]);
-    s.latch = level.latches!.length;
+    expect(goalTargets(s, level)).toEqual([roamerLid(level.roamer!, level.floorY, s.roamer!.x)]);
+    for (let i = 0; i < 600; i++) step(s, NO_INPUT, level, TUNE);
+    expect(goalTargets(s, level)).toEqual([roamerLid(level.roamer!, level.floorY, s.roamer!.x)]);
+    s.latch = level.jam!.hits;
     expect(goalTargets(s, level)).toEqual([]);
   });
 

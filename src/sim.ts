@@ -7,7 +7,7 @@
 // (y += v*dt + g*dt^2/2), so jump height and time to apex match the tunables
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
-import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
+import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
@@ -53,8 +53,8 @@ export type SimEvent =
   | 'jetWarn' // a copier's lamp turns amber: a paper burst is coming
   | 'jetActive' // the paper flies
   | 'cartCue' // a stopped file cart rattles: it is about to set off
-  | 'latch' // landed on the lit latch: it closes
-  | 'jamCleared' // the last latch: the jam is cleared and the exit opens
+  | 'jamHit' // landed on the jammed copier: it shudders and throws him off
+  | 'jamCleared' // the last landing: the jam is cleared and the exit opens
   | 'taskStep' // touched one of the challenge's targets
   | 'taskReset' // the challenge's window ran out: its targets go dark again
   | 'taskDone' // the challenge is done and the exit unlocks
@@ -163,6 +163,22 @@ export interface JetState extends VentState {
   fired: boolean;
 }
 
+/** The jammed copier: where it is, where it is rolling to, and its own burst, fired out of one side or the other. */
+export interface RoamerState {
+  x: number; // left edge
+  prevX: number;
+  target: number; // the left edge it is rolling to
+  wait: number; // frames left standing before it rolls on
+  trip: number; // stops reached: after an even one it heads back within a jump of the platform
+  rng: number; // its random number generator's state: plain data, so a copied state plays on exactly the same
+  phase: VentPhase; // its burst
+  t: number; // frames into the phase
+  len: number; // frames this safe phase lasts
+  dir: -1 | 1; // the side it fires out of (chosen when it warns)
+  fired: boolean;
+  shake: number; // frames left of the shudder after a landing
+}
+
 /** A lift waits at a stop, travels to the other, waits, and travels back. */
 export type LiftPhase = 'bottom' | 'up' | 'top' | 'down';
 
@@ -213,7 +229,10 @@ export interface SimState {
   booms: BoomState[]; // lighting booms, same order as level.booms
   brass: BrassState | null; // the Brassman and its chamber (Level 9). Back to its first state after every wipeout
   brassWoke: boolean; // the awakening scene has played this attempt: a respawn does not play it again
-  latch: number; // how many of the shared copier's latches are closed. Like atoms, they stay closed after a wipeout.
+  latch: number; // landings on the jammed copier so far. Like atoms, they count after a wipeout.
+  roamer: RoamerState | null; // the jammed copier (Level 5)
+  knock: number; // frames his Left and Right still do nothing after a landing on the jammed copier threw him
+  thrown: boolean; // thrown off the jammed copier: its lid does not catch him again until he has landed somewhere else
   /** The level's unlock challenge: which targets are done, how many, steps since the first (for its window) or since it was done. */
   task: { got: boolean[]; n: number; t: number; done: boolean };
   rush: boolean; // the late rush has started
@@ -275,16 +294,16 @@ export function bellTicks(level: Level, tune: Tunables): number {
   return frames(level.bellTime ?? tune.bellTime);
 }
 
-/** True once every latch of the level is closed. A level without latches has no jam. */
+/** True once the jammed copier has been landed on enough times. A level without a jam has nothing to clear. */
 export function jamCleared(state: SimState, level: Level): boolean {
-  return !!level.latches && level.latches.length > 0 && state.latch >= level.latches.length;
+  return !!level.jam && state.latch >= level.jam.hits;
 }
 
 /** The exit is locked while the shared copier still has a latch open, or the level's challenge is not done. */
 export function exitLocked(state: SimState, level: Level): boolean {
   if (level.brass) return state.brass?.capsule !== 'carried'; // the station takes him only with the capsule
   if (level.task && !state.task.done) return true;
-  return !!level.latches && level.latches.length > 0 && state.latch < level.latches.length;
+  return !!level.jam && state.latch < level.jam.hits;
 }
 
 /** The challenge's next target: the lit one when they go in order, or null when none is left. */
@@ -341,6 +360,90 @@ function stepTask(state: SimState, level: Level, body: Rect): void {
     ts.done = true;
     ts.t = 0;
     state.events.push('taskDone');
+  }
+}
+
+// ---- The jammed copier ---------------------------------------------------------------
+
+/** A number in [0, 1) from the copier's own generator (mulberry32), which moves on one step. */
+function roll(r: RoamerState): number {
+  r.rng = (r.rng + 0x6d2b79f5) | 0;
+  let t = r.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function between(r: RoamerState, range: readonly [number, number]): number {
+  return range[0] + (range[1] - range[0]) * roll(r);
+}
+
+/** Where it rolls next: after an even stop somewhere within a jump of the platform, otherwise anywhere along its floor. */
+function roamTarget(def: RoamerDef, r: RoamerState): number {
+  const near = r.trip % 2 === 0;
+  const to = near ? def.xMin + def.near : def.xMax;
+  return Math.round(def.xMin + (to - def.xMin) * roll(r));
+}
+
+/** The jammed copier as an attempt starts. Each attempt (wipeouts counted) plays a different, but repeatable, pattern. */
+function roamerStart(def: RoamerDef, tune: Tunables, attempt: number): RoamerState {
+  const r: RoamerState = { x: def.startX, prevX: def.startX, target: def.startX, wait: 0, trip: 1, rng: (def.seed + attempt * 7919) | 0, phase: 'safe', t: 0, len: frames(tune.roamFirstSafe), dir: -1, fired: false, shake: 0 };
+  r.wait = frames(between(r, tune.roamWait));
+  r.target = roamTarget(def, r);
+  return r;
+}
+
+/** The band its burst covers right now, out of the side it fires from. */
+export function roamerJet(def: RoamerDef, floorY: number, x: number, dir: -1 | 1): Rect {
+  return { x: dir < 0 ? x - def.band.len : x + def.w, y: floorY - def.band.high, w: def.band.len, h: def.band.high - def.band.low };
+}
+
+/** Its lid: the top he lands on. */
+export function roamerLid(def: RoamerDef, floorY: number, x: number): Rect {
+  return { x, y: floorY - def.h, w: def.w, h: 6 };
+}
+
+function stepRoamer(state: SimState, level: Level, tune: Tunables): void {
+  const def = level.roamer;
+  const r = state.roamer;
+  if (!def || !r) return;
+  r.prevX = r.x;
+  if (jamCleared(state, level)) {
+    // The jam is cleared: it stands where it is for good, and a burst under way turns to spent paper drifting down.
+    if (r.phase !== 'safe') {
+      r.phase = 'safe';
+      r.t = 0;
+    } else r.t += 1;
+    return;
+  }
+  if (r.shake > 0) r.shake -= 1;
+  r.t += 1;
+  if (r.phase === 'safe' && r.t >= r.len && r.shake === 0) {
+    r.phase = 'warn';
+    r.t = 0;
+    r.dir = roll(r) < 0.5 ? -1 : 1;
+    state.events.push('jetWarn');
+  } else if (r.phase === 'warn' && r.t >= frames(tune.jetWarn)) {
+    r.phase = 'active';
+    r.t = 0;
+    r.fired = true;
+    state.events.push('jetActive');
+  } else if (r.phase === 'active' && r.t >= frames(tune.jetActive)) {
+    r.phase = 'safe';
+    r.t = 0;
+    r.len = frames(between(r, tune.roamSafe));
+  }
+  // It stands still to fire, and while it shudders.
+  if (r.phase !== 'safe' || r.shake > 0) return;
+  if (r.wait > 0) {
+    r.wait -= 1;
+    return;
+  }
+  r.x = approach(r.x, r.target, tune.roamSpeed * DT);
+  if (r.x === r.target) {
+    r.trip += 1;
+    r.wait = frames(between(r, tune.roamWait));
+    r.target = roamTarget(def, r);
   }
 }
 
@@ -407,6 +510,7 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.flats = (level.flats ?? []).map((d) => flatStart(d, tune));
   state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir }));
   state.brass = level.brass ? brassStart(level.brass) : null;
+  state.roamer = level.roamer ? roamerStart(level.roamer, tune, state.wipeouts) : null;
 }
 
 /** Frames in each phase of a drop flat's cycle. */
@@ -606,6 +710,9 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     brass: null,
     brassWoke: false,
     latch: 0,
+    roamer: null,
+    knock: 0,
+    thrown: false,
     task: { got: (level.task?.targets ?? []).map(() => false), n: 0, t: 0, done: false },
     rush: false,
     atoms: level.atoms.map(() => false),
@@ -654,6 +761,8 @@ export function placePlayer(
   p.buffer = 0;
   p.jumping = false;
   p.facing = 1;
+  state.knock = 0;
+  state.thrown = false;
   if (snapCamera) {
     state.camera.look = tune.cameraLookAhead;
     state.camera.x = clampCamera(inChamberView(state, level, tune) ? level.brass!.room.from : p.x + tune.playerWidth / 2 + state.camera.look - VIEW.width / 2, level);
@@ -1210,6 +1319,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepFlats(state, level, tune);
   stepBooms(state, level, tune);
   stepBrass(state, level, tune);
+  stepRoamer(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
@@ -1300,7 +1410,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       : tune.airDecel;
   // Coffee raises the top speed and nothing else.
   const top = state.coffee.timer > 0 ? tune.coffeeSpeed : tune.maxSpeed;
-  p.vx = approach(p.vx, input.dir * top, accel * DT);
+  // Thrown off the jammed copier, he flies the way it threw him for a moment, whatever is held.
+  if (state.knock > 0) state.knock -= 1;
+  else p.vx = approach(p.vx, input.dir * top, accel * DT);
 
   const box: Rect = { x: p.x + p.vx * DT, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
   for (const s of level.solids) {
@@ -1373,12 +1485,40 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     const bridge = taskBridge(state, level);
     if (bridge && !p.grounded) lands(bridge);
   }
-  // Standing on the lit latch closes it, and the next one lights. Standing on any other does nothing.
-  const lit = level.latches?.[state.latch];
-  if (lit && p.grounded && Math.abs(box.y + box.h - lit.top.y) < 0.01 && box.x < lit.top.x + lit.top.w && box.x + box.w > lit.top.x) {
-    state.latch += 1;
-    state.events.push('latch');
-    if (jamCleared(state, level)) state.events.push('jamCleared');
+  // The jammed copier's lid. Each landing knocks the jam loose a little, and the copier throws him off,
+  // away from the platform: he has to climb back up and make the jump again. Once the jam is cleared it holds him like any lid.
+  let onRoamer = false;
+  if (level.roamer && state.roamer && dy >= 0 && !p.grounded && !state.thrown) {
+    const def = level.roamer;
+    const lid = roamerLid(def, level.floorY, state.roamer.x);
+    const prevFeet = p.y + box.h;
+    if (box.x < lid.x + lid.w && box.x + box.w > lid.x && prevFeet <= lid.y + CART_STEP_UP && box.y + box.h >= lid.y) {
+      box.y = lid.y - box.h;
+      p.vy = 0;
+      p.jumping = false;
+      if (jamCleared(state, level)) p.grounded = true;
+      else {
+        onRoamer = true;
+        state.latch += 1;
+        state.events.push('jamHit');
+        if (jamCleared(state, level)) state.events.push('jamCleared');
+        p.vy = -tune.knockUp;
+        p.vx = def.away * tune.knockSpeed;
+        p.facing = def.away;
+        p.buffer = 0;
+        p.coyote = 0;
+        state.knock = frames(tune.knockLock);
+        state.thrown = true;
+        const r = state.roamer;
+        r.shake = frames(tune.roamShake);
+        if (r.phase !== 'safe') {
+          // A landing spoils the shot: the burst stops, and the next waits its full rest.
+          r.phase = 'safe';
+          r.t = 0;
+        }
+        r.len = Math.max(r.len - r.t, frames(tune.roamSafe[0])) + r.t;
+      }
+    }
   }
   // A lift is a floor from above only. Its surface holds him when it is at
   // his feet, or up to a small step above them: so a platform flush with the
@@ -1421,6 +1561,11 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
   } else state.ledge = -1;
   p.y = box.y;
+  if (p.grounded) state.thrown = false;
+  if (onRoamer) {
+    p.grounded = false;
+    p.coyote = 0;
+  }
   // Standing on a tray belt: more of him over the belt than off it.
   state.belt = -1;
   if (p.grounded && level.belts) {
@@ -1658,6 +1803,10 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     const r = level.jets![i]!;
     // A cleared jam's bursts hurt nobody, even on the step the last latch closes.
     if (state.jets[i]!.phase === 'active' && !jetHeld(state, level, r) && overlaps(body, r)) return { x: r.x, y: r.y, w: r.w, h: r.h };
+  }
+  if (level.roamer && state.roamer?.phase === 'active' && !jamCleared(state, level)) {
+    const r = roamerJet(level.roamer, level.floorY, state.roamer.x, state.roamer.dir);
+    if (overlaps(body, r)) return r;
   }
   for (const def of level.launchers ?? []) {
     const r = ballRect(def, tune, level.floorY, state.tick);
