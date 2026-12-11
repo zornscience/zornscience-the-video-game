@@ -28,7 +28,7 @@ export interface ScreenWords {
   gym: { backstage: string; launchers: string }; // in the gymnasium's scenes
   auditorium: { rehearsal: string; seeScreen: string; survey: string; fieldHouse: string; basement: string }; // in the auditorium's scenes
   fieldhouse: { lapTimer: string; hatch: string; down: string }; // in the Field House's scenes
-  basement: { service: string; year: string; home: string; away: string }; // in the basement and its scenes
+  basement: { year: string; home: string; away: string }; // in the basement and its scenes
   opening: { school: string; later: string }; // in the opening scene
 }
 

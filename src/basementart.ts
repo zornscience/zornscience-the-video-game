@@ -21,7 +21,7 @@ import { BRASS_TIME, onChamberFloor } from './brassfight';
 import { drawTextCentred } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
-import { C, rect, type Ctx } from './palette';
+import { rect, type Ctx } from './palette';
 import { ART, put } from './pix';
 import type { Frame } from './render';
 import type { SimState, VentState } from './sim';
@@ -143,7 +143,7 @@ export function drawBsFloor(ctx: Ctx, level: Level, camX: number): void {
 }
 
 /** A service lift: a steel platform with its guard rail, hung from two chains up to the ceiling. */
-function drawLift(ctx: Ctx, x: number, y: number, w: number, words: string, showWords: boolean): void {
+function drawLift(ctx: Ctx, x: number, y: number, w: number): void {
   const X = Math.round(x);
   const Y = Math.round(y);
   rect(ctx, K.ink, X + 3, 0, 3, Y);
@@ -156,7 +156,6 @@ function drawLift(ctx: Ctx, x: number, y: number, w: number, words: string, show
   rect(ctx, K.iron, X, Y, w, 6);
   rect(ctx, K.rim, X, Y, w, 1);
   rect(ctx, K.ironHi, X, Y + 3, w, 1);
-  if (showWords) drawTextCentred(ctx, words, X + w / 2, Y + 8, C.signTextLo);
 }
 
 /** Shelves, pipes, the landing, the sill, the lifts, the chamber's tiers, catwalk, relays and the station. */
@@ -181,7 +180,7 @@ export function drawBsFurniture(f: Frame): void {
     const y = ls.prevY + (ls.y - ls.prevY) * alpha;
     // The shaft: a darker slot in the wall.
     rect(ctx, 'rgba(0, 0, 0, 0.3)', Math.round(x), def.top - 40, def.w, floorY - def.top + 40);
-    drawLift(ctx, x, y, def.w, f.words.basement.service, y > floorY - 30);
+    drawLift(ctx, x, y, def.w);
   }
   // The relays, set into the chamber floor: dark until a strike lights them. Lit, both show the way home.
   const def = level.brass;
@@ -226,7 +225,6 @@ function drawTop(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
     rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   } else if (t.kind === 'pipe') {
     put(ctx, pack('bs-pipe'), x, t.y - PIPE.art.top);
-    rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   } else if (t.kind === 'tier') {
     // A stone shelf on two posts.
     for (const px of [6, t.w - 12]) {

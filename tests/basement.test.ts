@@ -418,7 +418,7 @@ describe('the basement’s words, scenes and art', () => {
 
   it('the words painted in the chamber stay inside the pixel font, in both languages', () => {
     const words: string[] = Object.values(BASEMENT_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordService', 'wordYear', 'wordHome', 'wordAway'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en', 'es'] as const) for (const k of ['wordYear', 'wordHome', 'wordAway'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 

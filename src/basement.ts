@@ -61,7 +61,6 @@ export const BASEMENT_WORDS = {
   year: ['1958', '1958'],
   home: ['HOME', 'CASA'],
   away: ['AWAY', 'FUERA'],
-  service: ['SERVICE LIFT', 'MONTACARGAS'],
 } as const;
 
 type ShelfPlan = { x: number; tall: boolean };

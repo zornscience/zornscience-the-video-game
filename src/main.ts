@@ -225,7 +225,7 @@ function applyLang(): void {
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
-    basement: { service: t('wordService'), year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
+    basement: { year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
   };
   lastCaption = '';
