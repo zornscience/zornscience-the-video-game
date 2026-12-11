@@ -65,8 +65,8 @@ const HALL: LevelLook = {
 
 /** Level 3, the galleria. */
 const GALLERIA: LevelLook = {
-  backdrop: ({ ctx, level, camX, camY, state, gags }) => {
-    drawGalleriaWall(ctx, level, camX, camY, state.tick, gags.brass);
+  backdrop: ({ ctx, level, camX, camY, state }) => {
+    drawGalleriaWall(ctx, level, camX, camY, state.tick);
     drawGalleriaFloor(ctx, level, camX, camY);
     // The school is under construction.
     drawConstructionDecor(ctx, level, camX, { sign: GALLERIA_WORDS.dust });

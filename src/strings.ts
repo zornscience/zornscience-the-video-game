@@ -253,7 +253,6 @@ const en = {
   hintCafeteria: 'The CAFETERIA doors are the exit. Something small is stuck in the wall beside them.',
 
   toastLift: 'Riding the lift. Stay on the plate: it stops level with the next floor.',
-  toastBrass: 'On the far gallery: the Brassman, walking. Statues are not supposed to do that.',
 
   galleriaOutro1: 'The Brassman ducks into the cafeteria with the plutonium.',
   galleriaOutro2: 'A Staticling tries to squeeze home through the tear. It won’t fit.',
@@ -846,7 +845,6 @@ const es: Strings = {
   hintCafeteria: 'Las puertas de la CAFETERÍA son la salida. Algo pequeño está atorado en la pared.',
 
   toastLift: 'Vas en el elevador. Quédate en la placa: se detiene al nivel del siguiente piso.',
-  toastBrass: 'En la galería de enfrente: el Brassman, caminando. Las estatuas no deberían hacer eso.',
 
   galleriaOutro1: 'El Brassman se mete en la cafetería con el plutonio.',
   galleriaOutro2: 'Un Staticling intenta volver a casa por la grieta, pero no cabe.',

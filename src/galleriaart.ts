@@ -12,7 +12,7 @@
 // by the camera's height, so y = level.floorY is the concourse floor wherever
 // the view is. Across, callers pass the camera and positions are on screen.
 
-import { brassman, BRASS } from './brass';
+import { BRASS } from './brass';
 import { drawText, drawTextCentred, textWidth } from './font';
 import { GALLERIA_WORDS, GAL_BENCH } from './galleria';
 import type { Level, Solid } from './level';
@@ -70,10 +70,6 @@ export const GAL_ANCHOR = {
   plaque: { x: 17, y: 14 },
 } as const;
 
-/** How fast the statue walks the far gallery, in px per step. It lumbers. */
-export const BRASS_STEP = 0.6;
-/** The statue on the far gallery is drawn at this scale: a little taller than a doorway is not. */
-const BRASS_SCALE = 1.5;
 /** The roof truss is this deep. */
 const ROOF = 30;
 /** The upper storey's glazing: two panes high, under the truss. */
@@ -228,8 +224,8 @@ function concoursePiers(ctx: Ctx, camX: number, top: number, floorY: number): vo
   }
 }
 
-/** The back wall: stone, glass, roof, rails, signs and fittings. `brass` is how many steps the statue has been walking, -1 before it is seen. */
-export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: number, tick: number, brass: number): void {
+/** The back wall: stone, glass, roof, rails, signs and fittings. */
+export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: number, tick: number): void {
   const d = level.galleria;
   if (!d) return;
   const G = d.gallery;
@@ -288,29 +284,15 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     if (on(x, gym.width)) put1(ctx, gym, x, floorY - gym.height);
   }
 
-  // The doorway on the far gallery that the statue ducks through, and the statue on its way there.
+  // A doorway on the far gallery.
   {
-    const x = d.brass.to - camX;
+    const x = d.farDoor - camX;
     if (on(x - 8, 60)) {
       rect(ctx, S.ink, x - 4, G - 63, 48, 63);
       rect(ctx, S.pale, x - 3, G - 62, 46, 62);
       rect(ctx, S.rim, x - 3, G - 62, 46, 1);
       rect(ctx, S.darkLo, x + 2, G - 57, 36, 57);
       rect(ctx, S.dark, x + 2, G - 57, 5, 57);
-    }
-    if (brass >= 0) {
-      const bx = d.brass.from + brass * BRASS_STEP;
-      const height = 34 * BRASS_SCALE;
-      const wide = height;
-      if (bx < d.brass.to + 38 && on(bx - camX, wide)) {
-        // Past the jamb he is inside: only what is still in the opening shows.
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(-8, G - 80, x + 38 + 8, 80);
-        ctx.clip();
-        brassman(ctx, bx - camX, G - (Math.floor(tick / 14) % 2), height, true);
-        ctx.restore();
-      }
     }
   }
 

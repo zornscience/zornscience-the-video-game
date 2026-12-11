@@ -387,6 +387,11 @@ export function openingReady(): boolean {
   return packReady('lab') && OPENING_SHEETS.every((id) => images.has(id));
 }
 
+/** True when sheet `id` is in. For art drawn only when it is ready (the Brassman's run out of Levels 1 to 8). */
+export function sheetReady(id: SheetId): boolean {
+  return images.has(id);
+}
+
 /** True when every sheet of `set` is in. */
 export function packReady(set: ArtSet): boolean {
   return sheetsFor(set).every((id) => images.has(id));

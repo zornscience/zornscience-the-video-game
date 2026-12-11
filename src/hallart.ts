@@ -523,7 +523,7 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
       }
     }
 
-    // BRASSMEN: BUILT TO STAND STILL.
+    // BRASSMEN: BUILT TO STAND STILL. The school's mascot art, not a sighting.
     {
       const p = d.poster;
       const x = p.x - camX;

@@ -6,6 +6,7 @@ import './title.css';
 import { Sfx } from './audio';
 import { Music, type LoopTrack } from './music';
 import { BOSS_THEME, CHEM_THEME, DASH_THEME, ENDING_THEME, OPENING_THEME, LAB_THEME, TITLE_THEME, levelMusicFor } from './tracks';
+import { chaseLevel } from './chase';
 import { eyesRolling, thumbsUp } from './gags';
 import { AUTO_SCENES, Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
@@ -1252,6 +1253,8 @@ function warmLevel(): void {
   if (warmJob?.level !== game.level) {
     const queue = warmPlan(game.level);
     const frames = packFramesFor(LEVELS[game.levelIndex]!.art);
+    // The Brassman's run out through the exit (Levels 1 to 8) borrows the Level 9 dash cycle.
+    if (chaseLevel(game.level)) frames.push('bs-brass-dash0', 'bs-brass-dash1');
     warmJob = { level: game.level, frames, queue, total: frames.length + queue.length };
   }
   if (warmJob.queue.length === 0 && warmJob.frames.length === 0) return;

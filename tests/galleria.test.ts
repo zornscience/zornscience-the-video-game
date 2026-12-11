@@ -673,16 +673,6 @@ describe('Level 3 layout', () => {
     expect(d.signs.length).toBeGreaterThanOrEqual(3);
     for (const x of d.signs) expect(d.rails.some((r) => x > r.x && x < r.x + r.w)).toBe(true);
   });
-
-  it('the statue is seen from the near side of the first well, walking the far side to a doorway', () => {
-    const well = d.wells[0]!;
-    expect(d.brass.seenAt).toBeLessThan(well.x + well.w / 2);
-    expect(d.brass.seenAt).toBeGreaterThan(GALLERIA.checkpoints[0]!.x);
-    expect(d.brass.from).toBeGreaterThan(GALLERIA.lifts[3]!.x + 64);
-    expect(d.brass.to).toBeGreaterThan(d.brass.from + 8 * T);
-    // He is in view when it starts to walk.
-    expect(d.brass.from - d.brass.seenAt).toBeLessThan(VIEW.width / 2 + TUNE.cameraLookAhead);
-  });
 });
 
 // ---- Captions and words -----------------------------------------------------------------------
@@ -699,7 +689,7 @@ describe('Level 3 captions and words', () => {
   });
 
   it('exist in both languages and fit the caption lane', () => {
-    const toasts = ['toastLift', 'toastBrass'] as const;
+    const toasts = ['toastLift'] as const;
     for (const key of [...used, ...toasts, ...SCENES.galleriaOutro.map((p) => p.caption)]) expect(keys).toContain(key);
     for (const lang of ['en', 'es'] as const) {
       for (const key of [...used, ...toasts]) {
@@ -899,7 +889,7 @@ describe('scripted clears of the galleria', () => {
     }
   });
 
-  it('the story beats fire once each: the first lift ride, the statue across the well, a pendulum thought after the hop', () => {
+  it('the story beats fire once each: the first lift ride, the Brassman running out the exit, a pendulum thought after the hop', () => {
     for (const c of [zero, main, all]) {
       expect(c.gags.filter((e) => e === 'gagLift')).toHaveLength(1);
       expect(c.gags.filter((e) => e === 'gagBrass')).toHaveLength(1);
