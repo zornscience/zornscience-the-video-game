@@ -1636,6 +1636,72 @@ async function phoneSmallSpanish(browser) {
   await ctx.close();
 }
 
+/** A phone on its side with Chrome's address bar showing (about 915 x 350 on a Pixel): no top bar, the picture gets the height, and the title screen fits. */
+async function phoneLandscapeShort(browser) {
+  const check = checker('phone landscape, short');
+  for (const [width, height] of [[915, 350], [568, 320]]) {
+    for (const lang of ['en', 'es']) {
+      const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      const page = await ctx.newPage();
+      const log = { console: [], failed: [], responses: [] };
+      watch(page, log);
+      await page.goto(`${PAGE}?debug=1&lang=${lang}`);
+      await page.waitForSelector('#title-start', { state: 'visible' });
+      // The longest menu: a saved run adds Continue above Start Game.
+      await page.evaluate(() => {
+        const c = document.getElementById('title-continue');
+        c.hidden = false;
+        if (!c.textContent) c.textContent = 'Continue: Level 9';
+      });
+      const fits = (last) => page.evaluate((id) => {
+        const vh = innerHeight;
+        const buttons = [...document.querySelectorAll('#title-screen button')].filter((b) => b.offsetParent);
+        return {
+          vh, sh: document.documentElement.scrollHeight,
+          bottom: document.getElementById(id).getBoundingClientRect().bottom,
+          smallest: Math.min(...buttons.map((b) => b.getBoundingClientRect().height)),
+        };
+      }, last);
+      let f = await fits('title-quick-sound');
+      check(`${width}x${height} ${lang}: title menu with Continue fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh && f.smallest >= 40, `page ${f.sh}, sound button ends ${f.bottom.toFixed(0)} of ${f.vh}, smallest button ${f.smallest.toFixed(0)} px`);
+      if (lang === 'en') await shot(page, `landscape-short-title-${width}`);
+      await page.tap('#title-options');
+      f = await fits('title-options-back');
+      check(`${width}x${height} ${lang}: Options fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh, `back ends ${f.bottom.toFixed(0)} of ${f.vh}`);
+      await page.tap('#title-options-back');
+      await page.tap('#title-about');
+      f = await fits('title-about-back');
+      check(`${width}x${height} ${lang}: About fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh, `back ends ${f.bottom.toFixed(0)} of ${f.vh}`);
+      check(`${width}x${height} ${lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
+      await ctx.close();
+    }
+  }
+
+  const { ctx, page, log } = await openPage(browser, { width: 915, height: 350, touch: true, query: '&nointro' });
+  const g = await pageGeometry(page);
+  const extra = await page.evaluate(() => {
+    const r = (el) => el.getBoundingClientRect();
+    const st = r(document.getElementById('status'));
+    const bt = r(document.getElementById('buttons'));
+    const under = document.elementFromPoint(st.x + st.width / 2, st.y + Math.min(st.height, 60) / 2);
+    return { status: { x: st.x, right: st.right, bottom: st.bottom }, buttons: { x: bt.x, bottom: bt.bottom }, underStatus: under?.closest('#zone-move') ? 'zone-move' : under?.id };
+  });
+  check('page fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
+  check('no top bar: the playfield takes nearly the whole height', g.canvas.y >= 0 && g.canvas.bottom <= g.vh + 0.5 && g.canvas.h >= g.vh * 0.9, `${g.canvas.w.toFixed(0)} x ${g.canvas.h.toFixed(0)} in ${g.vw} x ${g.vh}`);
+  check('pads sit beside the playfield, not over it', g.right.right <= g.canvas.x + 0.5 && g.jump.x >= g.canvas.right - 0.5);
+  check('the status sits in the left column, above Left and Right', extra.status.right <= g.canvas.x + 0.5 && extra.status.bottom <= g.left.y, `status ends ${extra.status.bottom.toFixed(0)}, pads start ${g.left.y.toFixed(0)}`);
+  check('Pause and Mute sit in the right column, above Jump', extra.buttons.x >= g.canvas.right - 0.5 && extra.buttons.bottom <= g.jump.y, `buttons end ${extra.buttons.bottom.toFixed(0)}, Jump starts ${g.jump.y.toFixed(0)}`);
+  check('a touch on the status still lands in the Left/Right zone', extra.underStatus === 'zone-move', String(extra.underStatus));
+  const bar = await toolbarFits(page);
+  const smallest = Math.min(g.left.w, g.left.h, g.right.w, g.right.h, g.jump.w, g.jump.h, ...bar.map((b) => Math.min(b.w, b.h)));
+  check('pads and toolbar buttons are at least 48 CSS px; no label clipped', smallest >= 48 && bar.every((b) => !b.clipped), `smallest ${smallest.toFixed(0)} px`);
+  await shot(page, 'landscape-short-play');
+  await page.tap('#btn-pause');
+  check('Pause works by touch from the side column', (await snap(page)).paused === true);
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
 async function phoneLandscape(browser) {
   const check = checker('phone landscape 740x360');
   const { ctx, page, log } = await openPage(browser, { width: 740, height: 360, touch: true, query: '&nointro' });
@@ -5992,7 +6058,7 @@ async function chaseRuns(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
