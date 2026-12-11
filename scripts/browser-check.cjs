@@ -1955,8 +1955,8 @@ async function challengeArt(browser) {
       wr + wg + wb < 60 && fg > fr + 40 && fb > fr + 40 && room.lab.wall[0] > 200 && room.lab.wall[2] < room.lab.wall[0], JSON.stringify(room));
     await ctx.close();
   }
-  // The walls between the rooms stand in front of him. Stopped behind one, on a portrait phone, he still shows:
-  // the wall fades where it covers him. Compare his box with him there and with him away, same camera.
+  // The walls between the rooms stand in front of him, above the open doors. Stopped in a doorway, on a portrait
+  // phone, he shows: the wall ends over his head. Compare his box with him there and with him away, same camera.
   {
     const { ctx, page } = await openPage(browser, { width: 390, height: 844, touch: true, query: '&nointro' });
     const seen = await page.evaluate(async () => {
@@ -1966,7 +1966,7 @@ async function challengeArt(browser) {
       const door = L.decor.doorways[0];
       const w = Z.tune.playerWidth;
       const h = Z.tune.playerHeight;
-      const x = door - 43 - w / 2; // his centre 43 px left of the doorway's centre: behind the wall's side
+      const x = door - w / 2; // his centre on the doorway's centre: under the wall's end
       const read = async (px) => {
         for (let i = 0; i < 20; i++) {
           Z.place((px + w / 2) / 16, L.floorY);
@@ -1989,7 +1989,7 @@ async function challengeArt(browser) {
       }
       return { standing: here.at === x, differ, of: here.data.length / 4 };
     });
-    check('portrait: stopped behind a doorway wall, he still shows through it', seen.standing && seen.differ > seen.of * 0.2, JSON.stringify(seen));
+    check('portrait: stopped in a doorway, under the wall, he shows', seen.standing && seen.differ > seen.of * 0.2, JSON.stringify(seen));
     await ctx.close();
   }
   // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.

@@ -26,9 +26,9 @@ const LAB: LevelLook = {
     drawWall(ctx, level, camX);
     // Three rooms: classroom 1, the teacher prep area, classroom 2.
     drawPrepArea(ctx, level, camX);
-    drawDoorways(ctx, level, camX);
     drawDecor(ctx, level, gags, words, camX);
     drawFloorTiles(ctx, level.floorY, camX);
+    drawDoorways(ctx, level, camX);
   },
   // A wall stands between the rooms, with an open doorway he walks through: it is
   // drawn in front of him. Atoms by a doorway are drawn again over it, so none is hidden.
