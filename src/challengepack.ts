@@ -2,20 +2,20 @@
 // Frames are [sheet, x, y, width, height] in sheet px, at art density (two sheet px per logical px).
 
 export const CHALLENGE_FRAMES = {
-  'barricade': ['challenge', 248, 1709, 52, 38],
+  'barricade': ['challenge', 298, 1709, 52, 38],
   'beam-left': ['challenge', 0, 314, 322, 312],
   'beam-right': ['challenge', 0, 628, 322, 312],
   'beam-slack': ['challenge', 0, 942, 322, 312],
   'beam-still': ['challenge', 0, 0, 322, 312],
-  'burner-body': ['challenge', 471, 1709, 24, 26],
-  'cone': ['challenge', 445, 1709, 24, 27],
+  'burner-body': ['challenge', 26, 1762, 24, 26],
+  'cone': ['challenge', 0, 1762, 24, 27],
   'flame-left': ['challenge', 194, 1709, 24, 41],
-  'flame-right': ['challenge', 220, 1709, 26, 38],
+  'flame-right': ['challenge', 270, 1709, 26, 38],
   'flame-tall': ['challenge', 372, 1596, 25, 54],
-  'food-carrot': ['challenge', 302, 1709, 31, 33],
-  'food-cheese': ['challenge', 373, 1709, 33, 31],
-  'food-meatball': ['challenge', 335, 1709, 36, 32],
-  'food-tomato': ['challenge', 408, 1709, 35, 31],
+  'food-carrot': ['challenge', 352, 1709, 31, 33],
+  'food-cheese': ['challenge', 423, 1709, 33, 31],
+  'food-meatball': ['challenge', 385, 1709, 36, 32],
+  'food-tomato': ['challenge', 458, 1709, 35, 31],
   'hdmi-on': ['challenge', 54, 1709, 52, 51],
   'hdmi-press': ['challenge', 0, 1709, 52, 51],
   'hdmi-wait': ['challenge', 425, 1596, 52, 51],
@@ -32,7 +32,8 @@ export const CHALLENGE_FRAMES = {
   'screen-atom': ['challenge', 0, 1426, 200, 168],
   'screen-blue': ['challenge', 0, 1256, 200, 168],
   'screen-static': ['challenge', 202, 1256, 200, 168],
+  'toolbox': ['challenge', 220, 1709, 48, 39],
 } as const;
 
 /** Where each family lines up with play, in logical px from the frame's top left (see the script). */
-export const CHALLENGE_ANCHORS = {"barricade": {"x": 13.0, "y": 19.22}, "beam": {"left": {"w": 139.54, "x": 10.66, "y": 129.34}, "right": {"w": 141.39, "x": 7.42, "y": 126.09}, "slack": {"w": 143.71, "x": 2.78, "y": 132.12}, "still": {"w": 140.0, "x": 18.08, "y": 128.41}}, "burner": {"x": 4.35, "y": 13.11}, "cone": {"x": 6.0, "y": 13.75}, "flame": {"left": {"x": 8.18, "y": 20.55}, "right": {"x": 4.58, "y": 18.9}, "tall": {"x": 5.75, "y": 26.89}}, "food-carrot": {"x": 7.78, "y": 8.28}, "food-cheese": {"x": 8.2, "y": 7.71}, "food-meatball": {"x": 9.0, "y": 8.01}, "food-tomato": {"x": 8.85, "y": 7.75}, "hdmi": {"x": 13.0, "y": 0}, "lamp": {"x": 6.0, "y": 26.03}, "lever": {"x": 11.1, "y": 38.0}, "pallet": {"x": 21.0, "y": 25.25}, "pot": {"x": 23.0, "y": 55.28}, "scaffold": {"x": 1.67, "y": 23.14}, "screen": {"h": 57.48, "w": 80.56, "x": 9.62, "y": 12.18}} as const;
+export const CHALLENGE_ANCHORS = {"barricade": {"x": 13.0, "y": 19.22}, "beam": {"left": {"w": 139.54, "x": 10.66, "y": 129.34}, "right": {"w": 141.39, "x": 7.42, "y": 126.09}, "slack": {"w": 143.71, "x": 2.78, "y": 132.12}, "still": {"w": 140.0, "x": 18.08, "y": 128.41}}, "burner": {"x": 4.35, "y": 13.11}, "cone": {"x": 6.0, "y": 13.75}, "flame": {"left": {"x": 8.18, "y": 20.55}, "right": {"x": 4.58, "y": 18.9}, "tall": {"x": 5.75, "y": 26.89}}, "food-carrot": {"x": 7.78, "y": 8.28}, "food-cheese": {"x": 8.2, "y": 7.71}, "food-meatball": {"x": 9.0, "y": 8.01}, "food-tomato": {"x": 8.85, "y": 7.75}, "hdmi": {"x": 13.0, "y": 0}, "lamp": {"x": 6.0, "y": 26.03}, "lever": {"x": 11.1, "y": 38.0}, "pallet": {"x": 21.0, "y": 25.25}, "pot": {"x": 23.0, "y": 55.28}, "scaffold": {"x": 1.67, "y": 23.14}, "screen": {"h": 57.48, "w": 80.56, "x": 9.62, "y": 12.18}, "toolbox": {"x": 12.0, "y": 19.5}} as const;

@@ -17,6 +17,8 @@ import { ATOM_HOVER, LEDGE_THICKNESS, roomSolids, withDrops, type AtomKind, type
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
+/** The roof truss's depth, px below the roof (galleriaart.ts draws it): the ceiling a lamp hangs from. */
+export const ROOF_TRUSS = 30;
 
 /** Surfaces, in tiles above the concourse floor. */
 export const FLOORS = { concourse: 0, landing: 5, gallery: 10, upper: 16 } as const;
@@ -34,14 +36,25 @@ export const GAL_BENCH = { w: 62, h: 24, inset: 1 } as const;
 /** A bleacher's ledge is this far above the bench that is the step up to it, in px: one comfortable jump. */
 const BLEACHER_RISE = 48;
 
-/** The scaffold tower in the construction zone, in tiles (height in px): one full jump up from the gallery. */
-export const SCAFFOLD = { x: 297, wide: 4, high: 56 } as const;
+/**
+ * The construction zone at the end of the last gallery, in tiles. The gallery
+ * runs on to the pit, where the beam hangs out of reach. The hoist's switch is
+ * not up there: it is down in the work yard on the concourse, under the
+ * gallery's last stretch. The way down and back up is a third well with its own
+ * pair of lifts. The yard ends at a pier beside the pit's shaft, so from the
+ * switch he looks up through the shaft and sees the beam come down.
+ */
+export const YARD = { pier: 302, well: 304, wellWide: 9, end: 319 } as const;
 /** The construction pit in the last gallery, in tiles: too wide to jump. Falling in is a wipeout. */
 export const PIT = { x: 321, wide: 8 } as const;
-/** The hoist's switch box on the scaffold's top, px: he throws it by walking into it. */
-export const HOIST = { w: 14, h: 36, in: 10 } as const;
-/** The beam: it swings down over the pit this long after the switch is thrown, and is then a floor. */
-export const BEAM = { thick: 8, lower: 1.0 } as const;
+/** The hoist's switch on its post, on the yard floor: x in tiles (its left edge), size in px. He throws it by walking into it. */
+export const HOIST = { x: 315.5, w: 14, h: 36 } as const;
+/**
+ * The beam: before the switch it hangs `hang` px over the gallery's level, low
+ * enough to be seen from the pit's edge and from the yard. It swings down over
+ * the pit for `lower` seconds after the switch is thrown, and is then a floor.
+ */
+export const BEAM = { thick: 8, lower: 1.6, hang: 48 } as const;
 
 /** The few words painted in the galleria. A test keeps them inside what the pixel font can draw. */
 export const GALLERIA_WORDS = {
@@ -82,14 +95,11 @@ const PLAN = {
     { id: 'P2', kind: 'planter', x: 78, wide: 5, high: 2, on: 0 },
     // Beat 3: the west gallery. This bench is the step up to the first bleacher.
     { id: 'B4', kind: 'bench', x: 134, wide: 4, high: 1.5, on: G },
-    // Beat 5: the east gallery.
+    // Beat 5: the east gallery, and a pallet of drywall that is the step up to a gold atom.
     { id: 'B3', kind: 'bench', x: 184.5, wide: 4, high: 1.5, on: G },
+    { id: 'PL', kind: 'stack', x: 206.25, wide: 2.5, high: 1.5, on: G },
     // Beat 7: the last gallery, and the bench under the second bleacher.
     { id: 'B5', kind: 'bench', x: 261, wide: 4, high: 1.5, on: G },
-    // Beat 8: the construction zone. A scaffold tower with the hoist's switch on top,
-    // and one more planter before the pit, with a Staticling walking it.
-    { id: 'SC', kind: 'scaffold', x: SCAFFOLD.x, wide: SCAFFOLD.wide, high: SCAFFOLD.high / T, on: G },
-    { id: 'P6', kind: 'planter', x: 315, wide: 5, high: 2, on: G },
   ] as Piece[],
 
   // Floors and landings: "high" is the top surface, in tiles above the concourse.
@@ -103,7 +113,8 @@ const PLAN = {
     { id: 'RW', x: 164, wide: 4, high: M },
     { id: 'GE', x: 172, wide: 62, high: G }, // east gallery
     { id: 'ML', x: 238, wide: 8, high: G }, // the landing in the middle of the second well: it stays put
-    { id: 'GF', x: 250, wide: PIT.x - 250, high: G }, // the last gallery, up to the construction pit
+    { id: 'GF', x: 250, wide: YARD.well - 250, high: G }, // the last gallery, up to the third well
+    { id: 'GF3', x: YARD.well + YARD.wellWide, wide: PIT.x - YARD.well - YARD.wellWide, high: G }, // past the well, up to the construction pit
     { id: 'GF2', x: PIT.x + PIT.wide, wide: 346 - PIT.x - PIT.wide, high: G }, // past the pit, to the cafeteria
     { id: 'K2', x: 271.5, wide: 9, high: U },
   ],
@@ -116,6 +127,8 @@ const PLAN = {
     { id: 'PR2', x: 179, wide: 2, high: G },
     { id: 'PR3', x: 222, wide: 2, high: G }, // the second well
     { id: 'PR4', x: 257, wide: 2, high: G },
+    { id: 'PR5', x: YARD.pier, wide: 2, high: G }, // the third well's near side: the work yard starts here
+    { id: 'PR6', x: YARD.end, wide: 2, high: G }, // the work yard's far end, beside the pit's shaft
   ],
 
   // Lifts, in rope-linked pairs. One of each pair starts at the top.
@@ -126,14 +139,15 @@ const PLAN = {
     { id: 'D', x: 168, low: 0, high: G, up: false, pair: 'C' },
     { id: 'E', x: 234, low: 0, high: G, up: true, pair: 'F' },
     { id: 'F', x: 246, low: 0, high: G, up: false, pair: 'E' },
+    // The third well, down to the work yard and the hoist's switch.
+    { id: 'G', x: YARD.well, low: 0, high: G, up: true, pair: 'H' },
+    { id: 'H', x: YARD.well + 5, low: 0, high: G, up: false, pair: 'G' },
   ],
 
   // Ledges that come and go. A bleacher slides out of its wall mount over the
-  // gallery, a jump above the bench beside it; x is the mount. The Cardboard
-  // Champion stands on the gallery under a leaking pipe; x is its centre.
+  // gallery, a jump above the bench beside it; x is the mount.
   ledges: [
     { id: 'X1', kind: 'bleacher', x: 139, on: G, offset: 0 },
-    { id: 'CH', kind: 'champion', x: 207.5, on: G, offset: 0 },
     { id: 'X2', kind: 'bleacher', x: 266, on: G, offset: 1.0 },
   ] as { id: string; kind: LedgeKind; x: number; on: number; offset: number }[],
 
@@ -151,7 +165,6 @@ const PLAN = {
     { id: 'V8', x: 242, on: G, plume: 72, offset: 1.35, wait: null },
     { id: 'VK2', x: 275, on: G, plume: 72, offset: 1.7, wait: null }, // under the second
     { id: 'V9', x: 288, on: G, plume: 72, offset: 0.3, wait: null },
-    { id: 'V10', x: 302, on: G, plume: 72, offset: 1.5, wait: null },
   ] as { id: string; x: number; on: number; plume: number; offset: number; wait: { x: number; wide: number } | null }[],
 
   // A Staticling walks between tiles `from` and `to` on the surface `on` tiles up.
@@ -165,9 +178,7 @@ const PLAN = {
     { id: 'Z7', on: G, from: 177.5, to: 183, start: 180, dir: 1 },
     { id: 'Z8', on: G, from: 197.5, to: 203.5, start: 200, dir: -1 },
     { id: 'Z9', on: G, from: 252.5, to: 259, start: 255, dir: 1 },
-    { id: 'Z10', on: G, from: 290.5, to: 296.75, start: 293.5, dir: -1 }, // at the foot of the scaffold
-    { id: 'Z11', on: G, from: 306, to: 312, start: 309, dir: 1 },
-    { id: 'Z12', on: G + 2, from: 315, to: 320, start: 317.5, dir: -1 }, // on planter P6
+    { id: 'Z10', on: G, from: 290.5, to: 296.75, start: 293.5, dir: -1 }, // before the third well
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
   // Check-ins, both on the gallery: at the top of the first climb, and past the first well.
@@ -203,7 +214,7 @@ const PLAN = {
     { kind: 'main', beat: 4, x: 174.25, on: G },
 
     { kind: 'main', beat: 5, x: 196, on: G },
-    { kind: 'bonus', beat: 5, x: 207.5, on: G, height: HIGH_ATOM }, // over the Cardboard Champion
+    { kind: 'bonus', beat: 5, x: 207.5, on: G, height: HIGH_ATOM }, // over the drywall pallet
     { kind: 'main', beat: 5, x: 219.5, on: G },
     { kind: 'main', beat: 5, x: 224.5, on: G },
     { kind: 'main', beat: 6, x: 230.25, on: G },
@@ -244,9 +255,8 @@ const PLAN = {
   decor: {
     gym: 68,
     upper: 141, // the scenic strip is 45 tiles long: it tops the atrium, from the first landing to past the first well
-    signs: [128, 197, 268, 314],
-    speakers: [120.5, 183, 253, 309],
-    plaque: 203.5,
+    signs: [128, 197, 268, 292],
+    speakers: [120.5, 183, 253, 299],
     tear: { x: 335.5, above: 46 }, // px above the gallery floor
     farDoor: 190,
     // The school is under construction. Scenery only: x in tiles, `on` the surface in tiles, `up` px above it.
@@ -256,6 +266,8 @@ const PLAN = {
         { x: 19.3, on: 0, kind: 'cone' },
         { x: 31.5, on: 0, kind: 'barrel' },
         { x: 289, on: G, kind: 'cone' },
+        { x: 314, on: 0, kind: 'cone' }, // in the work yard
+        { x: 317.8, on: 0, kind: 'barrel' },
         { x: 337.6, on: G, kind: 'barrel' },
       ] as { x: number; on: number; kind: 'cone' | 'barrel' }[],
       stacks: [{ x: 85.5, on: 0 }],
@@ -265,17 +277,18 @@ const PLAN = {
       ],
       tape: [
         { x: 286, on: G, up: 16, w: 10 },
-        { x: 311, on: G, up: 16, w: 9.5 },
         { x: 329, on: G, up: 16, w: 6 },
       ],
       signs: [
         { x: 26, on: 0, up: 124 },
-        { x: 309, on: G, up: 112 },
+        { x: 317, on: G, up: 112 },
       ],
+      // Work lamps. Over a gallery or the pit one hangs on a rod from the roof truss; in the yard, from the gallery's underside.
       lamps: [
-        { x: 302.5, on: G, up: 118 },
+        { x: 297.5, on: G, up: 118 },
         { x: 324.5, on: G, up: 118 },
-      ],
+        { x: 316, on: 0, up: 104, under: G },
+      ] as { x: number; on: number; up: number; under?: number }[],
     },
   },
 };
@@ -302,13 +315,13 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
     plain(150, 171, 'hintAtrium'),
     plain(171, 177, 'hintGalCheckpoint2'),
     plain(177, 195, 'hintEast'),
-    plain(195, 207, 'hintChampion'),
+    plain(195, 207, 'hintPallet'),
     plain(207, 214, 'hintGalCoffee'),
     plain(214, 232, 'hintCrossing'),
     plain(232, 250, 'hintWell'),
     plain(250, 283, 'hintLastGallery'),
-    { ...plain(283, 313, 'hintGalFinal'), locked: 'hintHoist' },
-    { ...plain(313, PIT.x + PIT.wide, 'hintBeam'), locked: 'hintHoistLocked' },
+    { ...plain(283, YARD.well + YARD.wellWide, 'hintGalFinal'), locked: 'hintHoist' },
+    { ...plain(YARD.well + YARD.wellWide, PIT.x + PIT.wide, 'hintBeam'), locked: 'hintHoistLocked' },
     { ...plain(PIT.x + PIT.wide, 346, 'hintCafeteria'), to: Infinity },
   ];
 
@@ -326,11 +339,14 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
   };
 
   const d = plan.decor;
-  // The open wells in the gallery floor, pier to pier.
+  // The open wells in the gallery floor, pier to pier. The third is open from its pier to the gallery's last stretch.
   const wells = [
     { x: px(pier('PR1') + 2), w: px(pier('PR2') - pier('PR1') - 2) },
     { x: px(pier('PR3') + 2), w: px(pier('PR4') - pier('PR3') - 2) },
+    { x: px(pier('PR5') + 2), w: px(YARD.wellWide) },
   ];
+  /** The work yard on the concourse: the third well's floor and on under the gallery to the pier by the pit. */
+  const yard = { x: px(pier('PR5') + 2), w: px(pier('PR6') - pier('PR5') - 2) };
 
   return {
     id: 'galleria',
@@ -384,17 +400,22 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
     captions,
     // Down in a well the route's hint is about the gallery overhead. This one says how to get back to it.
     // It holds up to the landing's height, which a full jump from the floor does not reach, so hopping does not flip the lane.
-    lowCaptions: wells.map((w): Caption => ({ from: w.x, to: w.x + w.w, keys: 'hintWellFloor', touch: 'hintWellFloor', atOrBelow: at(M) + 1 })),
+    // In the work yard the hint is the switch's, and then the way back up.
+    lowCaptions: [
+      ...wells.slice(0, 2).map((w): Caption => ({ from: w.x, to: w.x + w.w, keys: 'hintWellFloor', touch: 'hintWellFloor', atOrBelow: at(M) + 1 })),
+      { from: yard.x, to: yard.x + yard.w, keys: 'hintYard', touch: 'hintYard', atOrBelow: at(M) + 1 },
+    ],
     decor: null,
     hall: null,
     task: {
       kind: 'hoist',
       ordered: false,
-      targets: [{ id: 'HOIST', x: px(SCAFFOLD.x + SCAFFOLD.wide) - HOIST.in - HOIST.w, y: at(G) - SCAFFOLD.high - HOIST.h, w: HOIST.w, h: HOIST.h }],
+      targets: [{ id: 'HOIST', x: px(HOIST.x), y: floorY - HOIST.h, w: HOIST.w, h: HOIST.h }],
       bridge: { x: px(PIT.x) - 6, y: at(G), w: px(PIT.wide) + 12, h: BEAM.thick },
       bridgeAfter: BEAM.lower,
       pits: [{ x: px(PIT.x), y: at(G) + LEDGE_THICKNESS + 8, w: px(PIT.wide), h: floorY - at(G) }],
       room: { from: px(283), to: px(PIT.x + PIT.wide) },
+      hang: BEAM.hang,
     },
     galleria: {
       gallery: at(G),
@@ -403,18 +424,19 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
       upper: px(d.upper),
       signs: d.signs.map(px),
       speakers: d.speakers.map(px),
-      plaque: px(d.plaque),
       tear: { x: px(d.tear.x), y: at(G) - d.tear.above },
       farDoor: px(d.farDoor),
       rails: plan.decks.filter((k) => k.high === G).map((k) => ({ x: px(k.x), w: px(k.wide) })),
       wells,
+      yard,
       construction: {
         cones: d.construction.cones.map((c) => ({ x: px(c.x), y: at(c.on), kind: c.kind })),
         stacks: d.construction.stacks.map((c) => ({ x: px(c.x), y: at(c.on) })),
         sheets: d.construction.sheets.map((c) => ({ x: px(c.x), y: at(c.on) - c.up, w: c.w, h: c.h })),
         tape: d.construction.tape.map((c) => ({ x: px(c.x), y: at(c.on) - c.up, w: px(c.w) })),
         signs: d.construction.signs.map((c) => ({ x: px(c.x), y: at(c.on) - c.up })),
-        lamps: d.construction.lamps.map((c) => ({ x: px(c.x), y: at(c.on) - c.up })),
+        // A lamp's rod runs up to the roof truss, or to the underside of the gallery over the yard.
+        lamps: d.construction.lamps.map((c) => ({ x: px(c.x), y: at(c.on) - c.up, from: c.under === undefined ? plan.top + ROOF_TRUSS : at(c.under) + LEDGE_THICKNESS })),
       },
     },
   };

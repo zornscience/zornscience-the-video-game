@@ -1,10 +1,11 @@
+import { capsuleRect } from '../src/brassfight';
 import { describe, expect, it } from 'vitest';
 import { goalTargets, nearestGoal } from '../src/goals';
 import { buildLevel } from '../src/level';
 import { buildOffice } from '../src/office';
 import { buildBasement } from '../src/basement';
 import { buildHall } from '../src/hall';
-import { createState } from '../src/sim';
+import { NO_INPUT, createState, roamerLid, step } from '../src/sim';
 import { TUNE } from '../src/tunables';
 
 describe('goal pointers', () => {
@@ -19,24 +20,25 @@ describe('goal pointers', () => {
     expect(goalTargets(s, level)).toEqual([]);
   });
 
-  it('the office points only at the lit latch', () => {
+  it('the office points at the jammed copier’s lid, wherever it has rolled, until the jam is cleared', () => {
     const level = buildOffice();
     const s = createState(level, TUNE);
-    expect(goalTargets(s, level)).toEqual([level.latches![0]!.top]);
-    s.latch = 2;
-    expect(goalTargets(s, level)).toEqual([level.latches![2]!.top]);
-    s.latch = level.latches!.length;
+    expect(goalTargets(s, level)).toEqual([roamerLid(level.roamer!, level.floorY, s.roamer!.x)]);
+    for (let i = 0; i < 600; i++) step(s, NO_INPUT, level, TUNE);
+    expect(goalTargets(s, level)).toEqual([roamerLid(level.roamer!, level.floorY, s.roamer!.x)]);
+    s.latch = level.jam!.hits;
     expect(goalTargets(s, level)).toEqual([]);
   });
 
-  it('the basement points at the relays, then the capsule, then the box', () => {
+  it('the basement points at nothing during the fight, then at the capsule once it lands', () => {
     const level = buildBasement();
     const s = createState(level, TUNE);
-    expect(goalTargets(s, level)).toEqual(level.brass!.relays);
-    s.brass!.relays[0] = true;
-    expect(goalTargets(s, level)).toEqual([level.brass!.relays[1]]);
-    s.brass!.capsule = 'loose';
-    expect(goalTargets(s, level)).toEqual([level.brass!.patch]);
+    expect(goalTargets(s, level)).toEqual([]);
+    const b = s.brass!;
+    Object.assign(b, { phase: 'down', t: 0, capsule: 'loose', capX: level.brass!.room.from + 208 });
+    expect(goalTargets(s, level)).toEqual([]); // still in the air
+    b.t = 600;
+    expect(goalTargets(s, level)).toEqual([capsuleRect(level.brass!, b, level.floorY)]);
   });
 
   it('a level with nothing to unlock points at nothing', () => {

@@ -9,9 +9,10 @@
 // on a floor with a way back up.
 //
 // The chamber is the last 30 tiles, exactly one view wide, so the camera stops
-// with all of it on screen. The Brassman paces its floor (see brassfight.ts).
-// Its boot lights the two floor relays; with both lit the capsule drops onto
-// the catwalk; carrying it into the 1958 box by the door is the way out.
+// with all of it on screen. The Brassman charges across its floor (see
+// brassfight.ts) and slams into the side tiers' stone faces; the third crash
+// knocks it out and the capsule loose; carrying it into the 1958 box by the
+// door is the way out.
 
 import { BASEMENT_ANCHORS } from './basementpack';
 import { ATOM_HOVER, LOCKER, roomSolids, withDrops, type AtomKind, type BrassDef, type Caption, type Level, type LiftDef, type LockerDoorDef, type Solid, type TopDef, type VentDef } from './level';
@@ -36,21 +37,21 @@ export const HIGH_ATOM = 100;
 /** The chamber, in px from its left wall (outline section 3). */
 export const CHAMBER = {
   wide: 480,
-  tier: { on: 52, left: [16, 84], right: [396, 464] },
+  // The side tiers are solid stone from the floor up: their inner faces are the walls the Brassman charges into.
+  // The right one runs on to the chamber's end wall.
+  tier: { on: 52, left: [16, 84], right: [396, 464], rightBase: 480 },
   catwalk: { on: 104, from: 148, to: 332 },
-  relays: [
-    [96, 176],
-    [304, 384],
-  ],
-  track: { min: 108, max: 332 },
+  // Where a charge stops: its body 20 px short of a face, so the charging art's
+  // reach (19 px past the body) just meets the stone, and he is safe on a tier
+  // even hanging 19 px over its edge.
+  track: { min: 104, max: 336 },
   brass: { w: 40, h: 76 },
-  patch: 280, // centre of the capsule's patch on the catwalk
   coffee: 200, // centre of the Coffee on the catwalk
   station: { x: 20, w: 44, h: 38, lift: 8 }, // on the wall over the left tier: its bottom this far above the tier
   sill: 5, // tiles of stone step outside the chamber door, as high as the tier: the doorway
   arch: 240,
 } as const;
-/** The capsule's box on the catwalk. */
+/** The capsule's box once it is knocked loose onto the floor. */
 export const CAPSULE = { w: 12, h: 14 } as const;
 
 /** Surfaces, in px above the floor. */
@@ -61,7 +62,6 @@ export const BASEMENT_WORDS = {
   year: ['1958', '1958'],
   home: ['HOME', 'CASA'],
   away: ['AWAY', 'FUERA'],
-  service: ['SERVICE LIFT', 'MONTACARGAS'],
 } as const;
 
 type ShelfPlan = { x: number; tall: boolean };
@@ -202,6 +202,9 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     ...roomSolids(width, floorY),
     { id: 'ST1', kind: 'stone', x: px(plan.landing.x), y: at(LANDING.on), w: px(plan.landing.to - plan.landing.x), h: LANDING.on },
     // The stone sill outside the chamber door: as high as the tier inside, which it runs on into.
+    // The tiers' stone bases: the walls the Brassman charges into.
+    { id: 'TLB', kind: 'stone', x: c(CHAMBER.tier.left[0]), y: at(CHAMBER.tier.on), w: CHAMBER.tier.left[1] - CHAMBER.tier.left[0], h: CHAMBER.tier.on },
+    { id: 'TRB', kind: 'stone', x: c(CHAMBER.tier.right[0]), y: at(CHAMBER.tier.on), w: CHAMBER.tier.rightBase - CHAMBER.tier.right[0], h: CHAMBER.tier.on },
     { id: 'SILL', kind: 'stone', x: room - px(CHAMBER.sill) + CHAMBER.tier.left[0], y: at(CHAMBER.tier.on), w: px(CHAMBER.sill), h: CHAMBER.tier.on },
     ...plan.hatches.map((h): Solid => ({ id: h.id, kind: 'locker', x: px(h.x), y: floorY - LOCKER.h, w: LOCKER.w, h: LOCKER.h })),
   ];
@@ -210,7 +213,6 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
   const doors: LockerDoorDef[] = plan.hatches.map((h) => ({ id: h.id, x: px(h.x), offset: h.offset }));
   const vents: VentDef[] = plan.vents.map((v) => ({ id: v.id, x: px(v.x), w: VENT.w, plumeHeight: VENT.plume, offset: v.offset, waitZone: null, ...(v.on ? { baseY: at(v.on) } : {}) }));
 
-  const relay = (r: readonly number[]) => ({ x: c(r[0]!), y: floorY - 2, w: r[1]! - r[0]!, h: 2 });
   const tierY = at(CHAMBER.tier.on);
   const st = CHAMBER.station;
   const brass: BrassDef = {
@@ -220,8 +222,7 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     startX: c(CHAMBER.track.max),
     w: CHAMBER.brass.w,
     h: CHAMBER.brass.h,
-    relays: CHAMBER.relays.map(relay),
-    patch: { x: c(CHAMBER.patch) - CAPSULE.w / 2, y: at(CHAMBER.catwalk.on) - CAPSULE.h, w: CAPSULE.w, h: CAPSULE.h },
+    capsule: { w: CAPSULE.w, h: CAPSULE.h },
     station: { x: c(st.x), y: tierY - st.lift - st.h, w: st.w, h: st.h },
   };
 

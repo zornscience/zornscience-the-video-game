@@ -10,11 +10,13 @@ export const AUDITORIUM_FRAMES = {
   'steps': ['audPlay', 0, 220, 241, 109],
   'spot-on': ['audPlay', 243, 220, 86, 80],
   'spot-off': ['audPlay', 331, 220, 86, 80],
-  'booth': ['audRoom', 0, 0, 144, 80],
-  'dock': ['audRoom', 146, 0, 229, 192],
+  'booth': ['audRoom', 0, 0, 264, 148],
+  'dock': ['audRoom', 266, 0, 229, 192],
   'stage': ['audRoom', 0, 194, 146, 92],
-  'curtain': ['audRoom', 148, 194, 336, 188],
+  'curtain-top': ['audRoom', 0, 288, 416, 163],
+  'curtain-drape': ['audRoom', 0, 453, 416, 44],
+  'curtain-hem': ['audRoom', 0, 499, 416, 26],
 } as const;
 
 /** Where the art lines up with play, in logical px. */
-export const AUDITORIUM_ANCHORS = {"flat": {"hooks": 10.5, "panel": 41.5}, "boom": {"w": 54.0}, "catwalk": {"surface": 2.0, "w": 128}, "riser": {"surface": 3.5, "w": 115.0}, "steps": {"w": 120.5, "h": 54.5, "treads": [{"x": 1.5, "up": 12.5}, {"x": 18.5, "up": 26.5}, {"x": 46.5, "up": 40.0}, {"x": 73.5, "up": 52.0}]}, "spot": {"w": 43.0, "h": 40.0, "lensX": 27.5, "lensY": 28.5}} as const;
+export const AUDITORIUM_ANCHORS = {"flat": {"hooks": 10.5, "panel": 41.5}, "boom": {"w": 54.0}, "catwalk": {"surface": 2.0, "w": 128}, "riser": {"surface": 3.5, "w": 115.0}, "steps": {"w": 120.5, "h": 54.5, "treads": [{"x": 1.5, "up": 12.5}, {"x": 18.5, "up": 26.5}, {"x": 46.5, "up": 40.0}, {"x": 73.5, "up": 52.0}]}, "spot": {"w": 43.0, "h": 40.0, "lensX": 27.5, "lensY": 28.5}, "curtain": {"w": 208.0, "top": 81.5, "drape": 22.0, "hem": 13.0}} as const;

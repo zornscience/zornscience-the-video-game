@@ -56,17 +56,35 @@
     </main>
 
     <div id="app" hidden>
+      <!-- The game's name over the playfield, on screens with room for it. -->
+      <div id="logo" aria-hidden="true">
+        <svg class="logo-atom" viewBox="0 0 40 40" width="40" height="40">
+          <g fill="none" stroke-width="2.6">
+            <ellipse cx="20" cy="20" rx="17" ry="6.5" stroke="#69d2e7" />
+            <ellipse cx="20" cy="20" rx="17" ry="6.5" stroke="#b9f492" transform="rotate(60 20 20)" />
+            <ellipse cx="20" cy="20" rx="17" ry="6.5" stroke="#ffb05c" transform="rotate(-60 20 20)" />
+          </g>
+          <circle cx="20" cy="20" r="4.2" fill="#ff5a6e" />
+        </svg>
+        <span class="logo-word"><span class="logo-zorn">Zorn</span><span class="logo-science">Science</span></span>
+      </div>
+
+      <!-- Pause and Mute as symbols; each says what it does to a screen reader. Restart is on the pause card, the language on the title screen. -->
       <div id="buttons" role="toolbar" aria-label="Game controls">
-        <button id="btn-restart" type="button">Restart</button>
-        <button id="btn-pause" type="button" aria-pressed="false">Pause</button>
-        <button id="btn-mute" type="button" aria-pressed="true">Muted</button>
-        <button id="btn-lang" type="button" lang="es">ES</button>
+        <button id="btn-pause" class="icon-button" type="button" aria-pressed="false" aria-label="Pause">
+          <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.2" /><rect x="14" y="4" width="5" height="16" rx="1.2" /></svg>
+          <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+        </button>
+        <button id="btn-mute" class="icon-button" type="button" aria-pressed="true" aria-label="Sound is off. Turn sound on.">
+          <svg class="icon icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4.5v15L7 15H3z" /><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+          <svg class="icon icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4.5v15L7 15H3z" /><path class="wave" d="M15.5 9.5l5 5M20.5 9.5l-5 5" /></svg>
+        </button>
       </div>
 
       <p id="status">
         <span class="stat" id="stat-health"><span id="lbl-health" aria-hidden="true">Life</span> <span id="hud-health" role="img" aria-label=""></span></span>
-        <span class="stat"><span id="lbl-score">Score</span> <b id="hud-score">0</b></span>
-        <span class="stat"><span id="lbl-atoms">Atoms</span> <b id="hud-atoms">0/40</b></span>
+        <span class="stat big" id="stat-score"><span id="lbl-score">Score</span> <b id="hud-score">0</b></span>
+        <span class="stat big" id="stat-atoms"><span id="lbl-atoms">Atoms</span> <b id="hud-atoms">0</b></span>
         <span class="stat" id="stat-lives"><span id="lbl-lives">Extra lives</span> <b id="hud-lives">3</b></span>
         <span class="stat" id="stat-time"><span id="lbl-time" class="sr-only">Time</span> <b id="hud-time">0:00.0</b></span>
         <span class="chip" id="chip-goggles" hidden></span>

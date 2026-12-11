@@ -14,7 +14,7 @@
 //
 // The challenge: the stage lights are out. Three spotlights hang over the
 // three catwalks, each a full jump above its deck. Switch on all three, in any
-// order, and the loading dock door unlocks. Catwalks never pass over a flat, so
+// order, and the exit (the loading dock door) unlocks. Catwalks never pass over a flat, so
 // a flat never drops through the deck he is standing on.
 
 import { AUDITORIUM_ANCHORS } from './auditoriumpack';
@@ -46,7 +46,6 @@ export const ON = { floor: 0, riser: RISER.on, steps: STEPS.up, catwalk: CATWALK
 export const AUDITORIUM_WORDS = {
   stage: ['STAGE LEFT', 'IZQUIERDA'],
   quiet: ['QUIET PLEASE', 'SILENCIO'],
-  dock: ['LOADING DOCK', 'CARGA'],
   school: ['FAIR VERONA', 'FAIR VERONA'],
   check: ['TECH CHECK', 'PRUEBA'],
 } as const;
@@ -117,8 +116,8 @@ const PLAN = {
     { id: 'Z7', on: ON.floor, from: 316, to: 321, start: 318, dir: -1 },
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
-  // Check-ins: the stage manager's booth, twice.
-  checkpoints: [126, 243],
+  // Check-ins: the stage manager's booth, twice. The booth is about 8 tiles wide: the second sits in the bay between F4 and F5.
+  checkpoints: [126, 243.5],
 
   // x is the atom's centre in tiles; `on` is the surface under it, in px above the stage.
   atoms: [
@@ -190,19 +189,18 @@ const PLAN = {
   // Scenery. Nothing here is collision. A test keeps it clear of the flats, catwalks and doors.
   decor: {
     entry: 1.5,
-    curtains: [36, 72, 196, 232, 310],
+    // Full-height bays of the grand curtain, 13 tiles wide, each where the wall is clear: no flat, catwalk, booth, sign or door in front.
+    curtains: [39, 66, 309.5],
     battens: [
       { x: 30, w: 24 },
       { x: 120, w: 14 },
       { x: 196, w: 32 },
     ],
-    ropes: [2, 128],
-    screen: 316,
+    ropes: [2, 132],
     signs: [
       { x: 7, words: 'stage' },
       { x: 33, words: 'quiet' },
-      { x: 321, words: 'dock' },
-    ] as { x: number; words: 'stage' | 'quiet' | 'dock' }[],
+    ] as { x: number; words: 'stage' | 'quiet' }[],
   },
 };
 
@@ -320,7 +318,6 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
       curtains: d.curtains.map(px),
       battens: d.battens.map((b) => ({ x: px(b.x), w: px(b.w) })),
       ropes: d.ropes.map(px),
-      screen: px(d.screen),
       signs: d.signs.map((s) => ({ x: px(s.x), words: s.words })),
     },
   };

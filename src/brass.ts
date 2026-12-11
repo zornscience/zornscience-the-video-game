@@ -31,13 +31,6 @@ export function brassman(ctx: Ctx, x: number, feetY: number, height: number, car
 export type BrassPose = 'stand' | 'turn' | 'scrape' | 'lean' | 'dash0' | 'dash1' | 'strike' | 'recover' | 'frozen';
 
 /**
- * The pose it stops in when the capsule goes home: mid-stride, one boot in the air.
- * Gameplay switches to it on the HOME step from any phase, and the scenes that
- * show that moment draw this same pose (LEVEL-9-OUTLINE.md section 4.2).
- */
-export const FROZEN_POSE: BrassPose = 'frozen';
-
-/**
  * Each pose is drawn exactly as tall as what hurts (76 px at scale 1), so a jump
  * that clears the drawing clears the Brassman too. The art's poses differ in
  * height (the lean is 59.5 px at one scale), so each gets its own factor.
@@ -90,4 +83,35 @@ export function brassPose(ctx: Ctx, pose: BrassPose, cx: number, feetY: number, 
   const ch = (cap.height / cap.width) * cw;
   const chest = brassChest(pose, cx, feetY, facing, scale);
   ctx.drawImage(cap, Math.round((chest.x - cw / 2) * ART) / ART, Math.round((chest.y - ch / 2) * ART) / ART, cw, ch);
+}
+
+/**
+ * The Brassman out cold, flat on its back: its standing pose laid on the floor,
+ * 76 px long, its boots at feetX and its head towards `head` (-1 left, 1 right).
+ * The pack has no lying pose, so this turns the standing one a quarter turn.
+ */
+export function brassDown(ctx: Ctx, feetX: number, floorY: number, head: -1 | 1, capsule: boolean, scale = 1): void {
+  const art = pack('bs-brass-stand');
+  const fit = scale * brassPoseFit('stand');
+  const w = (art.width / ART) * fit; // across the body: how high it lies
+  const h = (art.height / ART) * fit; // head to boots: how long it lies
+  const sink = 4 * scale; // the art's clear margin along its back: lay the body itself on the floor
+  ctx.save();
+  if (head === 1) {
+    // A quarter turn clockwise: the top of the art (its head) ends up on the right.
+    ctx.translate(Math.round(feetX + h), Math.round(floorY - w + sink));
+    ctx.rotate(Math.PI / 2);
+  } else {
+    ctx.translate(Math.round(feetX - h), Math.round(floorY + sink));
+    ctx.rotate(-Math.PI / 2);
+  }
+  ctx.drawImage(art, 0, 0, w, h);
+  if (capsule) {
+    const cap = pack('bs-capsule');
+    const a = BASEMENT_ANCHORS.brass.stand;
+    const cw = 7 * fit;
+    const ch = (cap.height / cap.width) * cw;
+    ctx.drawImage(cap, (a.x + a.chestX) * fit - cw / 2, h - a.chestY * fit - ch / 2, cw, ch);
+  }
+  ctx.restore();
 }

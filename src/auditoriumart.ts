@@ -6,8 +6,9 @@
 // floor and curtain are the Level 7 sprite pack's frames, cut for the game at
 // art density by scripts/cut-level7.py (stamp them with put). What the pack has
 // no art for is drawn in code here, in the pack's colours: the walls and loft,
-// the cables, the battens and their dark lamps, the fly rail, the signs, the
-// projection screen and the light beams. All of it is original art for the
+// the cables, the battens and their dark lamps, the fly rail, the signs and the
+// light beams. The curtain hangs the full height of the wall: its plain drape is
+// stretched between the pack's swags and hem. All of it is original art for the
 // fictional Fair Verona High School.
 //
 // House and stage lighting never change during play: no flashes. A spotlight
@@ -16,12 +17,13 @@
 import { AUDITORIUM_WORDS, CATWALK, STEPS } from './auditorium';
 import { AUDITORIUM_ANCHORS } from './auditoriumpack';
 import { drawTextCentred, textWidth } from './font';
-import { boomRect, type Level, type TaskDef, type TopDef } from './level';
+import { BOOM_RIDER, boomRect, type Level, type TaskDef, type TopDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { blank, put, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { flatNow, type SimState } from './sim';
+import { drawStaticArt, staticWalk } from './staticart';
 import { VIEW, type Tunables } from './tunables';
 
 const W = VIEW.width;
@@ -47,8 +49,6 @@ export const K = {
   sand: '#6a5a46',
   beam: 'rgba(255, 228, 150, 0.16)',
   pool: 'rgba(255, 228, 150, 0.22)',
-  screen: '#e9e6f0',
-  screenOff: '#38324a',
   red: '#d8433a',
   green: '#5fe08a',
   sign: '#3a2c4e',
@@ -84,10 +84,29 @@ function board(words: readonly [string, string]): Sprite {
 // ---- Room ---------------------------------------------------------------------------------
 
 /** The loft, the upstage wall, the curtain, the battens, the fly rail and the signs: all scenery. */
+/** The top of the upstage wall, where the grand curtain's rod hangs. */
+const WALL_TOP = 60;
+
+/**
+ * One bay of the grand curtain, its rod at y = top and its hem on the stage at `bottom`: the pack's
+ * swags and tails, then its plain drape stretched as far down as the wall needs (the folds run straight
+ * down, so it has no seam), then the fringed hem.
+ */
+function drawCurtain(ctx: Ctx, x: number, top: number, bottom: number): void {
+  const c = A.curtain;
+  const drape = pack('curtain-drape');
+  const from = top + c.top;
+  const to = bottom - c.hem;
+  // The plain drape, stretched down the wall: its folds run straight down, so it stays seamless.
+  ctx.drawImage(drape, Math.round(x * 2) / 2, from, drape.width / 2, to - from);
+  put(ctx, pack('curtain-top'), x, top);
+  put(ctx, pack('curtain-hem'), x, to);
+}
+
 /** Where ropes and cables start: above the top of the view's reach, so they never end in midair when the view climbs. */
 const HUNG_FROM = -80;
 
-export function drawAudWall(ctx: Ctx, level: Level, camX: number, done: boolean): void {
+export function drawAudWall(ctx: Ctx, level: Level, camX: number): void {
   const d = level.auditorium;
   if (!d) return;
   const floorY = level.floorY;
@@ -109,11 +128,10 @@ export function drawAudWall(ctx: Ctx, level: Level, camX: number, done: boolean)
   }
   rect(ctx, '#1a1424', 0, 30, W, 3);
 
-  // The grand curtain, one bay at each decor point, hung from the top of the wall.
-  const cur = pack('curtain');
+  // The grand curtain, one bay at each decor point, hung from the top of the wall down to the stage.
   for (const cx of d.curtains) {
     const x = cx - camX;
-    if (on(x, cur.width / 2)) put(ctx, cur, x, 62);
+    if (on(x, A.curtain.w)) drawCurtain(ctx, x, WALL_TOP, floorY);
   }
   // Battens: a pipe across the loft with a row of dark lamps. They are not the challenge's spotlights.
   for (const b of d.battens) {
@@ -140,24 +158,6 @@ export function drawAudWall(ctx: Ctx, level: Level, camX: number, done: boolean)
     }
     rect(ctx, K.ink, Math.round(x), floorY - 52, 62, 5);
     rect(ctx, K.steelHi, Math.round(x), floorY - 52, 62, 1);
-  }
-  // The projection screen over the stage manager's desk: dark until the stage is lit.
-  {
-    const x = Math.round(d.screen - camX);
-    if (on(x - 50, 100)) {
-      rect(ctx, K.ink, x - 50, 64, 100, 2);
-      rect(ctx, K.ink, x - 46, 66, 92, 54);
-      rect(ctx, done ? K.screen : K.screenOff, x - 45, 67, 90, 52);
-      if (done) {
-        // The building survey: a cross-section with two basement levels and a way in marked.
-        rect(ctx, '#8a86a0', x - 36, 84, 72, 1);
-        rect(ctx, '#8a86a0', x - 36, 96, 72, 1);
-        rect(ctx, '#8a86a0', x - 36, 108, 72, 1);
-        rect(ctx, '#5a567a', x - 30, 72, 20, 12);
-        rect(ctx, '#5a567a', x + 8, 76, 26, 8);
-        rect(ctx, K.red, x + 20, 86, 3, 20);
-      }
-    }
   }
   for (const s of d.signs) {
     const b = board(AUDITORIUM_WORDS[s.words]);
@@ -222,8 +222,9 @@ export function drawFlats(ctx: Ctx, level: Level, state: SimState, tune: Tunable
   }
 }
 
-/** The lighting booms, lamp leading the way they roll. */
+/** The lighting booms, lamp leading the way they roll, each with a Staticling riding it. */
 export function drawBooms(ctx: Ctx, level: Level, state: SimState, tune: Tunables, camX: number, alpha: number): void {
+  const tick = state.tick;
   const art = pack('boom');
   for (let i = 0; i < (level.booms ?? []).length; i++) {
     const def = level.booms![i]!;
@@ -234,6 +235,10 @@ export function drawBooms(ctx: Ctx, level: Level, state: SimState, tune: Tunable
     // Drawn from the same box that hurts, grown back by the outline it leaves out.
     const r = boomRect(def, tune, bx);
     put(ctx, art, r.x - 3 - camX, r.y - 2, b.dir < 0);
+    // A Staticling rides the base behind the mast, facing the way it rolls, bobbing as it goes.
+    const rx = b.dir < 0 ? tune.boomWidth - BOOM_RIDER.x : BOOM_RIDER.x;
+    const hop = Math.floor((tick + i * 5) / 8) % 2;
+    drawStaticArt(ctx, staticWalk(tick + i * 5), Math.round(x + rx), def.y - tune.boomHeight + BOOM_RIDER.feet - hop, b.dir < 0, BOOM_RIDER.scale);
   }
 }
 
@@ -304,8 +309,7 @@ export function drawAudBackdrop(ctx: Ctx, floorY: number): void {
   rect(ctx, K.loft, 0, 0, W, floorY);
   rect(ctx, K.wall, 0, 40, W, floorY - 40);
   for (let y = 48; y < floorY; y += 8) rect(ctx, K.wallLo, 0, y, W, 1);
-  const cur = pack('curtain');
-  for (let x = -20; x < W; x += cur.width / 2 - 4) put(ctx, cur, x, 44);
+  for (let x = -20; x < W; x += A.curtain.w - 4) drawCurtain(ctx, x, 44, floorY);
   const floor = pack('stage');
   rect(ctx, K.ink, 0, floorY, W, VIEW.height - floorY);
   for (let x = 0; x < W; x += floor.width / 2) put(ctx, floor, x, floorY - STAGE_EDGE);

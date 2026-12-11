@@ -74,7 +74,10 @@ export interface VentDef {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
   waitZone: Rect | null; // marked safe standing area, drawn on the floor
   baseY?: number; // the surface the grille is set into, when that is not the level's floor
-  /** A volley zone (Level 8): the same cycle and hurt box over a mezzanine gap, drawn as a volleyball instead of steam. */
+  /**
+   * A volley zone (Level 8): the same cycle over a mezzanine gap, but what hurts is the volleyball itself, lobbed
+   * across the gap by a ball machine at its left lip while the zone is active (volleyBallRect), not the whole plume.
+   */
   volley?: boolean;
 }
 
@@ -106,6 +109,7 @@ export interface StaticlingDef {
   xMax: number;
   startX: number; // left edge at the start of an attempt
   dir: -1 | 1;
+  speed?: number; // px/s; tune.staticSpeed when unset (the gym's runners are faster)
   throws?: StaticlingThrow;
   /**
    * A Staticling that is not there at the start. When his centre first reaches
@@ -169,6 +173,11 @@ export interface BookCartDef {
    */
   equipment?: boolean;
   /**
+   * Staticlings riding on top of an equipment cart (Level 8), side by side. They
+   * hurt like the cart does; they never get off. See crewRects.
+   */
+  crew?: number;
+  /**
    * A ferry (Level 2's wide wet floors): it waits at its left end, `xMin`,
    * until he is standing on it, then carries him across and comes back for
    * the next time. A late player is never sent round a whole extra lap.
@@ -189,17 +198,31 @@ export interface PaperJetDef extends Rect {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
 }
 
-/** One of the shared copier's numbered latches: a plate he stands on. They are closed in order by landing on them. */
-export interface LatchDef {
+/**
+ * The jammed copier (Level 5): it rolls about its stretch of floor on its own and throws paper out of one side or the
+ * other at random, with the same amber warning as every burst. Its body is scenery he walks in front of; its lid is a
+ * top he lands on. Each landing knocks the jam loose a little and throws him off, away from the platform he jumped
+ * from, so he has to climb back up and jump again. `hits` landings clear the jam.
+ */
+export interface RoamerDef {
   id: string;
-  top: Rect; // also one of the level's tops
+  xMin: number; // px: the range of its left edge
+  xMax: number;
+  startX: number;
+  near: number; // px past xMin: every other trip ends somewhere in here, within a jump of the platform
+  w: number;
+  h: number; // its lid is h px above the floor
+  band: { len: number; low: number; high: number }; // its bursts: how far out of its side, and from how high to how high above the floor
+  away: -1 | 1; // the way a landing throws him off
+  seed: number;
 }
 
 /** What clearing the jam switches off: these bursts go safe and stay safe, and these carts park at the end they are heading for. */
 export interface JamDef {
   jets: readonly string[];
   carts: readonly string[];
-  room: { from: number; to: number }; // px, player centre: where the latch chip shows
+  room: { from: number; to: number }; // px, player centre: where the jam chip shows
+  hits: number; // landings on the jammed copier that clear it
 }
 
 /**
@@ -225,6 +248,8 @@ export interface TaskDef {
   /** A floor from above only, there once the task has been done for `bridgeAfter` seconds (the galleria's beam). */
   bridge?: Rect;
   bridgeAfter?: number;
+  /** px: how far above the bridge it hangs before the task is done (the galleria's beam, in plain view over the pit). */
+  hang?: number;
   /** Falling into one of these is a wipeout at once, whatever is left of the life bar. */
   pits?: Rect[];
   room: { from: number; to: number }; // px, player centre: where the task's chip shows
@@ -274,7 +299,6 @@ export interface GymDecor {
   pads: { x: number; w: number }[]; // runs of wall padding
   banks: { x: number; w: number }[]; // folded bleacher banks against the wall
   scoreboards: number[]; // centre of each scoreboard on the wall (not the check-ins)
-  pa: number; // centre of the PA horn over the equipment room
   banners: number[]; // centre of each pennant hanging from the roof beams
   lapSigns: number[]; // centre of each laps-to-a-mile sign over the running track
   school: number; // centre of the FAIR VERONA sign
@@ -413,13 +437,18 @@ export function boomRect(def: BoomDef, tune: { boomWidth: number; boomHeight: nu
  * The parts of the boom's art that are drawn, in px from the top left of its 54 x 32 frame with the lamp
  * to the right, each less its outline: the rolling base, the mast, the arm and the lamp. The space under
  * the arm, between the mast and the lamp, is empty, so a jump up through the catwalk there is not hit.
+ * A Staticling rides the base behind the mast; it is drawn, so it hurts too.
  */
 export const BOOM_PARTS: readonly Rect[] = [
   { x: 1, y: 19, w: 28, h: 13 }, // base and wheels
   { x: 14, y: 4, w: 5, h: 15 }, // mast
   { x: 19, y: 2, w: 23, h: 4 }, // arm
   { x: 41, y: 1, w: 12, h: 14 }, // lamp
+  { x: 1, y: 5, w: 13, h: 14 }, // the Staticling riding the base, behind the mast (BOOM_RIDER): it hurts like the rest
 ];
+
+/** The Staticling that rides each boom: its feet on the base behind the mast, in the boom's frame, drawn this much smaller than a walking one. */
+export const BOOM_RIDER = { x: 7.5, feet: 19, scale: 0.55 } as const;
 
 /** What hurts on a boom with its left edge at x: its drawn parts, mirrored when it rolls left (the art flips to lead with the lamp). */
 export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number, dir: number): Rect[] {
@@ -438,19 +467,18 @@ export interface FieldhouseDecor {
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */
 /**
  * The Brassman's chamber (Level 9): the room between two walls at the end of
- * the level. The Brassman paces a track on its floor; the two relays are
- * floor strips its boot lights; the capsule drops onto a patch of the catwalk;
- * the station that holds the 1958 box is on the wall by the door. x values are px.
+ * the level. The Brassman charges across its floor into the side tiers' stone
+ * faces; after the third crash it is out cold and the capsule rolls loose on the
+ * floor; the station that holds the 1958 box is on the wall by the door. x values are px.
  */
 export interface BrassDef {
   room: { from: number; to: number }; // the chamber's floor, wall to wall: he is "on the chamber floor" with his feet on it between these
   door: number; // passing this (his centre) the first time in an attempt wakes the Brassman: the awakening scene
-  track: { min: number; max: number }; // the left edge of its body stays between these
+  track: { min: number; max: number }; // the left edge of its body stays between these: each is where a charge slams into a wall
   startX: number; // left edge at the start of an attempt
   w: number;
   h: number;
-  relays: Rect[]; // floor strips: a strike with its centre over one lights it
-  patch: Rect; // the capsule's box once it drops onto the catwalk: walking into it picks it up
+  capsule: { w: number; h: number }; // the capsule's box once it is knocked loose onto the floor
   station: Rect; // the 1958 box on the wall: carrying the capsule into it sends it home (also the level's exit)
 }
 
@@ -468,11 +496,10 @@ export interface BasementDecor {
 
 export interface AuditoriumDecor {
   entry: number; // centre of the backstage door he came in by
-  curtains: number[]; // left edge of each bay of the grand curtain on the upstage wall
+  curtains: number[]; // left edge of each bay of the grand curtain, hung the full height of the upstage wall to the stage
   battens: { x: number; w: number }[]; // pipes in the fly loft with dark stage lights on them
   ropes: number[]; // left edge of each fly rail of ropes and sandbags on the wall
-  screen: number; // centre of the projection screen over the stage manager's desk
-  signs: { x: number; words: 'stage' | 'quiet' | 'dock' }[]; // centre of each sign on the wall
+  signs: { x: number; words: 'stage' | 'quiet' }[]; // centre of each sign on the wall
 }
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */
@@ -557,11 +584,11 @@ export interface GalleriaDecor {
   upper: number; // left edge of the pack's scenic strip, placed once at the top of the atrium
   signs: number[]; // centre of each hanging sign to the cafeteria, over the gallery
   speakers: number[]; // centre of each PA speaker on the gallery wall
-  plaque: number; // centre of the keep-dry plaque beside the Cardboard Champion
   tear: Point; // centre of the fading tear near the exit
   farDoor: number; // x of the doorway on the far gallery
   rails: { x: number; w: number }[]; // guardrails along the back of the gallery
   wells: { x: number; w: number }[]; // the open wells in the gallery floor, pier to pier: their floors are the concourse
+  yard?: { x: number; w: number }; // the work yard on the concourse, where the hoist's switch is
   /** The school is under construction: site dressing, all scenery. y is the surface each stands on, or a sheet's or sign's top. */
   construction?: {
     cones: { x: number; y: number; kind: 'cone' | 'barrel' }[];
@@ -569,7 +596,7 @@ export interface GalleriaDecor {
     sheets: { x: number; y: number; w: number; h: number }[];
     tape: { x: number; y: number; w: number }[];
     signs: { x: number; y: number }[];
-    lamps: { x: number; y: number }[];
+    lamps: { x: number; y: number; from: number }[]; // y is the lamp's top; its rod hangs from y `from`, a ceiling
   };
 }
 
@@ -602,7 +629,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'latch' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe';
+  kind: 'round' | 'long' | 'desk' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
@@ -691,9 +718,9 @@ export interface Level {
   trays?: TrayDef[];
   tops?: TopDef[];
   lunch?: LunchDecor; // the cafeteria's scenery
-  /** Paper bursts, the shared copier's latches, and what the jam switches off (Level 5). */
+  /** Paper bursts, the jammed copier, and what the jam switches off (Level 5). */
   jets?: PaperJetDef[];
-  latches?: LatchDef[];
+  roamer?: RoamerDef;
   jam?: JamDef;
   office?: OfficeDecor; // the staff office's scenery
   /** The unlock challenge (Levels 1, 3 and 4). */
@@ -1171,6 +1198,39 @@ export function lockerRect(level: Level, door: LockerDoorDef): Rect {
 /** The open locker door, standing out to the right of the body. Its top edge can be stood on; the rest hurts. */
 export function doorRect(level: Level, tune: { doorWidth: number; doorHeight: number }, door: LockerDoorDef): Rect {
   return { x: door.x + LOCKER.w, y: level.floorY - tune.doorHeight, w: tune.doorWidth, h: tune.doorHeight };
+}
+
+/** A Staticling riding an equipment cart: its hurt box, sitting this far into the cart's top. */
+export const CREW = { w: 12, h: 12, sink: 2 } as const;
+
+/** The Staticlings riding an equipment cart at left edge x, spaced evenly along its top. */
+export function crewRects(level: Level, tune: { bookCartWidth: number; bookCartHeight: number }, x: number, def: BookCartDef): Rect[] {
+  const n = def.crew ?? 0;
+  if (n <= 0) return [];
+  const { w, h } = cartSize(def, tune);
+  const out: Rect[] = [];
+  for (let i = 0; i < n; i++) {
+    const cx = x + (w * (i + 1)) / (n + 1);
+    out.push({ x: cx - CREW.w / 2, y: level.floorY - h - CREW.h + CREW.sink, w: CREW.w, h: CREW.h });
+  }
+  return out;
+}
+
+/** A volleyball's size, logical px. */
+export const VOLLEY_BALL = 22;
+
+/**
+ * Where a volley zone's ball is, `k` of the way (0 to 1) through its flight: lobbed from the gap's left lip, up to the
+ * top of the zone and down to the right lip. Its hurt box is the ball, 3 px in from each side.
+ */
+export function volleyBallAt(vent: VentDef, base: number, k: number): { x: number; y: number } {
+  const d = VOLLEY_BALL;
+  return { x: vent.x + 4 + (vent.w - 8 - d) * k, y: base - d - (vent.plumeHeight - d) * 4 * k * (1 - k) };
+}
+
+export function volleyBallRect(level: Level, vent: VentDef, k: number): Rect {
+  const { x, y } = volleyBallAt(vent, vent.baseY ?? level.floorY, Math.max(0, Math.min(1, k)));
+  return { x: x + 3, y: y + 3, w: VOLLEY_BALL - 6, h: VOLLEY_BALL - 6 };
 }
 
 /** Body of a book cart at left edge x. Its top edge is the surface he can stand on. */

@@ -110,6 +110,16 @@ export interface Tunables {
   jetActive: number; // s
   jetRecover: number; // s the spent sheets drift down after a burst (they hurt nothing)
 
+  // The jammed copier (Level 5): it rolls about, stands, and fires its bursts (jetWarn, jetActive) at random.
+  roamSpeed: number; // px/s while it rolls
+  roamWait: readonly [number, number]; // s it stands at a stop, shortest and longest
+  roamSafe: readonly [number, number]; // s between one burst and the next warning, shortest and longest
+  roamFirstSafe: number; // s before its first warning in an attempt
+  roamShake: number; // s it shudders after a landing: it stands still, and its next burst waits at least roamSafe[0] more
+  knockUp: number; // px/s upward a landing on it throws him
+  knockSpeed: number; // px/s sideways, away from the platform
+  knockLock: number; // s his Left and Right do nothing while he is thrown
+
   // Stop-start file carts (Level 5): a cart with a dwell stops at each end of its patrol.
   cartDwell: number; // s stopped at each end
   cartCue: number; // s at the end of each stop when its lamp and rattle say it is about to go
@@ -242,6 +252,15 @@ export const TUNE: Tunables = {
   jetActive: 0.95,
   jetRecover: 0.5,
 
+  roamSpeed: 84,
+  roamWait: [0.5, 1.3],
+  roamSafe: [1.1, 2.6],
+  roamFirstSafe: 2.2,
+  roamShake: 0.4,
+  knockUp: 330,
+  knockSpeed: 190,
+  knockLock: 0.35,
+
   cartDwell: 0.8,
   cartCue: 0.6,
 
@@ -271,7 +290,7 @@ export const TUNE: Tunables = {
   coffeeSpeed: 210,
   startLives: 3,
   atomPoints: 100,
-  atomsPerLife: 10,
+  atomsPerLife: 100, // Nick, Dec 11: a running count across the levels; every 100 atoms is an extra life
   maxLives: 9,
   lifeBonus: 500,
   atomHalf: 6,

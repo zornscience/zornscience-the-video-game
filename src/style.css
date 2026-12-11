@@ -40,23 +40,134 @@ body {
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas:
-    'buttons'
-    'status'
-    'play';
+    'logo buttons'
+    'status status'
+    'play play';
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   overflow: hidden;
 }
 
-/* ---- Restart, Pause, Mute ----------------------------------------------- */
+/* ---- Logo --------------------------------------------------------------- */
+
+/* The game's name over the playfield, in the title screen's lettering. It takes
+   the room the bar leaves it, and steps down or out when there is not enough. */
+#logo {
+  grid-area: logo;
+  container-type: inline-size;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 2px 8px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.logo-atom {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  animation: logo-spin 12s linear infinite;
+}
+
+@keyframes logo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.logo-word {
+  font-family: Impact, 'Arial Black', system-ui, sans-serif;
+  font-size: 34px;
+  font-weight: 1000;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0.06em #b84f78, 0 0.11em #4c2953, 0 0.16em #101020;
+  transform: skewX(-6deg);
+}
+
+.logo-zorn {
+  color: #ffe6a5;
+}
+
+.logo-science {
+  color: #8fe3f2;
+}
+
+@container (max-width: 250px) {
+  .logo-word {
+    font-size: 26px;
+  }
+
+  .logo-atom {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@container (max-width: 190px) {
+  .logo-atom {
+    display: none;
+  }
+}
+
+@container (max-width: 150px) {
+  .logo-word {
+    display: none;
+  }
+}
+
+/* ---- Pause, Mute -------------------------------------------------------- */
 
 #buttons {
   grid-area: buttons;
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
   padding: 6px 10px;
+}
+
+/* Symbols, not words. The pause bars become a play arrow while paused, the speaker gets a cross while muted. */
+.icon-button {
+  width: 48px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.icon-button .icon {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.icon-button .wave {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+#btn-pause .icon-play,
+#btn-pause.paused .icon-pause,
+#btn-mute .icon-muted,
+#btn-mute.muted .icon-sound {
+  display: none;
+}
+
+#btn-pause.paused .icon-play,
+#btn-mute.muted .icon-muted {
+  display: block;
+}
+
+#btn-mute.muted {
+  color: var(--dim);
 }
 
 button {
@@ -74,21 +185,10 @@ button {
   touch-action: manipulation;
 }
 
-#buttons button {
-  /* Width follows the label, so a longer Spanish word takes room from a shorter neighbour. */
-  flex: 1 1 auto;
-  padding: 0 6px;
-  white-space: nowrap;
-}
-
 @media (max-width: 380px) {
   #buttons {
     gap: 6px;
     padding: 6px 8px;
-  }
-
-  #buttons button {
-    font-size: 14px;
   }
 }
 
@@ -111,14 +211,14 @@ button[aria-pressed='true'] {
   grid-area: status;
   margin: 0;
   padding: 0 12px 4px;
-  height: calc(2 * 20px + 4px); /* a fixed height: a chip coming or going never moves the playfield */
+  height: calc(2 * 28px + 4px); /* a fixed height: a chip coming or going never moves the playfield */
   overflow: hidden;
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 0 12px;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 28px;
   font-variant-numeric: tabular-nums;
   color: var(--dim);
   white-space: nowrap;
@@ -127,12 +227,32 @@ button[aria-pressed='true'] {
 /* The narrowest phones can need a third row for the chips: the height is still fixed. */
 @media (max-width: 380px) {
   #status {
-    height: calc(3 * 20px + 4px);
+    height: calc(3 * 28px + 4px);
   }
 }
 
 #status b {
   color: var(--text);
+}
+
+/* The score and the atom count are the numbers a player watches: larger, and lit. */
+#status .stat.big {
+  font-size: 15px;
+}
+
+#status .stat.big b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  vertical-align: -2px;
+}
+
+#stat-score b {
+  color: #ffe6a5;
+}
+
+#stat-atoms b {
+  color: #8fe3f2;
 }
 
 #stat-lives.bump b {
@@ -1170,13 +1290,17 @@ button[aria-pressed='true'] {
       'play play';
   }
 
+  /* Phones on their side need every pixel of height: no logo there. */
+  #logo {
+    display: none;
+  }
+
   #buttons {
     padding: 2px 10px;
   }
 
   #buttons button {
     flex: 0 0 auto;
-    min-width: 76px;
   }
 
   #status {
@@ -1188,7 +1312,7 @@ button[aria-pressed='true'] {
     padding: 0 12px;
   }
 
-  /* Keyboard-and-mouse laptop: the playfield takes the whole area. */
+  /* Keyboard-and-mouse computer, touchscreen laptops included until a finger is actually used: the playfield takes the whole area. */
   #play {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -1201,8 +1325,28 @@ button[aria-pressed='true'] {
   }
 }
 
-/* Landscape on a touch device: thumb zones sit either side of the playfield. */
-@media (orientation: landscape) and (any-pointer: coarse) {
+/* A wide screen: the logo sits in the middle of the top bar, centred over the playfield, between the status and the buttons. */
+@media (orientation: landscape) and (min-width: 1220px) {
+  #app {
+    position: relative;
+  }
+
+  #logo {
+    display: flex;
+    position: absolute;
+    top: var(--safe-top);
+    left: 50%;
+    width: 330px;
+    height: 52px;
+    transform: translateX(-50%);
+  }
+}
+
+/* Landscape on a touch device: thumb zones sit either side of the playfield.
+   The main pointer decides, not any pointer: a laptop with a touchscreen reports
+   a coarse pointer too, and its player uses the keys. Its zones appear once a
+   finger touches the screen (body.touch, below). */
+@media (orientation: landscape) and (pointer: coarse) {
   #play {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: 'move stage jump';
@@ -1264,6 +1408,10 @@ button[aria-pressed='true'] {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+
+  .logo-atom {
+    animation: none;
   }
 
   #card .tally.done .tally-score,

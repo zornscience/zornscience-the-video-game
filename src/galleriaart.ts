@@ -13,6 +13,8 @@
 // the view is. Across, callers pass the camera and positions are on screen.
 
 import { BRASS } from './brass';
+import { CHALLENGE_ANCHORS } from './challengepack';
+import { drawChallengeArt } from './challengeart';
 import { drawText, drawTextCentred, textWidth } from './font';
 import { GALLERIA_WORDS, GAL_BENCH } from './galleria';
 import type { Level, Solid } from './level';
@@ -300,22 +302,18 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
   const rail = pack('balcony-guardrail');
   for (const r of d.rails) tile(ctx, rail, r.x - camX, G - rail.height, r.w, rail.height, r.x - camX, G - rail.height, camY);
 
-  // Wall fittings: PA speakers, the KEEP DRY plaque beside the Champion.
+  // Wall fittings: PA speakers.
   for (const sx of d.speakers) {
     const x = sx - camX - GAL_ANCHOR.speaker.x;
     if (on(x, 28)) put1(ctx, pack('pa-speaker'), x, G - 60 - GAL_ANCHOR.speaker.y);
   }
-  {
-    const x = d.plaque - camX - GAL_ANCHOR.plaque.x;
-    if (on(x, 34)) put1(ctx, pack('keep-dry-plaque'), x, G - 42 - GAL_ANCHOR.plaque.y);
-  }
 
-  // Hanging signs to the cafeteria, over the gallery.
+  // Hanging signs to the cafeteria, over the gallery, each on two wires from the roof truss.
   for (const centre of d.signs) {
     const x = centre - camX - 35;
     if (!on(x, 70)) continue;
-    rect(ctx, S.ink, x + 8, G - SIGN_UP - 30, 1, 30);
-    rect(ctx, S.ink, x + 61, G - SIGN_UP - 30, 1, 30);
+    rect(ctx, S.ink, x + 8, bandTop, 1, G - SIGN_UP - bandTop);
+    rect(ctx, S.ink, x + 61, bandTop, 1, G - SIGN_UP - bandTop);
     put1(ctx, waySign(), x, G - SIGN_UP);
   }
 
@@ -504,6 +502,13 @@ export function drawGalleriaSolid(ctx: Ctx, s: Solid, level: Level, camX: number
     case 'pedestal':
       drawGalleriaPedestal(ctx, x, s.y, s.w, s.h, true);
       return;
+    case 'stack': {
+      // A pallet of drywall and lumber from the construction art, its strapped top the surface.
+      rect(ctx, S.ground, x - 2, s.y + s.h - 1, s.w + 4, 3);
+      const A = CHALLENGE_ANCHORS.pallet;
+      drawChallengeArt(ctx, 'pallet', x + s.w / 2, s.y + s.h, A, s.h / A.y);
+      return;
+    }
     default:
       return;
   }
@@ -593,9 +598,20 @@ export function drawLedges(ctx: Ctx, level: Level, ledges: readonly LedgeState[]
   }
 }
 
-/** The galleria's check-in stand, on the surface at `surfaceY`. Its screen shows a tick once it is set. */
+/**
+ * The galleria's check-in: the site's toolbox with a hard hat on the lid (the
+ * construction art), and a beacon on a short mast beside it that turns from
+ * dark to green once he has checked in.
+ */
 export function drawGalleriaCheckpoint(ctx: Ctx, x: number, surfaceY: number, stamped: boolean): void {
-  put1(ctx, pack(stamped ? 'gal-checkpoint-active' : 'gal-checkpoint-idle'), x - GAL_ANCHOR.checkpoint.x, surfaceY - GAL_ANCHOR.checkpoint.y);
+  rect(ctx, S.ground, x - 14, surfaceY - 1, 28, 3);
+  drawChallengeArt(ctx, 'toolbox', x, surfaceY, CHALLENGE_ANCHORS.toolbox);
+  const mx = Math.round(x + 9);
+  rect(ctx, S.ink, mx - 1, surfaceY - 34, 3, 18);
+  rect(ctx, S.steelHi, mx, surfaceY - 34, 1, 18);
+  rect(ctx, S.ink, mx - 4, surfaceY - 41, 9, 8);
+  rect(ctx, stamped ? '#5bd46a' : '#3a3f48', mx - 3, surfaceY - 40, 7, 6);
+  rect(ctx, stamped ? '#c8ffc8' : '#5a606c', mx - 2, surfaceY - 39, 2, 2);
 }
 
 /** The name board goes this far above the floor the doors stand on: over the lit exit sign. */

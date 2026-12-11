@@ -18,7 +18,8 @@ import { loadOpening, loadPack, openingReady, packFramesFor, packReady } from '.
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
-import { bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
+import { BRASS_HITS } from './brassfight';
+import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
@@ -69,10 +70,8 @@ const cardBody = el('card-body');
 const cardButton = el<HTMLButtonElement>('card-button');
 const cardNext = el<HTMLButtonElement>('card-next');
 const cardBack = el<HTMLButtonElement>('card-back');
-const btnRestart = el<HTMLButtonElement>('btn-restart');
 const btnPause = el<HTMLButtonElement>('btn-pause');
 const btnMute = el<HTMLButtonElement>('btn-mute');
-const btnLang = el<HTMLButtonElement>('btn-lang');
 const btnSkip = el<HTMLButtonElement>('btn-skip');
 const btnSkipLabel = el('btn-skip-label');
 const sceneControls = el('scene-controls');
@@ -187,11 +186,6 @@ function applyLang(): void {
   stageName.textContent = t(game.entry.text.title).replace(/^ZornScience: /, '');
   fillStageGoal();
   el('buttons').setAttribute('aria-label', t('toolbarLabel'));
-  btnRestart.textContent = t('restart');
-  btnRestart.setAttribute('aria-label', t('restartLabel'));
-  btnLang.textContent = t('langButton');
-  btnLang.setAttribute('aria-label', t('langLabel'));
-  btnLang.lang = lang === 'en' ? 'es' : 'en'; // the label is in the language it switches to
   btnSkipLabel.textContent = t('skip');
   sceneHint.textContent = t('skipHint');
   sceneReady.textContent = t('sceneReady');
@@ -225,10 +219,11 @@ function applyLang(): void {
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
-    basement: { service: t('wordService'), year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
+    basement: { year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
   };
-  lastCaption = '';
+  // Not '': an empty lane is a real caption state, and a toast cleared by the switch must still be wiped from the page.
+  lastCaption = '\u0000';
   lastChips = '';
   lastHealth = '';
   lastTimeLabel = '';
@@ -266,6 +261,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, class
 
 function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
+  cardBack.removeAttribute('aria-label'); // only the pause card's Restart carries a longer spoken label
   if (kind === 'loaderror') {
     // This card can open before the player has had a chance to pick a language,
     // and the Language button is behind it, so it says everything in both.
@@ -291,6 +287,10 @@ function fillCard(kind: CardKind): void {
     cardTitle.textContent = t('pausedTitle');
     cardBody.append(node('p', t('pausedText')));
     cardButton.textContent = t('resume');
+    // Restart lives here now that the top bar holds only Pause and Mute (Nick, Dec 11). R still restarts too.
+    cardBack.hidden = false;
+    cardBack.textContent = t('restart');
+    cardBack.setAttribute('aria-label', t('restartLabel'));
     return;
   }
   if (kind === 'tardy') {
@@ -561,7 +561,11 @@ function setPaused(next: boolean): void {
 }
 
 function syncPauseButton(): void {
-  btnPause.textContent = paused ? t('resume') : t('pause');
+  // A symbol on the button (pause bars, or a play arrow while paused); the words are for a screen reader and the tooltip.
+  const label = paused ? t('resume') : t('pause');
+  btnPause.classList.toggle('paused', paused);
+  btnPause.setAttribute('aria-label', label);
+  btnPause.title = `${label} (P)`;
   btnPause.setAttribute('aria-pressed', String(paused));
 }
 
@@ -573,9 +577,10 @@ function setMuted(muted: boolean): void {
 }
 
 function syncMuteButton(): void {
-  btnMute.textContent = sfx.muted ? t('muted') : t('soundOn');
+  btnMute.classList.toggle('muted', sfx.muted);
   btnMute.setAttribute('aria-pressed', String(sfx.muted));
   btnMute.setAttribute('aria-label', sfx.muted ? t('mutedLabel') : t('soundOnLabel'));
+  btnMute.title = `${sfx.muted ? t('muted') : t('soundOn')} (M)`;
 }
 
 /**
@@ -672,7 +677,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   bell: { key: 'toastBell', rank: 8 },
   jamCleared: { key: 'toastJam', rank: 7 },
   // The Brassman's chamber: what to do next, at the moment it becomes true.
-  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2'] },
+  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3'] },
   capsule: { key: 'toastCapsule', rank: 7, cancels: ['hintCapsule'] },
 };
 /** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
@@ -704,8 +709,8 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         ? BELL_LATE
         : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
           ? TASK_TOASTS[game.level.task.kind][event]
-          : event === 'relay' && game.sim.brass?.relays.filter(Boolean).length === 1
-            ? { key: 'hintBrass2', rank: 6 } // the first relay; the second one's news is the capsule dropping
+          : event === 'brassCrash' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
+            ? { key: game.sim.brass.hits === 1 ? 'hintBrass2' : 'hintBrass3', rank: 6, cancels: ['hintBrass2'] } // the third crash's news is the capsule
             : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
@@ -744,10 +749,8 @@ function onButton(button: HTMLButtonElement, action: () => void): void {
   });
 }
 
-onButton(btnRestart, newAttempt);
 onButton(btnPause, () => setPaused(!paused));
 onButton(btnMute, () => setMuted(!sfx.muted));
-onButton(btnLang, () => setLang(lang === 'en' ? 'es' : 'en'));
 onButton(btnSkip, skipScene);
 onButton(cardButton, () => {
   if (card === 'loaderror') loadArt();
@@ -761,7 +764,8 @@ onButton(cardNext, () => {
   if (card === 'results' && cardOpenLongEnough() && !finishTally()) nextLevel();
 });
 onButton(cardBack, () => {
-  if (card === 'loaderror') {
+  if (card === 'pause') newAttempt();
+  else if (card === 'loaderror') {
     if (artFor === 'next' && !artLoading) newAttempt(); // Replay, offered when the next level's artwork will not load
   } else if (card === 'results' && cardOpenLongEnough() && !finishTally()) backToStart();
 });
@@ -1007,7 +1011,7 @@ function taskChip(middle: number): string {
   if (brass && s.brass && middle >= brass.room.from && s.brass.capsule !== 'home') {
     if (s.brass.capsule === 'carried') return t('hudCapsule');
     if (s.brass.capsule === 'loose') return t('hudCapsuleLoose');
-    return t('hudRelays').replace('{n}', String(s.brass.relays.filter(Boolean).length));
+    return t('hudHits').replace('{n}', String(s.brass.hits));
   }
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
@@ -1090,7 +1094,7 @@ function updatePage(nowMs: number): void {
   const s = game.sim;
   const level = game.level;
   lastScore = setText(hudScore, game.shownScore.toLocaleString(lang), lastScore);
-  lastAtoms = setText(hudAtoms, `${s.atomCount}/${level.atoms.length}`, lastAtoms);
+  lastAtoms = setText(hudAtoms, String(atomCounter(s, TUNE)), lastAtoms);
   lastLives = setText(hudLives, String(s.lives), lastLives);
   // The clock: time taken, or on a countdown level the time left before the
   // bell and, after it, how late he is. The countdown's label is always shown.
@@ -1113,10 +1117,10 @@ function updatePage(nowMs: number): void {
   const coffeeLeft = s.coffee.timer / 60;
   const coffeeText = s.coffee.timer > 0 ? `${t('hudCoffee')} ${coffeeLeft < 2 ? coffeeLeft.toFixed(1) : Math.ceil(coffeeLeft)} s` : '';
   const gogglesText = s.goggles.worn ? t('hudGoggles') : s.shieldTimer > 0 ? t('hudShield') : '';
-  // The jam: in the shared copier's room, which latch is next, until all three are closed.
+  // The jam: in the jammed copier's room, how many landings so far, until it is cleared.
   const middle = s.player.x + TUNE.playerWidth / 2;
   const inJamRoom = !!level.jam && middle >= level.jam.room.from && middle < level.jam.room.to;
-  const latchText = level.latches && inJamRoom && !jamCleared(s, level) ? t('hudLatch').replace('{n}', String(s.latch + 1)) : taskChip(middle);
+  const latchText = level.jam && inJamRoom && !jamCleared(s, level) ? t('hudJam').replace('{n}', String(s.latch)).replace('{of}', String(level.jam.hits)) : taskChip(middle);
   const chips = `${gogglesText}|${coffeeText}|${latchText}`;
   if (chips !== lastChips) {
     lastChips = chips;
@@ -1381,8 +1385,10 @@ if (DEBUG_HOOK) {
   requestAnimationFrame(watch);
 
   void Promise.all([import('./bot'), artReady]).then(([bot]) => {
-    type RouteName = 'zero' | 'main' | 'all';
-    const route = (name: RouteName): import('./bot').BotRoute => bot.ROUTES[game.level.id][name];
+    type RouteName = 'zero' | 'main' | 'all' | 'track';
+    // 'track' is the gym's running-track route, for the browser check; elsewhere it means the main route.
+    const route = (name: RouteName): import('./bot').BotRoute =>
+      name === 'track' ? (game.level.id === 'gym' ? bot.GYM_TRACK : bot.ROUTES[game.level.id].main) : bot.ROUTES[game.level.id][name];
     let held = { dir: 0 as -1 | 0 | 1, jump: false };
 
     const key = (type: 'keydown' | 'keyup', code: string): void => {
@@ -1494,11 +1500,13 @@ if (DEBUG_HOOK) {
         ledgeRects: game.level.ledges.map((d, i) => ledgeRect(d, game.sim.ledges[i]!.phase)),
         cameraY: game.sim.camera.y,
         doors: game.sim.doors.map((d) => ({ ...d })),
-        brass: game.sim.brass ? { ...game.sim.brass, relays: [...game.sim.brass.relays] } : null,
+        brass: game.sim.brass ? { ...game.sim.brass } : null,
         brassWoke: game.sim.brassWoke,
         carts: game.sim.carts.map((c) => ({ ...c })),
         jets: game.sim.jets.map((j) => ({ ...j })),
         latch: game.sim.latch,
+        roamer: game.sim.roamer ? { ...game.sim.roamer } : null,
+        thrown: game.sim.thrown,
         bellRung: game.sim.bellRung,
         vents: game.sim.vents.map((v) => ({ ...v })),
         projectors: game.sim.projectors.map((p) => ({ ...p })),
@@ -1575,6 +1583,8 @@ if (DEBUG_HOOK) {
        * Start a fresh attempt with the scripted player in control from its
        * first step, so the run can be compared step for step with dryRun().
        */
+      // The language button left the in-game toolbar (Nick, Dec 11); checks switch it here, as the title screen's Options do.
+      toggleLanguage: () => setLang(lang === 'en' ? 'es' : 'en'),
       runBot: (name: RouteName, mode: 'keys' | 'touch') => {
         const chosen = route(name);
         const mem = bot.newBotMemory();

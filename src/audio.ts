@@ -17,6 +17,10 @@ export type SampleCue = GameEvent | 'menu';
 interface SampleDef {
   file: string;
   vol: number;
+  /** Playback speed (1 = as recorded). Faster is higher and shorter, so one file can make a second, different sound. */
+  rate?: number;
+  /** Seconds of the file to play, from its start. The whole file when absent. */
+  dur?: number;
 }
 
 /**
@@ -38,8 +42,12 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   projCharge: { file: 'cart.mp3', vol: 0.2 },
   cartCue: { file: 'cart.mp3', vol: 0.18 },
   jetActive: { file: 'paper.mp3', vol: 0.81 },
-  brassStrike: { file: 'stomp.mp3', vol: 0.31 },
+  brassCrash: { file: 'crash.mp3', vol: 0.4 },
   brassDash: { file: 'stomp.mp3', vol: 0.15 },
+  // Landing on a Staticling (Nick, Dec 11: a new sound, on every stomp). A quick, sped-up crackle of
+  // static under a synth "pop" (see play()): the electric blob shorting out. Short and high, so it is
+  // not mistaken for the slower ceiling-tile buzz that warns of a drop.
+  stomp: { file: 'buzz.mp3', vol: 0.32, rate: 1.9, dur: 0.16 },
   doorOpen: { file: 'door.mp3', vol: 0.23 },
   dropCue: { file: 'buzz.mp3', vol: 0.2 },
   hurt: { file: 'ouch.mp3', vol: 0.22 },
@@ -53,7 +61,6 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   gagRide: { file: 'boing.mp3', vol: 0.34 },
   gagLift: { file: 'boing.mp3', vol: 0.34 },
   gagBelt: { file: 'boing.mp3', vol: 0.34 },
-  gagGrounded: { file: 'boing.mp3', vol: 0.34 },
   menu: { file: 'menu.mp3', vol: 0.1 },
 };
 
@@ -167,9 +174,16 @@ export class Sfx {
     const src = ctx.createBufferSource();
     const gain = ctx.createGain();
     src.buffer = buffer;
+    if (def.rate) src.playbackRate.value = def.rate;
     gain.gain.value = def.vol;
     src.connect(gain).connect(ctx.destination);
-    src.start();
+    // A cut sample stops at its length (in the file's own seconds) and is not cut off with a click.
+    if (def.dur) {
+      const end = ctx.currentTime + def.dur / (def.rate ?? 1);
+      gain.gain.setValueAtTime(def.vol, end - 0.03);
+      gain.gain.linearRampToValueAtTime(0, end);
+      src.start(0, 0, def.dur);
+    } else src.start();
     return true;
   }
 
@@ -195,6 +209,13 @@ export class Sfx {
 
   play(event: GameEvent): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (event === 'stomp') {
+      // Every stomp, the same sound: a springy pop, with the crackle on top once the sample is loaded.
+      this.tone('square', 260, 780, 0.07, 0.05);
+      this.tone('triangle', 780, 1240, 0.06, 0.04, 0.05);
+      if (!this.sample('stomp')) this.burst(0.08, 0.05);
+      return;
+    }
     if (this.sample(event)) return;
     switch (event) {
       case 'jump':
@@ -234,10 +255,6 @@ export class Sfx {
         break;
       case 'hurt':
         this.tone('sawtooth', 260, 140, 0.16, 0.07);
-        break;
-      case 'stomp':
-        this.tone('square', 520, 130, 0.12, 0.05);
-        this.tone('sine', 90, 60, 0.18, 0.05, 0.05);
         break;
       case 'burnerActive':
         this.burst(0.35, 0.06);
@@ -314,12 +331,10 @@ export class Sfx {
       case 'ballBounce':
         this.tone('sine', 140, 70, 0.07, 0.07);
         break;
-      case 'brassStrike':
-        // The boot comes down on the stone.
-        this.tone('sawtooth', 120, 50, 0.18, 0.08);
-        break;
-      case 'relay':
-        [330, 494, 659].forEach((f, i) => this.tone('square', f, f * 1.02, 0.07, 0.04, i * 0.06));
+      case 'brassCrash':
+        // Brass into stone.
+        this.tone('sawtooth', 140, 40, 0.25, 0.09);
+        this.burst(0.12, 0.06);
         break;
       case 'capsule':
         this.tone('triangle', 523, 1047, 0.18, 0.05);
@@ -327,7 +342,7 @@ export class Sfx {
       case 'home':
         [392, 523, 659, 784].forEach((f, i) => this.tone('sine', f, f, 0.16, 0.05, i * 0.12));
         break;
-      case 'latch':
+      case 'jamHit':
         this.tone('square', 200, 120, 0.06, 0.08);
         this.tone('square', 600, 600, 0.06, 0.04, 0.07);
         break;
@@ -376,7 +391,6 @@ export class Sfx {
       case 'gagRide':
       case 'gagLift':
       case 'gagBelt':
-      case 'gagGrounded':
         this.tone('sine', 300, 600, 0.12, 0.03);
         break;
       case 'clear':

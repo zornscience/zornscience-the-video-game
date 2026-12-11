@@ -11,14 +11,14 @@ import { drawAudBackdrop } from './auditoriumart';
 import { drawFhBackdrop } from './fieldhouseart';
 import { drawBsBackdrop } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
-import { K as OFFICE_K, drawCopier, drawOfficeBackdrop } from './officeart';
+import { drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
 import { openingSprite } from './openingart';
 import { blank, poly, put, put1, ring, sprite } from './pix';
 import { furniture, groundMark } from './props';
 import { drawSchoolExterior } from './schoolart';
 import { drawStaticArt, staticWalk } from './staticart';
-import { FROZEN_POSE, brassPose, brassman } from './brass';
+import { brassDown, brassPose, brassman } from './brass';
 import { C, rect, type Ctx } from './render';
 import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -861,13 +861,6 @@ function sharedCopier(ctx: Ctx, x: number, pose: 'idle' | 'warning' | 'firing', 
   drawCopier(ctx, x, FLOOR, true, pose, tick);
 }
 
-/** A numbered latch plate on the shared copier's side, 14 px square: dark, lit (amber) or closed. */
-function latchCard(ctx: Ctx, n: number, x: number, y: number, look: 'dark' | 'lit' | 'closed'): void {
-  rect(ctx, C.outline, x - 1, y - 1, 16, 16);
-  rect(ctx, look === 'lit' ? OFFICE_K.amber : look === 'closed' ? OFFICE_K.spent : '#4b4a52', x, y, 14, 14);
-  label(ctx, look === 'closed' ? '✓' : String(n), x + 7, y + 7.5, 10, look === 'lit' ? C.outline : '#e8e2d0');
-}
-
 const OFFICE_INTRO: PanelArt[] = [
   // The door behind the cafeteria, and what it says.
   (ctx, k, _tick, words) => {
@@ -877,10 +870,10 @@ const OFFICE_INTRO: PanelArt[] = [
     // He reads it, and goes in.
     zorn(ctx, 60 + Math.max(0, k - 0.55) * 300, FLOOR, 3, 1);
   },
-  // The shared copier, jammed: paper critters hop out, and its latches light 1, 2, 3.
-  (ctx, k, tick, words) => {
+  // The shared copier, jammed: it rolls to and fro on its own, and paper critters hop out.
+  (ctx, _k, tick, words) => {
     drawOfficeBackdrop(ctx, FLOOR);
-    const x = 200;
+    const x = Math.round(200 + Math.sin(tick / 40) * 36);
     const firing = Math.floor(tick / 20) % 2 === 0;
     sharedCopier(ctx, x, firing ? 'firing' : 'warning', tick);
     card(ctx, words.office.jam, x + 44, 10, 9);
@@ -896,7 +889,6 @@ const OFFICE_INTRO: PanelArt[] = [
       rect(ctx, C.outline, cx + 2, cy + 2, 2, 2);
       rect(ctx, C.outline, cx + 6, cy + 2, 2, 2);
     }
-    for (let n = 0; n < 3; n++) latchCard(ctx, n + 1, x - 40 + n * 20, 60 + n * 12, k >= 0.2 + n * 0.22 ? 'lit' : 'dark');
     zorn(ctx, 56, FLOOR, 3, 1);
   },
 ];
@@ -907,7 +899,6 @@ const OFFICE_OUTRO: PanelArt[] = [
     drawOfficeBackdrop(ctx, FLOOR);
     const x = 250;
     sharedCopier(ctx, x, 'idle', tick);
-    for (let n = 0; n < 3; n++) latchCard(ctx, n + 1, x - 40 + n * 20, 60 + n * 12, 'closed');
     // The card slides up out of the output tray and grows into view.
     const out = Math.min(1, k / 0.4);
     const cw = 150;
@@ -1276,11 +1267,11 @@ const BS_OUTRO: PanelArt[] = [
     label(ctx, words.basement.year, 370, 64, 10, '#120d0a');
     zorn(ctx, 100, FLOOR, 3, 1);
   },
-  // The Brassman stops mid-stride, one boot in the air: the same pose gameplay freezes it in.
+  // The Brassman lies out cold on the chamber floor, as it fell in play.
   (ctx) => {
     drawBsBackdrop(ctx, FLOOR, true);
     big(ctx, 'bs-arch-lit', 240 - 83, FLOOR - 144, 1.1);
-    brassPose(ctx, FROZEN_POSE, 250, FLOOR, -1, false, 1.6);
+    brassDown(ctx, 170, FLOOR, 1, false, 1.6);
     zorn(ctx, 60, FLOOR, 3, 1);
   },
 ];

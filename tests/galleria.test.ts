@@ -359,9 +359,9 @@ describe('Level 3 layout', () => {
     expect(GALLERIA.spills).toHaveLength(0);
   });
 
-  it('has more to time for its length than the hall: twelve Staticlings, twelve steam grilles, six lifts', () => {
-    expect(GALLERIA.staticlings).toHaveLength(12);
-    expect(GALLERIA.vents).toHaveLength(12);
+  it('has more to time for its length than the hall: ten Staticlings, eleven steam grilles, eight lifts', () => {
+    expect(GALLERIA.staticlings).toHaveLength(10);
+    expect(GALLERIA.vents).toHaveLength(11);
     const hall = LEVELS[1]!.level;
     const perTile = (level: Level): number =>
       (level.staticlings.length + level.vents.length + level.doors.length + level.bookCarts.length + level.spills.length + level.lifts.length) / tile(level.width);
@@ -412,8 +412,8 @@ describe('Level 3 layout', () => {
     for (const word of GALLERIA_WORDS.plaque) expect(textWidth(word) + 8, word).toBeLessThanOrEqual(pedestal.w);
   });
 
-  it('six lifts in three rope-linked pairs, each as wide as the pack’s platform, one of each pair starting up', () => {
-    expect(GALLERIA.lifts.map((l) => l.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+  it('eight lifts in four rope-linked pairs, each as wide as the pack’s platform, one of each pair starting up', () => {
+    expect(GALLERIA.lifts.map((l) => l.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     for (const l of GALLERIA.lifts) {
       expect(l.w, l.id).toBe(64);
       expect(l.x % T, l.id).toBe(0);
@@ -441,20 +441,21 @@ describe('Level 3 layout', () => {
   });
 
   it('the wells: both lifts come down to the concourse, and a fall into one lands on a clear floor', () => {
-    expect(d.wells).toHaveLength(2);
-    for (const well of d.wells) {
+    expect(d.wells).toHaveLength(3);
+    for (const [k, well] of d.wells.entries()) {
       const inWell = GALLERIA.lifts.filter((l) => l.x >= well.x && l.x + l.w <= well.x + well.w);
       expect(inWell).toHaveLength(2);
       for (const l of inWell) {
         expect(l.bottom).toBe(GALLERIA.floorY);
         expect(l.top).toBe(G);
       }
-      // Stone piers close it off at both ends, so the way on is up.
+      // Stone piers close it off at both ends, so the way on is up. The third opens on to the work yard, which ends at a pier.
+      const end = k === 2 ? d.yard!.x + d.yard!.w : well.x + well.w;
       expect(GALLERIA.solids.some((s) => s.kind === 'barrier' && s.x + s.w === well.x && s.y === G)).toBe(true);
-      expect(GALLERIA.solids.some((s) => s.kind === 'barrier' && s.x === well.x + well.w && s.y === G)).toBe(true);
+      expect(GALLERIA.solids.some((s) => s.kind === 'barrier' && s.x === end && s.y === G)).toBe(true);
       // Nothing down there can hurt.
-      for (const v of GALLERIA.vents) expect((v.baseY ?? GALLERIA.floorY) === GALLERIA.floorY && v.x + v.w > well.x && v.x < well.x + well.w, v.id).toBe(false);
-      for (const z of GALLERIA.staticlings) expect(z.y === GALLERIA.floorY && z.xMax > well.x && z.xMin < well.x + well.w, z.id).toBe(false);
+      for (const v of GALLERIA.vents) expect((v.baseY ?? GALLERIA.floorY) === GALLERIA.floorY && v.x + v.w > well.x && v.x < end, v.id).toBe(false);
+      for (const z of GALLERIA.staticlings) expect(z.y === GALLERIA.floorY && z.xMax > well.x && z.xMin < end, z.id).toBe(false);
     }
     // In the first well the way across is lift to lift: a short gap, no landing between.
     const [c, dd] = [GALLERIA.lifts[2]!, GALLERIA.lifts[3]!];
@@ -519,8 +520,8 @@ describe('Level 3 layout', () => {
       const beat: Rect = { x: z.xMin, y: z.y - TUNE.staticHeight, w: z.xMax - z.xMin, h: TUNE.staticHeight };
       for (const s of GALLERIA.solids) if (s.kind !== 'wall') expect(overlaps(s, beat), `${z.id} ${s.id}`).toBe(false);
     }
-    // Two of them walk planters, one each maintenance landing would be too many: one guards the first.
-    expect(GALLERIA.staticlings.filter((z) => furniture.some((s) => s.kind === 'planter' && s.y === z.y))).toHaveLength(2);
+    // One of them walks a planter, one each maintenance landing would be too many: one guards the first.
+    expect(GALLERIA.staticlings.filter((z) => furniture.some((s) => s.kind === 'planter' && s.y === z.y))).toHaveLength(1);
     expect(GALLERIA.staticlings.filter((z) => z.y === GALLERIA.floorY - FLOORS.upper * T)).toHaveLength(1);
   });
 
@@ -563,25 +564,19 @@ describe('Level 3 layout', () => {
     expect(bleachers[0]!.offset).not.toBe(bleachers[1]!.offset);
   });
 
-  it('the Cardboard Champion stands on the gallery under its pipe, with one gold atom only its folded wings reach', () => {
-    const champions = GALLERIA.ledges.filter((l) => l.kind === 'champion');
-    expect(champions).toHaveLength(1);
-    const def = champions[0]!;
-    expect(def.y).toBe(G);
-    const wings = ledgeRect(def, 3)!;
-    const gold = GALLERIA.atoms.filter((a) => a.kind === 'bonus' && Math.abs(a.x - def.x) < 20);
+  it('a drywall pallet on the gallery is the step up to one gold atom, out of reach without it', () => {
+    expect(GALLERIA.ledges.some((l) => (l.kind as string) === 'champion')).toBe(false); // the Cardboard Champion is gone
+    const pallet = solid('PL');
+    expect(pallet.kind).toBe('stack');
+    expect(pallet.y + pallet.h).toBe(G);
+    const gold = GALLERIA.atoms.filter((a) => a.kind === 'bonus' && a.x > pallet.x && a.x < pallet.x + pallet.w);
     expect(gold).toHaveLength(1);
     const up = G - gold[0]!.y;
     expect(up).toBe(HIGH_ATOM);
     expect(up - TUNE.atomHalf).toBeGreaterThan(H + FULL); // out of reach from the gallery
-    expect(up - TUNE.atomHalf).toBeLessThan(H + FULL + (G - wings.y) - 8); // in reach from the wings
-    // The wings are out long enough to jump on and jump again.
-    const out = TUNE.championCycle[3]! + TUNE.championCycle[4]!;
-    expect(out).toBeGreaterThanOrEqual(2 * measureJump(TUNE, Infinity).airFrames / 60);
-    // The plaque and the wall around it keep clear of anything that hurts.
-    for (const z of GALLERIA.staticlings) expect(z.y === G && z.xMax > wings.x && z.xMin < wings.x + wings.w, z.id).toBe(false);
-    for (const v of GALLERIA.vents) expect(v.x + v.w > wings.x && v.x < wings.x + wings.w, v.id).toBe(false);
-    expect(Math.abs(d.plaque - def.x)).toBeLessThan(6 * T);
+    expect(up - TUNE.atomHalf).toBeLessThan(H + FULL + pallet.h - 8); // in reach from the pallet
+    for (const z of GALLERIA.staticlings) expect(z.y === G && z.xMax > pallet.x && z.xMin < pallet.x + pallet.w, z.id).toBe(false);
+    for (const v of GALLERIA.vents) expect(v.x + v.w > pallet.x && v.x < pallet.x + pallet.w, v.id).toBe(false);
   });
 
   it('the pedestal’s gold atom is the same idea without the timing', () => {
@@ -711,8 +706,11 @@ describe('Level 3 captions and words', () => {
   });
 
   it('down in a well the hint is how to get back up, not the gallery’s hint overhead', () => {
-    const wells = GALLERIA.galleria!.wells;
-    expect(GALLERIA.lowCaptions!.map((c) => [c.from, c.to])).toEqual(wells.map((w) => [w.x, w.x + w.w]));
+    const wells = GALLERIA.galleria!.wells.slice(0, 2); // the third is the way down to the work yard: its floor has the yard's hint
+    const yard = GALLERIA.galleria!.yard!;
+    expect(GALLERIA.lowCaptions!.map((c) => [c.from, c.to])).toEqual([...wells.map((w) => [w.x, w.x + w.w]), [yard.x, yard.x + yard.w]]);
+    expect(captionAt(GALLERIA, yard.x + yard.w / 2, FLOOR)!.keys).toBe('hintYard');
+    expect(captionAt(GALLERIA, yard.x + yard.w / 2, G)!.keys).not.toBe('hintYard');
     for (const w of wells) {
       for (const x of [w.x + 1, w.x + w.w / 2, w.x + w.w - 1]) {
         expect(captionAt(GALLERIA, x, FLOOR)!.keys, `floor at ${x}`).toBe('hintWellFloor');
@@ -765,16 +763,15 @@ describe('Level 3 captions and words', () => {
 
   it('each new thing is named at least six tiles before he reaches it', () => {
     const startOf = (key: StringKey): number => GALLERIA.captions.find((c) => c.keys === key)!.from;
-    const champion = GALLERIA.ledges.find((l) => l.kind === 'champion')!;
     const lead: [StringKey, number][] = [
       ['hintPedestal', GALLERIA.solids.find((s) => s.kind === 'pedestal')!.x],
       ['hintSteam', GALLERIA.vents[0]!.x],
       ['hintLift', GALLERIA.lifts[0]!.x],
       ['hintLanding', GALLERIA.ledges[0]!.x],
       ['hintAtrium', GALLERIA.lifts[2]!.x],
-      ['hintChampion', ledgeRect(champion, 3)!.x],
+      ['hintPallet', solid('PL').x],
       ['hintGalCoffee', GALLERIA.coffee!.x],
-      ['hintLastGallery', GALLERIA.ledges[2]!.x],
+      ['hintLastGallery', GALLERIA.ledges[1]!.x],
       ['hintCafeteria', GALLERIA.exit.x],
     ];
     for (const [key, x] of lead) expect(x - startOf(key), key).toBeGreaterThanOrEqual(6 * T);
@@ -851,18 +848,18 @@ describe('scripted clears of the galleria', () => {
     expect(only(zero, 'coffee')).toHaveLength(1);
   });
 
-  it('main route, no Coffee: 31 atoms, 3,100 points, three extra lives', () => {
-    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 31, score: 3100, lives: 6, wipeouts: 0 });
+  it('main route, no Coffee: 31 atoms, 3,100 points', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 31, score: 3100, lives: 3, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true);
-    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30]);
+    expect(only(main, 'extraLife')).toEqual([]); // one level alone never reaches the 100 atoms of an extra life
     expect(GALLERIA.atoms.filter((_, i) => main.state.atoms[i]).every((a) => a.kind === 'main')).toBe(true);
   });
 
-  it('all 41: the shelf, the pedestal, both bleachers and landings, and the Champion: 4,100 points, four extra lives', () => {
-    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 41, score: 4100, lives: 7, wipeouts: 0 });
+  it('all 41: the shelf, the pedestal, both bleachers and landings, and the pallet: 4,100 points', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 41, score: 4100, lives: 3, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
-    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30, 40]);
-    expect([...all.stoodOn].sort()).toEqual([0, 1, 2]); // both bleachers and the Champion's wings
+    expect(only(all, 'extraLife')).toEqual([]); // one level alone never reaches the 100 atoms of an extra life
+    expect([...all.stoodOn].sort()).toEqual([0, 1]); // both bleachers
   });
 
   it('the plain routes never need a ledge that comes and goes', () => {
@@ -879,9 +876,9 @@ describe('scripted clears of the galleria', () => {
     }
   });
 
-  it('each rides all six lifts, passes both check-ins, and hears no bell', () => {
+  it('each rides all eight lifts (down to the work yard and back up), passes the check-ins, and hears no bell', () => {
     for (const c of [zero, main, all]) {
-      expect([...c.rode].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+      expect([...c.rode].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
       expect(only(c, 'checkpoint')).toHaveLength(3);
       expect(only(c, 'bell')).toHaveLength(0);
       expect(only(c, 'rush')).toHaveLength(0);
@@ -939,26 +936,28 @@ describe('the campaign as far as the galleria', () => {
     botClear(game, 'all');
     expect(game.nextLevel()).toBe(true);
     botClear(game, 'main');
-    expect(game.campaign).toEqual({ banked: 6700, carry: 9 });
+    expect(game.campaign).toEqual({ banked: 6700, carry: 3, atoms: 67 });
     expect(game.hasNext).toBe(true);
 
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('galleria');
     expect(game.phase).toBe('play'); // no opening scene
     expect(game.scene).toBeNull();
-    expect(game.sim).toEqual(createState(GALLERIA, TUNE, 9));
+    expect(game.sim).toEqual(createState(GALLERIA, TUNE, 3, 67));
     expect(game.shownScore).toBe(6700);
     expect(game.hasNext).toBe(true); // the cafeteria is next: tests/lunch.test.ts takes it from here
 
     botClear(game, 'all');
-    // Entered with the cap of 9: each extra-life milestone pays the bonus points instead of a life.
-    expect(game.result).toMatchObject({ score: 4100 + 4 * TUNE.lifeBonus, atoms: 41, total: 41, gold: true, livesLeft: TUNE.maxLives, onTime: null, spareTicks: null, campaignScore: 6700 + 4100 + 4 * TUNE.lifeBonus });
-    expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100 + 4 * TUNE.lifeBonus, atoms: 41 });
+    // The running count passes 100 at the galleria's 33rd atom: one extra life, and the count starts over (67 + 41 = 108 -> 8).
+    expect(game.result).toMatchObject({ score: 4100, atoms: 41, total: 41, gold: true, livesLeft: 4, onTime: null, spareTicks: null, campaignScore: 6700 + 4100 });
+    expect(game.campaign).toEqual({ banked: 10800, carry: 4, atoms: 8 });
+    expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
     expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ score: 2700, atoms: 27 });
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('lunch');
-    expect(game.shownScore).toBe(6700 + 4100 + 4 * TUNE.lifeBonus);
-    expect(game.sim.lives).toBe(TUNE.maxLives);
+    expect(game.shownScore).toBe(6700 + 4100);
+    expect(game.sim.lives).toBe(4);
+    expect(game.sim.atomBase).toBe(8);
   });
 
   it('starting at the galleria directly: no scene, three extra lives, an empty campaign', () => {
@@ -1006,5 +1005,76 @@ describe('atoms and pickups in a tall room', () => {
     put(state, 100, FLOOR - 160);
     run(state, level, TUNE, 90, () => ({ dir: 1 }));
     expect(state.atomCount).toBe(2);
+  });
+});
+
+describe('the construction zone: the beam gap first, the switch below', () => {
+  const task = GALLERIA.task!;
+  const sw = task.targets[0]!;
+  const bridge = task.bridge!;
+  const yard = GALLERIA.galleria!.yard!;
+  const pit = task.pits![0]!;
+  // The view's top when he stands on a surface: the camera keeps his feet on the floor line.
+  const viewTop = (surface: number): number => Math.min(0, surface - GALLERIA.floorY);
+
+  it('the gallery runs on past the third well to the pit’s edge', () => {
+    const last = solid('GF3');
+    expect(last.y).toBe(G);
+    expect(last.x + last.w).toBe(pit.x);
+    const well = GALLERIA.galleria!.wells[2]!;
+    expect(last.x).toBe(well.x + well.w);
+  });
+
+  it('the hoist’s switch is on the yard floor, under the gallery’s last stretch, out of sight from up there', () => {
+    expect(task.kind).toBe('hoist');
+    expect(sw.y + sw.h).toBe(GALLERIA.floorY);
+    expect(sw.x).toBeGreaterThan(yard.x);
+    expect(sw.x + sw.w).toBeLessThan(yard.x + yard.w);
+    const last = solid('GF3');
+    expect(sw.x).toBeGreaterThanOrEqual(last.x);
+    expect(sw.x + sw.w).toBeLessThanOrEqual(last.x + last.w);
+    // From the gallery the view stops short of the concourse floor.
+    expect(viewTop(G) + VIEW.height).toBeLessThan(sw.y);
+    // Nothing he could stand on puts him in reach of it but the yard floor.
+    expect(GALLERIA.floorY - (sw.y + sw.h)).toBe(0);
+  });
+
+  it('a pier closes the yard off from the pit’s shaft', () => {
+    expect(GALLERIA.solids.some((s) => s.kind === 'barrier' && s.x + s.w === pit.x && s.x === yard.x + yard.w && s.y === G)).toBe(true);
+  });
+
+  it('the beam hangs in plain view over the pit before the switch, from the pit’s edge and from the switch', () => {
+    const hang = bridge.y - (task.hang ?? 0);
+    expect(task.hang).toBeGreaterThan(0);
+    for (const surface of [G, GALLERIA.floorY]) {
+      expect(hang, `standing at ${surface}`).toBeGreaterThan(viewTop(surface) + 8);
+      expect(bridge.y + bridge.h).toBeLessThan(viewTop(surface) + VIEW.height);
+    }
+    // From the switch the pit is within half a screen, so the beam is seen swinging down.
+    expect(bridge.x - (sw.x + sw.w)).toBeLessThan(VIEW.width / 2 - 40);
+    expect(task.bridgeAfter).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it('the yard holds nothing that hurts', () => {
+    for (const v of GALLERIA.vents) expect(v.x + v.w > yard.x && v.x < yard.x + yard.w && (v.baseY ?? 0) === GALLERIA.floorY, v.id).toBe(false);
+    for (const z of GALLERIA.staticlings) expect(z.y === GALLERIA.floorY && z.xMax > yard.x && z.xMin < yard.x + yard.w, z.id).toBe(false);
+  });
+
+  it('every hanging lamp has a rod up to a ceiling: the roof truss, or the gallery’s underside over the yard', () => {
+    const lamps = GALLERIA.galleria!.construction!.lamps;
+    expect(lamps.length).toBeGreaterThan(0);
+    for (const l of lamps) {
+      expect(l.from).toBeLessThan(l.y);
+      const roof = l.from === GALLERIA.top + 30;
+      const underside = l.from === G + 12 && l.x > solid('GF3').x && l.x < solid('GF3').x + solid('GF3').w;
+      expect(roof || underside, `lamp at ${l.x}`).toBe(true);
+    }
+  });
+
+  it('the yard’s hint and the new objective fit the caption lane in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      for (const key of ['hintYard', 'hintHoist', 'hintHoistLocked', 'hintPallet'] as const) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
+    }
+    expect(STRINGS.en.goalHoist).toMatch(/below/);
   });
 });

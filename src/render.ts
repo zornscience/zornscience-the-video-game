@@ -22,6 +22,8 @@ import {
   ballRect,
   boomHurtRects,
   plumeRect,
+  crewRects,
+  volleyBallRect,
   proteinRect,
   riderRect,
   spillRect,
@@ -38,7 +40,7 @@ import {
   type VentDef,
   type BookCartDef,
 } from './level';
-import { DROP_SETTLE, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { DROP_SETTLE, ventFrames, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawChallengeArt, drawTask } from './challengeart';
 import { goalTargets, nearestGoal } from './goals';
 import { CHALLENGE_ANCHORS } from './challengepack';
@@ -256,6 +258,12 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
     rect(ctx, C.outline, bang, def.y - STATIC_ART_HEIGHT - 10, 3, 8);
     rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 9, 1, 4);
     rect(ctx, C.white, bang + 1, def.y - STATIC_ART_HEIGHT - 4, 1, 1);
+    return;
+  }
+  if (def.speed && def.speed > tune.staticSpeed) {
+    // A runner: quick strides with a bounce, leaning into the run.
+    const stride = Math.floor(tick / 4) % 2;
+    drawStaticArt(ctx, stride ? 'walk-b' : 'walk-a', cx, def.y - stride, flip);
     return;
   }
   drawStaticArt(ctx, def.throws && staticlingTaunting(st) ? 'smug' : staticWalk(tick), cx, def.y, flip);
@@ -764,8 +772,11 @@ export function render(
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#ff3bd4';
     ctx.strokeRect(Math.round(p.x - camX) + 0.5, Math.round(p.y) + 0.5, tune.playerWidth - 1, tune.playerHeight - 1);
-    for (const v of level.vents) {
-      const pr = plumeRect(level, v);
+    for (let i = 0; i < level.vents.length; i++) {
+      const v = level.vents[i]!;
+      const vs = state.vents[i]!;
+      if (v.volley && vs.phase !== 'active') continue;
+      const pr = v.volley ? volleyBallRect(level, v, vs.t / ventFrames(tune).active) : plumeRect(level, v);
       ctx.strokeRect(pr.x - camX + 0.5, pr.y + 0.5, pr.w - 1, pr.h - 1);
     }
     for (const pr of state.projectors) {
@@ -783,6 +794,7 @@ export function render(
       ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
       ...state.carts.map((c, i) => bookCartRect(level, tune, c.x, level.bookCarts[i])),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
+      ...state.carts.flatMap((c, i) => crewRects(level, tune, c.x, level.bookCarts[i]!)),
       ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),
       ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir)),

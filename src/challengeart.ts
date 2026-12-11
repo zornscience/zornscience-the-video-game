@@ -124,7 +124,7 @@ function drawHdmi({ ctx, state, level, camX, words }: Frame, task: TaskDef): voi
 /** The beam's height over the pit: hanging high until the switch is thrown, then swinging down into place. */
 function beamY(state: SimState, task: TaskDef): number {
   const b = task.bridge!;
-  const up = b.y - 96;
+  const up = b.y - (task.hang ?? 96);
   if (!state.task.done) return up;
   const k = Math.min(1, state.task.t / frames(task.bridgeAfter ?? 0.01));
   const ease = 1 - (1 - k) * (1 - k);
@@ -224,7 +224,10 @@ export function drawConstructionDecor(ctx: Ctx, level: Level, camX: number, word
     const [a, b] = words.sign;
     const w = Math.max(textWidth(a), textWidth(b)) + 10;
     const left = Math.round(x - w / 2);
-    rect(ctx, INK, x - 1, sg.y - 20, 1, 20);
+    // Hung on two wires from the roof truss, like the CAFETERIA signs.
+    const roof = level.top + 30;
+    rect(ctx, INK, left + 6, roof, 1, sg.y - roof);
+    rect(ctx, INK, left + w - 7, roof, 1, sg.y - roof);
     boxed(ctx, '#f08a24', left, sg.y, w, 24);
     rect(ctx, '#ffb060', left, sg.y, w, 1);
     drawTextCentred(ctx, a, x, sg.y + 4, INK);
@@ -234,7 +237,11 @@ export function drawConstructionDecor(ctx: Ctx, level: Level, camX: number, word
     const x = Math.round(lamp.x - camX);
     if (!on(x, 12)) continue;
     const art = drawChallengeArt(ctx, 'lamp', x + 5, lamp.y + 9, CHALLENGE_ANCHORS.lamp);
-    rect(ctx, INK, x + 4, art.y - 30, 1, 30);
+    // A drop rod from the ceiling (the roof truss, or the underside of the gallery) down to the lamp's mounting plate.
+    const top = Math.min(lamp.from, art.y);
+    rect(ctx, INK, x + 3, top, 3, art.y - top + 1);
+    rect(ctx, '#8a90a0', x + 4, top, 1, art.y - top + 1);
+    rect(ctx, INK, x, top, 9, 2); // the ceiling plate
   }
   for (const c of d.cones) {
     const x = Math.round(c.x - camX);

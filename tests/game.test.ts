@@ -84,7 +84,7 @@ describe('stage cards', () => {
   it('every stage with a challenge or a bell has an objective, in both languages', () => {
     for (const entry of LEVELS) {
       const key = OBJECTIVES[entry.level.id];
-      if (entry.level.task || entry.level.latches || entry.level.countdown) expect(key, entry.level.id).toBeDefined();
+      if (entry.level.task || entry.level.jam || entry.level.countdown) expect(key, entry.level.id).toBeDefined();
       if (key) for (const lang of ['en', 'es'] as const) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(20);
     }
   });
@@ -118,7 +118,7 @@ describe('stage cards', () => {
       }
       expect(game.phase).toBe('play');
       // The office door is locked until the jam is cleared.
-      if (game.level.latches) game.sim.latch = game.level.latches.length;
+      if (game.level.jam) game.sim.latch = game.level.jam.hits;
       // So is every door with a challenge in front of it, until it is done.
       if (game.level.task) game.sim.task.done = true;
       // The basement's station takes the capsule in his hands.
@@ -283,7 +283,7 @@ describe('clearing the level', () => {
     expect(game.events).toContain('clear');
     expect(game.events).toContain('sceneStart');
     expect(game.clearsRecorded).toBe(1);
-    expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 7 });
+    expect(game.result).toMatchObject({ score: 4000, atoms: 40, total: 40, gold: true, wipeouts: 0, livesLeft: 3 });
     expect(game.result!.timeTicks).toBe(game.sim.run.ticks);
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toEqual({ score: 4000, atoms: 40, timeTicks: game.result!.timeTicks });
   });

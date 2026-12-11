@@ -1,27 +1,29 @@
 // The Field House (Level 8): the indoor track seen from the infield, a long
 // atrium wall of windows behind it, mezzanine decks on steel, hurdle islands,
-// the equipment carts, floor vents with their purple plumes, the volleyballs
-// over the mezzanine gaps, the custodian's keys, the lap-timer posts (the
+// the equipment carts with their Staticling riders, the ball machines and
+// their volleyballs over the mezzanine gaps, the custodian's keys, the lap-timer posts (the
 // check-ins) and the maintenance hatch. The cart, grate, plume, volleyball,
 // island, deck and its end caps, track floor, timer post, hatch, windows and
 // racks are the Level 8 sprite pack's frames, cut at art density by
 // scripts/cut-level8.py (stamp them with put). What the pack has no art for is
 // drawn in code here, in the pack's colours: the wall, the roof trusses, the
-// stairs, the keys and their hooks, the padlocks, the cart's speed lines and
-// the signs. All of it is original art for the fictional Fair Verona High School.
+// stairs, the ball machines, the keys and their hooks, the padlocks, the cart's
+// speed lines and the signs. The riders are the shared Staticling frames. All of it is original art for the fictional Fair Verona High School.
 //
-// No hazard gives a warning: a vent's grille lamp stays dark, a volleyball is
-// drawn only while its zone hurts, and a cart does not rattle before it goes.
+// No hazard gives a warning: a volleyball is drawn only while it is in the air
+// (and only the ball hurts), and a cart does not rattle before it goes. There
+// are no floor vents on the track (Nick, Dec 11).
 
 import { DECK, FIELDHOUSE_WORDS, STAIR } from './fieldhouse';
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { drawTextCentred, textWidth } from './font';
-import { bookCartRect, plumeRect, type BookCartDef, type Level, type TaskDef, type TopDef, type VentDef } from './level';
+import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type Rect, type TaskDef, type TopDef, type VentDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, put, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { ventFrames, type BookCartState, type VentState } from './sim';
+import { drawStaticArt, staticWalk } from './staticart';
 import { VIEW, type Tunables } from './tunables';
 
 const W = VIEW.width;
@@ -45,9 +47,9 @@ export const K = {
   green: '#5fe08a',
   sign: '#24304e',
   streak: 'rgba(190, 120, 255, 0.55)',
-  volleyHaze: 'rgba(255, 214, 140, 0.26)', // the air over a gap while a volley is in it: it all hurts
-  volleyRim: 'rgba(255, 226, 170, 0.75)',
-  volleyTrail: 'rgba(255, 244, 220, 0.5)',
+  orange: '#e8742a', // the ball machine's sports-kit orange
+  orangeHi: '#ffa64d',
+  puff: 'rgba(235, 240, 255, 0.7)',
 } as const;
 
 /** How far below the top of the track-floor frame its top edge is, logical px: that edge is the floor. */
@@ -135,14 +137,32 @@ function putPart(ctx: Ctx, s: Sprite, x: number, y: number, w: number): void {
   ctx.drawImage(s, 0, 0, sw, s.height, Math.round(x * ART) / ART, Math.round(y * ART) / ART, sw / ART, s.height / ART);
 }
 
+/**
+ * Where a deck's legs stand, in world px: one per section, leaving out any that would stand in a stair (`clear` is
+ * [from, to] spans): the stair's own post holds the deck up there.
+ */
+export function deckLegs(t: TopDef, clear: readonly (readonly [number, number])[]): number[] {
+  const legs: number[] = [];
+  for (let lx = 20; lx < t.w - 10; lx += DECK.section) {
+    const at = t.x + lx;
+    if (!clear.some(([from, to]) => at + LEG > from && at < to)) legs.push(at);
+  }
+  return legs;
+}
+
+/** A deck leg's width, px. */
+const LEG = 6;
+
 /** One mezzanine: deck sections, with a striped end cap where it stops at a gap or ends. */
-function drawDeck(ctx: Ctx, t: TopDef, x: number): void {
+function drawDeck(ctx: Ctx, t: TopDef, x: number, floorY: number, clear: readonly (readonly [number, number])[]): void {
   const deck = pack('fh-deck');
   const y = t.y;
-  // Its steel legs down to the track, where it is high.
-  for (let lx = 20; lx < t.w - 10; lx += DECK.section) {
-    rect(ctx, K.ink, Math.round(x + lx), y + A.deck.h - 2, 6, 224 - y);
-    rect(ctx, K.steel, Math.round(x + lx) + 1, y + A.deck.h - 2, 4, 224 - y);
+  // Its steel legs down to the track (stopping at it), clear of the stairs.
+  const top = y + A.deck.h - 2;
+  for (const lx of deckLegs(t, clear)) {
+    const X = Math.round(lx - t.x + x);
+    rect(ctx, K.ink, X, top, LEG, floorY - top);
+    rect(ctx, K.steel, X + 1, top, LEG - 2, floorY - top);
   }
   for (let sx = 0; sx < t.w; sx += DECK.section) putPart(ctx, deck, x + sx, y, t.w - sx);
   const left = pack('fh-edge-left');
@@ -154,32 +174,65 @@ function drawDeck(ctx: Ctx, t: TopDef, x: number): void {
   ctx.drawImage(right, right.width - sw, 0, sw, right.height, Math.round((x + t.w - rw) * ART) / ART, y, rw, right.height / ART);
 }
 
-/** A stair: a steel landing on a post, with three treads up to it from the track. */
+/** How far a stair's flight reaches left of its landing, px. */
+export const FLIGHT = 40;
+
+/**
+ * A stair: a steel landing on a post, and a flight of three treads on a stringer coming up to it from the track on
+ * its left. He jumps to the landing; the flight is scenery.
+ */
 function drawStair(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
   const X = Math.round(x);
+  const up = floorY - t.y;
+  // The landing and its post at the far end.
   rect(ctx, K.ink, X, t.y, t.w, 6);
   rect(ctx, K.steelHi, X + 1, t.y + 1, t.w - 2, 2);
   rect(ctx, K.cyan, X + 1, t.y + 3, t.w - 2, 1);
   rect(ctx, K.steel, X + 1, t.y + 4, t.w - 2, 1);
-  rect(ctx, K.ink, X + t.w - 8, t.y + 6, 6, floorY - t.y - 6);
-  rect(ctx, K.steel, X + t.w - 7, t.y + 6, 4, floorY - t.y - 6);
-  // Treads, drawn as scenery: he jumps to the landing.
-  const up = floorY - t.y;
-  for (let i = 1; i <= 3; i++) {
-    const ty = floorY - (up * i) / 4;
-    rect(ctx, K.ink, X - 14 + i * 4, Math.round(ty), 16, 3);
-    rect(ctx, K.steelHi, X - 13 + i * 4, Math.round(ty), 14, 1);
+  rect(ctx, K.ink, X + t.w - 8, t.y + 6, 6, up - 6);
+  rect(ctx, K.steel, X + t.w - 7, t.y + 6, 4, up - 6);
+  // The stringer: a steel beam from the track up to the landing's near edge, one column at a time.
+  const foot = X - FLIGHT;
+  for (let i = 0; i <= FLIGHT; i++) {
+    const sy = Math.round(floorY - ((up - 6) * i) / FLIGHT);
+    // Cut off at the track: nothing of the stair is drawn below the floor line.
+    rect(ctx, K.ink, foot + i, sy - 1, 1, Math.min(8, floorY - sy + 1));
+    rect(ctx, K.steel, foot + i, sy, 1, Math.min(6, floorY - sy));
   }
-  rect(ctx, K.ink, X - 12, floorY - up + 4, 2, up - 4);
+  // Three treads on it, each a step up from the last.
+  const run = FLIGHT / 4;
+  for (let i = 1; i <= 3; i++) {
+    const tx = Math.round(foot + run * i - 2);
+    const ty = Math.round(floorY - (up * i) / 4);
+    rect(ctx, K.ink, tx, ty, run + 3, 3);
+    rect(ctx, K.steelHi, tx + 1, ty, run + 1, 1);
+  }
+  // A handrail along the flight, on two short posts.
+  const rail = 18;
+  for (let i = 4; i <= FLIGHT; i++) {
+    const ry = Math.round(floorY - ((up - 6) * i) / FLIGHT) - rail;
+    rect(ctx, K.ink, foot + i, ry - 1, 1, 4);
+    rect(ctx, K.steelHi, foot + i, ry, 1, 2);
+  }
+  for (const i of [6, FLIGHT - 2]) {
+    const by = Math.round(floorY - ((up - 6) * i) / FLIGHT);
+    rect(ctx, K.ink, foot + i, by - rail, 2, rail);
+  }
+}
+
+/** The stretches of track each stair takes up, flight and landing, for keeping deck legs out of them. */
+function stairSpans(level: Level): [number, number][] {
+  return (level.tops ?? []).filter((t) => t.kind === 'stair').map((t) => [t.x - FLIGHT - 2, t.x + t.w + 2]);
 }
 
 /** Hurdle islands, stairs and the mezzanines. */
 export function drawFhFurniture(ctx: Ctx, level: Level, camX: number): void {
+  const clear = stairSpans(level);
   for (const t of level.tops ?? []) {
     const x = t.x - camX;
-    if (!on(x - 20, t.w + 20)) continue;
+    if (!on(x - FLIGHT, t.w + FLIGHT)) continue;
     if (t.kind === 'stair') drawStair(ctx, t, x, level.floorY);
-    else if (t.kind === 'mezzanine') drawDeck(ctx, t, x);
+    else if (t.kind === 'mezzanine') drawDeck(ctx, t, x, level.floorY, clear);
   }
   const island = pack('fh-island');
   for (const s of level.solids) {
@@ -191,50 +244,72 @@ export function drawFhFurniture(ctx: Ctx, level: Level, camX: number): void {
 
 // ---- Hazards ----------------------------------------------------------------------------
 
+/** The ball machine: a pitching machine clamped under a deck's lip, its barrel angled up over the gap. 22 x 20. */
+const machineArt = (): Sprite =>
+  sprite('fh:ball-machine', () => {
+    const g = blank(22, 20);
+    // The barrel, from the body up and to the right, ending in its mouth.
+    for (let i = 0; i < 5; i++) rect(g, K.ink, 6 + i * 2, 9 - i * 2, 6, 6);
+    for (let i = 0; i < 5; i++) rect(g, K.steelHi, 7 + i * 2, 10 - i * 2, 4, 4);
+    rect(g, K.ink, 15, 0, 7, 7);
+    rect(g, K.ink, 16, 1, 5, 5);
+    rect(g, K.orange, 16, 1, 5, 1);
+    rect(g, K.orange, 20, 1, 1, 5);
+    // The body: steel with an orange band, a clamp up its back against the deck, a dial.
+    rect(g, K.ink, 0, 9, 14, 11);
+    rect(g, K.steel, 1, 10, 12, 9);
+    rect(g, K.orange, 1, 14, 12, 2);
+    rect(g, K.orangeHi, 1, 14, 12, 1);
+    rect(g, K.ink, 0, 3, 3, 7);
+    rect(g, K.steelHi, 1, 4, 1, 5);
+    rect(g, K.ink, 8, 11, 3, 2);
+    rect(g, K.cyan, 9, 11, 1, 1);
+    return g;
+  });
+
+/** The machine's size as drawn (its art at 1.5x), and where its mouth is in it: the ball leaves from there. */
+export const MACHINE = { w: 33, h: 30, mouthX: 27, mouthY: 5 } as const;
+
 /**
- * A floor vent: the grille, its lamp dark, and the purple plume at its full height for the whole of its active
- * phase, from the first step it hurts. A volley zone: while it hurts, the whole of the air over the gap is washed
- * in a pale haze with a bright rim, and a volleyball arcs through it trailing its path, so a muted player sees
- * every pixel that hurts. Nothing is drawn while either is safe or about to start.
+ * Where the ball machine stands: clamped under the left lip of the gap, its mouth just over the deck line where the
+ * ball's flight starts, so every ball is seen leaving it.
+ */
+export function machineSpot(v: VentDef, level: Level): { x: number; y: number } {
+  const start = volleyBallAt(v, v.baseY ?? level.floorY, 0);
+  return { x: start.x + VOLLEY_BALL / 2 - MACHINE.mouthX, y: start.y + VOLLEY_BALL - MACHINE.mouthY };
+}
+
+/**
+ * A volley zone: the ball machine under the gap's left lip, always there; while the zone is active, a volleyball
+ * lobbed from its mouth arcs over the gap to the far lip. Only the ball hurts. No box, no trail, nothing before it
+ * fires: a puff at the mouth as the ball leaves is the only extra.
  */
 export function drawFhVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, camX: number, tune: Tunables): void {
   const x = v.x - camX;
-  if (!on(x, v.w)) return;
-  const base = v.baseY ?? level.floorY;
-  if (v.volley) {
-    if (vs.phase !== 'active') return;
-    const zone = plumeRect(level, v);
-    const zx = Math.round(zone.x - camX);
-    ctx.fillStyle = K.volleyHaze;
-    ctx.fillRect(zx, zone.y, zone.w, zone.h);
-    rect(ctx, K.volleyRim, zx, zone.y, zone.w, 1);
-    rect(ctx, K.volleyRim, zx, zone.y, 1, zone.h);
-    rect(ctx, K.volleyRim, zx + zone.w - 1, zone.y, 1, zone.h);
-    const len = ventFrames(tune).active;
-    const ball = pack('fh-ball');
-    const d = ball.width / ART;
-    const at = (k: number): [number, number] => [x + 4 + (v.w - 8 - d) * k, base - d - (v.plumeHeight - d) * 4 * k * (1 - k)];
-    const k = Math.min(1, vs.t / len);
-    // The trail: where the ball has been this flight.
-    ctx.fillStyle = K.volleyTrail;
-    for (let i = 1; i <= 6 && k - i * 0.05 >= 0; i++) {
-      const [tx, ty] = at(k - i * 0.05);
-      ctx.fillRect(Math.round(tx + d / 2 - 2), Math.round(ty + d / 2 - 2), 4, 4);
-    }
-    const [bx, by] = at(k);
-    put(ctx, ball, bx, by);
-    return;
+  if (!on(x - MACHINE.w, v.w + MACHINE.w)) return;
+  if (!v.volley) return; // the Field House has no floor vents
+  const m = machineSpot(v, level);
+  const mx = Math.round(m.x - camX);
+  const kick = vs.phase === 'active' && vs.t < 6 ? 1 : 0;
+  ctx.drawImage(machineArt(), mx - kick, Math.round(m.y) + kick, MACHINE.w, MACHINE.h);
+  if (vs.phase !== 'active') return;
+  if (vs.t < 8) {
+    ctx.fillStyle = K.puff;
+    const r = 2 + Math.floor(vs.t / 2);
+    ctx.fillRect(mx + MACHINE.mouthX - r, Math.round(m.y) + MACHINE.mouthY - r, r * 2, r * 2);
   }
-  const grate = pack('fh-grate');
-  put(ctx, grate, x, base - grate.height / ART + 3);
-  if (vs.phase === 'active') {
-    // Full height from the first step it hurts: no billowing up, so what is drawn is what hurts.
-    const plume = pack('fh-plume');
-    put(ctx, plume, x, base - plume.height / ART - 2);
-  }
+  const k = Math.min(1, vs.t / ventFrames(tune).active);
+  const b = volleyBallAt(v, v.baseY ?? level.floorY, k);
+  put(ctx, pack('fh-ball'), b.x - camX, b.y);
 }
 
-/** An equipment cart, facing the way it is rolling, with speed lines behind it while it moves. */
+/** How a rider is drawn: the shared Staticling frames, a little smaller than one on foot. */
+export const CREW_SCALE = 0.8;
+
+/**
+ * An equipment cart, facing the way it is rolling, with speed lines behind it while it moves and its Staticlings
+ * riding on top. The pack's cart is drawn at its hurt box's size (1.5x its cut size).
+ */
 export function drawFhCart(ctx: Ctx, cs: BookCartState, def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number): void {
   const wx = cs.prevX + (cs.x - cs.prevX) * alpha;
   const r = bookCartRect(level, tune, wx, def);
@@ -245,12 +320,25 @@ export function drawFhCart(ctx: Ctx, cs: BookCartState, def: BookCartDef, level:
   const right = cs.dir === 1;
   if (moving) {
     const tail = right ? x - 4 : x + r.w + 4;
-    for (const [dy, len] of [[6, 14], [11, 20], [16, 12]] as const) {
+    for (const [dy, len] of [[9, 20], [16, 28], [24, 16]] as const) {
       ctx.fillStyle = K.streak;
       ctx.fillRect(Math.round(right ? tail - len : tail), r.y + dy, len, 2);
     }
   }
-  put(ctx, pack(right ? 'fh-cart-right' : 'fh-cart-left'), x, r.y);
+  const tick = Math.floor(wx / 4); // the riders bob with the wheels, so a stopped cart's riders stand still
+  drawCrew(ctx, crewRects(level, tune, wx, def), camX, right, moving, tick, r.y);
+  const art = pack(right ? 'fh-cart-right' : 'fh-cart-left');
+  ctx.drawImage(art, Math.round(x * ART) / ART, Math.round(r.y * ART) / ART, r.w, r.h);
+}
+
+/** The riders, drawn behind the cart's front so they sit in it: walking frames as it rolls, smug while it stops. */
+function drawCrew(ctx: Ctx, crew: Rect[], camX: number, right: boolean, moving: boolean, tick: number, top: number): void {
+  for (let i = 0; i < crew.length; i++) {
+    const c = crew[i]!;
+    const hop = moving ? Math.floor((tick + i * 3) / 2) % 2 : 0;
+    const feet = top + CREW.sink + 2 - hop;
+    drawStaticArt(ctx, moving ? staticWalk(tick * 2 + i * 5) : 'smug', c.x + c.w / 2 - camX, feet, !right, CREW_SCALE);
+  }
 }
 
 // ---- The challenge: three keys -------------------------------------------------------------

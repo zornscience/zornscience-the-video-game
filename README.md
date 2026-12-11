@@ -46,14 +46,14 @@ npm run preview:lan
 | Move | Arrow keys or A / D | LEFT and RIGHT pads (slide between them with one thumb) |
 | Jump | Space, W, or Up. Tap for a short hop, hold for a higher jump | JUMP pad |
 | Story scenes | Jump or Right turns to the next panel; nothing turns by itself. Only the Skip button (⏭) ends a scene early | JUMP or RIGHT pad turns the page; tap Skip to end early |
-| Restart the level | Restart button or R | Restart button |
-| Pause | Pause button, P, or Esc | Pause button |
-| Sound | Mute button or M (M also works on the title screen). The game starts muted and remembers the choice | Mute button, or ♪ Sound on the title screen |
-| Language | ES / EN button | ES / EN button |
+| Restart the level | Pause, then Restart, or R | Pause, then Restart |
+| Pause | Pause button (⏸), P, or Esc | Pause button (⏸) |
+| Sound | Mute button (speaker) or M (M also works on the title screen). The game starts muted and remembers the choice | Mute button, or ♪ Sound on the title screen |
+| Language | Title screen: Options, then Language | Title screen: Options, then Language |
 
 ### Rules in short
 
-- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life, up to 9 in reserve; at 9, the milestone pays 500 points instead. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
+- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. The atom counter is a running total across the levels of a campaign: every 100 atoms adds an extra life and the counter starts again from 0 (it is saved with Continue; a replay of a cleared level counts on its own). Extra lives cap at 9 in reserve; at 9, the milestone pays 500 points instead. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
 - The life bar has three segments. A hit costs one segment, knocks you back, and nothing can hurt you for the next 1.5 seconds. The hit that empties the bar is a wipeout.
 - Some yellow Staticlings hold up a prop and grin before tossing it. In the lab they lob rubber stoppers. In the hall they glide paper planes down the corridor. They only throw at a player who has not passed them yet. Jump over the throw, or land on the Staticling to stop it.
 - Each level cleared in the campaign is saved on the device: the title screen then leads with Continue (the next level, with the score and extra lives carried), and Start becomes New Game, which sets the old save aside as soon as it is chosen. Clearing the last level ends the save. Only a run begun from the title screen writes it: a link that skips the title (`?autostart`, `?nointro`, `?level=`) leaves it alone.
@@ -217,13 +217,13 @@ The indoor track past the auditorium's loading dock, to the maintenance hatch: s
 
 ## Level 9: The Basement Below
 
-Down the ladder from the Field House hatch, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the relays, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
+Down the ladder from the Field House hatch, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
 
 ### Rules that are new here
 
-- The Brassman stands in its chamber. While he is on the floor it leans (1.5 s), charges to where he stood, stamps and rests. It cannot be jumped. On a side tier or the catwalk it never reaches him, and it waits while he is up there.
-- Challenge: light both floor relays by baiting the Brassman onto them, in either order. The capsule drops onto the catwalk; take it to the station by the door. The station does nothing without it.
-- A wipeout in the chamber starts the fight over (both relays dark). The awakening scene plays once.
+- The Brassman stands in its chamber: a bullfight. While he is on the floor it lowers its head (1.2 s), then charges (300 px/s) all the way to the wall on his side and slams into the stone face of that side tier. It cannot be jumped: jump up onto the tier before it hits. Dazed for 2 s after each crash. On a side tier or the catwalk it never reaches him, and it waits while he is up there.
+- Challenge: three crashes knock it out cold on the floor and the capsule falls out of its chest; take it to the station by the door. The station does nothing without it.
+- A wipeout in the chamber starts the fight over (no crashes, capsule back in its chest). The awakening scene plays once.
 - 22 blue atoms on the main route and 8 gold. All 30 in one run earns the Gold Capsule Stamp.
 - This is the last level built: its results card offers Replay and Back to Level 1. The ending scene comes in a later milestone.
 

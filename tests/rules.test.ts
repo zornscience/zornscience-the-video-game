@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { plumeRect } from '../src/level';
-import { createState, respawnX } from '../src/sim';
+import { atomCounter, createState, respawnX } from '../src/sim';
 import { frames } from '../src/tunables';
 import { atBody, floorAtoms, record, rig, run, tuned, vent } from './helpers';
 
 // These tests are about the hit that empties the life bar, so the bar here has
 // one segment. The bar itself is covered in health.test.ts.
-const TUNE = tuned({ health: 1 });
+// Extra lives come every 100 atoms in the game; ten here keeps the rigs short.
+const TUNE = tuned({ health: 1, atomsPerLife: 10 });
 
 const count = (log: { event: string }[], event: string): number => log.filter((e) => e.event === event).length;
 
@@ -25,6 +26,23 @@ describe('atoms, score and extra lives', () => {
     const back = record(state, level, TUNE, 60 * 8, () => ({ dir: -1 }));
     expect(count(back, 'atom') + count(back, 'extraLife')).toBe(0);
     expect(state).toMatchObject({ score: 2500, atomCount: 25, lives: 5 });
+  });
+
+  it('the running count carries in from earlier levels, pays its milestone there and starts again from 0', () => {
+    // Entered with 95 of 100 on the counter: the 5th atom here is the extra life.
+    const T100 = tuned({ health: 1, atomsPerLife: 100 });
+    const state = createState(level, T100, 3, 95);
+    const at: number[] = [];
+    run(state, level, T100, 60 * 8, () => ({ dir: 1 }), (s) => {
+      if (s.events.includes('extraLife')) at.push(s.atomCount);
+      return false;
+    });
+    expect(at).toEqual([5]);
+    expect(state).toMatchObject({ atomCount: 25, lives: 4 });
+    expect(atomCounter(state, T100)).toBe(20); // 95 + 25 = 120, back to 0 at 100
+    // A count from an old or odd save is kept inside the range.
+    expect(createState(level, T100, 3, 250).atomBase).toBe(50);
+    expect(createState(level, T100, 3, -4).atomBase).toBe(0);
   });
 
   it('one extra life lands exactly at the 10th and the 20th atom', () => {

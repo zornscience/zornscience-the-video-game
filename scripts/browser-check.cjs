@@ -299,7 +299,7 @@ async function tabBothWays(page) {
   }
   const s = await snap(page);
   const reachable = await page.evaluate(() =>
-    ['btn-restart', 'btn-pause', 'btn-mute', 'btn-lang', 'btn-skip'].filter((id) => {
+    ['btn-pause', 'btn-mute', 'btn-skip'].filter((id) => {
       const b = document.getElementById(id);
       b.focus();
       return document.activeElement === b;
@@ -351,15 +351,28 @@ async function touchRig(page) {
 async function botToExit(page, route, mode) {
   await page.evaluate(([r, m]) => window.__zorn.runBot(r, m), [route, mode]);
   await recStart(page);
-  const atExit = await waitFor(page, (s) => s.phase === 'outro' || s.phase === 'gameover', 90000, `the ${route} bot to reach the exit`);
+  const atExit = await waitFor(page, (s) => s.phase === 'outro' || s.phase === 'gameover', 150000, `the ${route} bot to reach the exit`);
   const rows = await recStop(page);
   await page.evaluate((m) => window.__zorn.stopBot(m), mode);
   return { atExit, rows };
 }
 
+/** Restart moved off the toolbar onto the pause card (Nick, Dec 11): Pause, then Restart, by mouse or by touch. */
+async function restartFromPause(page, how = 'click') {
+  const press = (sel) => (how === 'tap' ? page.tap(sel) : page.click(sel));
+  await press('#btn-pause');
+  await page.waitForSelector('#card-back:not([hidden])', { timeout: 3000 });
+  await press('#card-back');
+}
+
+/** The language, as the title screen's Options switch it; the in-game toolbar no longer has a button for it. */
+function toggleLang(page) {
+  return page.evaluate(() => window.__zorn.toggleLanguage());
+}
+
 function toolbarFits(page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll('#buttons button')].map((b) => ({ id: b.id, text: b.textContent, clipped: b.scrollWidth > b.clientWidth + 0.5, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })),
+    [...document.querySelectorAll('#buttons button')].map((b) => ({ id: b.id, text: b.getAttribute('aria-label'), clipped: b.scrollWidth > b.clientWidth + 0.5, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })),
   );
 }
 
@@ -768,7 +781,14 @@ async function desktopRules(browser) {
   const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
   const F = await levelFacts(page);
   let s = await snap(page);
-  check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === `0/${F.total}` && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
+  check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === '0' && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
+  const logo = await page.evaluate(() => {
+    const l = document.getElementById('logo').getBoundingClientRect();
+    const c = document.getElementById('game').getBoundingClientRect();
+    return { shown: l.width > 0 && getComputedStyle(document.getElementById('logo')).display !== 'none', bottom: l.bottom, top: c.top, mid: l.x + l.width / 2, canvasMid: c.x + c.width / 2 };
+  });
+  check('the ZornScience logo sits above the playfield, centred over it', logo.shown && logo.bottom <= logo.top + 0.5 && Math.abs(logo.mid - logo.canvasMid) < 2, JSON.stringify(logo));
+  check('a mouse-and-keyboard screen shows no touch pads', !(await page.isVisible('#pad-jump')) && !(await page.isVisible('#pad-left')));
   check('play opens with nothing in the caption banner: no hints during play', s.caption === '' && !(await page.isVisible('#caption')), s.caption);
 
   // Toolbar from the keyboard.
@@ -778,14 +798,13 @@ async function desktopRules(browser) {
   const startFocus = await page.evaluate(() => document.activeElement && document.activeElement.id);
   await page.keyboard.press('Shift+Tab');
   const toolbarEnd = await page.evaluate(() => document.activeElement && document.activeElement.id);
-  check('starting the game puts focus on the playfield, and Shift+Tab from it reaches the toolbar', startFocus === 'game' && toolbarEnd === 'btn-lang' && !(await snap(page)).paused, `${startFocus}, then ${toolbarEnd}`);
-  await page.focus('#btn-restart');
-  order.push('btn-restart');
-  for (let i = 0; i < 3; i++) {
-    await page.keyboard.press('Tab');
-    order.push(await page.evaluate(() => document.activeElement && document.activeElement.id));
-  }
-  check('Tab order is Restart, Pause, Mute, Language', order.join(',') === 'btn-restart,btn-pause,btn-mute,btn-lang', order.join(','));
+  check('starting the game puts focus on the playfield, and Shift+Tab from it reaches the toolbar', startFocus === 'game' && toolbarEnd === 'btn-mute' && !(await snap(page)).paused, `${startFocus}, then ${toolbarEnd}`);
+  await page.focus('#btn-pause');
+  order.push('btn-pause');
+  await page.keyboard.press('Tab');
+  order.push(await page.evaluate(() => document.activeElement && document.activeElement.id));
+  check('the toolbar is Pause then Mute, as symbols with spoken names', order.join(',') === 'btn-pause,btn-mute' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.en.pause && (await page.textContent('#btn-pause')).trim() === '' && !!(await page.getAttribute('#btn-mute', 'aria-label')), order.join(','));
+  check('no Restart or language button in the toolbar', !(await page.$('#btn-restart')) && !(await page.$('#btn-lang')));
   await page.focus('#btn-mute');
   await page.keyboard.press('Space');
   s = await snap(page);
@@ -801,10 +820,14 @@ async function desktopRules(browser) {
   let tabs = await tabBothWays(page);
   check('pause card: Tab and Shift+Tab stay on Resume', s.paused && s.focus === 'card-button' && tabs.stays, tabs.seen);
   check('pause card: the toolbar and playfield behind it are inert and cannot take focus', tabs.inert && tabs.reachable.length === 0, `focusable behind the card: ${tabs.reachable.join(',') || 'none'}`);
+  // The card's buttons are Resume and Restart: Tab goes to Restart, Shift+Tab comes back to Resume.
+  await page.keyboard.press('Tab');
+  const onRestart = (await snap(page)).focus;
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   s = await snap(page);
-  check('Shift+Tab then Enter resumes; it does not restart', !s.paused && s.attempt === pausedAt.attempt && s.tick >= pausedAt.tick && s.card === null);
+  check('the pause card offers Restart beside Resume', onRestart === 'card-back' && (await page.textContent('#card-back')) === F.en.restart, onRestart);
+  check('Tab, Shift+Tab, then Enter resumes; it does not restart', !s.paused && s.attempt === pausedAt.attempt && s.tick >= pausedAt.tick && s.card === null);
   check('opened from the playfield, focus goes back to the playfield', s.focus === 'game' && !s.behindInert, s.focus);
   await page.focus('#btn-pause');
   await page.keyboard.press('Enter');
@@ -851,7 +874,7 @@ async function desktopRules(browser) {
   await page.keyboard.up('ArrowLeft');
   s = await snap(page);
   check('keys: walking back left works and the camera follows', under.x < F.secondAtom.x + 64 && s.cameraX < cam0, `camera ${cam0.toFixed(0)} -> ${s.cameraX.toFixed(0)}`);
-  check('an atom passed earlier can still be collected: 100 points, HUD updates', s.atomCount === 1 && s.score === 100 && s.atoms[1] === true && s.hud.score === '100' && s.hud.atoms === `1/${F.total}`, JSON.stringify(s.hud));
+  check('an atom passed earlier can still be collected: 100 points, HUD updates', s.atomCount === 1 && s.score === 100 && s.atoms[1] === true && s.hud.score === '100' && s.hud.atoms === '1', JSON.stringify(s.hud));
 
   // Entrance respawn, with a direction held and a Jump pressed during the pause.
   await page.keyboard.press('KeyR');
@@ -970,9 +993,9 @@ async function desktopRules(browser) {
   await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
   s = await snap(page);
   check('after a respawn the goggles pickup is back, the mug is not', s.lives === 2 && s.goggles.available.every(Boolean) && !s.goggles.worn && s.coffee.available === false, JSON.stringify({ goggles: s.goggles, coffee: s.coffee }));
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   s = await snap(page);
-  check('mouse: Restart is a new attempt with the mug back; focus does not stay on the button', s.coffee.available && s.lives === 3 && s.runTicks < 5 && s.focus !== 'btn-restart', `focus "${s.focus}"`);
+  check('mouse: Pause, then Restart on the pause card, is a new attempt with the mug back; the card closes', s.coffee.available && s.lives === 3 && s.runTicks < 5 && s.card === null && !s.paused && s.focus !== 'card-back', `focus "${s.focus}"`);
 
   // Exit with zero atoms, holding Jump through the door.
   await place(page, F.exitTile - 3, F.floorY);
@@ -1074,15 +1097,15 @@ async function desktopRules(browser) {
   check('a 1.5 s stall is not caught up', s.tick - before.tick <= stepsIn(outsideStallMs, 12) && s.maxStepsInFrame <= 6, `${s.tick - before.tick} steps with ${outsideStallMs.toFixed(0)} ms outside the stall, max ${s.maxStepsInFrame} in one frame`);
 
   // Language.
-  await page.click('#btn-lang');
+  await toggleLang(page);
   await sleep(80); // the caption lane is redrawn on the next frame
   s = await snap(page);
-  check('mouse: the language button switches the page to Spanish', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.textContent('#btn-restart')) === F.es.restart && s.caption === '', s.caption);
+  check('switching the language turns the page Spanish, the toolbar’s spoken names too', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.es.pause && s.caption === '', s.caption);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('the language choice is remembered after a reload', (await snap(page)).lang === 'es');
-  await page.click('#btn-lang');
-  check('and switches back to English', (await snap(page)).lang === 'en' && (await page.textContent('#btn-pause')) === F.en.pause);
+  await toggleLang(page);
+  check('and switches back to English', (await snap(page)).lang === 'en' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.en.pause);
   await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&lang=es`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('?lang=es opens in Spanish', (await snap(page)).lang === 'es');
@@ -1126,7 +1149,7 @@ async function desktopClears(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 5, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 3, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
   check('main route matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('mouse: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 2);
   times.push(s.result.timeTicks);
@@ -1138,13 +1161,13 @@ async function desktopClears(browser) {
   await page.evaluate(() => window.__zorn.resetMaxSteps());
   run = await botToExit(page, 'all', 'keys');
   const ladder = run.rows.filter((r) => r.phase === 'play');
-  check('extra lives: exactly +1 at every tenth atom, every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3 + Math.floor(r.atoms / 10)), `${ladder.length} frames`);
+  check('extra lives: none from one level’s 40 atoms (it takes 100), every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3), `${ladder.length} frames`);
   check('no frame ran a burst of steps during the run', run.atExit.maxStepsInFrame <= 6, `max ${run.atExit.maxStepsInFrame} steps in one frame`);
   await pastLockout(page);
   await page.focus('#btn-skip'); // reached with the keyboard; Skip never takes focus by itself
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 3, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
   check('40/40 matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.score === want.score, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('keys: Space on the Skip button keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 3);
   const body = await page.textContent('#card-body');
@@ -1204,7 +1227,7 @@ async function storageBlocked(browser) {
       for (const [w, h] of [[320, 568], [360, 740], [740, 360]]) {
         await page.setViewportSize({ width: w, height: h });
         for (const lang of ['es', 'en']) {
-          await page.evaluate(() => document.getElementById('btn-lang').click());
+          await toggleLang(page);
           await sleep(80);
           const z = await snap(page);
           const cg = await cardGeometry(page);
@@ -1223,7 +1246,7 @@ async function storageBlocked(browser) {
       await page.keyboard.up('ArrowRight');
     }
   }
-  await page.click('#btn-lang');
+  await toggleLang(page);
   check('the language button still works', (await snap(page)).lang === 'es');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
@@ -1253,7 +1276,7 @@ async function jokesAndArt(browser) {
   s = await snap(page);
   await page.keyboard.up('ArrowRight');
   check('the thumbs-up ends the moment he moves', s.gags.thumb === false);
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await place(page, D.jokeZone.from / T + 1, F.floorY);
   await sleep(120);
   s = await snap(page);
@@ -1276,7 +1299,7 @@ async function jokesAndArt(browser) {
   await sleep(300);
 
   // First bonk in view: the chalk diagram, still drawn, and no line in the caption.
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await place(page, 130, F.floorY - 32);
   s = await waitFor(page, (x) => x.gags.physicsSaid, 20000, 'the first bonk');
   check('the first bonk against furniture in view draws its chalk diagram, with no caption', s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.caption === '', `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}, "${s.caption}"`);
@@ -1292,9 +1315,9 @@ async function jokesAndArt(browser) {
   check('nothing from the jokes, the screen, the station or the carts was written in the caption', seen.length === 0, JSON.stringify(seen));
 
   // The wider Spanish label also keeps the table edge clear.
-  await page.click('#btn-lang');
+  await toggleLang(page);
   await shot(page, 'cart-input-right-es');
-  await page.click('#btn-lang');
+  await toggleLang(page);
 
   // Stills with the colour removed, for a look at shape-only cues. Saved, not judged here.
   await page.addStyleTag({ content: '#game { filter: grayscale(1); }' });
@@ -1380,7 +1403,7 @@ async function phonePortrait(browser) {
   check('pads stay inside the viewport with a bottom margin', g.jump.right <= g.vw && g.left.x >= 0 && g.left.bottom <= g.vh - 8, `bottom gap ${(g.vh - g.left.bottom).toFixed(0)} px`);
   check('gesture blocking is limited to the playfield and the touch deck', g.touchAction.body === 'auto' && g.touchAction.caption === 'auto' && g.touchAction.canvas === 'none' && g.touchAction.zoneMove === 'none' && g.touchAction.zoneJump === 'none' && g.touchAction.buttons === 'manipulation', JSON.stringify(g.touchAction));
   let bar = await toolbarFits(page);
-  check('toolbar buttons are at least 48 CSS px and no label is clipped (English)', bar.length === 4 && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  check('toolbar buttons are at least 48 CSS px and no label is clipped (English)', bar.length === 2 && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   s = await snap(page);
   check('play opens with no caption', s.caption === '', s.caption);
   // Nick, Dec 10: on a phone the game moved up and down as messages came and went. A message now sits over the
@@ -1450,7 +1473,7 @@ async function phonePortrait(browser) {
     window.__cancel = (id) =>
       document.getElementById(id).dispatchEvent(new PointerEvent('pointercancel', { pointerId: window.__ids[id], pointerType: 'touch', bubbles: true }));
   });
-  await page.tap('#btn-restart');
+  await restartFromPause(page, 'tap');
   await rig.down(1, R);
   await rig.down(2, J);
   await sleep(60);
@@ -1492,14 +1515,14 @@ async function phonePortrait(browser) {
   await page.tap('#btn-mute');
   check('Mute toggles by touch', (await snap(page)).muted === false);
   await page.tap('#btn-mute');
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   bar = await toolbarFits(page);
   s = await snap(page);
   check('language switches by touch; no Spanish toolbar label is clipped', s.lang === 'es' && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   g = await pageGeometry(page);
   check('Spanish: page still fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh);
-  await page.tap('#btn-lang');
-  await page.tap('#btn-restart');
+  await toggleLang(page);
+  await restartFromPause(page, 'tap');
   s = await snap(page);
   check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x - F.spawnX) <= 1);
 
@@ -1529,14 +1552,14 @@ async function phonePortrait(browser) {
   await shot(page, 'phone-360-play');
 
   // Full 40/40 clear through the touch pads.
-  await page.tap('#btn-restart');
+  await restartFromPause(page, 'tap');
   const want = await dryRun(page, 'all');
   const run = await botToExit(page, 'all', 'touch');
   await shot(page, 'phone-360-outro');
   await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
+  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 3 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
   check('the touch run matches the page-free simulation', s.result.timeTicks === want.timeTicks, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('touch: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   const cg = await cardGeometry(page);
@@ -1790,7 +1813,7 @@ async function coffeeToWetFloor(page, F, right, jump) {
   return { steps: rows[to].tick - rows[from].tick, between: rows.slice(from, to), atSpill: hit.x + F.w > spill.x && hit.x < spill.x + spill.w };
 }
 const restart = async (page, F) => {
-  await page.tap('#btn-restart');
+  await restartFromPause(page, 'tap');
   await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.coffee.timer === 0, 2000, 'Restart');
 };
 
@@ -1955,8 +1978,8 @@ async function challengeArt(browser) {
       wr + wg + wb < 60 && fg > fr + 40 && fb > fr + 40 && room.lab.wall[0] > 200 && room.lab.wall[2] < room.lab.wall[0], JSON.stringify(room));
     await ctx.close();
   }
-  // The walls between the rooms stand in front of him. Stopped behind one, on a portrait phone, he still shows:
-  // the wall fades where it covers him. Compare his box with him there and with him away, same camera.
+  // The walls between the rooms stand in front of him, above the open doors. Stopped in a doorway, on a portrait
+  // phone, he shows: the wall ends over his head. Compare his box with him there and with him away, same camera.
   {
     const { ctx, page } = await openPage(browser, { width: 390, height: 844, touch: true, query: '&nointro' });
     const seen = await page.evaluate(async () => {
@@ -1966,7 +1989,7 @@ async function challengeArt(browser) {
       const door = L.decor.doorways[0];
       const w = Z.tune.playerWidth;
       const h = Z.tune.playerHeight;
-      const x = door - 43 - w / 2; // his centre 43 px left of the doorway's centre: behind the wall's side
+      const x = door - w / 2; // his centre on the doorway's centre: under the wall's end
       const read = async (px) => {
         for (let i = 0; i < 20; i++) {
           Z.place((px + w / 2) / 16, L.floorY);
@@ -1989,7 +2012,7 @@ async function challengeArt(browser) {
       }
       return { standing: here.at === x, differ, of: here.data.length / 4 };
     });
-    check('portrait: stopped behind a doorway wall, he still shows through it', seen.standing && seen.differ > seen.of * 0.2, JSON.stringify(seen));
+    check('portrait: stopped in a doorway, under the wall, he shows', seen.standing && seen.differ > seen.of * 0.2, JSON.stringify(seen));
     await ctx.close();
   }
   // The galleria's beam, lowered: its painted deck covers the bridge's walking surface at both banks.
@@ -2412,7 +2435,7 @@ async function hallPhone(browser) {
   await restart(page, F);
 
   // Spanish.
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   await sleep(150);
   s = await snap(page);
   check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
@@ -2854,26 +2877,60 @@ async function galleriaDesktop(browser) {
   s = await snap(page);
   check('keys: walking past it stamps it and the bar refills, with no caption', s.hp === F.hp && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
 
-  // The Cardboard Champion: watched through a whole cycle, then stood on.
-  const C = F.ledges.findIndex((l) => l.kind === 'champion');
-  const ch = F.ledges[C];
-  await stand(page, ch.x - 46, F.gallery);
+  // The construction zone. The gallery runs on to the pit, where the beam hangs out of reach; the hoist's switch is down
+  // in the work yard under the gallery's last stretch; from the switch he sees the beam swing down; a lift takes him back up.
+  const Z = await page.evaluate(() => {
+    const L = window.__zorn.level;
+    const t = L.task;
+    return { sw: t.targets[0], bridge: t.bridge, pit: t.pits[0], hang: t.hang, yard: L.galleria.yard, lifts: L.lifts.map((l, i) => ({ ...l, i })) };
+  });
+  // Put him down without the browser check's usual unlock: here the challenge is the point.
+  const put = (x, y) => page.evaluate(([px, fy]) => {
+    const Zn = window.__zorn;
+    Zn.place(px / 16, fy);
+    Zn.game.sim.hp = Zn.tune.health;
+    Zn.game.sim.shieldTimer = 0;
+  }, [x, y]);
+  const inView = (s, r) => r.x + r.w > s.cameraX && r.x < s.cameraX + 480 && r.y + (r.h ?? 0) > s.cameraY && r.y < s.cameraY + 270;
+  await put(Z.pit.x - 24, F.gallery);
   await settle(page);
-  s = await waitFor(page, (x) => x.ledges[C].phase === 0 && x.ledges[C].t > 6 && x.ledges[C].t < 60, 9000, 'the Champion dry');
-  check('standing up dry, the Cardboard Champion is scenery: nothing to stand on, nothing that hurts', s.ledgeRects[C] === null && s.hp === F.hp);
-  await shot(page, 'galleria-desktop-champion-dry');
-  const fold = phaseOrder(await traceSim(page, 6000), C);
-  check('the Champion runs its cycle in order: dry, damp, flopping, folded, drying', inCycleOrder(fold, 5), fold.join(' '));
-  await waitFor(page, (x) => x.ledges[C].phase === 1 && x.ledges[C].t > 3 && x.ledges[C].t < 12, 9000, 'the drip to land');
-  await shot(page, 'galleria-desktop-champion-damp');
-  s = await waitFor(page, (x) => x.ledges[C].phase === 3 && x.ledges[C].t > 2 && x.ledges[C].t < 12, 9000, 'the Champion folded');
-  await shot(page, 'galleria-desktop-champion-folded');
-  r = s.ledgeRects[C];
-  await stand(page, r.x + r.w / 2, r.y);
-  s = await waitFor(page, (x) => x.ledge === C && x.grounded, 1000, 'standing on the folded Champion');
-  check('folded flat, its wings are a ledge: he stands on it', Math.abs(feet(s) - r.y) < 0.01 && r.y < F.gallery - 20, `${F.gallery - r.y} px above the gallery`);
-  s = await waitFor(page, (x) => x.ledges[C].phase !== 3 && x.grounded && x.ledge === -1, 6000, 'the Champion to stand back up');
-  check('when it stands back up he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp, `feet ${feet(s)}, life ${s.hp}`);
+  s = await snap(page);
+  const hanging = { x: Z.bridge.x, y: Z.bridge.y - Z.hang, w: Z.bridge.w, h: 8 };
+  check('at the pit’s edge, before the switch: the beam hangs in view over the gap and the exit is locked', !s.task.done && inView(s, hanging) && inView(s, Z.pit), `camera ${Math.round(s.cameraX)},${Math.round(s.cameraY)}`);
+  check('there the caption says the switch is down in the work yard, and the switch itself is out of view below', s.caption === F.en.hintHoistLocked && !inView(s, Z.sw) && Z.sw.y > s.cameraY + 270, s.caption);
+  const goalsAtEdge = await page.evaluate(() => window.__zorn.goals().map((g) => g.id));
+  check('the goal pointer still names the hoist switch', goalsAtEdge.join() === 'HOIST', goalsAtEdge.join());
+  await shot(page, 'galleria-desktop-pit-edge');
+  // Walking on is a wipeout: the floor really ends.
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.wipeouts > 0 || x.mode === 'hit', 3000, 'a fall into the pit');
+  await page.keyboard.up('ArrowRight');
+  check('walking off the edge before the switch is a wipeout in the pit', s.wipeouts > 0 || s.mode === 'hit', `wipeouts ${s.wipeouts}, mode ${s.mode}`);
+  await waitFor(page, (x) => x.mode === 'play', 4000, 'the respawn');
+  // Down in the yard: walk into the switch, and watch the beam come down.
+  await put(Z.yard.x + 4 * 16, F.floorY);
+  await settle(page);
+  s = await snap(page);
+  check('the work yard is open floor under the gallery, with the switch in it', s.grounded && Math.abs(feet(s) - F.floorY) < 0.01 && s.hp === F.hp, `feet ${feet(s)}`);
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.task.done, 4000, 'the hoist switch');
+  await page.keyboard.up('ArrowRight');
+  await sleep(500);
+  s = await snap(page);
+  check('throwing the switch, the beam is in view from the switch as it swings down', inView(s, Z.bridge) && inView(s, hanging), `camera ${Math.round(s.cameraX)},${Math.round(s.cameraY)}`);
+  await shot(page, 'galleria-desktop-beam-swinging');
+  await sleep(1500);
+  await shot(page, 'galleria-desktop-beam-down');
+  // Back up: stand in the far lift's shaft until it picks him up, and ride it to the gallery.
+  const far = Z.lifts.filter((l) => l.x >= Z.yard.x && l.x + l.w <= Z.yard.x + Z.yard.w).sort((a, b) => b.x - a.x)[0];
+  await put(far.x + far.w / 2, F.floorY);
+  s = await waitFor(page, (x) => x.lift === far.i && Math.abs(feet(x) - F.gallery) < 0.5, 15000, 'the far lift to carry him up');
+  check('the far lift in the third well carries him from the yard back up to the gallery', s.hp === F.hp, `life ${s.hp}`);
+  const fell = s.wipeouts;
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.x > Z.pit.x + Z.pit.w + 8 || x.wipeouts > fell, 6000, 'across the beam');
+  await page.keyboard.up('ArrowRight');
+  check('with the beam down he walks across the pit on it, no wipeout', s.x > Z.pit.x + Z.pit.w && s.wipeouts === fell && s.mode === 'play', `x ${Math.round(s.x)}, wipeouts ${s.wipeouts - fell}`);
 
   // The cafeteria doors, up on the gallery.
   await stand(page, F.exit.x - 200, F.gallery);
@@ -2975,11 +3032,10 @@ async function galleriaPhone(browser) {
   check('up on the gallery the view has risen and all of him is on screen', s.grounded && s.hp === F.hp && s.cameraY < 0 && s.y - s.cameraY >= 0 && feet(s) - s.cameraY <= 270, `camera ${s.cameraY}`);
   await waitFor(page, (x) => x.ledges[X].phase === 3 && x.ledges[X].t > 2 && x.ledges[X].t < 30, 8000, 'the bleacher out');
   await shot(page, 'galleria-phone-bleacher-out');
-  const C = F.ledges.findIndex((l) => l.kind === 'champion');
-  await stand(page, F.ledges[C].x - 46, F.gallery);
+  const yard = await page.evaluate(() => window.__zorn.level.galleria.yard);
+  await page.evaluate(([x, y]) => window.__zorn.place(x / 16, y), [yard.x + yard.w - 48, F.floorY]);
   await settle(page);
-  await waitFor(page, (x) => x.ledges[C].phase === 3 && x.ledges[C].t > 2 && x.ledges[C].t < 20, 9000, 'the Champion folded');
-  await shot(page, 'galleria-phone-champion-folded');
+  await shot(page, 'galleria-phone-work-yard');
   await stand(page, F.exit.x - 60, F.gallery);
   await settle(page);
   await shot(page, 'galleria-phone-exit');
@@ -2991,7 +3047,7 @@ async function galleriaPhone(browser) {
   await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, bleachers and Champion included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
+  check(`bot, touch pads: ${F.total}/${F.total} clear with the gold stamp, bleachers, pallet and the work yard included`, s.result.atoms === F.total && s.result.gold && s.result.wipeouts === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
   check('results card fits on screen without scrolling; buttons at least 48 CSS px', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'galleria-phone-results');
@@ -3002,7 +3058,7 @@ async function galleriaPhone(browser) {
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
   // Spanish.
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   await sleep(150);
   s = await snap(page);
   check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleGalleria && s.caption === '', `${s.title}; ${s.caption}`);
@@ -3035,7 +3091,7 @@ async function galleriaPhone(browser) {
   g = await pageGeometry(page);
   s = await snap(page);
   check('Spanish: on the floor of a well nothing is written', s.caption === '', s.caption);
-  await stand(page, F.ledges[C].x - 46, F.gallery);
+  await stand(page, F.solids.PL.x - 30, F.gallery);
   await settle(page);
   await shot(page, 'galleria-phone-es');
   await reachCafeteria(page, F, thumb.hold, thumb.release);
@@ -3622,7 +3678,7 @@ async function lunchDesktop(browser) {
   await sleep(150); // one frame for the caption lane to follow
   s = await snap(arrive.page);
   check('Skip starts the level at its doors, with no caption', s.levelIndex === 3 && s.scene === null && s.caption === '', s.caption);
-  await arrive.page.click('#btn-restart');
+  await restartFromPause(arrive.page, 'click');
   await sleep(300);
   s = await snap(arrive.page);
   check('Restart does not replay the scene', s.phase === 'play' && s.scene === null);
@@ -3704,7 +3760,7 @@ async function lunchPhone(browser) {
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
   // Spanish.
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   await sleep(150);
   s = await snap(page);
   check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === '', `${s.title}; ${s.caption}`);
@@ -4014,7 +4070,7 @@ async function runStationToSpill(page, F, L, words) {
   const c2 = L.checkpoints[1];
   const sp = L.spills[0];
   const hint = L.spillHint;
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   await place(page, c2.x / 16 - 1.5, F.floorY);
   await settle(page);
@@ -4101,7 +4157,7 @@ async function lifeAndThreats(browser) {
   check('the life bar is explained once per attempt', !again.includes(F.en.toastHurt), JSON.stringify(again));
 
   // Safety Goggles: an extra segment that takes the next hit.
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   await place(page, F.gogglesTile, F.gogglesFeet);
   s = await waitFor(page, (x) => x.goggles.worn, 1500, 'the goggles');
@@ -4116,7 +4172,7 @@ async function lifeAndThreats(browser) {
   check('the goggles take the hit: their segment goes, the three stay', s.hp === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.lives === 3, `hp ${s.hp} [${s.hud.segments}]`);
 
   // Staticling: land on it to ground it; walking into a live one costs a segment.
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   const z1 = L.staticlings[0];
   await place(page, z1.xMin / 16 - 5, z1.y);
@@ -4187,7 +4243,7 @@ async function lifeAndThreats(browser) {
   // Second attendance station: its own caption, a refill, and the respawn point.
   const c1 = L.checkpoints[0];
   const c2 = L.checkpoints[1];
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   await sim(page, () => { window.__zorn.game.sim.staticlings[0].grounded = true; });
   await place(page, c1.x / 16 - 2, F.floorY);
@@ -4250,7 +4306,7 @@ function officeFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, jets: L.jets, latches: L.latches, tops: L.tops, carts: L.bookCarts, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      id: L.id, floorY: L.floorY, jets: L.jets, roamer: L.roamer, jam: L.jam, tops: L.tops, carts: L.bookCarts, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -4260,7 +4316,7 @@ function officeFacts(page) {
 
 /** The jam cleared by hand, then Right held from just before the door. */
 async function reachOfficeDoor(page, F, hold, release) {
-  await page.evaluate((n) => { window.__zorn.game.sim.latch = n; }, F.latches.length);
+  await page.evaluate((n) => { window.__zorn.game.sim.latch = n; }, F.jam.hits);
   await stand(page, F.exit.x - 40, F.floorY);
   await hold();
   const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the office door');
@@ -4282,7 +4338,7 @@ async function officeDesktop(browser) {
   check('play opens with no caption', s.caption === '', s.caption);
   check('the gymnasium follows: Next level is offered beyond it', s.hasNext);
   const chip0 = await latchChip(page);
-  check('no latch chip at the start: the latches are not met yet', chip0 === '', chip0);
+  check('no jam chip at the start: the jammed copier is not met yet', chip0 === '', chip0);
   await settle(page);
   await shot(page, 'office-desktop-opening');
 
@@ -4331,33 +4387,45 @@ async function officeDesktop(browser) {
     await shot(page, `office-desktop-${name}`);
   }
 
-  // The latches: out of order does nothing; in order they close and the jam clears.
-  const L = F.latches.map((l) => l.top);
-  await stand(page, L[0].x - 60, F.floorY);
-  await settle(page);
-  await shot(page, 'office-desktop-latches');
-  const chip1 = await latchChip(page);
-  check('in the shared copier’s room the HUD says which latch is next', chip1 === F.en.hudLatch.replace('{n}', '1'), chip1);
-  await capStart(page);
-  await stand(page, L[1].x + 3, L[1].y - 1);
+  // The jammed copier: up on the platform, then three landings on its lid, each one throwing him off.
+  const pad = F.tops.find((t) => t.kind === 'shelf');
+  await stand(page, pad.x + pad.w - F.w - 1, pad.y);
   await safeFor(page, 30);
-  await sleep(400);
-  s = await snap(page);
-  check('landing on latch 2 before latch 1 does nothing', s.latch === 0, `latch ${s.latch}`);
-  for (let i = 0; i < 3; i++) {
-    await stand(page, L[i].x + 3, L[i].y - 1);
-    await safeFor(page, 30);
-    await sleep(500);
+  await settle(page);
+  await shot(page, 'office-desktop-platform');
+  const chip1 = await latchChip(page);
+  check('in the jammed copier’s room the HUD counts the landings', chip1 === F.en.hudJam.replace('{n}', '0').replace('{of}', String(F.jam.hits)), chip1);
+  const lidGoal = await page.evaluate(() => { const Z = window.__zorn; const r = Z.game.sim.roamer; return { goals: Z.goals(), x: r.x, y: Z.level.floorY - Z.level.roamer.h }; });
+  check('the goal pointer is over the copier’s lid, wherever it is', lidGoal.goals.length === 1 && Math.abs(lidGoal.goals[0].x - lidGoal.x) < 4 && lidGoal.goals[0].y === lidGoal.y, JSON.stringify(lidGoal.goals));
+  await capStart(page);
+  for (let i = 0; i < F.jam.hits; i++) {
+    await page.evaluate(() => {
+      const Z = window.__zorn;
+      const g = Z.game;
+      const r = g.sim.roamer;
+      Z.teleport(r.x + g.level.roamer.w / 2 - Z.tune.playerWidth / 2, g.level.floorY - g.level.roamer.h - 2);
+      g.sim.shieldTimer = 1800;
+    });
+    if (i === 0) {
+      await waitFor(page, (x) => x.latch === 1, 2000, 'the first landing');
+      await sleep(100);
+      s = await snap(page);
+      check('a landing on its lid counts once and throws him off, away from the platform', s.latch === 1 && !s.grounded && s.vx > 0, `latch ${s.latch}, vx ${s.vx}`);
+      await shot(page, 'office-desktop-jam-thrown');
+      s = await waitFor(page, (x) => x.grounded, 4000, 'him to come down');
+      check('he comes down on the floor, not back on the lid', s.y + F.h === F.floorY && s.latch === 1, `feet ${s.y + F.h}`);
+    }
+    await waitFor(page, (x) => x.grounded && x.latch === i + 1, 4000, `landing ${i + 1}`);
   }
   s = await snap(page);
   const seen = await capStop(page);
   const chip3 = await latchChip(page);
-  check('landing on them in order closes all three and clears the jam, and only the cleared jam is announced', s.latch === 3 && !seen.includes(F.en.toastLatch) && seen.includes(F.en.toastJam), `latch ${s.latch}; ${seen.join(' | ')}`);
-  check('once the jam is cleared the latch chip goes away', chip3 === '', chip3);
+  check('three landings clear the jam, and only the cleared jam is announced', s.latch === F.jam.hits && seen.includes(F.en.toastJam) && seen.length === 1, `landings ${s.latch}; ${seen.join(' | ')}`);
+  check('once the jam is cleared the jam chip goes away', chip3 === '', chip3);
+  const r1 = await page.evaluate(() => ({ ...window.__zorn.game.sim.roamer }));
   await sleep(1500);
-  const bigL = await jetPhase(page, 'BIGL');
-  const bigR = await jetPhase(page, 'BIGR');
-  check('the shared copier’s bursts stop', bigL === 'safe' && bigR === 'safe', `${bigL} ${bigR}`);
+  const r2 = await page.evaluate(() => ({ ...window.__zorn.game.sim.roamer }));
+  check('the jammed copier stops where it is and its paper stops', r1.x === r2.x && r2.phase === 'safe', `${r1.x} -> ${r2.x}, ${r2.phase}`);
   await shot(page, 'office-desktop-jam-cleared');
 
   // The door: through it, two panels, and the results.
@@ -4391,7 +4459,7 @@ async function officeDesktop(browser) {
   // The scripted player, by keys, all 49 atoms.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms, the latches in order, out the door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === G.total && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${G.total}, latch ${run.atExit.latch}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, three landings on the jammed copier, out the door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === G.total && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${G.total}, landings ${run.atExit.latch}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -4445,7 +4513,7 @@ async function officePhone(browser) {
   const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=5' });
   const run = await botToExit(fresh.page, 'main', 'touch');
   const mains = await fresh.page.evaluate(() => window.__zorn.level.atoms.filter((a) => a.kind === 'main').length);
-  check('bot, touch: the main route to the door, the latches closed, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === mains && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${mains}, latch ${run.atExit.latch}`);
+  check('bot, touch: the main route to the door, three landings on the jammed copier, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === mains && run.atExit.latch === 3 && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${mains}, landings ${run.atExit.latch}`);
   await shot(fresh.page, 'office-phone-door');
   check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
   await fresh.ctx.close();
@@ -4515,7 +4583,7 @@ async function gymDesktop(browser) {
   await settle(page);
   await shot(page, 'gym-desktop-opening');
 
-  // The first launcher, watched from the safe spot before its span: the warning, the ball, the lit rings. Its line is said once.
+  // The first launcher, watched from the safe spot before its span: the warning and the ball. Its line is said once.
   const B1 = L('B1');
   await stand(page, B1.x - F.span - 3 * 16 - F.w / 2, F.floorY);
   await settle(page);
@@ -4541,14 +4609,19 @@ async function gymDesktop(browser) {
     if (i === 1) await shot(page, 'gym-desktop-box');
   }
 
-  // The pull-outs over the Staticlings, the balcony, the running track over B2, the upper row.
+  // The climb in beat 1, the track over B1 with its runner, the pull-outs over the Staticlings, the balcony,
+  // the running track over B2, the upper row, the track over the twins, the door on the floor.
   for (const [name, x, y] of [
+    ['climb', top('U0').x + 10, top('U0').y],
+    ['track-b1', top('R2').x + 140, top('R2').y],
     ['pullouts', F.ledges.find((l) => l.id === 'X2').x - 40, F.floorY],
     ['balcony', top('BAL').x + 20, top('BAL').y],
     ['upper-row', top('U1').x + 10, top('U1').y],
-    ['track', top('R1').x + 60, top('R1').y],
+    ['track', top('R3').x + 60, top('R3').y],
     ['equipment', top('E3').x + 10, top('E3').y],
-    ['rally', top('R3').x + 30, top('R3').y],
+    ['rally', top('R5').x + 30, top('R5').y],
+    ['track-twins', top('R7').x + 8, top('R7').y],
+    ['exit', F.exit.x - 140, F.floorY],
   ]) {
     await stand(page, x, y);
     await safeFor(page, 3);
@@ -4557,10 +4630,11 @@ async function gymDesktop(browser) {
     await shot(page, `gym-desktop-${name}`);
   }
   // On the running track over the span through two shots: the ball never reaches it.
-  await stand(page, top('R1').x + 160, top('R1').y);
+  await stand(page, top('R3').x + 24, top('R3').y);
   await sleep(6200);
   s = await snap(page);
-  check('up on the running track over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('R1').y, `hp ${s.hp}, feet ${s.y + F.h}`);
+  check('up on the running track over B2, two shots pass underneath', s.hp === F.hp && s.y + F.h === top('R3').y, `hp ${s.hp}, feet ${s.y + F.h}`);
+  check('the backstage door stands on the floor', F.exit.y + F.exit.h === F.floorY, `door foot ${F.exit.y + F.exit.h}, floor ${F.floorY}`);
 
   // The twins share a span; their boxes are still safe.
   const B4 = L('B4');
@@ -4652,7 +4726,12 @@ async function gymPhone(browser) {
   const run = await botToExit(fresh.page, 'main', 'touch');
   check('bot, touch: the floor route to the door with every main atom, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
   await shot(fresh.page, 'gym-phone-door');
-  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
+  // And the other way: the running track wherever there is one, past every runner, by touch.
+  const high = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=6' });
+  const trackRun = await botToExit(high.page, 'track', 'touch');
+  check('bot, touch: the running track to the door past every runner, no hit', trackRun.atExit.phase === 'outro' && trackRun.atExit.wipeouts === 0 && trackRun.atExit.hp === F.hp, `${trackRun.atExit.phase}, hp ${trackRun.atExit.hp}`);
+  check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0 && high.log.console.length === 0, [...log.console, ...fresh.log.console, ...high.log.console].join(' | '));
+  await high.ctx.close();
   await fresh.ctx.close();
   await ctx.close();
 }
@@ -4940,7 +5019,7 @@ async function fhDesktop(browser) {
     await sleep(50);
   }
   s = await snap(page);
-  check('beside the first cart for a whole lap: it runs end to end and never touches him', lo <= C1.xMin + 2 && hi >= C1.xMax - 32 - 2 && s.hp === F.hp, `x ${lo.toFixed(0)}..${hi.toFixed(0)} of ${C1.xMin}..${C1.xMax - 32}, hp ${s.hp}`);
+  check('beside the first cart for a whole lap: it runs end to end and never touches him', lo <= C1.xMin + 2 && hi >= C1.xMax - C1.size.w - 2 && s.hp === F.hp, `x ${lo.toFixed(0)}..${hi.toFixed(0)} of ${C1.xMin}..${C1.xMax - C1.size.w}, hp ${s.hp}`);
 
   // In its run, standing still: it rolls into him.
   await stand(page, C1.xMin + 120, F.floorY);
@@ -4972,40 +5051,45 @@ async function fhDesktop(browser) {
   const hp0 = (await snap(page)).hp;
   await sleep(6500);
   s = await snap(page);
-  check('on a hurdle island for a whole lap, beside the vents and a cart: never hit', s.hp === hp0 && s.mode === 'play', `hp ${hp0} -> ${s.hp}`);
+  check('on a hurdle island for a whole lap, under the volleyball gap and beside a cart: never hit', s.hp === hp0 && s.mode === 'play', `hp ${hp0} -> ${s.hp}`);
   await shot(page, 'fh-desktop-island');
 
-  // The first steps a vent hurts, it is drawn over all of its hurt box: the floor vent's plume at full height,
-  // and the whole air over the volleyball gap, above the ball as well as around it (PR 34 review).
+  // The volleyball gap: no box over it (Nick, Dec 11). Its ball machine is drawn at the left lip whether or not it is
+  // firing; from the first active steps the ball is drawn where it hurts, and the top of the gap's air stays bare.
   const deck = (id) => F.tops.find((t) => t.id === id);
-  for (const [id, x, y] of [['V1', F.vents.find((v) => v.id === 'V1').x - 60, F.floorY], ['Z1', deck('M3').x + deck('M3').w - 70, deck('M3').y]]) {
-    const i = F.vents.findIndex((v) => v.id === id);
+  {
+    const i = F.vents.findIndex((v) => v.id === 'Z1');
     const v = F.vents[i];
-    const hurt = { x: v.x + 3, y: (v.baseY ?? F.floorY) - v.plumeHeight, w: v.w - 6, h: v.plumeHeight };
-    await stand(page, x, y);
+    const zone = { x: v.x + 3, y: v.baseY - v.plumeHeight, w: v.w - 6, h: v.plumeHeight };
+    await stand(page, deck('M3').x + deck('M3').w - 70, deck('M3').y);
     await safeFor(page, 6);
     await settle(page);
-    const force = (phase) => page.evaluate(([n, p]) => new Promise((done) => {
-      window.__zorn.game.sim.vents[n] = { phase: p, t: 0 };
+    const force = (phase, t = 0) => page.evaluate(([n, p, t]) => new Promise((done) => {
+      window.__zorn.game.sim.vents[n] = { phase: p, t };
       requestAnimationFrame(() => requestAnimationFrame(() => done(window.__zorn.game.sim.vents[n])));
-    }), [i, phase]);
-    // Its top band, and a band a third of the way down: where a jump across passes above a ball low in its arc.
-    const bands = [hurt.y + 2, hurt.y + Math.round(hurt.h / 3)];
+    }), [i, phase, t]);
     await force('safe');
-    const before = [];
-    for (const by of bands) before.push(await blockAt(page, hurt.x + 4, by, hurt.w - 8, 4));
+    const topSafe = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
+    const machine = await blockAt(page, v.x - 12, v.baseY - 4, 14, 8);
     const now = await force('active');
-    const after = [];
-    for (const by of bands) after.push(await blockAt(page, hurt.x + 4, by, hurt.w - 8, 4));
-    const changed = before.map((b, k) => b.filter((c, j) => c !== after[k][j]).length / b.length);
-    check(`${id}: from its first active steps, what is drawn covers the top of what hurts`, now.phase === 'active' && now.t <= 3 && changed.every((f) => f >= (id === 'Z1' ? 0.9 : 0.25)), `active step ${now.t}; changed ${changed.map((f) => (f * 100).toFixed(0) + '%').join(', ')}`);
-    await shot(page, `fh-desktop-${id}-first-active`);
+    const topActive = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
+    const ball = { x: v.x + 4, y: v.baseY - 22 }; // where the ball's flight starts: volleyBallAt(v, base, 0)
+    const ballSafe = await force('safe').then(() => blockAt(page, ball.x + 6, ball.y + 6, 10, 10));
+    await force('active');
+    const ballActive = await blockAt(page, ball.x + 6, ball.y + 6, 10, 10);
+    const diff = (a, b) => a.filter((c, j) => c !== b[j]).length / a.length;
+    const kinds = new Set(machine).size;
+    check('Z1: the ball machine is drawn at the left lip while it is not firing', kinds >= 3, `${kinds} colours`);
+    check('Z1: from its first active steps the ball is drawn where it hurts, and no box covers the top of the gap', now.phase === 'active' && now.t <= 3 && diff(ballSafe, ballActive) >= 0.5 && diff(topSafe, topActive) === 0, `active step ${now.t}; ball ${(diff(ballSafe, ballActive) * 100).toFixed(0)}% changed, top ${(diff(topSafe, topActive) * 100).toFixed(0)}% changed`);
+    await force('active', 30);
+    await shot(page, 'fh-desktop-Z1-ball-in-flight');
     await force('safe');
   }
 
-  // The vents, the volley gap over the balcony, and the low mezzanine.
+  // The fourth cart, a stair, the volley gap over the balcony, and the low mezzanine.
   for (const [name, x, y] of [
-    ['vents', F.vents.find((v) => v.id === 'V1').x - 40, F.floorY],
+    ['cart4', F.carts[3].xMin - 40, F.floorY],
+    ['stair', F.tops.find((t) => t.id === 'S2').x - 60, F.floorY],
     ['volley', deck('M3').x + deck('M3').w - 60, deck('M3').y],
     ['low', deck('L1').x + 20, deck('L1').y],
   ]) {
@@ -5159,7 +5243,8 @@ const bsPut = (page, x, feetY, chamber = {}) =>
 /** Into the station with the capsule in his hands: the exit scene. */
 async function reachStation(page, B) {
   const st = B.exit;
-  await bsPut(page, st.x - 20, st.y + st.h + 8, { capsule: 'carried', relays: [true, true], woke: true });
+  const D = B.brass;
+  await bsPut(page, st.x - 20, st.y + st.h + 8, { capsule: 'carried', phase: 'down', t: 600, hits: 3, x: D.track.min, prevX: D.track.min, dir: -1, woke: true });
   await page.keyboard.down('ArrowRight');
   const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the station');
   await page.keyboard.up('ArrowRight');
@@ -5208,22 +5293,28 @@ async function bsDesktop(browser) {
   await shot(page, 'bs-desktop-chamber');
   check("the whole chamber is on screen: the camera has stopped at the level’s right edge", Math.round(s.cameraX) === B.width - 480, `camera ${s.cameraX}`);
 
-  // Down onto relay 1: it leans; back up the tier; the boot lights relay 1, and the caption lane says what next.
+  // Down onto the floor, back to the left tier's face: it lowers its head; he jumps back up (by key); it slams
+  // into the face below him, dazed, and the caption lane says what next.
   await capStart(page);
-  await bsPut(page, D.relays[0].x + 40, B.floorY, { woke: true });
+  await bsPut(page, TL.x + TL.w + 16, B.floorY, { woke: true });
   s = await waitFor(page, (x) => x.brass.phase === 'cue', 2000, 'the lean');
   await sleep(200);
   await shot(page, 'bs-desktop-lean');
-  await bsPut(page, TL.x + 30, TL.y);
-  s = await waitFor(page, (x) => x.brass.phase === 'strike', 4000, 'the strike');
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('Space');
+  await sleep(450);
+  await page.keyboard.up('Space');
+  await sleep(200);
+  await page.keyboard.up('ArrowLeft');
+  s = await waitFor(page, (x) => x.brass.phase === 'dazed', 4000, 'the crash');
   await sleep(100);
-  await shot(page, 'bs-desktop-strike');
-  await sleep(1200);
+  await shot(page, 'bs-desktop-crash');
+  await sleep(700);
+  await shot(page, 'bs-desktop-dazed');
   s = await snap(page);
   const said = await capStop(page);
-  check('relay 1: he leaves it when it leans, it lights under the boot, and he was never touched', s.brass.relays[0] && !s.brass.relays[1] && s.hp === B.hp, `${JSON.stringify(s.brass.relays)}, hp ${s.hp}`);
-  check('the caption lane says what the relay did', said.includes(B.en.hintBrass2), said.join(' | '));
-  await shot(page, 'bs-desktop-relay-lit');
+  check('the bullfight: he jumps up onto the tier as it charges, it slams into the wall dazed, and he was never touched', s.brass.hits === 1 && s.brass.phase === 'dazed' && s.brass.x === D.track.min && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, x ${s.brass.x - room}, hp ${s.hp}`);
+  check('the caption lane says what the crash did', said.includes(B.en.hintBrass2), said.join(' | '));
 
   // The station does nothing without the capsule.
   await bsPut(page, D.station.x - 10, TL.y);
@@ -5233,8 +5324,12 @@ async function bsDesktop(browser) {
   s = await snap(page);
   check('into the station empty-handed: nothing happens', s.phase === 'play' && s.mode === 'play', `${s.phase}, ${s.mode}`);
 
-  // Both lit: the capsule on its patch, picked up by walking into it.
-  await bsPut(page, D.patch.x - 60, CW.y, { relays: [true, true], capsule: 'loose' });
+  // Out cold after the third crash, against the right wall: a picture, from the left tier.
+  await bsPut(page, TL.x + 30, TL.y, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: D.track.max + 20 - 84, x: D.track.max, prevX: D.track.max, dir: 1 });
+  await sleep(500);
+  await shot(page, 'bs-desktop-down');
+  // Out cold after the third crash: the capsule on the floor, picked up by walking into it.
+  await bsPut(page, room + 208 - 60, B.floorY, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1 });
   await safeFor(page, 3);
   await sleep(400);
   await shot(page, 'bs-desktop-capsule-loose');
@@ -5246,9 +5341,9 @@ async function bsDesktop(browser) {
   await sleep(300);
   await shot(page, 'bs-desktop-capsule-carried');
 
-  // Home: the station takes it, the Brassman freezes, two panels, and the results.
+  // Home: the station takes it, the Brassman stays out cold, two panels, and the results.
   s = await reachStation(page, B);
-  check('the station ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(B.en.basementOutro1) && s.brass.phase === 'frozen', `${s.caption}; ${s.brass.phase}`);
+  check('the station ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(B.en.basementOutro1) && s.brass.phase === 'down', `${s.caption}; ${s.brass.phase}`);
   await sleep(600);
   await shot(page, 'bs-desktop-outro-1');
   await turnPage(page);
@@ -5265,7 +5360,7 @@ async function bsDesktop(browser) {
   // The scripted player, by keys, all 30 atoms and the fight.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms, both relays and the capsule home, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'home', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, three crashes and the capsule home, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'home', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -5619,7 +5714,7 @@ async function jumpToExit(page) {
   await page.evaluate(() => {
     const Z = window.__zorn;
     const g = Z.game;
-    if (g.level.latches) g.sim.latch = g.level.latches.length;
+    if (g.level.jam) g.sim.latch = g.level.jam.hits;
     if (g.level.task) g.sim.task = { got: g.level.task.targets.map(() => true), n: g.level.task.targets.length, t: 600, done: true };
     const e = g.level.exit;
     Z.teleport(e.x + e.w / 2 - 10, e.y + e.h);
@@ -5738,7 +5833,7 @@ async function clearWithAtoms(page, atoms) {
     const g = Z.game;
     g.sim.atomCount = n;
     g.sim.score = n * Z.tune.atomPoints;
-    if (g.level.latches) g.sim.latch = g.level.latches.length; // the office door opens once the jam is cleared
+    if (g.level.jam) g.sim.latch = g.level.jam.hits; // the office door opens once the jam is cleared
     if (g.level.task) g.sim.task = { got: g.level.task.targets.map(() => true), n: g.level.task.targets.length, t: 600, done: true }; // and each level's challenge is done
     const e = g.level.exit;
     Z.teleport(e.x + e.w / 2 - 10, e.y + e.h);

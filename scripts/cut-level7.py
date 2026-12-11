@@ -42,10 +42,10 @@ CATWALK_W = 128  # one truss section; a catwalk is drawn as a row of them
 RISER_UP = 52  # the riser's lit top above the stage
 STEPS_UP = 52  # the wing steps' top tread above the stage
 SPOT_H = 40  # a hanging spotlight, pipe clamp to lens
-BOOTH_W = 72  # the stage manager's booth: the check-in
+BOOTH_W = 132  # the stage manager's booth: the check-in. Its desk is about hip high on Zorn (58 px), so he fits inside
 DOOR_H = 96  # the loading dock door
 FLOOR_H = 46  # the stage floor strip, from its lit front edge down to the bottom of the view
-CURTAIN_W = 168  # one bay of the grand curtain
+CURTAIN_W = 208  # one bay of the grand curtain, hung full height: the game stretches its plain drape to reach the stage
 
 
 def load(name: str) -> Image.Image:
@@ -189,7 +189,19 @@ st = load('stage-floor')
 sb2 = bbox(st)
 POSTS = (84, 168)  # source columns where two neighbouring posts begin
 frames['stage'] = ('audRoom', scaled(st, (POSTS[0], sb2[1], POSTS[1], sb2[3]), FLOOR_H * ART / (sb2[3] - sb2[1])))
-by_width('grand-curtain', CURTAIN_W, 'audRoom', 'curtain')
+# The grand curtain in three bands, so it can hang the full height of the wall at Zorn's scale: the rod,
+# swags and tails; a stretch of plain drape (vertical folds only) that the game repeats down the wall;
+# and the gold-fringed hem that rests on the stage.
+gc = load('grand-curtain')
+gb = bbox(gc)
+k = CURTAIN_W * ART / (gb[2] - gb[0])
+whole = scaled(gc, gb, k)
+DRAPE = (165, 209)  # source rows of plain drape: below the tails, above the fringe
+cut = [round((r - gb[1]) * k) for r in DRAPE]
+frames['curtain-top'] = ('audRoom', whole.crop((0, 0, whole.width, cut[0])))
+frames['curtain-drape'] = ('audRoom', whole.crop((0, cut[0], whole.width, cut[1])))
+frames['curtain-hem'] = ('audRoom', whole.crop((0, cut[1], whole.width, whole.height)))
+anchors['curtain'] = {'w': whole.width / ART, 'top': cut[0] / ART, 'drape': (cut[1] - cut[0]) / ART, 'hem': (whole.height - cut[1]) / ART}
 
 # ---- Pack each sheet in rows, 2 px apart, and write it. ----
 PAD = 2
