@@ -5007,7 +5007,7 @@ async function fhDesktop(browser) {
     await sleep(50);
   }
   s = await snap(page);
-  check('beside the first cart for a whole lap: it runs end to end and never touches him', lo <= C1.xMin + 2 && hi >= C1.xMax - 32 - 2 && s.hp === F.hp, `x ${lo.toFixed(0)}..${hi.toFixed(0)} of ${C1.xMin}..${C1.xMax - 32}, hp ${s.hp}`);
+  check('beside the first cart for a whole lap: it runs end to end and never touches him', lo <= C1.xMin + 2 && hi >= C1.xMax - C1.size.w - 2 && s.hp === F.hp, `x ${lo.toFixed(0)}..${hi.toFixed(0)} of ${C1.xMin}..${C1.xMax - C1.size.w}, hp ${s.hp}`);
 
   // In its run, standing still: it rolls into him.
   await stand(page, C1.xMin + 120, F.floorY);
@@ -5039,40 +5039,45 @@ async function fhDesktop(browser) {
   const hp0 = (await snap(page)).hp;
   await sleep(6500);
   s = await snap(page);
-  check('on a hurdle island for a whole lap, beside the vents and a cart: never hit', s.hp === hp0 && s.mode === 'play', `hp ${hp0} -> ${s.hp}`);
+  check('on a hurdle island for a whole lap, under the volleyball gap and beside a cart: never hit', s.hp === hp0 && s.mode === 'play', `hp ${hp0} -> ${s.hp}`);
   await shot(page, 'fh-desktop-island');
 
-  // The first steps a vent hurts, it is drawn over all of its hurt box: the floor vent's plume at full height,
-  // and the whole air over the volleyball gap, above the ball as well as around it (PR 34 review).
+  // The volleyball gap: no box over it (Nick, Dec 11). Its ball machine is drawn at the left lip whether or not it is
+  // firing; from the first active steps the ball is drawn where it hurts, and the top of the gap's air stays bare.
   const deck = (id) => F.tops.find((t) => t.id === id);
-  for (const [id, x, y] of [['V1', F.vents.find((v) => v.id === 'V1').x - 60, F.floorY], ['Z1', deck('M3').x + deck('M3').w - 70, deck('M3').y]]) {
-    const i = F.vents.findIndex((v) => v.id === id);
+  {
+    const i = F.vents.findIndex((v) => v.id === 'Z1');
     const v = F.vents[i];
-    const hurt = { x: v.x + 3, y: (v.baseY ?? F.floorY) - v.plumeHeight, w: v.w - 6, h: v.plumeHeight };
-    await stand(page, x, y);
+    const zone = { x: v.x + 3, y: v.baseY - v.plumeHeight, w: v.w - 6, h: v.plumeHeight };
+    await stand(page, deck('M3').x + deck('M3').w - 70, deck('M3').y);
     await safeFor(page, 6);
     await settle(page);
-    const force = (phase) => page.evaluate(([n, p]) => new Promise((done) => {
-      window.__zorn.game.sim.vents[n] = { phase: p, t: 0 };
+    const force = (phase, t = 0) => page.evaluate(([n, p, t]) => new Promise((done) => {
+      window.__zorn.game.sim.vents[n] = { phase: p, t };
       requestAnimationFrame(() => requestAnimationFrame(() => done(window.__zorn.game.sim.vents[n])));
-    }), [i, phase]);
-    // Its top band, and a band a third of the way down: where a jump across passes above a ball low in its arc.
-    const bands = [hurt.y + 2, hurt.y + Math.round(hurt.h / 3)];
+    }), [i, phase, t]);
     await force('safe');
-    const before = [];
-    for (const by of bands) before.push(await blockAt(page, hurt.x + 4, by, hurt.w - 8, 4));
+    const topSafe = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
+    const machine = await blockAt(page, v.x - 12, v.baseY - 4, 14, 8);
     const now = await force('active');
-    const after = [];
-    for (const by of bands) after.push(await blockAt(page, hurt.x + 4, by, hurt.w - 8, 4));
-    const changed = before.map((b, k) => b.filter((c, j) => c !== after[k][j]).length / b.length);
-    check(`${id}: from its first active steps, what is drawn covers the top of what hurts`, now.phase === 'active' && now.t <= 3 && changed.every((f) => f >= (id === 'Z1' ? 0.9 : 0.25)), `active step ${now.t}; changed ${changed.map((f) => (f * 100).toFixed(0) + '%').join(', ')}`);
-    await shot(page, `fh-desktop-${id}-first-active`);
+    const topActive = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
+    const ball = { x: v.x + 4, y: v.baseY - 22 }; // where the ball's flight starts: volleyBallAt(v, base, 0)
+    const ballSafe = await force('safe').then(() => blockAt(page, ball.x + 6, ball.y + 6, 10, 10));
+    await force('active');
+    const ballActive = await blockAt(page, ball.x + 6, ball.y + 6, 10, 10);
+    const diff = (a, b) => a.filter((c, j) => c !== b[j]).length / a.length;
+    const kinds = new Set(machine).size;
+    check('Z1: the ball machine is drawn at the left lip while it is not firing', kinds >= 3, `${kinds} colours`);
+    check('Z1: from its first active steps the ball is drawn where it hurts, and no box covers the top of the gap', now.phase === 'active' && now.t <= 3 && diff(ballSafe, ballActive) >= 0.5 && diff(topSafe, topActive) === 0, `active step ${now.t}; ball ${(diff(ballSafe, ballActive) * 100).toFixed(0)}% changed, top ${(diff(topSafe, topActive) * 100).toFixed(0)}% changed`);
+    await force('active', 30);
+    await shot(page, 'fh-desktop-Z1-ball-in-flight');
     await force('safe');
   }
 
-  // The vents, the volley gap over the balcony, and the low mezzanine.
+  // The fourth cart, a stair, the volley gap over the balcony, and the low mezzanine.
   for (const [name, x, y] of [
-    ['vents', F.vents.find((v) => v.id === 'V1').x - 40, F.floorY],
+    ['cart4', F.carts[3].xMin - 40, F.floorY],
+    ['stair', F.tops.find((t) => t.id === 'S2').x - 60, F.floorY],
     ['volley', deck('M3').x + deck('M3').w - 60, deck('M3').y],
     ['low', deck('L1').x + 20, deck('L1').y],
   ]) {

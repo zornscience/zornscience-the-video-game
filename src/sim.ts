@@ -9,7 +9,7 @@
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
-import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect } from './level';
+import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassRect, brassStart, pickUpCapsule, sendHome, stepBrass, type BrassState } from './brassfight';
 
@@ -1638,8 +1638,11 @@ function stompRiders(state: SimState, level: Level, tune: Tunables, body: Rect):
  */
 export function hazardTouched(state: SimState, level: Level, tune: Tunables, body: Rect): Rect | null {
   for (let i = 0; i < state.vents.length; i++) {
-    const r = plumeRect(level, level.vents[i]!);
-    if (state.vents[i]!.phase === 'active' && overlaps(body, r)) return r;
+    const v = level.vents[i]!;
+    const vs = state.vents[i]!;
+    if (vs.phase !== 'active') continue;
+    const r = v.volley ? volleyBallRect(level, v, vs.t / ventFrames(tune).active) : plumeRect(level, v);
+    if (overlaps(body, r)) return r;
   }
   for (const pr of state.projectors) {
     const r = projectorRect(level, tune, pr.x);
@@ -1702,6 +1705,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (c.parked) continue;
     const r = bookCartRect(level, tune, c.x, level.bookCarts[ci]);
     if (overlaps(body, r)) return r;
+    for (const cr of crewRects(level, tune, c.x, level.bookCarts[ci]!)) if (overlaps(body, cr)) return cr;
   }
   return null;
 }

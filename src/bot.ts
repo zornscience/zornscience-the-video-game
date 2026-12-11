@@ -414,7 +414,7 @@ export const GYM_TRACK: BotRoute = {
 // Gates are the safe spots: stage floor clear of every flat and Staticling
 // beat, and the bays between flats. Every route climbs all three catwalks:
 // the spotlights are the way out. Booms and flats are timed by the rehearsal.
-const FH_GATES = tiles([57, 107, 140, 150, 155.4, 186, 197, 210, 226, 231, 244, 266, 275, 286, 297, 301, 306.6, 327.5, 334.3, 351]);
+const FH_GATES = tiles([57, 107, 140, 146.4, 186, 197, 210, 226, 231, 244, 266, 275, 286, 297, 301, 306.6, 327.5, 334.3, 351]);
 const FH_DECK = 104;
 const FH_LOW = 52;
 /** Up the stairs to each mezzanine, and across each gap. */

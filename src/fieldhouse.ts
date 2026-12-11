@@ -3,13 +3,13 @@
 // PLAN to move or resize things. Horizontal positions are in tiles; "on" is
 // how far a surface is above the track, in px.
 //
-// The equipment cart is a book cart that is quicker (100 px/s), lower (32 x 24)
-// and stops for 0.6 s at each end of a 240 px run: a 6.0 s lap, two vent
-// cycles. It is never ridden. It gives no warning before it sets off.
+// The equipment cart is a book cart that is quicker (100 px/s), 48 x 36 with
+// two Staticlings riding on top, and stops for 0.6 s at each end of a 224 px
+// run: a 5.7 s lap. It is never ridden. It gives no warning before it sets off.
 //
-// Vents are the lab's: the same 3.0 s cycle, a purple plume, no warning. A
-// volley zone is a vent over a mezzanine gap, drawn as a volleyball arcing
-// through the gap while it is active.
+// There are no floor vents on the track (Nick, Dec 11). A volley zone uses the
+// vent's 3.0 s cycle over a mezzanine gap: while it is active, a ball machine
+// at the gap's left lip lobs a volleyball across, and only the ball hurts.
 //
 // The challenge: the maintenance hatch has three padlocks. The custodian's
 // three keys hang on hooks up on the mezzanines, one past each volleyball gap
@@ -29,11 +29,9 @@ export const DECK = { on: 104, low: 52, thick: 6, section: FIELDHOUSE_ANCHORS.de
 export const STAIR = { on: 52, w: 48, thick: 6 } as const;
 /** A hurdle island: a solid block, an easy hop. */
 export const ISLAND = { w: 80, h: 28 } as const;
-/** The equipment cart: its hurt box, speed, run and stop. */
-export const CART = { w: 32, h: 24, speed: 100, run: 240, dwell: 0.6 } as const;
-/** A floor vent's grille, and how tall its plume hurts. */
-export const VENT = { w: 40, plume: 72 } as const;
-/** A volley zone: the air over a gap, from 8 px above the deck line up 96 px. */
+/** The equipment cart: its hurt box (the pack's art drawn at 1.5x), speed, run, stop and the Staticlings riding it. */
+export const CART = { w: 48, h: 36, speed: 100, run: 224, dwell: 0.6, crew: 2 } as const;
+/** A volley zone: the ball's flight over a gap, from 8 px above the deck line up 96 px. */
 export const VOLLEY = { lift: 8, h: 96 } as const;
 /** A gold atom over a deck or the floor, in px above it: a full jump reaches it, a walk or a hop does not. */
 export const HIGH_ATOM = 100;
@@ -69,17 +67,7 @@ export const FIELDHOUSE_PLAN = {
     { id: 'C1', from: 60, offset: 0 }, // beat 2: alone on the straight, the safe spot before it
     { id: 'C2', from: 216.25, offset: 1.5 }, // beat 5: its run starts 4 px past the island's right face
     { id: 'C3', from: 308.25, offset: 0 }, // beat 7: the same, past island I2
-  ],
-
-  // Floor vents: x is the grille's left edge in tiles. offset as in the lab: s into safe-warn-active.
-  vents: [
-    { id: 'V1', x: 152, offset: 0 }, // beat 4: one after the other, half a cycle apart
-    { id: 'V2', x: 158, offset: 1.5 },
-    { id: 'V3', x: 197, offset: 0.75 }, // beat 5, under the mezzanine
-    { id: 'V4', x: 202, offset: 0 },
-    { id: 'V5', x: 206.5, offset: 1.5 },
-    { id: 'V6', x: 330.5, offset: 0 }, // beat 7: opposed, a bay between
-    { id: 'V7', x: 337, offset: 1.5 },
+    { id: 'C4', from: 148, offset: 0.75 }, // beat 4, where the floor vents were: the checkpoint is a safe spot before it
   ],
 
   // Volley zones: x is the gap's left edge in tiles; the gap is 5 tiles (80 px).
@@ -150,7 +138,7 @@ export const FIELDHOUSE_PLAN = {
     { kind: 'main', beat: 3, x: 127, on: ON.deck },
 
     { kind: 'main', beat: 4, x: 147, on: ON.floor },
-    { kind: 'main', beat: 4, x: 156, on: ON.floor }, // in the bay between the vents
+    { kind: 'main', beat: 4, x: 156, on: ON.floor }, // in the fourth cart's run
     { kind: 'main', beat: 4, x: 163, on: ON.floor },
     { kind: 'main', beat: 4, x: 174, on: ON.floor }, // between the two Staticlings
     { kind: 'main', beat: 4, x: 186, on: ON.floor },
@@ -230,7 +218,7 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     plain(88, 108, 'hintGap'),
     { ...plain(108, 132, 'hintKeyHook'), locked: 'hintKeyHere', lockedFor: 0 },
     plain(132, 146, 'hintFhCheckpoint'),
-    plain(146, 164, 'hintFhVents'),
+    plain(146, 164, 'hintFhCart2'),
     plain(164, 188, 'hintFhStatic'),
     plain(188, 211, 'hintBalcony'),
     { ...plain(211, 234, 'hintVolley'), locked: 'hintKeyHere', lockedFor: 1 },
@@ -238,8 +226,7 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     plain(264, 280, 'hintRackRow'),
     plain(280, 290, 'hintFhCoffee'),
     plain(290, 300, 'hintFhCheckpoint2'),
-    plain(300, 326, 'hintLastLap'),
-    plain(326, 344, 'hintFhVentPair'),
+    plain(300, 344, 'hintLastLap'),
     { ...plain(344, 362, 'hintLowDeck'), locked: 'hintKeyHere', lockedFor: 2 },
     { ...plain(362, 368, 'hintFhExit'), to: Infinity, locked: 'hintKeysLocked', missing: true },
   ];
@@ -263,10 +250,10 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     speed: CART.speed,
     size: { w: CART.w, h: CART.h },
     equipment: true,
+    crew: CART.crew,
   }));
 
   const vents: VentDef[] = [
-    ...plan.vents.map((v) => ({ id: v.id, x: px(v.x), w: VENT.w, plumeHeight: VENT.plume, offset: v.offset, waitZone: null })),
     ...plan.volleys.map((v) => ({ id: v.id, x: px(v.x), w: 5 * T, plumeHeight: VOLLEY.h, offset: v.offset, waitZone: null, baseY: at(v.on) - VOLLEY.lift, volley: true })),
   ];
 

@@ -2,7 +2,14 @@
 
 Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-OUTLINE.md` and the Level 8 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
 
-## What is in the build
+## December 11 changes (Nick's playtest notes)
+
+- **Bigger carts, with riders.** The equipment cart is drawn at 1.5x its cut art: 48 × 36, nearer Zorn's 58 px. Two Staticlings ride on top of each cart and hurt like the cart (riders and cart together stay 16 px under a full jump). The run is 224 px so the cart still covers the same 272 px of track; the lap is now about 5.7 s.
+- **No floor vents.** All seven vents are gone from the track. A fourth cart (C4) now runs where beat 4's vent pair was, from tile 148 to 165, so that stretch is not empty. Beat 7's vent bay is plain track.
+- **Stairs.** The stray black post to the left of each stair is gone. Each stair is now a flight of three treads on a stringer with a handrail, up to the landing; the flight is scenery and he still jumps to the landing. Deck legs no longer stand inside a stair (the one under the first key's deck was dropped) and no longer run down into the track.
+- **Volleyballs.** The haze box and the dotted trail are gone. A ball machine is clamped under the left lip of each volleyball gap, always visible, and the ball leaves its mouth when the zone fires. Only the ball itself hurts now, not the whole air over the gap.
+
+## What is in the build (as first built, Dec 10)
 
 - Seven beats, 5,888 px long (368 tiles), from the auditorium's loading dock to the maintenance hatch at the far end of the indoor track. The view climbs with him onto the mezzanines, as it does on the auditorium's catwalks.
 - 44 atoms: 32 blue on the main route and 12 gold. All 44 can be taken in one run (the Gold Lap Stamp needs that), and a scripted run does it.
