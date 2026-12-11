@@ -1577,6 +1577,8 @@ if (DEBUG_HOOK) {
        * Start a fresh attempt with the scripted player in control from its
        * first step, so the run can be compared step for step with dryRun().
        */
+      // The language button left the in-game toolbar (Nick, Dec 11); checks switch it here, as the title screen's Options do.
+      toggleLanguage: () => setLang(lang === 'en' ? 'es' : 'en'),
       runBot: (name: RouteName, mode: 'keys' | 'touch') => {
         const chosen = route(name);
         const mem = bot.newBotMemory();

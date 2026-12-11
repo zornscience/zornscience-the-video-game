@@ -299,7 +299,7 @@ async function tabBothWays(page) {
   }
   const s = await snap(page);
   const reachable = await page.evaluate(() =>
-    ['btn-restart', 'btn-pause', 'btn-mute', 'btn-lang', 'btn-skip'].filter((id) => {
+    ['btn-pause', 'btn-mute', 'btn-skip'].filter((id) => {
       const b = document.getElementById(id);
       b.focus();
       return document.activeElement === b;
@@ -357,9 +357,22 @@ async function botToExit(page, route, mode) {
   return { atExit, rows };
 }
 
+/** Restart moved off the toolbar onto the pause card (Nick, Dec 11): Pause, then Restart, by mouse or by touch. */
+async function restartFromPause(page, how = 'click') {
+  const press = (sel) => (how === 'tap' ? page.tap(sel) : page.click(sel));
+  await press('#btn-pause');
+  await page.waitForSelector('#card-back:not([hidden])', { timeout: 3000 });
+  await press('#card-back');
+}
+
+/** The language, as the title screen's Options switch it; the in-game toolbar no longer has a button for it. */
+function toggleLang(page) {
+  return page.evaluate(() => window.__zorn.toggleLanguage());
+}
+
 function toolbarFits(page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll('#buttons button')].map((b) => ({ id: b.id, text: b.textContent, clipped: b.scrollWidth > b.clientWidth + 0.5, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })),
+    [...document.querySelectorAll('#buttons button')].map((b) => ({ id: b.id, text: b.getAttribute('aria-label'), clipped: b.scrollWidth > b.clientWidth + 0.5, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })),
   );
 }
 
@@ -768,7 +781,14 @@ async function desktopRules(browser) {
   const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
   const F = await levelFacts(page);
   let s = await snap(page);
-  check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === `0/${F.total}` && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
+  check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === '0' && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
+  const logo = await page.evaluate(() => {
+    const l = document.getElementById('logo').getBoundingClientRect();
+    const c = document.getElementById('game').getBoundingClientRect();
+    return { shown: l.width > 0 && getComputedStyle(document.getElementById('logo')).display !== 'none', bottom: l.bottom, top: c.top, mid: l.x + l.width / 2, canvasMid: c.x + c.width / 2 };
+  });
+  check('the ZornScience logo sits above the playfield, centred over it', logo.shown && logo.bottom <= logo.top + 0.5 && Math.abs(logo.mid - logo.canvasMid) < 2, JSON.stringify(logo));
+  check('a mouse-and-keyboard screen shows no touch pads', !(await page.isVisible('#pad-jump')) && !(await page.isVisible('#pad-left')));
   check('play opens with nothing in the caption banner: no hints during play', s.caption === '' && !(await page.isVisible('#caption')), s.caption);
 
   // Toolbar from the keyboard.
@@ -778,14 +798,13 @@ async function desktopRules(browser) {
   const startFocus = await page.evaluate(() => document.activeElement && document.activeElement.id);
   await page.keyboard.press('Shift+Tab');
   const toolbarEnd = await page.evaluate(() => document.activeElement && document.activeElement.id);
-  check('starting the game puts focus on the playfield, and Shift+Tab from it reaches the toolbar', startFocus === 'game' && toolbarEnd === 'btn-lang' && !(await snap(page)).paused, `${startFocus}, then ${toolbarEnd}`);
-  await page.focus('#btn-restart');
-  order.push('btn-restart');
-  for (let i = 0; i < 3; i++) {
-    await page.keyboard.press('Tab');
-    order.push(await page.evaluate(() => document.activeElement && document.activeElement.id));
-  }
-  check('Tab order is Restart, Pause, Mute, Language', order.join(',') === 'btn-restart,btn-pause,btn-mute,btn-lang', order.join(','));
+  check('starting the game puts focus on the playfield, and Shift+Tab from it reaches the toolbar', startFocus === 'game' && toolbarEnd === 'btn-mute' && !(await snap(page)).paused, `${startFocus}, then ${toolbarEnd}`);
+  await page.focus('#btn-pause');
+  order.push('btn-pause');
+  await page.keyboard.press('Tab');
+  order.push(await page.evaluate(() => document.activeElement && document.activeElement.id));
+  check('the toolbar is Pause then Mute, as symbols with spoken names', order.join(',') === 'btn-pause,btn-mute' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.en.pause && (await page.textContent('#btn-pause')).trim() === '' && !!(await page.getAttribute('#btn-mute', 'aria-label')), order.join(','));
+  check('no Restart or language button in the toolbar', !(await page.$('#btn-restart')) && !(await page.$('#btn-lang')));
   await page.focus('#btn-mute');
   await page.keyboard.press('Space');
   s = await snap(page);
@@ -801,10 +820,14 @@ async function desktopRules(browser) {
   let tabs = await tabBothWays(page);
   check('pause card: Tab and Shift+Tab stay on Resume', s.paused && s.focus === 'card-button' && tabs.stays, tabs.seen);
   check('pause card: the toolbar and playfield behind it are inert and cannot take focus', tabs.inert && tabs.reachable.length === 0, `focusable behind the card: ${tabs.reachable.join(',') || 'none'}`);
+  // The card's buttons are Resume and Restart: Tab goes to Restart, Shift+Tab comes back to Resume.
+  await page.keyboard.press('Tab');
+  const onRestart = (await snap(page)).focus;
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   s = await snap(page);
-  check('Shift+Tab then Enter resumes; it does not restart', !s.paused && s.attempt === pausedAt.attempt && s.tick >= pausedAt.tick && s.card === null);
+  check('the pause card offers Restart beside Resume', onRestart === 'card-back' && (await page.textContent('#card-back')) === F.en.restart, onRestart);
+  check('Tab, Shift+Tab, then Enter resumes; it does not restart', !s.paused && s.attempt === pausedAt.attempt && s.tick >= pausedAt.tick && s.card === null);
   check('opened from the playfield, focus goes back to the playfield', s.focus === 'game' && !s.behindInert, s.focus);
   await page.focus('#btn-pause');
   await page.keyboard.press('Enter');
@@ -851,7 +874,7 @@ async function desktopRules(browser) {
   await page.keyboard.up('ArrowLeft');
   s = await snap(page);
   check('keys: walking back left works and the camera follows', under.x < F.secondAtom.x + 64 && s.cameraX < cam0, `camera ${cam0.toFixed(0)} -> ${s.cameraX.toFixed(0)}`);
-  check('an atom passed earlier can still be collected: 100 points, HUD updates', s.atomCount === 1 && s.score === 100 && s.atoms[1] === true && s.hud.score === '100' && s.hud.atoms === `1/${F.total}`, JSON.stringify(s.hud));
+  check('an atom passed earlier can still be collected: 100 points, HUD updates', s.atomCount === 1 && s.score === 100 && s.atoms[1] === true && s.hud.score === '100' && s.hud.atoms === '1', JSON.stringify(s.hud));
 
   // Entrance respawn, with a direction held and a Jump pressed during the pause.
   await page.keyboard.press('KeyR');
@@ -970,9 +993,9 @@ async function desktopRules(browser) {
   await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
   s = await snap(page);
   check('after a respawn the goggles pickup is back, the mug is not', s.lives === 2 && s.goggles.available.every(Boolean) && !s.goggles.worn && s.coffee.available === false, JSON.stringify({ goggles: s.goggles, coffee: s.coffee }));
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   s = await snap(page);
-  check('mouse: Restart is a new attempt with the mug back; focus does not stay on the button', s.coffee.available && s.lives === 3 && s.runTicks < 5 && s.focus !== 'btn-restart', `focus "${s.focus}"`);
+  check('mouse: Pause, then Restart on the pause card, is a new attempt with the mug back; the card closes', s.coffee.available && s.lives === 3 && s.runTicks < 5 && s.card === null && !s.paused && s.focus !== 'card-back', `focus "${s.focus}"`);
 
   // Exit with zero atoms, holding Jump through the door.
   await place(page, F.exitTile - 3, F.floorY);
@@ -1074,15 +1097,15 @@ async function desktopRules(browser) {
   check('a 1.5 s stall is not caught up', s.tick - before.tick <= stepsIn(outsideStallMs, 12) && s.maxStepsInFrame <= 6, `${s.tick - before.tick} steps with ${outsideStallMs.toFixed(0)} ms outside the stall, max ${s.maxStepsInFrame} in one frame`);
 
   // Language.
-  await page.click('#btn-lang');
+  await toggleLang(page);
   await sleep(80); // the caption lane is redrawn on the next frame
   s = await snap(page);
-  check('mouse: the language button switches the page to Spanish', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.textContent('#btn-restart')) === F.es.restart && s.caption === '', s.caption);
+  check('switching the language turns the page Spanish, the toolbar’s spoken names too', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.es.pause && s.caption === '', s.caption);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('the language choice is remembered after a reload', (await snap(page)).lang === 'es');
-  await page.click('#btn-lang');
-  check('and switches back to English', (await snap(page)).lang === 'en' && (await page.textContent('#btn-pause')) === F.en.pause);
+  await toggleLang(page);
+  check('and switches back to English', (await snap(page)).lang === 'en' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.en.pause);
   await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&lang=es`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
   check('?lang=es opens in Spanish', (await snap(page)).lang === 'es');
@@ -1126,7 +1149,7 @@ async function desktopClears(browser) {
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 5, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: main-route clear with 25 atoms for 2,500', s.result.atoms === 25 && s.result.score === 2500 && s.result.wipeouts === 0 && s.result.livesLeft === 3, `${secs(s.result.timeTicks)}, no Coffee, ${s.result.livesLeft} extra lives`);
   check('main route matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.atoms === want.atoms, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('mouse: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 2);
   times.push(s.result.timeTicks);
@@ -1138,13 +1161,13 @@ async function desktopClears(browser) {
   await page.evaluate(() => window.__zorn.resetMaxSteps());
   run = await botToExit(page, 'all', 'keys');
   const ladder = run.rows.filter((r) => r.phase === 'play');
-  check('extra lives: exactly +1 at every tenth atom, every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3 + Math.floor(r.atoms / 10)), `${ladder.length} frames`);
+  check('extra lives: none from one level’s 40 atoms (it takes 100), every frame of the run', ladder.length > 500 && ladder.every((r) => r.lives === 3), `${ladder.length} frames`);
   check('no frame ran a burst of steps during the run', run.atExit.maxStepsInFrame <= 6, `max ${run.atExit.maxStepsInFrame} steps in one frame`);
   await pastLockout(page);
   await page.focus('#btn-skip'); // reached with the keyboard; Skip never takes focus by itself
   await page.keyboard.press('Space');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
+  check('bot, keys: 40/40 clear worth 4,000', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 3, `${secs(s.result.timeTicks)}, ${s.result.livesLeft} extra lives`);
   check('40/40 matches the page-free simulation', s.result.timeTicks === want.timeTicks && s.result.score === want.score, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('keys: Space on the Skip button keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 3);
   const body = await page.textContent('#card-body');
@@ -1204,7 +1227,7 @@ async function storageBlocked(browser) {
       for (const [w, h] of [[320, 568], [360, 740], [740, 360]]) {
         await page.setViewportSize({ width: w, height: h });
         for (const lang of ['es', 'en']) {
-          await page.evaluate(() => document.getElementById('btn-lang').click());
+          await toggleLang(page);
           await sleep(80);
           const z = await snap(page);
           const cg = await cardGeometry(page);
@@ -1223,7 +1246,7 @@ async function storageBlocked(browser) {
       await page.keyboard.up('ArrowRight');
     }
   }
-  await page.click('#btn-lang');
+  await toggleLang(page);
   check('the language button still works', (await snap(page)).lang === 'es');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
@@ -1253,7 +1276,7 @@ async function jokesAndArt(browser) {
   s = await snap(page);
   await page.keyboard.up('ArrowRight');
   check('the thumbs-up ends the moment he moves', s.gags.thumb === false);
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await place(page, D.jokeZone.from / T + 1, F.floorY);
   await sleep(120);
   s = await snap(page);
@@ -1276,7 +1299,7 @@ async function jokesAndArt(browser) {
   await sleep(300);
 
   // First bonk in view: the chalk diagram, still drawn, and no line in the caption.
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await place(page, 130, F.floorY - 32);
   s = await waitFor(page, (x) => x.gags.physicsSaid, 20000, 'the first bonk');
   check('the first bonk against furniture in view draws its chalk diagram, with no caption', s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.caption === '', `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}, "${s.caption}"`);
@@ -1292,9 +1315,9 @@ async function jokesAndArt(browser) {
   check('nothing from the jokes, the screen, the station or the carts was written in the caption', seen.length === 0, JSON.stringify(seen));
 
   // The wider Spanish label also keeps the table edge clear.
-  await page.click('#btn-lang');
+  await toggleLang(page);
   await shot(page, 'cart-input-right-es');
-  await page.click('#btn-lang');
+  await toggleLang(page);
 
   // Stills with the colour removed, for a look at shape-only cues. Saved, not judged here.
   await page.addStyleTag({ content: '#game { filter: grayscale(1); }' });
@@ -1380,7 +1403,7 @@ async function phonePortrait(browser) {
   check('pads stay inside the viewport with a bottom margin', g.jump.right <= g.vw && g.left.x >= 0 && g.left.bottom <= g.vh - 8, `bottom gap ${(g.vh - g.left.bottom).toFixed(0)} px`);
   check('gesture blocking is limited to the playfield and the touch deck', g.touchAction.body === 'auto' && g.touchAction.caption === 'auto' && g.touchAction.canvas === 'none' && g.touchAction.zoneMove === 'none' && g.touchAction.zoneJump === 'none' && g.touchAction.buttons === 'manipulation', JSON.stringify(g.touchAction));
   let bar = await toolbarFits(page);
-  check('toolbar buttons are at least 48 CSS px and no label is clipped (English)', bar.length === 4 && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  check('toolbar buttons are at least 48 CSS px and no label is clipped (English)', bar.length === 2 && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   s = await snap(page);
   check('play opens with no caption', s.caption === '', s.caption);
   // Nick, Dec 10: on a phone the game moved up and down as messages came and went. A message now sits over the
@@ -1450,7 +1473,7 @@ async function phonePortrait(browser) {
     window.__cancel = (id) =>
       document.getElementById(id).dispatchEvent(new PointerEvent('pointercancel', { pointerId: window.__ids[id], pointerType: 'touch', bubbles: true }));
   });
-  await page.tap('#btn-restart');
+  await restartFromPause(page, 'tap');
   await rig.down(1, R);
   await rig.down(2, J);
   await sleep(60);
@@ -1492,14 +1515,14 @@ async function phonePortrait(browser) {
   await page.tap('#btn-mute');
   check('Mute toggles by touch', (await snap(page)).muted === false);
   await page.tap('#btn-mute');
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   bar = await toolbarFits(page);
   s = await snap(page);
   check('language switches by touch; no Spanish toolbar label is clipped', s.lang === 'es' && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   g = await pageGeometry(page);
   check('Spanish: page still fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh);
-  await page.tap('#btn-lang');
-  await page.tap('#btn-restart');
+  await toggleLang(page);
+  await restartFromPause(page, 'tap');
   s = await snap(page);
   check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x - F.spawnX) <= 1);
 
@@ -1529,14 +1552,14 @@ async function phonePortrait(browser) {
   await shot(page, 'phone-360-play');
 
   // Full 40/40 clear through the touch pads.
-  await page.tap('#btn-restart');
+  await restartFromPause(page, 'tap');
   const want = await dryRun(page, 'all');
   const run = await botToExit(page, 'all', 'touch');
   await shot(page, 'phone-360-outro');
   await pastLockout(page);
   await page.tap('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 7 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
+  check('bot, touch pads: 40/40 clear worth 4,000 with the Gold Lab Stamp', s.result.atoms === 40 && s.result.score === 4000 && s.result.gold && s.result.livesLeft === 3 && !!(await page.$('#card-body .stamp')), secs(s.result.timeTicks));
   check('the touch run matches the page-free simulation', s.result.timeTicks === want.timeTicks, `${s.result.timeTicks} vs ${want.timeTicks} steps`);
   check('touch: Skip on the exit scene keeps the same result, counted once', sameResult(s.result, run.atExit.result) && s.clearsRecorded === 1);
   const cg = await cardGeometry(page);
@@ -1790,7 +1813,7 @@ async function coffeeToWetFloor(page, F, right, jump) {
   return { steps: rows[to].tick - rows[from].tick, between: rows.slice(from, to), atSpill: hit.x + F.w > spill.x && hit.x < spill.x + spill.w };
 }
 const restart = async (page, F) => {
-  await page.tap('#btn-restart');
+  await restartFromPause(page, 'tap');
   await waitFor(page, (x) => x.phase === 'play' && x.runTicks === 0 && x.hp === F.hp && x.coffee.timer === 0, 2000, 'Restart');
 };
 
@@ -2412,7 +2435,7 @@ async function hallPhone(browser) {
   await restart(page, F);
 
   // Spanish.
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   await sleep(150);
   s = await snap(page);
   check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
@@ -3002,7 +3025,7 @@ async function galleriaPhone(browser) {
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
   // Spanish.
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   await sleep(150);
   s = await snap(page);
   check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleGalleria && s.caption === '', `${s.title}; ${s.caption}`);
@@ -3622,7 +3645,7 @@ async function lunchDesktop(browser) {
   await sleep(150); // one frame for the caption lane to follow
   s = await snap(arrive.page);
   check('Skip starts the level at its doors, with no caption', s.levelIndex === 3 && s.scene === null && s.caption === '', s.caption);
-  await arrive.page.click('#btn-restart');
+  await restartFromPause(arrive.page, 'click');
   await sleep(300);
   s = await snap(arrive.page);
   check('Restart does not replay the scene', s.phase === 'play' && s.scene === null);
@@ -3704,7 +3727,7 @@ async function lunchPhone(browser) {
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
   // Spanish.
-  await page.tap('#btn-lang');
+  await toggleLang(page);
   await sleep(150);
   s = await snap(page);
   check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === '', `${s.title}; ${s.caption}`);
@@ -4014,7 +4037,7 @@ async function runStationToSpill(page, F, L, words) {
   const c2 = L.checkpoints[1];
   const sp = L.spills[0];
   const hint = L.spillHint;
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   await place(page, c2.x / 16 - 1.5, F.floorY);
   await settle(page);
@@ -4101,7 +4124,7 @@ async function lifeAndThreats(browser) {
   check('the life bar is explained once per attempt', !again.includes(F.en.toastHurt), JSON.stringify(again));
 
   // Safety Goggles: an extra segment that takes the next hit.
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   await place(page, F.gogglesTile, F.gogglesFeet);
   s = await waitFor(page, (x) => x.goggles.worn, 1500, 'the goggles');
@@ -4116,7 +4139,7 @@ async function lifeAndThreats(browser) {
   check('the goggles take the hit: their segment goes, the three stay', s.hp === 3 && s.hud.segments.join(',') === 'seg full,seg full,seg full' && s.lives === 3, `hp ${s.hp} [${s.hud.segments}]`);
 
   // Staticling: land on it to ground it; walking into a live one costs a segment.
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   const z1 = L.staticlings[0];
   await place(page, z1.xMin / 16 - 5, z1.y);
@@ -4187,7 +4210,7 @@ async function lifeAndThreats(browser) {
   // Second attendance station: its own caption, a refill, and the respawn point.
   const c1 = L.checkpoints[0];
   const c2 = L.checkpoints[1];
-  await page.click('#btn-restart');
+  await restartFromPause(page, 'click');
   await page.evaluate(() => document.getElementById('game').focus());
   await sim(page, () => { window.__zorn.game.sim.staticlings[0].grounded = true; });
   await place(page, c1.x / 16 - 2, F.floorY);
