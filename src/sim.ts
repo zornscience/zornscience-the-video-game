@@ -219,6 +219,8 @@ export interface SimState {
   rush: boolean; // the late rush has started
   atoms: boolean[]; // collected flags, same order as level.atoms
   atomCount: number;
+  /** The campaign's running atom counter when this level began; the HUD and the extra-life milestones count on from it. */
+  atomBase: number;
   score: number;
   lives: number; // extra lives in reserve; zero means this is the last try
   hp: number; // segments left in the life bar
@@ -569,7 +571,7 @@ function projectorStart(def: ProjectorDef): ProjectorState {
   return { x: def.startX, prevX: def.startX, dir: def.dir, phase: 'idle', t: 0, targetX: def.startX, stop: null };
 }
 
-export function createState(level: Level, tune: Tunables, lives: number = tune.startLives): SimState {
+export function createState(level: Level, tune: Tunables, lives: number = tune.startLives, atomBase = 0): SimState {
   lives = Math.min(lives, tune.maxLives);
   const state: SimState = {
     tick: 0,
@@ -610,6 +612,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     rush: false,
     atoms: level.atoms.map(() => false),
     atomCount: 0,
+    atomBase: Math.max(0, Math.floor(atomBase)) % tune.atomsPerLife,
     score: 0,
     lives,
     hp: tune.health,
@@ -1555,6 +1558,11 @@ function stepCountdown(state: SimState, level: Level, tune: Tunables): void {
   }
 }
 
+/** The running atom counter as the HUD shows it: carried in from earlier levels, back to 0 after each milestone. */
+export function atomCounter(state: SimState, tune: Tunables): number {
+  return (state.atomBase + state.atomCount) % tune.atomsPerLife;
+}
+
 function collectAtoms(state: SimState, level: Level, tune: Tunables, body: Rect): void {
   const half = tune.atomHalf;
   for (let i = 0; i < level.atoms.length; i++) {
@@ -1567,7 +1575,8 @@ function collectAtoms(state: SimState, level: Level, tune: Tunables, body: Rect)
     state.atomCount += 1;
     state.score += tune.atomPoints;
     state.events.push('atom');
-    if (state.atomCount % tune.atomsPerLife === 0) {
+    // The counter runs across the campaign: every atomsPerLife atoms is a milestone, and the counter starts again from 0.
+    if ((state.atomBase + state.atomCount) % tune.atomsPerLife === 0) {
       // Lives are capped so they keep their worth across the campaign. At the cap the milestone pays points instead.
       if (state.lives < tune.maxLives) {
         state.lives += 1;

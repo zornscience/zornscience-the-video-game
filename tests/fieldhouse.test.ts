@@ -505,7 +505,7 @@ describe('the campaign, through the Field House', () => {
     const banked = game.campaign.banked;
     expect(game.nextLevel()).toBe(true);
     expect(game.level).toBe(L);
-    expect(game.sim).toEqual(createState(L, TUNE, carry));
+    expect(game.sim).toEqual(createState(L, TUNE, carry, game.campaign.atoms));
     expect(game.shownScore).toBe(banked);
     clear('all');
     expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });

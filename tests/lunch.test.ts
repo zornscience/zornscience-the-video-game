@@ -893,18 +893,18 @@ describe('scripted clears of the cafeteria', () => {
     expect(only(zero, 'coffee')).toHaveLength(1);
   });
 
-  it('main route, no Coffee: 32 atoms, none of them gold, three extra lives', () => {
-    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 32, lives: 6, wipeouts: 0 });
+  it('main route, no Coffee: 32 atoms, none of them gold', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 32, lives: 3, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true);
-    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30]);
+    expect(only(main, 'extraLife')).toEqual([]); // one level alone never reaches the 100 atoms of an extra life
     expect(LUNCH.atoms.filter((_, i) => main.state.atoms[i]).every((a) => a.kind === 'main')).toBe(true);
     expect(LUNCH.atoms.filter((a) => a.kind === 'main').every((a) => main.state.atoms[LUNCH.atoms.indexOf(a)])).toBe(true);
   });
 
-  it('all 46: every table top and the jump between the belts, four extra lives', () => {
-    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 46, lives: 7, wipeouts: 0 });
+  it('all 46: every table top and the jump between the belts', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 46, lives: 3, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
-    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30, 40]);
+    expect(only(all, 'extraLife')).toEqual([]); // one level alone never reaches the 100 atoms of an extra life
     expect([...all.stoodOn].sort()).toEqual(tops.map((t) => t.id).sort());
   });
 
@@ -976,20 +976,21 @@ describe('the campaign up to the cafeteria', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 2 });
     botClear(game, 'all');
-    expect(game.campaign).toEqual({ banked: 4100, carry: 7 });
+    expect(game.campaign).toEqual({ banked: 4100, carry: 3, atoms: 41 });
     expect(game.hasNext).toBe(true);
 
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('lunch');
     expect(game.phase).toBe('play'); // scenes are off in this run
-    expect(game.sim).toEqual(createState(LUNCH, TUNE, 7));
+    expect(game.sim).toEqual(createState(LUNCH, TUNE, 3, 41));
     expect(game.shownScore).toBe(4100);
     expect(game.hasNext).toBe(true);
 
     botClear(game, 'all');
-    // Entered with 7: two milestones reach the cap of 9, the other two pay the bonus points.
-    expect(game.result).toMatchObject({ score: 4600 + 2 * TUNE.lifeBonus, atoms: 46, total: 46, gold: true, livesLeft: TUNE.maxLives, onTime: null, spareTicks: null, campaignScore: 4100 + 4600 + 2 * TUNE.lifeBonus });
-    expect(JSON.parse(storage.data.get(LUNCH_BEST_KEY)!)).toMatchObject({ score: 4600 + 2 * TUNE.lifeBonus, atoms: 46 });
+    // Entered with 41 on the running count: 41 + 46 = 87, still short of an extra life.
+    expect(game.result).toMatchObject({ score: 4600, atoms: 46, total: 46, gold: true, livesLeft: 3, onTime: null, spareTicks: null, campaignScore: 4100 + 4600 });
+    expect(game.campaign).toEqual({ banked: 8700, carry: 3, atoms: 87 });
+    expect(JSON.parse(storage.data.get(LUNCH_BEST_KEY)!)).toMatchObject({ score: 4600, atoms: 46 });
     expect(JSON.parse(storage.data.get(GALLERIA_BEST_KEY)!)).toMatchObject({ score: 4100, atoms: 41 });
   });
 
@@ -1002,7 +1003,7 @@ describe('the campaign up to the cafeteria', () => {
     expect(game.scene).toMatchObject({ id: 'lunchIntro', panel: 0 });
     for (let i = 0; i < 120; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
     expect(game.sim.tick).toBe(0); // nothing moves in the level while the scene is up
-    expect(game.sim).toEqual(createState(LUNCH, TUNE, game.campaign.carry));
+    expect(game.sim).toEqual(createState(LUNCH, TUNE, game.campaign.carry, game.campaign.atoms));
     expect(game.skipScene()).toBe(true);
     expect(game.phase).toBe('play');
     expect(game.scene).toBeNull();

@@ -1039,17 +1039,17 @@ describe('scripted clears of the hall', () => {
     expect(only(zero, 'coffeeEnd')).toHaveLength(1);
   });
 
-  it('main route, no pickups: 27 atoms, 2,700 points, two extra lives', () => {
-    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 27, score: 2700, lives: 5, wipeouts: 0 });
+  it('main route, no pickups: 27 atoms, 2,700 points', () => {
+    expect(main.state).toMatchObject({ mode: 'cleared', atomCount: 27, score: 2700, lives: 3, wipeouts: 0 });
     expect(main.state.coffee.available).toBe(true);
-    expect(only(main, 'extraLife').map((e) => e.atoms)).toEqual([10, 20]);
+    expect(only(main, 'extraLife')).toEqual([]); // one level alone never reaches the 100 atoms of an extra life
     expect(HALL.atoms.filter((_, i) => main.state.atoms[i]).every((a) => a.kind === 'main')).toBe(true);
   });
 
-  it('all 35: the shelves and both cart-top atoms, 3,500 points, three extra lives', () => {
-    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 35, score: 3500, lives: 6, wipeouts: 0 });
+  it('all 35: the shelves and both cart-top atoms, 3,500 points', () => {
+    expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 35, score: 3500, lives: 3, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
-    expect(only(all, 'extraLife').map((e) => e.atoms)).toEqual([10, 20, 30]);
+    expect(only(all, 'extraLife')).toEqual([]); // one level alone never reaches the 100 atoms of an extra life
   });
 
   it('none of them took a hit, and every one rode a cart', () => {
@@ -1173,25 +1173,26 @@ describe('the campaign across levels', () => {
     expect(game.hasNext).toBe(true);
     expect(game.nextLevel()).toBe(false); // not before the level is cleared
     botClear(game, 'all');
-    expect(game.result).toMatchObject({ score: 4000, atoms: 40, livesLeft: 7, onTime: null, spareTicks: null, campaignScore: 4000 });
-    expect(game.campaign).toEqual({ banked: 4000, carry: 7 });
+    // 40 atoms: no extra life yet (that takes 100); the count carries on into the hall.
+    expect(game.result).toMatchObject({ score: 4000, atoms: 40, livesLeft: 3, onTime: null, spareTicks: null, campaignScore: 4000 });
+    expect(game.campaign).toEqual({ banked: 4000, carry: 3, atoms: 40 });
 
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('hall');
     expect(game.phase).toBe('play'); // no opening scene for the hall
     expect(game.scene).toBeNull();
     expect(game.result).toBeNull();
-    expect(game.sim).toEqual(createState(HALL, TUNE, 7));
+    expect(game.sim).toEqual(createState(HALL, TUNE, 3, 40));
     expect(game.shownScore).toBe(4000);
     expect(game.hasNext).toBe(true); // the galleria is next
     expect(game.nextLevel()).toBe(false); // but not before the hall is cleared
 
     botClear(game, 'main');
-    // 27 atoms: two more extra lives on top of the seven carried in.
-    expect(game.result).toMatchObject({ score: 2700, atoms: 27, total: 35, gold: false, livesLeft: 9, onTime: true, campaignScore: 6700 });
+    // 27 atoms: the running count is at 67, still short of an extra life.
+    expect(game.result).toMatchObject({ score: 2700, atoms: 27, total: 35, gold: false, livesLeft: 3, onTime: true, campaignScore: 6700 });
     expect(game.result!.spareTicks).toBe(HALL_BELL_TICKS - game.result!.timeTicks);
     expect(game.result!.spareTicks!).toBeGreaterThan(frames(4)); // most of the sixty seconds used
-    expect(game.campaign).toEqual({ banked: 6700, carry: 9 });
+    expect(game.campaign).toEqual({ banked: 6700, carry: 3, atoms: 67 });
     // Each level's records are its own.
     expect(JSON.parse(storage.data.get(BEST_KEY)!)).toMatchObject({ score: 4000, atoms: 40 });
     expect(JSON.parse(storage.data.get(HALL_BEST_KEY)!)).toMatchObject({ score: 2700, atoms: 27 });
@@ -1206,12 +1207,14 @@ describe('the campaign across levels', () => {
     expect(game.sim.lives).toBe(TUNE.startLives);
     expect(game.shownScore).toBe(0);
     botClear(game, 'main');
-    expect(game.result).toMatchObject({ score: 2500, livesLeft: 5, campaignScore: null });
-    expect(game.campaign).toEqual({ banked: 4000, carry: 7 }); // still the first clear's
+    expect(game.result).toMatchObject({ score: 2500, livesLeft: 3, campaignScore: null });
+    expect(game.sim.atomBase).toBe(0); // a replay counts its atoms from 0
+    expect(game.campaign).toEqual({ banked: 4000, carry: 3, atoms: 40 }); // still the first clear's
     // Going on from the replay uses the campaign's lives and score, not the replay's.
     expect(game.nextLevel()).toBe(true);
     expect(game.standalone).toBe(false);
-    expect(game.sim.lives).toBe(7);
+    expect(game.sim.lives).toBe(3);
+    expect(game.sim.atomBase).toBe(40);
     expect(game.shownScore).toBe(4000);
   });
 
@@ -1222,19 +1225,19 @@ describe('the campaign across levels', () => {
     const mem = newBotMemory();
     for (let i = 0; i < 600; i++) game.step(botStep(game.sim, mem, HALL, TUNE, ROUTES.hall.main));
     expect(game.sim.atomCount).toBeGreaterThan(0);
-    game.sim.lives = 2; // as if some had been lost on the way
+    game.sim.lives = 5; // as if some had been won and lost on the way
     game.newAttempt();
     expect(game.level.id).toBe('hall');
     expect(game.standalone).toBe(false);
-    expect(game.sim).toEqual(createState(HALL, TUNE, 7));
+    expect(game.sim).toEqual(createState(HALL, TUNE, 3, 40));
     expect(game.shownScore).toBe(4000);
-    expect(game.campaign).toEqual({ banked: 4000, carry: 7 });
+    expect(game.campaign).toEqual({ banked: 4000, carry: 3, atoms: 40 });
   });
 
   it('Game Over in the hall, then Retry: the hall again with three extra lives, the lab’s score kept', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false });
     botClear(game, 'zero');
-    expect(game.campaign).toEqual({ banked: 0, carry: 3 });
+    expect(game.campaign).toEqual({ banked: 0, carry: 3, atoms: 0 });
     game.nextLevel();
     game.sim.score = 300; // some points picked up before it all goes wrong
     loseAll(game);
@@ -1253,6 +1256,7 @@ describe('the campaign across levels', () => {
   it('a Game Over with many lives carried in still gives exactly three on Retry', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false });
     botClear(game, 'all');
+    game.campaign.carry = 7; // as if earned over a long run
     game.nextLevel();
     expect(game.sim.lives).toBe(7);
     loseAll(game);
@@ -1274,7 +1278,7 @@ describe('the campaign across levels', () => {
     expect(game.phase).toBe('play');
     expect(game.scene).toBeNull();
     expect(game.attempt).toBe(attempts + 1);
-    expect(game.campaign).toEqual({ banked: 0, carry: TUNE.startLives });
+    expect(game.campaign).toEqual({ banked: 0, carry: TUNE.startLives, atoms: 0 });
     expect(game.standalone).toBe(false);
     expect(game.sim).toEqual(createState(LEVEL, TUNE));
     expect(game.shownScore).toBe(0);

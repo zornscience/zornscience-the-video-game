@@ -46,14 +46,14 @@ npm run preview:lan
 | Move | Arrow keys or A / D | LEFT and RIGHT pads (slide between them with one thumb) |
 | Jump | Space, W, or Up. Tap for a short hop, hold for a higher jump | JUMP pad |
 | Story scenes | Jump or Right turns to the next panel; nothing turns by itself. Only the Skip button (⏭) ends a scene early | JUMP or RIGHT pad turns the page; tap Skip to end early |
-| Restart the level | Restart button or R | Restart button |
-| Pause | Pause button, P, or Esc | Pause button |
-| Sound | Mute button or M (M also works on the title screen). The game starts muted and remembers the choice | Mute button, or ♪ Sound on the title screen |
-| Language | ES / EN button | ES / EN button |
+| Restart the level | Pause, then Restart, or R | Pause, then Restart |
+| Pause | Pause button (⏸), P, or Esc | Pause button (⏸) |
+| Sound | Mute button (speaker) or M (M also works on the title screen). The game starts muted and remembers the choice | Mute button, or ♪ Sound on the title screen |
+| Language | Title screen: Options, then Language | Title screen: Options, then Language |
 
 ### Rules in short
 
-- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. Every 10 atoms in one attempt adds an extra life, up to 9 in reserve; at 9, the milestone pays 500 points instead. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
+- 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. The atom counter is a running total across the levels of a campaign: every 100 atoms adds an extra life and the counter starts again from 0 (it is saved with Continue; a replay of a cleared level counts on its own). Extra lives cap at 9 in reserve; at 9, the milestone pays 500 points instead. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
 - The life bar has three segments. A hit costs one segment, knocks you back, and nothing can hurt you for the next 1.5 seconds. The hit that empties the bar is a wipeout.
 - Some yellow Staticlings hold up a prop and grin before tossing it. In the lab they lob rubber stoppers. In the hall they glide paper planes down the corridor. They only throw at a player who has not passed them yet. Jump over the throw, or land on the Staticling to stop it.
 - Each level cleared in the campaign is saved on the device: the title screen then leads with Continue (the next level, with the score and extra lives carried), and Start becomes New Game, which sets the old save aside as soon as it is chosen. Clearing the last level ends the save. Only a run begun from the title screen writes it: a link that skips the title (`?autostart`, `?nointro`, `?level=`) leaves it alone.

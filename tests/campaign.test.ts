@@ -8,6 +8,8 @@ import { NO_INPUT, bellTicks, createState, step } from '../src/sim';
 import { CAMPAIGN_KEY, readCampaign, readCampaignState, writeCampaign } from '../src/storage';
 import { STRINGS } from '../src/strings';
 import { TUNE, frames } from '../src/tunables';
+
+const TUNE100 = TUNE;
 import { FLOOR, blockedStorage, memoryStorage, rig } from './helpers';
 
 function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
@@ -23,6 +25,7 @@ describe('the extra-life cap', () => {
   const row = (n: number): AtomDef[] => Array.from({ length: n }, (_, i) => ({ id: `a${i}`, kind: 'main', beat: 1, x: 300 + i * 14, y: FLOOR - 20 }));
 
   it('a milestone below the cap is an extra life; at the cap it is the bonus points instead', () => {
+    const TUNE = { ...TUNE100, atomsPerLife: 10 }; // short rig: the game itself uses 100
     const level = rig({});
     level.atoms = row(TUNE.atomsPerLife * 2);
     const state = createState(level, TUNE, TUNE.maxLives - 1);
@@ -54,7 +57,18 @@ describe('the campaign save', () => {
     const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
     expect(storage.data.has(CAMPAIGN_KEY)).toBe(false);
     botClear(game, 'main');
-    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry, rev: 1 });
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry, atoms: 25, rev: 1 });
+  });
+
+  it('the running atom count is saved, and Continue picks it up; an older save without it starts at 0', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 2, banked: 6700, carry: 3, atoms: 67 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    expect(game.sim.atomBase).toBe(67);
+    expect(game.campaign.atoms).toBe(67);
+    storage.setItem(CAMPAIGN_KEY, JSON.stringify({ level: 2, banked: 6700, carry: 3, rev: 4 }));
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 2, banked: 6700, carry: 3, atoms: 0, rev: 4 });
   });
 
   it('Continue starts the saved level with the saved score and lives, and its arrival scene', () => {

@@ -635,7 +635,7 @@ describe('the campaign, through the office', () => {
     const banked = game.campaign.banked;
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('office');
-    expect(game.sim).toEqual(createState(OFFICE, TUNE, carry));
+    expect(game.sim).toEqual(createState(OFFICE, TUNE, carry, game.campaign.atoms));
     expect(game.shownScore).toBe(banked);
     expect(game.hasNext).toBe(true);
     clear('all');

@@ -187,6 +187,8 @@ export interface CampaignSave {
   level: number; // index of the next level to play
   banked: number;
   carry: number;
+  /** The running atom counter toward the next extra life (0 to atomsPerLife - 1). Absent in older saves: read as 0. */
+  atoms?: number;
   /**
    * Counts every write. A tab writes only over the revision it last read or
    * wrote, so an older tab cannot roll back progress made in another one.
@@ -232,9 +234,10 @@ export function readCampaignState(storage: StorageLike | null, levels: number): 
   const rev = savedRevision(v?.rev);
   if (!v || v.done) return { rev, save: null };
   const { level, banked, carry } = v;
+  const atoms = Number.isInteger(v.atoms) && v.atoms! >= 0 ? v.atoms! : 0;
   if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return { rev, save: null };
   if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return { rev, save: null };
-  return { rev, save: { level: level!, banked: banked!, carry: carry!, rev } };
+  return { rev, save: { level: level!, banked: banked!, carry: carry!, atoms, rev } };
 }
 
 export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {

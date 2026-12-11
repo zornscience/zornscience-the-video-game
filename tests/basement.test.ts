@@ -458,7 +458,7 @@ describe('the campaign into the basement', () => {
     const carry = game.campaign.carry;
     expect(game.nextLevel()).toBe(true);
     expect(game.level).toBe(L);
-    expect(game.sim).toEqual(createState(L, TUNE, carry));
+    expect(game.sim).toEqual(createState(L, TUNE, carry, game.campaign.atoms));
     clear('all');
     expect(game.result).toMatchObject({ atoms: 30, total: 30, gold: true });
     expect(JSON.parse(storage.data.get(BASEMENT_BEST_KEY)!)).toMatchObject({ atoms: 30 });

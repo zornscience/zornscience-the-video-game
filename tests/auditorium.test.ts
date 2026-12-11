@@ -637,7 +637,7 @@ describe('the campaign, seven levels long', () => {
     const banked = game.campaign.banked;
     expect(game.nextLevel()).toBe(true);
     expect(game.level.id).toBe('auditorium');
-    expect(game.sim).toEqual(createState(L, TUNE, carry));
+    expect(game.sim).toEqual(createState(L, TUNE, carry, game.campaign.atoms));
     expect(game.shownScore).toBe(banked);
     expect(game.hasNext).toBe(true);
     clear('all');
