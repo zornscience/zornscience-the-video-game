@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, KEY, STAIR, VENT, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
+import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, KEY, STAIR, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
 import { FIELDHOUSE_ANCHORS, FIELDHOUSE_FRAMES } from '../src/fieldhousepack';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
-import { bookCartRect, cartSize, cartSpeed, plumeRect, type Level, type Rect } from '../src/level';
+import { bookCartRect, cartSize, cartSpeed, crewRects, plumeRect, volleyBallRect, type Level, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
 import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
@@ -30,7 +30,7 @@ const body = (x: number, surfaceY: number): Rect => ({ x, y: surfaceY - H, w: W,
 const RUN = { dir: 1 as const, jumpHeld: false, jumpPressed: false };
 
 /** The Field House with nothing that hurts in it: for testing where he can go. */
-const BARE: Level = buildFieldhouse({ ...FIELDHOUSE_PLAN, carts: [], vents: [], volleys: [], staticlings: [] });
+const BARE: Level = buildFieldhouse({ ...FIELDHOUSE_PLAN, carts: [], volleys: [], staticlings: [] });
 
 /** The gaps between neighbouring decks at the same height. */
 const gaps = decks.slice(1).flatMap((d, i) => {
@@ -70,16 +70,15 @@ function runJump(level: Level, startX: number, surfaceY: number, takeoff: number
 }
 
 describe('the equipment cart (outline 4.1)', () => {
-  it('32 x 24, 100 px/s over a 240 px run, a 0.6 s stop at each end: a 6.0 s lap, two vent cycles', () => {
-    const period = Object.values(ventFrames(TUNE)).reduce((a, b) => a + b, 0);
+  it('48 x 36, 100 px/s over a 224 px run, a 0.6 s stop at each end: a 5.7 s lap', () => {
     for (const c of carts) {
       expect(c.equipment).toBe(true);
       expect(cartSize(c, TUNE)).toEqual({ w: CART.w, h: CART.h });
       expect(cartSpeed(c, TUNE)).toBe(100);
       expect(cartDwell(c, TUNE)).toBe(0.6);
       expect(c.xMax - c.xMin - CART.w).toBe(CART.run);
-      expect(cartLoop(c, TUNE)).toBe(frames(6));
-      expect(cartLoop(c, TUNE)).toBe(2 * period);
+      expect(CART.run + CART.w).toBe(272); // the same stretch of track as the 32 px cart's 240 px run
+      expect(Math.abs(cartLoop(c, TUNE) - frames(2 * (CART.run / CART.speed + CART.dwell)))).toBeLessThanOrEqual(2);
       expect(c.stops?.quiet).toBe(true);
     }
   });
@@ -110,6 +109,36 @@ describe('the equipment cart (outline 4.1)', () => {
     s.goggles.worn = false;
     const hp = s.hp;
     for (let i = 0; i < 4 && s.hp === hp; i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.hp).toBeLessThan(hp);
+  });
+
+  it('two Staticlings ride on top of each cart, and touching one hurts like the cart', () => {
+    for (const c of carts) {
+      expect(c.crew).toBe(2);
+      const crew = crewRects(L, TUNE, c.xMin, c);
+      const top = bookCartRect(L, TUNE, c.xMin, c);
+      expect(crew).toHaveLength(2);
+      for (const r of crew) {
+        expect(r.y).toBeLessThan(top.y);
+        expect(r.y + r.h).toBeGreaterThan(top.y); // sitting in it, not floating over it
+        expect(r.x).toBeGreaterThanOrEqual(top.x);
+        expect(r.x + r.w).toBeLessThanOrEqual(top.x + top.w);
+        // Together, cart and rider stay well under a full jump.
+        expect(FLOOR - r.y).toBeLessThanOrEqual(TUNE.jumpHeight - 16);
+      }
+    }
+    const s = createState(L, TUNE);
+    const c = carts[0]!;
+    s.carts[0]!.x = c.xMin;
+    s.carts[0]!.stopped = true;
+    const rider = crewRects(L, TUNE, c.xMin, c)[0]!;
+    // His feet just inside the rider's head, over the cart's top: only the rider touches him.
+    placePlayer(s, L, TUNE, rider.x + rider.w / 2 - W / 2, rider.y + 2);
+    s.player.vy = 0;
+    s.shieldTimer = 0;
+    s.goggles.worn = false;
+    const hp = s.hp;
+    step(s, NO_INPUT, L, TUNE);
     expect(s.hp).toBeLessThan(hp);
   });
 
@@ -148,10 +177,10 @@ describe('the equipment cart (outline 4.1)', () => {
 });
 
 describe('the Field House layout (outline section 6)', () => {
-  it('seven floor vents, two volley zones, three carts, six Staticlings, two check-ins, one Coffee, two islands', () => {
-    expect(floorVents).toHaveLength(7);
+  it('no floor vents on the track; two volley zones, four carts, six Staticlings, two check-ins, one Coffee, two islands', () => {
+    expect(floorVents).toHaveLength(0);
     expect(volleys).toHaveLength(2);
-    expect(carts).toHaveLength(3);
+    expect(carts).toHaveLength(4);
     expect(L.staticlings).toHaveLength(6);
     expect(L.checkpoints).toHaveLength(2);
     expect(L.coffee).not.toBeNull();
@@ -196,6 +225,37 @@ describe('the Field House layout (outline section 6)', () => {
     expect(overlaps(body(z2.x + 20, FLOOR), plumeRect(L, z2))).toBe(false);
   });
 
+  it('only the volleyball hurts: it leaves the left lip, peaks at the top of the zone and comes down at the right lip', () => {
+    const len = ventFrames(TUNE).active;
+    for (const v of volleys) {
+      const zone = plumeRect(L, v);
+      const start = volleyBallRect(L, v, 0);
+      const end = volleyBallRect(L, v, 1);
+      expect(start.x).toBeLessThan(v.x + 12);
+      expect(end.x + end.w).toBeGreaterThan(v.x + v.w - 12);
+      expect(start.y + start.h).toBeLessThanOrEqual(v.baseY!);
+      for (let t = 0; t <= len; t++) {
+        const b = volleyBallRect(L, v, t / len);
+        expect(b.y).toBeGreaterThanOrEqual(zone.y);
+        expect(b.x).toBeGreaterThanOrEqual(v.x);
+        expect(b.x + b.w).toBeLessThanOrEqual(v.x + v.w);
+      }
+      // In the gap's air, clear of the ball, he is not hit while the ball flies.
+      const s = createState(L, TUNE);
+      const i = L.vents.indexOf(v);
+      s.vents[i]!.phase = 'active';
+      s.vents[i]!.t = 0; // the ball is at the left lip
+      s.shieldTimer = 0;
+      s.goggles.worn = false;
+      placePlayer(s, L, TUNE, v.x + v.w - W - 2, v.baseY! - 10);
+      s.player.vy = 0;
+      expect(overlaps({ x: s.player.x, y: s.player.y, w: W, h: H }, zone)).toBe(true);
+      const hp = s.hp;
+      step(s, NO_INPUT, L, TUNE);
+      expect(s.hp).toBe(hp);
+    }
+  });
+
   it('rule 2: standing on a hurdle island for 20 s, he is never hit, and no cart ever reaches an island', () => {
     for (const i of islands) {
       const s = createState(L, TUNE);
@@ -213,7 +273,7 @@ describe('the Field House layout (outline section 6)', () => {
     for (const c of carts) for (const i of islands) expect(c.xMin >= i.x + i.w || c.xMax <= i.x).toBe(true);
   });
 
-  it('rule 3: on an island, even hanging 19 px off either edge, he is outside every vent’s hurt box', () => {
+  it('rule 3: on an island, even hanging 19 px off either edge, he is clear of every volleyball’s flight', () => {
     for (const i of islands) {
       for (const x of [i.x - 19, i.x + i.w - 1]) {
         for (const v of L.vents) expect(overlaps(body(x, i.y), plumeRect(L, v)), `${i.id} at ${x}, ${v.id}`).toBe(false);
@@ -234,17 +294,9 @@ describe('the Field House layout (outline section 6)', () => {
     }
   });
 
-  it('rule 5: neighbouring vents turn on at least 0.6 s apart', () => {
+  it('rule 5: the two volleyball gaps fire, each once a 3 s cycle', () => {
     const at = activeSteps(L);
-    const period = Object.values(ventFrames(TUNE)).reduce((a, b) => a + b, 0);
-    for (const v of floorVents) expect(at[L.vents.indexOf(v)], v.id).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < floorVents.length; i++) {
-      const a = floorVents[i - 1]!;
-      const b = floorVents[i]!;
-      if (b.x - a.x > 200) continue;
-      const d = Math.abs(at[L.vents.indexOf(a)]! - at[L.vents.indexOf(b)]!) % period;
-      expect(Math.min(d, period - d) / SIM_HZ, `${a.id}, ${b.id}`).toBeGreaterThanOrEqual(0.6 - 1e-9);
-    }
+    for (const v of volleys) expect(at[L.vents.indexOf(v)], v.id).toBeGreaterThanOrEqual(0);
   });
 
   it('rule 6: no Staticling patrol overlaps a cart run, a vent, an island or a check-in', () => {
@@ -411,14 +463,13 @@ describe('the Field House’s words', () => {
 
   it('the cut art matches play: cart, island and deck section at their play sizes', () => {
     const size = (k: keyof typeof FIELDHOUSE_FRAMES): [number, number] => [FIELDHOUSE_FRAMES[k][3] / 2, FIELDHOUSE_FRAMES[k][4] / 2];
-    expect(size('fh-cart-right')).toEqual([CART.w, CART.h]);
-    expect(size('fh-cart-left')).toEqual([CART.w, CART.h]);
+    // The cart is drawn at 1.5x its cut size, to stand at a sensible size beside him.
+    expect(size('fh-cart-right').map((n) => n * 1.5)).toEqual([CART.w, CART.h]);
+    expect(size('fh-cart-left').map((n) => n * 1.5)).toEqual([CART.w, CART.h]);
     expect(size('fh-island')).toEqual([ISLAND.w, ISLAND.h]);
     expect(size('fh-deck')[0]).toBe(DECK.section);
     expect(FIELDHOUSE_ANCHORS.deck.w).toBe(DECK.section);
-    expect(size('fh-grate')[0]).toBe(VENT.w);
-    // The plume is drawn whole for all of its active phase, so it must be as tall as what hurts.
-    expect(size('fh-plume')).toEqual([VENT.w, VENT.plume]);
+    expect(size('fh-ball')).toEqual([22, 22]);
   });
 });
 

@@ -74,7 +74,10 @@ export interface VentDef {
   offset: number; // seconds into the safe-warn-active cycle at the start of an attempt
   waitZone: Rect | null; // marked safe standing area, drawn on the floor
   baseY?: number; // the surface the grille is set into, when that is not the level's floor
-  /** A volley zone (Level 8): the same cycle and hurt box over a mezzanine gap, drawn as a volleyball instead of steam. */
+  /**
+   * A volley zone (Level 8): the same cycle over a mezzanine gap, but what hurts is the volleyball itself, lobbed
+   * across the gap by a ball machine at its left lip while the zone is active (volleyBallRect), not the whole plume.
+   */
   volley?: boolean;
 }
 
@@ -168,6 +171,11 @@ export interface BookCartDef {
    * jumps over it; landing on top is the same as touching it.
    */
   equipment?: boolean;
+  /**
+   * Staticlings riding on top of an equipment cart (Level 8), side by side. They
+   * hurt like the cart does; they never get off. See crewRects.
+   */
+  crew?: number;
   /**
    * A ferry (Level 2's wide wet floors): it waits at its left end, `xMin`,
    * until he is standing on it, then carries him across and comes back for
@@ -1171,6 +1179,39 @@ export function lockerRect(level: Level, door: LockerDoorDef): Rect {
 /** The open locker door, standing out to the right of the body. Its top edge can be stood on; the rest hurts. */
 export function doorRect(level: Level, tune: { doorWidth: number; doorHeight: number }, door: LockerDoorDef): Rect {
   return { x: door.x + LOCKER.w, y: level.floorY - tune.doorHeight, w: tune.doorWidth, h: tune.doorHeight };
+}
+
+/** A Staticling riding an equipment cart: its hurt box, sitting this far into the cart's top. */
+export const CREW = { w: 12, h: 12, sink: 2 } as const;
+
+/** The Staticlings riding an equipment cart at left edge x, spaced evenly along its top. */
+export function crewRects(level: Level, tune: { bookCartWidth: number; bookCartHeight: number }, x: number, def: BookCartDef): Rect[] {
+  const n = def.crew ?? 0;
+  if (n <= 0) return [];
+  const { w, h } = cartSize(def, tune);
+  const out: Rect[] = [];
+  for (let i = 0; i < n; i++) {
+    const cx = x + (w * (i + 1)) / (n + 1);
+    out.push({ x: cx - CREW.w / 2, y: level.floorY - h - CREW.h + CREW.sink, w: CREW.w, h: CREW.h });
+  }
+  return out;
+}
+
+/** A volleyball's size, logical px. */
+export const VOLLEY_BALL = 22;
+
+/**
+ * Where a volley zone's ball is, `k` of the way (0 to 1) through its flight: lobbed from the gap's left lip, up to the
+ * top of the zone and down to the right lip. Its hurt box is the ball, 3 px in from each side.
+ */
+export function volleyBallAt(vent: VentDef, base: number, k: number): { x: number; y: number } {
+  const d = VOLLEY_BALL;
+  return { x: vent.x + 4 + (vent.w - 8 - d) * k, y: base - d - (vent.plumeHeight - d) * 4 * k * (1 - k) };
+}
+
+export function volleyBallRect(level: Level, vent: VentDef, k: number): Rect {
+  const { x, y } = volleyBallAt(vent, vent.baseY ?? level.floorY, Math.max(0, Math.min(1, k)));
+  return { x: x + 3, y: y + 3, w: VOLLEY_BALL - 6, h: VOLLEY_BALL - 6 };
 }
 
 /** Body of a book cart at left edge x. Its top edge is the surface he can stand on. */
