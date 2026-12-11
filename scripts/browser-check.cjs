@@ -2591,7 +2591,7 @@ function galleriaFacts(page) {
     const Z = window.__zorn;
     const L = Z.level;
     return {
-      id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, brass: L.galleria.brass, upper: L.galleria.upper, tear: L.galleria.tear,
+      id: L.id, floorY: L.floorY, top: L.top, gallery: L.galleria.gallery, upper: L.galleria.upper, tear: L.galleria.tear,
       lifts: L.lifts, ledges: L.ledges, vents: L.vents, staticlings: L.staticlings, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch, locked: c.locked })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
@@ -2809,21 +2809,6 @@ async function galleriaDesktop(browser) {
   check('slid out above the bench, it is a ledge at jump height: he stands on it', Math.abs(feet(s) - bl.y) < 0.01 && bl.y < F.gallery - 30 && bl.y > F.gallery - 68 - bench.h, `${F.gallery - bl.y} px above the gallery`);
   s = await waitFor(page, (x) => x.ledges[X].phase < 2 && x.grounded && x.ledge === -1, 6000, 'the bleacher to slide back under him');
   check('when it slides back he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp && s.wipeouts === calm, `feet ${feet(s)}, life ${s.hp}`);
-
-  // The statue, seen from the near gallery.
-  await stand(page, F.brass.seenAt - 20, F.gallery);
-  await settle(page);
-  s = await snap(page);
-  const unseen = s.gags.brass;
-  await capStart(page);
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.gags.brass >= 0, 2000, 'the statue to start walking');
-  await page.keyboard.up('ArrowRight');
-  await sleep(350);
-  await shot(page, 'galleria-desktop-statue');
-  await sleep(900);
-  const seen = await capStop(page);
-  check('once he is far enough along the gallery the statue starts across the far one, with no caption', unseen === -1 && seen.length === 0, seen.join(' | '));
 
   // The second check-in. Its hint is read before the stamp, with the bar as it is; the stamp's own line announces the refill.
   const cp2 = F.checkpoints[1];
@@ -5813,6 +5798,59 @@ async function resultsTally(browser) {
   await small.ctx.close();
 }
 
+// Levels 1 to 8: the Brassman runs out through the exit ahead of him the first time the exit is in view, and is
+// seen nowhere else; Level 9 has no run. He is put a little short of each exit, at the exit's own height, and walks on.
+async function chaseRuns(browser) {
+  const check = checker('chaseRuns');
+  const { ctx, page, go } = await openPage(browser, { width: 960, height: 540, query: '&nointro&level=1' });
+  const short = [300, 210, 210, 300, 300, 300, 300, 300]; // px short of the exit: clear of the hall's lockers and the galleria's well
+  for (let n = 1; n <= 9; n++) {
+    await go(`&nointro&level=${n}`);
+    await waitFor(page, (x) => x.phase === 'play' && !x.scene, 20000, `Level ${n} in play`);
+    await sleep(1500); // the run borrows the Level 9 dash cycle, fetched behind play
+    const seen = await page.evaluate((back) => {
+      const Z = window.__zorn;
+      const g = Z.game;
+      const e = g.level.exit;
+      const p = g.sim.player;
+      const before = g.gags.chase;
+      p.x = e.x - back;
+      p.prevX = p.x;
+      p.y = e.y + e.h - Z.tune.playerHeight;
+      p.prevY = p.y;
+      p.vx = 0;
+      p.vy = 0;
+      g.sim.camera.x = p.x - 200;
+      g.sim.camera.prevX = g.sim.camera.x;
+      return { before };
+    }, short[n - 1] ?? 300);
+    await page.keyboard.down('ArrowRight');
+    let run = null;
+    const start = Date.now();
+    while (Date.now() - start < 2500) {
+      run = await page.evaluate(() => {
+        const g = window.__zorn.game;
+        const c = g.gags.chase;
+        return c ? { ...c, centre: g.sim.player.x + window.__zorn.tune.playerWidth / 2 } : null;
+      });
+      if (run) break;
+      await sleep(30);
+    }
+    await page.keyboard.up('ArrowRight');
+    if (n === 9) {
+      check('Level 9: the Brassman does not run out of the basement; it waits in its chamber', seen.before === null && run === null, JSON.stringify(run));
+      continue;
+    }
+    check(`Level ${n}: not shown before the exit is in view`, seen.before === null, JSON.stringify(seen.before));
+    check(`Level ${n}: once the exit is in view, the Brassman runs at it from ahead of him`, run !== null && run.from > run.centre + 40 && run.to > run.from, run ? `from ${run.from.toFixed(0)}, to ${run.to}, him ${run.centre.toFixed(0)}` : 'no run');
+    await sleep(350);
+    await shot(page, `chase-level-${n}`);
+    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= Math.ceil((x.gags.chase.to - x.gags.chase.from) / 3) + (x.gags.chase.hatch ? 18 : 0), 4000, 'the run to finish').catch(() => null);
+    check(`Level ${n}: it goes through the exit and is gone`, done !== null, '');
+  }
+  await ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -5830,7 +5868,7 @@ async function resultsTally(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

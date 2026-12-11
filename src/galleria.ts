@@ -248,7 +248,7 @@ const PLAN = {
     speakers: [120.5, 183, 253, 309],
     plaque: 203.5,
     tear: { x: 335.5, above: 46 }, // px above the gallery floor
-    brass: { from: 172.5, to: 190, seenAt: 159.5 },
+    farDoor: 190,
     // The school is under construction. Scenery only: x in tiles, `on` the surface in tiles, `up` px above it.
     construction: {
       cones: [
@@ -405,7 +405,7 @@ export function buildGalleria(plan: typeof PLAN = PLAN): Level {
       speakers: d.speakers.map(px),
       plaque: px(d.plaque),
       tear: { x: px(d.tear.x), y: at(G) - d.tear.above },
-      brass: { from: px(d.brass.from), to: px(d.brass.to), seenAt: px(d.brass.seenAt) },
+      farDoor: px(d.farDoor),
       rails: plan.decks.filter((k) => k.high === G).map((k) => ({ x: px(k.x), w: px(k.wide) })),
       wells,
       construction: {

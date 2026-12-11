@@ -7,6 +7,7 @@
 // No words for the player are drawn here: captions and status live in the
 // page so they stay legible when the playfield is scaled down on a phone.
 
+import { chaseView, drawChase } from './chase';
 import { drawCool } from './tint';
 import {
   bookCartRect,
@@ -593,7 +594,11 @@ export function render(
   // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   const centreX = p.x + tune.playerWidth / 2;
-  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS, exitLocked(state, level), look);
+  // The Brassman running out ahead of him (Levels 1 to 8): through a hatch, the hatch stands open while it drops through.
+  const chase = chaseView(gags.chase);
+  const leaving = chase !== null && chase.alpha > 0;
+  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level) && !chase?.sinking, look);
+  drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {

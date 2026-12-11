@@ -522,11 +522,11 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
       }
     }
 
-    // BRASSMEN: BUILT TO STAND STILL.
+    // BRASSMEN: BUILT TO STAND STILL. Empty: the mascot has already walked out of it (the Brassman is seen only at the exit).
     {
       const p = d.poster;
       const x = p.x - camX;
-      if (on(x, p.w)) drawBrassPoster(ctx, x, p.y, p.w, p.h, true);
+      if (on(x, p.w)) drawBrassPoster(ctx, x, p.y, p.w, p.h, false);
     }
 
     // The Cardboard Champion, with its care instructions on a plate underneath.
