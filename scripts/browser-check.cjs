@@ -3655,21 +3655,29 @@ async function lunchDesktop(browser) {
   }
 
   // Nick, Dec 12: the tray's Staticling can be stomped, and a tray can be ridden.
-  // Dropped from just above the middle of a tray, placed in the same step the tray's place is read.
-  const dropOnTray = (i, above) => page.evaluate(([ti, up, unlock]) => {
+  // Dropped from just above the middle of a tray once it is whole and between `from` and `to`,
+  // waited for in the page and placed in the same frame the tray's place is read, so a slow runner cannot miss it.
+  const dropOnTray = (i, above, from, to) => page.evaluate(([ti, up, lo, hi, unlock]) => new Promise((done, fail) => {
     const Z = window.__zorn;
-    new Function('Z', 'x', unlock)(Z, 0);
-    const r = Z.snapshot().trays[ti];
-    Z.teleport(r.x + (r.w - Z.tune.playerWidth) / 2, r.y - up); // and the camera with him
-    const s = Z.game.sim;
-    s.hp = Z.tune.health;
-    s.shieldTimer = 0;
-    s.flinch = 0;
-    s.player.grounded = false;
-    s.player.coyote = 0;
-  }, [i, above, PASS_CHALLENGE]);
-  await waitFor(page, (x) => x.trays[riderTray] && Math.abs(x.trays[riderTray].w - F.trayWidth) < 0.01 && x.trays[riderTray].x < B5.x + B5.w - 60 && x.trays[riderTray].x > B5.x + 110, 9000, 'the ridden tray well out on its belt');
-  await dropOnTray(riderTray, 24);
+    const t0 = performance.now();
+    const look = () => {
+      const r = Z.snapshot().trays[ti];
+      if (r && Math.abs(r.w - Z.tune.trayWidth) < 0.01 && r.x > lo && r.x < hi) {
+        new Function('Z', 'x', unlock)(Z, 0);
+        Z.teleport(r.x + (r.w - Z.tune.playerWidth) / 2, r.y - up); // and the camera with him
+        const s = Z.game.sim;
+        s.hp = Z.tune.health;
+        s.shieldTimer = 0;
+        s.flinch = 0;
+        s.player.grounded = false;
+        s.player.coyote = 0;
+        done(true);
+      } else if (performance.now() - t0 > 30000) fail(new Error(`Timed out waiting for tray ${ti} between ${lo} and ${hi}`));
+      else requestAnimationFrame(look);
+    };
+    look();
+  }), [i, above, from, to, PASS_CHALLENGE]);
+  await dropOnTray(riderTray, 24, B5.x + 60, B5.x + B5.w - 50);
   s = await waitFor(page, (x) => x.trayStomps[riderTray] >= 0 || x.hp < F.hp, 2000, 'the stomp on the tray’s rider');
   check('keys: coming down on the tray’s Staticling stomps it, with no hit', s.trayStomps[riderTray] >= 0 && s.hp === F.hp && s.riders[riderTray] === null, `life ${s.hp}, stomped at ${s.trayStomps[riderTray]}`);
   s = await waitFor(page, (x) => x.grounded, 2000, 'his landing after the bounce');
@@ -3677,8 +3685,7 @@ async function lunchDesktop(browser) {
   check('the stomped rider stays flat and harmless while its tray rides on', s.hp === F.hp && s.riders[riderTray] === null && !!s.trays[riderTray], `life ${s.hp}`);
   // A plain tray: land on it and ride it along the belt.
   const plainTray = F.trays.findIndex((t) => t.belt === 1);
-  await waitFor(page, (x) => x.trays[plainTray] && Math.abs(x.trays[plainTray].w - F.trayWidth) < 0.01 && x.trays[plainTray].x < B2.x + B2.w - 50 && x.trays[plainTray].x > B2.x + 100, 9000, 'the second belt’s tray well out');
-  await dropOnTray(plainTray, 10);
+  await dropOnTray(plainTray, 10, B2.x + 90, B2.x + B2.w - 40);
   s = await waitFor(page, (x) => x.tray === plainTray || x.hp < F.hp, 2000, 'landing on the tray');
   const ride0 = s;
   await sleep(700);
