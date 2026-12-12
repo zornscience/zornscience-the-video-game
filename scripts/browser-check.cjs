@@ -5541,6 +5541,34 @@ async function bsArtFails(browser) {
   const s = await snap(direct.page);
   check('Try again starts the basement once the sheet loads', s.card === null && s.levelIndex === 8 && s.phase === 'play');
   await direct.ctx.close();
+
+  // Back on the title after the ending, New Game checks Level 1's artwork again, as a fresh page does:
+  // with the challenge atlas blocked (Level 1 needs it, the basement does not), the artwork card opens.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const blocked = /\/assets\/challenge-sheet-[^/]*\.png/;
+  const abort = (route) => route.abort();
+  await page.route(blocked, abort);
+  await page.goto(`${PAGE}?debug=1&nostagecard&autostart&nointro&level=9`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'play');
+  await takeCapsule(page, await bsFacts(page));
+  // The ending is drawn with Level 1's sheets: with one of them missing it is skipped, straight to the title.
+  const back = await waitFor(page, (x) => x.onTitle, 3000, 'the title screen');
+  check('with Level 1’s challenge art missing, the ending is skipped straight to the title', back.onTitle && back.card === null);
+  await page.click('#title-start');
+  await page.waitForSelector('#overlay:not([hidden])', { timeout: 5000 });
+  const c2 = await cardText(page);
+  let s2 = await snap(page);
+  check('after the ending, New Game with Level 1’s challenge art blocked opens the artwork card, and Level 1 does not run', c2.open && s2.levelIndex === 0 && !s2.onTitle, `${c2.title}; ${s2.phase}`);
+  const t0 = (await snap(page)).tick;
+  await sleep(500);
+  check('while the card is up, the game does not step', (await snap(page)).tick === t0, `tick ${t0}`);
+  await shot(page, 'bs-title-newgame-art-fails');
+  await page.unroute(blocked, abort);
+  await page.click('#card-button');
+  s2 = await waitFor(page, (x) => x.card === null && x.levelIndex === 0 && x.phase === 'play', 6000, 'Level 1');
+  check('Try again starts Level 1 once the atlas loads', s2.levelId === 'lab', s2.levelId);
+  await ctx.close();
 }
 
 // ---- Level 1: an HDMI switch missed far back ------------------------------------------

@@ -146,7 +146,8 @@ let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
 type CardKind = 'pause' | 'results' | 'gameover' | 'tardy' | 'loaderror';
 let card: CardKind | null = null;
 let cardShownAtMs = 0;
-let started = false; // true once the artwork is in and the first frame is on its way
+let started = false; // true once the artwork of the level being launched is in (false again back on the title)
+let looping = false; // the frame loop runs once started, for the life of the page
 let artLoading = false;
 // What the artwork card is holding up: the game itself, or the step from a results card into the next level.
 let artFor: 'start' | 'next' = 'start';
@@ -742,6 +743,11 @@ function backToTitle(): void {
   syncStageCard();
   syncPauseButton();
   app.hidden = true;
+  // The next launch, New Game or Continue, loads and checks its own level's artwork again, like a fresh page.
+  started = false;
+  artFor = 'start';
+  ctx.fillStyle = '#10151c'; // the ending's last frame is not left behind for the next launch
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   unlockZoom();
   levelMusic = null;
   music.want(TITLE_THEME);
@@ -1210,8 +1216,9 @@ function frame(nowMs: number): void {
 }
 
 function frameWork(nowMs: number): void {
-  // Back on the title screen after the ending: nothing runs until New Game or Continue.
-  if (app.hidden) {
+  // Back on the title screen after the ending, or launched again from it and waiting for that level's artwork
+  // (or showing the card that says it did not load): nothing runs until it is in.
+  if (app.hidden || !started) {
     lastFrameMs = -1;
     return;
   }
@@ -1351,7 +1358,10 @@ function loadArt(): void {
     hideCard();
     input.dropQueuedJump();
     clock.reset();
-    requestAnimationFrame(frame);
+    if (!looping) {
+      looping = true;
+      requestAnimationFrame(frame);
+    }
     artLoaded();
   });
 }
