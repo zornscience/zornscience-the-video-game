@@ -12,7 +12,8 @@
 //           only way clear is up onto a tier (or the catwalk).
 //   dazed   2.0 s after it slams into the wall's stone face. Then idle again.
 //   down    after the third crash it falls flat and stays down. The capsule is
-//           knocked out of its chest and rolls onto the floor beside it.
+//           knocked out of its chest and rolls onto the floor beside it. Taking
+//           it ends the level; the ending carries it back to the classroom.
 //
 // No floor arrow and no target mark: the lowered head is its only tell (Nick,
 // Dec 6: no hazard warnings). A wipeout starts the fight over: no crashes, the
@@ -23,7 +24,7 @@ import type { SimEvent, SimState } from './sim';
 import { DT, frames, type Tunables } from './tunables';
 
 export type BrassPhase = 'idle' | 'cue' | 'dash' | 'dazed' | 'down';
-export type CapsuleAt = 'chest' | 'loose' | 'carried' | 'home';
+export type CapsuleAt = 'chest' | 'loose' | 'carried';
 
 export interface BrassState {
   phase: BrassPhase;
@@ -156,7 +157,7 @@ export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
   }
 }
 
-/** The capsule, once it has landed on the floor, is his when he walks into it. */
+/** The capsule, once it has landed on the floor, is his when he walks into it. That ends the level (sim.ts). */
 export function pickUpCapsule(state: SimState, level: Level, body: Rect): void {
   const def = level.brass;
   const b = state.brass;
@@ -166,12 +167,4 @@ export function pickUpCapsule(state: SimState, level: Level, body: Rect): void {
     b.capsule = 'carried';
     state.events.push('capsule');
   }
-}
-
-/** The capsule is home in the station. The Brassman stays where it fell. */
-export function sendHome(state: SimState): void {
-  const b = state.brass;
-  if (!b) return;
-  b.capsule = 'home';
-  state.events.push('home');
 }

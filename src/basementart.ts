@@ -1,9 +1,9 @@
 // The basement below (Level 9): stone foundation walls, old equipment shelves,
 // pipe runs, caged utility lamps, two service lifts, steam vents, service
 // hatches, then rough stone and the Brassman's chamber: side tiers, the
-// catwalk, the copper-rimmed arch, the 1958 box in its station by the door,
-// and the Brassman. The stone, shelves, pipes, lamps,
-// arch, tiers, catwalk, hatch, station, plate, capsule and the
+// catwalk, the copper-rimmed arch and the Brassman. (The 1958 device is not
+// down here: it stays in the classroom, Nick, Dec 12.) The stone, shelves, pipes, lamps,
+// arch, tiers, catwalk, hatch, capsule and the
 // Brassman's poses are the Level 9 sprite pack's frames, cut at art density by
 // scripts/cut-level9.py (stamp them with put). What the pack has no art for is
 // drawn in code here, in the pack's colours: the steps, the lifts, the hatch's
@@ -16,10 +16,9 @@
 // no floor arrow and no target mark.
 
 import { BASEMENT_ANCHORS } from './basementpack';
-import { BASEMENT_WORDS, PIPE, SHELF } from './basement';
+import { PIPE, SHELF } from './basement';
 import { brassDown, brassPose, type BrassPose } from './brass';
 import { BRASS_TIME, capsuleRect, onChamberFloor } from './brassfight';
-import { drawTextCentred } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
 import { rect, type Ctx } from './palette';
@@ -118,14 +117,6 @@ export function drawBsWall(f: Frame): void {
     const doorTop = floorY - 52 - 78;
     stoneBlock(ctx, room - 10, 0, 26, doorTop);
     rect(ctx, K.copper, Math.round(room - 10), doorTop - 3, 26, 3);
-    // The plate beside the station.
-    const plate = pack('bs-plate');
-    const px = d.plate.x - camX - plate.width / ART / 2;
-    const py = d.plate.y - plate.height / ART / 2;
-    if (on(px, 40)) {
-      put(ctx, plate, px, py);
-      drawTextCentred(ctx, BASEMENT_WORDS.year[0], d.plate.x - camX, py + 4, K.ink);
-    }
   }
   // The far wall of the chamber, at the level's right edge.
   const end = level.width - camX;
@@ -182,23 +173,6 @@ export function drawBsFurniture(f: Frame): void {
     // The shaft: a darker slot in the wall.
     rect(ctx, 'rgba(0, 0, 0, 0.3)', Math.round(x), def.top - 40, def.w, floorY - def.top + 40);
     drawLift(ctx, x, y, def.w);
-  }
-  const def = level.brass;
-  const b = state.brass;
-  if (def && b) {
-    // The station on the wall by the door: empty until the awakening, then the box, then HOME.
-    const st = def.station;
-    const sx = st.x - camX;
-    if (on(sx, st.w)) {
-      const id = b.capsule === 'home' ? 'bs-station-home' : state.brassWoke ? 'bs-station-box' : 'bs-station-empty';
-      const art = pack(id);
-      put(ctx, art, sx, st.y + st.h - art.height / ART);
-      const word = b.capsule === 'home' ? f.words.basement.home : state.brassWoke ? f.words.basement.away : '';
-      if (word) {
-        rect(ctx, K.ink, Math.round(sx + 2), st.y - 9, st.w - 4, 9);
-        drawTextCentred(ctx, word, sx + st.w / 2, st.y - 7, b.capsule === 'home' ? K.green : K.amber);
-      }
-    }
   }
 }
 

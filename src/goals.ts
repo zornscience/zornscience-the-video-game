@@ -15,7 +15,6 @@ export function goalTargets(state: SimState, level: Level): Rect[] {
   if (brass && state.brass) {
     const b = state.brass;
     if (b.capsule === 'loose') return capsuleLanded(b) ? [capsuleRect(brass, b, level.floorY)] : [];
-    if (b.capsule === 'carried') return [brass.station];
     return []; // the fight itself: the Brassman is in plain sight, and pointing at it would be a hazard warning
   }
   const task = level.task;

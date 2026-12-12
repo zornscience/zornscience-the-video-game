@@ -1113,8 +1113,7 @@ function decideRaw(
  * side away from the Brassman and stand with his back to its stone face; the
  * moment it lowers its head, jump back up onto that tier and let it charge into
  * the face below him. While it is dazed, cross by the catwalk to the other tier
- * and do it again: three crashes. Then down to the capsule on the floor, back up
- * the left tier and into the station.
+ * and do it again: three crashes. Then down to the capsule on the floor: taking it ends the level.
  */
 function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, wantCoffee: boolean): BotInput {
   const def = level.brass!;
@@ -1158,13 +1157,6 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
     return { dir: p.vx >= 0 ? 1 : -1, jump: true };
   }
 
-  if (b.capsule === 'carried') {
-    // Home: up the left tier, then into the station.
-    if (onCat) return catTo(true);
-    if (onFloor) return climb(true);
-    if (onTierR) return tierToCat();
-    return go(def.station.x - room + def.station.w / 2);
-  }
   if (b.capsule === 'loose') {
     // Out cold: down onto the floor and over to the capsule once it has landed.
     if (!capsuleLanded(b)) return { dir: 0, jump: false };

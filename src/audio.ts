@@ -56,7 +56,6 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   taskReset: { file: 'wrong.mp3', vol: 0.09 },
   brassWake: { file: 'wake.mp3', vol: 0.9 },
   capsuleDrop: { file: 'portal.mp3', vol: 0.06 },
-  home: { file: 'portal.mp3', vol: 0.09 },
   panel: { file: 'whoosh.mp3', vol: 0.13 },
   gagRide: { file: 'boing.mp3', vol: 0.34 },
   gagLift: { file: 'boing.mp3', vol: 0.34 },
@@ -337,9 +336,7 @@ export class Sfx {
         this.burst(0.12, 0.06);
         break;
       case 'capsule':
-        this.tone('triangle', 523, 1047, 0.18, 0.05);
-        break;
-      case 'home':
+        // Got it: the last pickup of the game.
         [392, 523, 659, 784].forEach((f, i) => this.tone('sine', f, f, 0.16, 0.05, i * 0.12));
         break;
       case 'jamHit':
