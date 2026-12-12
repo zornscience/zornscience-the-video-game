@@ -2039,8 +2039,25 @@ async function challengeArt(browser) {
         // Bare wall high up, between the windows' tops and the ceiling; floor just below where he stands.
         return { wall: px(40, 52), floor: px(40, L.floorY + 6) };
       };
-      return { cool: await at((L.cool.from + L.cool.to) / 2), lab: await at(L.cool.from - 600) };
+      // Either side of the dark classroom's doorway wall: the prep area's lit wall to its left, the
+      // dark room's black wall from its right edge on (Nick, Dec 12: no lit gap between them).
+      const dw = L.decor.doorways[L.decor.doorways.length - 1];
+      for (let i = 0; i < 12; i++) {
+        Z.place((dw - 120) / 16, L.floorY);
+        const c = Z.game.sim.camera;
+        c.x = c.prevX = dw - 240;
+        await frame();
+      }
+      const canvas = document.getElementById('game');
+      const k = canvas.width / 480;
+      const g = canvas.getContext('2d');
+      const camX = Z.game.sim.camera.x;
+      const px = (wx, y) => Array.from(g.getImageData(Math.round((wx - camX) * k), Math.round((y - Z.game.sim.camera.y) * k), 1, 1).data.slice(0, 3));
+      const edge = { at: L.cool.from - dw, left: px(dw - 8, 52), right: [1, 6, 14, 40].map((d) => px(L.cool.from + d, 52)) };
+      return { cool: await at((L.cool.from + L.cool.to) / 2), lab: await at(L.cool.from - 600), edge };
     });
+    check('the dark classroom starts right at its doorway wall: lit just left of the wall, black just right of it',
+      room.edge.at === 4 && room.edge.left[0] > 200 && room.edge.right.every(([r, g, b]) => r + g + b < 60), JSON.stringify(room.edge));
     const [wr, wg, wb] = room.cool.wall;
     const [fr, fg, fb] = room.cool.floor;
     check('the dark classroom has a black wall and a teal floor, and the lab outside it keeps its beige wall',

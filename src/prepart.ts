@@ -10,7 +10,7 @@
 // rack over the sink, and the teacher's desk under two wall shelves.
 
 import { drawTextCentred } from './font';
-import type { Level } from './level';
+import { DOORWAY, type Level } from './level';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, put, sprite, wash, type Sprite } from './pix';
@@ -68,10 +68,9 @@ const ROOMS = ['215', '216'];
  * open, swung back against the far side so its face (window, knob) is seen
  * flat on, hinged at the wall. The wall is drawn in front of Mr. Zorn and the
  * door behind him, so he walks through the open doorway past the door.
- * Nothing here is collision.
+ * The wall over the doorway is solid (level.ts doorwayHeads); nothing drawn here is.
  */
-// The wall's end, the open door, and how far over the floor the top of the doorway is.
-export const DOORWAY = { wall: 8, door: 30, head: 80 } as const;
+export { DOORWAY };
 const BLUE = { hi: '#6496ea', mid: '#2f5fb5', lo: '#234887', edge: '#07092a' } as const;
 const DOOR = { wood: '#4f3324', woodHi: '#6d4833', woodLo: '#33211a', glass: '#aab3c2', glassHi: '#dfe5ee', knob: '#d9861a' } as const;
 

@@ -49,7 +49,7 @@ export interface Decor {
   pennant: Point; // top centre
   brainBreak: Rect;
   blackBelt: Rect;
-  /** The doorways between rooms, by their centre in px. Scenery: he walks straight through. */
+  /** The doorways between rooms, by their centre in px. He walks straight through; the wall over each is solid (doorwayHeads). */
   doorways: number[];
   /** The teacher prep area between the two classrooms: no windows or back counter, its own furniture along the wall. */
   prep: PrepDecor;
@@ -948,10 +948,11 @@ const LAB = {
   },
 
   // The second classroom has its lights out, from its doorway's wall all the
-  // way to the exit (Nick, Dec 10: no lit stretch before the door). It is drawn
+  // way to the exit (Nick, Dec 10: no lit stretch before the door; Dec 12: the
+  // dark starts right at the wall's edge, 287.5 + DOORWAY.wall / 2). It is drawn
   // in a cool palette: black walls, teal room (tint.ts). The HDMI switch by the
   // exit, the exit door, hazards and pickups keep their own colours on top.
-  cool: { from: 291.25, to: 503 },
+  cool: { from: 287.75, to: 503 },
 
   // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
   doorways: [215, 287.5],
@@ -989,6 +990,25 @@ export function blockToSolid(b: Block, floorY: number): Solid {
 }
 
 /** The floor and the two end walls of a level `width` px long, whose ceiling is at `top`. */
+/** The wall between two rooms seen end-on, the open door, and how far over the floor the top of the doorway is (px). */
+export const DOORWAY = { wall: 8, door: 30, head: 80 } as const;
+
+/**
+ * The wall over each doorway, from above the ceiling down to the top of the
+ * doorway: solid, so a jump bonks on its head and he can't jump into it or
+ * over it. He walks under it (he is 58 px tall; the doorway is 80).
+ */
+export function doorwayHeads(doorways: readonly number[], floorY: number, top = 0): Solid[] {
+  return doorways.map((cx, i) => ({
+    id: `doorway-head-${i + 1}`,
+    kind: 'wall' as const,
+    x: cx - DOORWAY.wall / 2,
+    y: top - 200,
+    w: DOORWAY.wall,
+    h: floorY - DOORWAY.head - (top - 200),
+  }));
+}
+
 export function roomSolids(width: number, floorY: number, top = 0): Solid[] {
   const wall = 32;
   return [
@@ -1009,9 +1029,8 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
   const height = VIEW.height;
   const floorY = lab.floorRow * T;
 
-  const solids: Solid[] = [...roomSolids(width, floorY), ...lab.blocks.map((b) => blockToSolid(b, floorY))];
-
   const px = (tile: number): number => tile * T;
+  const solids: Solid[] = [...roomSolids(width, floorY), ...doorwayHeads(lab.doorways.map(px), floorY), ...lab.blocks.map((b) => blockToSolid(b, floorY))];
   const block = (id: string): Block => {
     const b = lab.blocks.find((x) => x.id === id);
     if (!b) throw new Error(`No block named ${id}`);
