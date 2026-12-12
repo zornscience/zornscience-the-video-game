@@ -110,7 +110,7 @@ BRASS_CHEST = {
 }
 # Rows (sheet px, from the frame's top) where a standing surface's top edge is.
 CATWALK_DECK = 76  # the plank under the rail
-PIPE_TOP = 41  # the top of the pipe run, under the elbow
+PIPE_TOP = 59  # the top of the straight pipe run (most columns), where his feet go; the clamps stand 5 rows above it
 
 
 _sheets: dict[str, Image.Image] = {}
