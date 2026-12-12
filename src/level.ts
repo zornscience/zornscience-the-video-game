@@ -1332,6 +1332,20 @@ export function trayRiderRect(belt: BeltDef, tray: Rect, tune: { trayWidth: numb
   return { x: x0, y: tray.y + TRAY_RIDER_SINK - tune.staticHeight, w: x1 - x0, h: tune.staticHeight - TRAY_RIDER_SINK };
 }
 
+/** Which trip along its belt a tray is on at `tick`: it goes up by one each time the tray comes out of its hatch again. */
+export function trayTrip(belt: BeltDef, tune: { beltSpeed: number; trayWidth: number; trayAway: number }, def: TrayDef, tick: number): number {
+  const { period } = trayLoop(belt, tune);
+  return Math.floor((tick + Math.round(def.offset * SIM_HZ)) / period);
+}
+
+/**
+ * Whether a tray's rider is lying flat: it was stomped at `stompedAt` (-1 for never) and its tray has
+ * not yet been round through the hatch. It comes back out whole on the tray's next trip.
+ */
+export function trayRiderDown(belt: BeltDef, tune: { beltSpeed: number; trayWidth: number; trayAway: number }, def: TrayDef, stompedAt: number, tick: number): boolean {
+  return stompedAt >= 0 && trayTrip(belt, tune, def, stompedAt) === trayTrip(belt, tune, def, tick);
+}
+
 /** Steps until a tray next starts out of its hatch (0 while it is on the belt). */
 export function trayDue(belt: BeltDef, tune: { beltSpeed: number; trayWidth: number; trayAway: number }, def: TrayDef, tick: number): number {
   const { ride, period } = trayLoop(belt, tune);

@@ -11,7 +11,7 @@ import { eyesRolling, thumbsUp } from './gags';
 import { AUTO_SCENES, Game, PANEL_HOLD, SCENES, autoPanelSeconds, formatCountdown, formatTime, type GameEvent, type RunResult } from './game';
 import type { ScreenWords } from './labart';
 import { InputState, type Action } from './input';
-import { captionAt, ledgeRect, trayRect, trayRiderRect, type TaskKind } from './level';
+import { captionAt, ledgeRect, trayRect, type TaskKind } from './level';
 import { BETWEEN_LEVEL_SCENES, LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
 import { loadOpening, loadPack, openingReady, packFramesFor, packReady } from './pack';
@@ -19,7 +19,7 @@ import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
 import { BRASS_HITS } from './brassfight';
-import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer } from './sim';
+import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer, trayRiderLive } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
@@ -1561,11 +1561,10 @@ if (DEBUG_HOOK) {
         belt: game.sim.belt,
         trays: (game.level.trays ?? []).map((def) => trayRect(game.level.belts![def.belt]!, TUNE, def, game.sim.tick)),
         // The body of each tray's rider that is over the belt: null for a tray without one, or with none of it out.
-        riders: (game.level.trays ?? []).map((def) => {
-          const belt = game.level.belts![def.belt]!;
-          const tray = def.rider ? trayRect(belt, TUNE, def, game.sim.tick) : null;
-          return tray ? trayRiderRect(belt, tray, TUNE) : null;
-        }),
+        riders: (game.level.trays ?? []).map((_, i) => trayRiderLive(game.sim, game.level, TUNE, i)),
+        // The tray under his feet, and the step each tray's rider was last stomped (-1 for never).
+        tray: game.sim.tray,
+        trayStomps: [...game.sim.trayStomps],
         lifts: game.sim.lifts.map((l) => ({ ...l })),
         ledge: game.sim.ledge,
         ledges: game.sim.ledges.map((l) => ({ ...l })),

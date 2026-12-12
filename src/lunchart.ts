@@ -10,13 +10,14 @@
 // fictional Fair Verona High School.
 
 import { drawTextCentred, textWidth } from './font';
-import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid } from './level';
+import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderDown, trayRiderRect, type BeltDef, type Level, type Rect, type Solid } from './level';
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, put, put1, px, sprite, wash, type Sprite } from './pix';
 import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
 import { drawStaticArt, staticWalk } from './staticart';
+import { groundMark } from './props';
 import { SIM_HZ, VIEW, type Tunables } from './tunables';
 
 const W = VIEW.width;
@@ -374,7 +375,7 @@ function drawSlats(ctx: Ctx, x: number, y: number, w: number, dir: -1 | 1, tune:
  * see, exactly as it is there to touch: the rider is drawn while its body box
  * (trayRiderRect) exists and not a step sooner or later, cut at the same edge.
  */
-function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boolean, tick: number, camX: number): void {
+function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boolean, downFor: number, tick: number, camX: number): void {
   if (!on(r.x - camX - 4, r.w + 8)) return;
   // Where the whole tray is, of which r is the part on the belt.
   const left = r.x > belt.x + 0.01 ? r.x : r.x + r.w - tune.trayWidth;
@@ -383,12 +384,21 @@ function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boole
   ctx.rect(belt.x - camX, r.y - 40, belt.w, 40 + r.h + 2);
   ctx.clip();
   const x = Math.round(left) - camX;
-  if (rider && trayRiderRect(belt, r, tune)) {
+  const cx = x + tune.trayWidth / 2;
+  if (rider && downFor >= 0) {
+    // Stomped: it lies flat on the tray, sparking for a moment, until the tray goes back in.
+    drawStaticArt(ctx, downFor < 40 && Math.floor(downFor / 6) % 2 === 0 ? 'out-sparks' : 'out', cx, r.y + TRAY_RIDER_SINK, belt.dir < 0);
+  } else if (rider && trayRiderRect(belt, r, tune)) {
     // Its feet are the bottom of the rider's box.
-    drawStaticArt(ctx, staticWalk(tick), x + tune.trayWidth / 2, r.y + TRAY_RIDER_SINK, belt.dir < 0);
+    drawStaticArt(ctx, staticWalk(tick), cx, r.y + TRAY_RIDER_SINK, belt.dir < 0);
   }
   put(ctx, pack('tray'), x - 1, r.y);
   ctx.restore();
+  if (rider && downFor >= 0) {
+    // The little ground mark rises off it, outside the belt's clip.
+    const mark = groundMark();
+    put(ctx, mark, Math.round(cx - mark.width / 2), r.y - 13 - Math.min(10, Math.floor(downFor / 2)));
+  }
 }
 
 export function drawLunchSolid(ctx: Ctx, s: Solid, level: Level, camX: number): void {
@@ -442,7 +452,7 @@ export function drawLunchTops(ctx: Ctx, level: Level, camX: number, tick = 0, ne
 }
 
 /** What moves on the belts: the slats, the way arrows, the trays, and the hatch each tray comes out of. */
-export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: number, camX: number): void {
+export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: number, camX: number, trayStomps: readonly number[] = []): void {
   const belts = level.belts ?? [];
   for (const b of belts) {
     const x = b.x - camX;
@@ -457,10 +467,12 @@ export function drawLunchBelts(ctx: Ctx, level: Level, tune: Tunables, tick: num
     const cx = (b.dir < 0 ? b.x : b.x + b.w - CURTAIN.w) - camX;
     if (on(cx, CURTAIN.w)) put(ctx, pack('curtain-back'), cx, b.y - CURTAIN.h + 2, b.dir < 0);
   }
-  for (const def of level.trays ?? []) {
+  for (const [i, def] of (level.trays ?? []).entries()) {
     const b = belts[def.belt]!;
     const tray = trayRect(b, tune, def, tick);
-    if (tray) drawTray(ctx, b, tray, tune, def.rider, tick, camX);
+    const stomped = trayStomps[i] ?? -1;
+    const downFor = trayRiderDown(b, tune, def, stomped, tick) ? tick - stomped : -1;
+    if (tray) drawTray(ctx, b, tray, tune, def.rider, downFor, tick, camX);
   }
   // Its outer post, in front, just past the belt's end where a tray and its rider are cut off.
   for (const b of outlets) {

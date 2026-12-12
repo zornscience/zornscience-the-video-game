@@ -95,7 +95,7 @@ const LUNCH: LevelLook = {
     // The students under the tables cover their heads while food flies near them.
     const flying = state.staticlings.flatMap((st) => (st.shot ? [st.shot.x] : st.splat ? [st.splat.x] : []));
     drawLunchTops(ctx, level, camX, state.tick, (x) => flying.some((f) => Math.abs(f - x) < 120));
-    drawLunchBelts(ctx, level, tune, state.tick, camX);
+    drawLunchBelts(ctx, level, tune, state.tick, camX, state.trayStomps);
   },
   exit: (ctx, x, level) => drawServiceDoor(ctx, x, level.floorY),
   steam: true,
