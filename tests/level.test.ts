@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTE_ALL, ROUTE_MAIN, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { LEVEL, coffeeRect, flameRect, gogglesRect, plumeRect, solidById, spillRect, type Rect, type Solid } from '../src/level';
+import { DOORWAY, LEVEL, coffeeRect, flameRect, gogglesRect, plumeRect, solidById, spillRect, type Rect, type Solid } from '../src/level';
 import { measureJump, measureReach } from '../src/measure';
 import { createState, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
 import { TUNE, VIEW } from '../src/tunables';
@@ -430,4 +430,52 @@ describe('scripted clears of the real level', () => {
     expect(ticks).toEqual([180 * 60]);
     expect(state.mode).toBe('play');
   });
+});
+
+describe('the doorways between the rooms', () => {
+  const doorways = LEVEL.decor!.doorways;
+  const dark = doorways[doorways.length - 1]!;
+
+  it('the dark classroom starts right at the edge of its doorway wall', () => {
+    expect(LEVEL.cool!.from).toBe(dark + DOORWAY.wall / 2);
+  });
+
+  for (const cx of doorways) {
+    it(`he walks under the wall at ${cx} px but a jump there bonks its head`, () => {
+      const state = createState(LEVEL, TUNE);
+      const p = state.player;
+      p.x = cx - TUNE.playerWidth / 2;
+      p.prevX = p.x;
+      p.y = LEVEL.floorY - TUNE.playerHeight;
+      p.prevY = p.y;
+      let top = p.y;
+      let bonked = false;
+      for (let i = 0; i < 60; i++) {
+        step(state, { dir: 0, jumpHeld: true, jumpPressed: i === 0 }, LEVEL, TUNE);
+        top = Math.min(top, p.y);
+        bonked ||= state.events.includes('bonk');
+      }
+      expect(bonked).toBe(true);
+      expect(top).toBeGreaterThanOrEqual(LEVEL.floorY - DOORWAY.head);
+    });
+
+    it(`he can't jump over or into the wall at ${cx} px`, () => {
+      const state = createState(LEVEL, TUNE);
+      const p = state.player;
+      p.x = cx - 60;
+      p.prevX = p.x;
+      p.y = LEVEL.floorY - TUNE.playerHeight;
+      p.prevY = p.y;
+      const wallLeft = cx - DOORWAY.wall / 2;
+      for (let i = 0; i < 120; i++) {
+        step(state, { dir: 1, jumpHeld: true, jumpPressed: i % 40 === 0 }, LEVEL, TUNE);
+        // His box never overlaps the wall over the doorway.
+        const inside = p.y < LEVEL.floorY - DOORWAY.head && p.x + TUNE.playerWidth > wallLeft + 1e-6 && p.x < wallLeft + DOORWAY.wall - 1e-6;
+        expect(inside).toBe(false);
+      }
+      // Walking on, he still goes through the doorway.
+      for (let i = 0; i < 120; i++) step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, LEVEL, TUNE);
+      expect(p.x).toBeGreaterThan(cx + DOORWAY.wall / 2);
+    });
+  }
 });
