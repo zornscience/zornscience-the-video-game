@@ -886,7 +886,7 @@ function decideRaw(
   }
 
   const tables = route.tables;
-  const tops = tables ? (level.tops ?? []).filter((t) => !(level.roamer && t.kind === 'shelf') && (tables === true || tables.includes(t.id))) : [];
+  const tops = tables ? (level.tops ?? []).filter((t) => !(level.roamer && (t.kind === 'shelf' || t.kind === 'loft')) && (tables === true || tables.includes(t.id))) : [];
   const on = tops.find((t) => t.y === feet && right > t.x && p.x < t.x + t.w);
   if (route.tables) {
     if (on) {
@@ -1267,6 +1267,23 @@ function jamDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables
   const feet = p.y + tune.playerHeight;
   const onPad = Math.abs(feet - pad.y) < 0.5 && p.x + tune.playerWidth > pad.x && p.x < pad.x + pad.w;
   const away = (d: -1 | 0 | 1): -1 | 0 | 1 => (d === 0 ? -1 : (-d as -1 | 1));
+  const loft = (level.tops ?? []).find((t) => t.kind === 'loft');
+  const onLoft = !!loft && Math.abs(feet - loft.y) < 0.5 && p.x + tune.playerWidth > loft.x && p.x < loft.x + loft.w;
+
+  if (loft && onLoft) {
+    // On the high shelf: wait at its right end, and hop off onto the lid when a rehearsal says the hop lands there.
+    const spot = loft.x + loft.w - tune.playerWidth / 2 - 1;
+    if (centre < spot - 3) return firstSafe(state, level, tune, [1, 0, -1]);
+    if (!mem.prevJump) {
+      const lid = roamerLid(def, level.floorY, state.roamer!.x);
+      for (const hold of [1, FULL]) {
+        const plan: JamPlan = { hold, aim: lid.x + lid.w / 2, t: 0, latch: state.latch };
+        const r = tryPlan(state, mem, level, tune, plan, 30);
+        if (r && r.gained > 0) return startPlan(mem, plan, state, tune);
+      }
+    }
+    return firstSafe(state, level, tune, [0, -1]);
+  }
 
   if (onPad) {
     // A wanted atom over the platform: jump straight up for it, when that is safe.
@@ -1281,7 +1298,13 @@ function jamDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables
     }
     const spot = pad.x + pad.w - tune.playerWidth / 2 - 1;
     if (centre < spot - 3) return firstSafe(state, level, tune, [1, 0, -1]);
-    if (!mem.prevJump) {
+    if (loft && !mem.prevJump) {
+      // Up onto the high shelf, when the jump lands there and nothing hurts him for a while after.
+      const plan: JamPlan = { hold: FULL, aim: loft.x + 24, t: 0, latch: state.latch };
+      const r = tryPlan(state, mem, level, tune, plan, 20);
+      if (r && Math.abs(r.feet - loft.y) < 0.5) return startPlan(mem, plan, state, tune);
+    }
+    if (!loft && !mem.prevJump) {
       const lid = roamerLid(def, level.floorY, state.roamer!.x);
       const plan: JamPlan = { hold: FULL, aim: lid.x + lid.w / 2, t: 0, latch: state.latch };
       const r = tryPlan(state, mem, level, tune, plan, 30);

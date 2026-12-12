@@ -431,6 +431,10 @@ export function drawOfficeTops(ctx: Ctx, level: Level, camX: number): void {
       put(ctx, cab, x + t.w - cab.width / 2, t.y);
       continue;
     }
+    if (t.kind === 'loft') {
+      if (on(x, t.w)) highShelf(ctx, t, x);
+      continue;
+    }
     if (!on(x - DESK.inset, DESK.w)) continue;
     if (t.kind !== 'desk') continue;
     if (overCartLane(level, t)) {
@@ -471,6 +475,24 @@ function wallCounter(ctx: Ctx, t: TopDef, x: number): void {
   rect(ctx, K.shade, x + 2, under, DESK.w - 4, 2);
 }
 
+/**
+ * The high shelf over the jammed copier: a steel plank on two brackets into the wall, its rim bright like every top
+ * he stands on. It is drawn before the copier, so the copier rolls in front of the brackets and under the plank.
+ */
+function highShelf(ctx: Ctx, t: TopDef, x: number): void {
+  rect(ctx, K.ink, x, t.y - 1, t.w, t.h + 1);
+  rect(ctx, '#b9c8c4', x + 1, t.y, t.w - 2, 2);
+  rect(ctx, '#7c918d', x + 1, t.y + 2, t.w - 2, t.h - 3);
+  rect(ctx, '#f4f0dc', x + 1, t.y, t.w - 2, 1); // the rim
+  const under = t.y + t.h;
+  for (const bx of [x + 10, x + t.w - 16]) {
+    rect(ctx, K.ink, bx, under, 6, 2);
+    for (let k = 0; k < 7; k++) rect(ctx, K.ink, bx + 1 + Math.floor(k / 3), under + 1 + k, 2, 1);
+    rect(ctx, K.wallLo, bx - 1, under + 8, 8, 2);
+  }
+  rect(ctx, K.shade, x + 2, under, t.w - 4, 1);
+}
+
 /** How much of the desk picture's top a wall counter keeps, px. */
 const TABLE_TOP = 8;
 
@@ -493,8 +515,17 @@ export function drawJammedCopier(ctx: Ctx, level: Level, state: SimState, alpha:
   const x = roamerX(state, alpha) - camX;
   if (x > W + 60 || x + def.w < -60) return;
   const cleared = jamCleared(state, level);
-  const pose: CopierPose = cleared ? 'idle' : r.phase === 'active' ? 'firing' : r.phase === 'warn' ? 'warning' : 'idle';
-  drawCopier(ctx, x, level.floorY, true, pose, tick, r.shake > 0);
+  if (cleared) {
+    // The jam is fixed: the copier goes green and smiles on its screen. It gives a little happy hop now and then.
+    const a = OFFICE_ANCHORS['big-copier'];
+    const art = happyCopier();
+    const hop = Math.floor(tick / 8) % 12 === 0 ? 1 : 0;
+    rect(ctx, K.shade, x - 3, level.floorY - 1, def.w + 6, 3);
+    put(ctx, art, x + def.w / 2 - (a.left + a.w / 2), level.floorY - art.height / 2 - hop);
+  } else {
+    const pose: CopierPose = r.phase === 'active' ? 'firing' : r.phase === 'warn' ? 'warning' : 'idle';
+    drawCopier(ctx, x, level.floorY, true, pose, tick, r.shake > 0);
+  }
   const n = level.jam?.hits ?? 0;
   const top = level.floorY - def.h + 9;
   for (let i = 0; i < n; i++) {
@@ -503,6 +534,57 @@ export function drawJammedCopier(ctx: Ctx, level: Level, state: SimState, alpha:
     rect(ctx, i < state.latch ? K.lit : K.amber, lx, top, 8, 5);
     rect(ctx, i < state.latch ? '#c8ffd8' : K.amberHi, lx + 1, top + 1, 3, 1);
   }
+}
+
+/**
+ * The copier with its jam fixed: the idle picture recoloured mint green, and a smiling face on its control panel's
+ * screen. Built once, from the pack's frame, at art density.
+ */
+export function happyCopier(): Sprite {
+  return sprite('office:happy-copier', () => {
+    const src = pack('big-copier-idle');
+    const g = blank(src.width, src.height);
+    g.drawImage(src, 0, 0);
+    const data = g.getImageData(0, 0, src.width, src.height);
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const l = 0.3 * d[i]! + 0.59 * d[i + 1]! + 0.11 * d[i + 2]!;
+      d[i] = Math.round(l * 0.55);
+      d[i + 1] = Math.min(255, Math.round(l * 1.02 + 14));
+      d[i + 2] = Math.round(l * 0.62);
+    }
+    g.putImageData(data, 0, 0);
+    // The control panel's screen, in sheet px of the frame: a bright green face with happy eyes and a wide smile.
+    const S = { x: 92, y: 76, w: 92, h: 28 };
+    g.fillStyle = '#0b3a22';
+    g.fillRect(S.x - 2, S.y - 2, S.w + 4, S.h + 4);
+    g.fillStyle = '#7dffa8';
+    g.fillRect(S.x, S.y, S.w, S.h);
+    g.fillStyle = '#d8ffe4';
+    g.fillRect(S.x + 2, S.y + 2, S.w - 4, 2);
+    g.fillStyle = '#0b3a22';
+    const cx = S.x + S.w / 2;
+    // Eyes: upturned arcs, like ^ ^.
+    for (const ex of [cx - 22, cx + 14]) {
+      g.fillRect(ex, S.y + 9, 2, 4);
+      g.fillRect(ex + 2, S.y + 7, 2, 2);
+      g.fillRect(ex + 4, S.y + 6, 2, 2);
+      g.fillRect(ex + 6, S.y + 7, 2, 2);
+      g.fillRect(ex + 8, S.y + 9, 2, 4);
+    }
+    // The smile: a wide curve.
+    g.fillRect(cx - 14, S.y + 16, 4, 2);
+    g.fillRect(cx - 12, S.y + 18, 4, 2);
+    g.fillRect(cx - 9, S.y + 20, 18, 3);
+    g.fillRect(cx + 8, S.y + 18, 4, 2);
+    g.fillRect(cx + 10, S.y + 16, 4, 2);
+    // Rosy cheeks.
+    g.fillStyle = '#ff9fb0';
+    g.fillRect(cx - 32, S.y + 15, 6, 3);
+    g.fillRect(cx + 26, S.y + 15, 6, 3);
+    return g;
+  });
 }
 
 /** The jammed copier's burst, out of whichever side it fires from, drawn like every other burst. */

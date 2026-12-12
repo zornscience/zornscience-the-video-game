@@ -629,7 +629,7 @@ export interface TrayDef {
 /** A table top: a floor from above only. He walks past in front of the table, and can jump up onto it. */
 export interface TopDef extends Rect {
   id: string;
-  kind: 'round' | 'long' | 'desk' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe';
+  kind: 'round' | 'long' | 'desk' | 'tier' | 'balcony' | 'track' | 'catwalk' | 'riser' | 'mezzanine' | 'stair' | 'shelf' | 'pipe' | 'loft';
 }
 
 /** The cafeteria's scenery (Level 4). Nothing here is collision; x values are px. */
