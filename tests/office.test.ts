@@ -7,7 +7,7 @@ import { HALL } from '../src/hall';
 import { HR_POSTERS, POSTER_KINDS, bookCartRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
-import { BIG, COPIER, DESK, FILER, JAM_HITS, OFFICE, OFFICE_WORDS, posterLines } from '../src/office';
+import { BIG, COPIER, DESK, FILER, JAM_HITS, LOFT, OFFICE, OFFICE_WORDS, posterLines } from '../src/office';
 import { POSTER, ROOM, overCartLane, posterWidth } from '../src/officeart';
 import { OFFICE_ANCHORS, OFFICE_FRAMES } from '../src/officepack';
 import { frameSize } from '../src/pack';
@@ -257,6 +257,47 @@ describe('the jammed copier', () => {
     const near = roamerJet(def, FLOOR, def.xMin, -1);
     expect(overlaps(body(pad.x + pad.w - W, pad.y), near)).toBe(true);
     expect(overlaps(body(d17.x + d17.w - W, d17.y), near)).toBe(false);
+  });
+
+  it('the high shelf: a full jump up from the platform, just clear of the lid, out of reach of its paper, and the lid sticks out past its end', () => {
+    const loft = OFFICE.tops!.find((t) => t.kind === 'loft')!;
+    expect(FLOOR - loft.y).toBe(LOFT.high);
+    expect(pad.y - loft.y).toBeLessThan(full - 6);
+    expect(FLOOR - loft.y).toBeGreaterThan(full); // never from the floor
+    expect(loft.x).toBeGreaterThanOrEqual(pad.x + pad.w);
+    expect(loft.x - (pad.x + pad.w)).toBeLessThan(24);
+    // The copier rolls under it: the plank clears the lid.
+    const lid = roamerLid(def, FLOOR, def.xMin);
+    expect(loft.y + loft.h).toBeLessThan(lid.y);
+    // Its paper never reaches him up there, whichever side it fires and wherever it stands.
+    for (let x = def.xMin; x <= def.xMax; x += 4) {
+      for (const dir of [-1, 1] as const) {
+        for (let bx = loft.x - W + 1; bx < loft.x + loft.w; bx += 4) expect(overlaps(body(bx, loft.y), roamerJet(def, FLOOR, x, dir))).toBe(false);
+      }
+    }
+    // At every one of its nearest stops, its lid sticks out past the shelf's right end by more than his width.
+    for (let x = def.xMin; x <= def.xMin + def.near; x += 4) expect(x + def.w - (loft.x + loft.w)).toBeGreaterThan(W);
+  });
+
+  it('in play: from the platform a full jump lands on the high shelf, and walking off its end drops him onto the lid', () => {
+    const loft = OFFICE.tops!.find((t) => t.kind === 'loft')!;
+    const state = createState(OFFICE, TUNE);
+    put(state, pad.x + pad.w - W - 1, pad.y);
+    state.shieldTimer = 60 * 60;
+    for (let i = 0; i < 60; i++) step(state, { dir: i < 12 ? 1 : 0, jumpHeld: i < 30, jumpPressed: i === 0 }, OFFICE, TUNE);
+    expect(state.player.grounded).toBe(true);
+    expect(state.player.y + H).toBe(loft.y);
+    // The copier comes to a stop near the shelf: he walks off the end onto its lid.
+    const r = state.roamer!;
+    Object.assign(r, { x: def.xMin + T, prevX: def.xMin + T, target: def.xMin + T, wait: 600, phase: 'safe', t: 0, len: 600 });
+    put(state, loft.x + loft.w - W - 2, loft.y);
+    const seen: SimEvent[] = [];
+    for (let i = 0; i < 60 && !seen.includes('jamHit'); i++) {
+      step(state, { dir: 1, jumpHeld: false, jumpPressed: false }, OFFICE, TUNE);
+      seen.push(...state.events);
+    }
+    expect(seen).toContain('jamHit');
+    expect(state.latch).toBe(1);
   });
 
   it('in play: a full jump from the floor under the platform lands on it', () => {
@@ -606,6 +647,7 @@ describe('Level 5 captions and words', () => {
 
 interface Clear {
   state: SimState;
+  loft: number; // steps he stood on the high shelf over the jammed copier
   events: { tick: number; event: SimEvent; atoms: number }[];
   gags: GagEvent[];
 }
@@ -614,9 +656,11 @@ function play(route: BotRoute): Clear {
   const state = createState(OFFICE, TUNE);
   const mem = newBotMemory();
   const g = createGags(OFFICE, 1);
-  const out: Clear = { state, events: [], gags: [] };
+  const out: Clear = { state, loft: 0, events: [], gags: [] };
+  const loft = OFFICE.tops!.find((t) => t.kind === 'loft')!;
   for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
     step(state, botStep(state, mem, OFFICE, TUNE, route), OFFICE, TUNE);
+    if (state.player.grounded && state.player.y + H === loft.y) out.loft += 1;
     for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
     out.gags.push(...stepGags(g, state, OFFICE, TUNE, state.events));
   }
@@ -655,6 +699,7 @@ describe('scripted clears of the office', () => {
 
   it('each lands on the jammed copier three times, clears the jam once, passes both check-ins, and ends at the door', () => {
     for (const c of [zero, main, all]) {
+      expect(c.loft).toBeGreaterThan(0); // from the high shelf
       expect(only(c, 'jamHit')).toHaveLength(JAM_HITS);
       expect(only(c, 'jamCleared')).toHaveLength(1);
       expect(only(c, 'checkpoint')).toHaveLength(2);

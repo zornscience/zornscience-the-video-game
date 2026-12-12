@@ -12,7 +12,8 @@
 //   before they set off again.
 //   The shared copier at the end is jammed, and it rolls about its end of the
 //   room on its own, throwing paper out of one side or the other at random.
-//   He climbs a pair of filing cabinets and jumps onto its lid. Each landing
+//   He climbs a pair of filing cabinets, then up to a high wall shelf that the
+//   copier rolls under, and drops onto its lid as it passes. Each landing
 //   throws him off again; three clear the jam and unlock the exit.
 //
 // Desks, copiers, carts, cabinets and the door take their sizes from the
@@ -35,6 +36,11 @@ export const BIG = { w: 88, h: 110 } as const;
 export const JAM_HITS = 3;
 /** The platform he jumps onto it from: two filing cabinets side by side, a top he walks past in front of, like a desk. */
 export const PLATFORM = { w: 70, high: 62 } as const;
+/**
+ * The high shelf over the jammed copier's nearest stops: a full jump up from the cabinets, and just clear of the copier's
+ * lid, so the copier rolls under it. He waits up there out of reach of its paper and drops onto the lid as it passes.
+ */
+export const LOFT = { high: 120 } as const;
 /** A filing cabinet: solid, too tall to jump onto from the floor. A desk is the step up. */
 export const FILER = { w: 35, h: 62 } as const;
 /** A paper burst's band: how far out of the side of its copier it reaches, and from how high to how high above the copier's base. */
@@ -110,6 +116,9 @@ const PLAN = {
   // `near` tiles of `from`, a jump from the platform. The platform's right edge is 34 px short of `from`.
   big: { id: 'BIG', from: 345.5, to: 367, start: 356, near: 3, seed: 0x5eed05 },
   platform: { x: 339 },
+  // The high shelf: from just past the cabinets to a little short of the copier's nearest stops' right side,
+  // so whenever it stands near, its lid sticks out past the shelf's end.
+  loft: { from: 344, to: 349 },
 
   // Stop-start file carts. Each travels 144 px (11 tiles of lane, less its own width),
   // so its loop is 6.4 s: two burst cycles. `start` is the end it stands at first,
@@ -301,6 +310,7 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
   // The platform: two cabinets' tops, a jump short of the jammed copier's nearest stops.
   const platform: TopDef = { id: 'P1', kind: 'shelf', x: px(plan.platform.x), y: at(PLATFORM.high), w: PLATFORM.w, h: DESK.thick };
   tops.push(platform);
+  tops.push({ id: 'P2', kind: 'loft', x: px(plan.loft.from), y: at(LOFT.high), w: px(plan.loft.to - plan.loft.from), h: DESK.thick });
   const roamer: RoamerDef = {
     id: plan.big.id,
     xMin: px(plan.big.from),
