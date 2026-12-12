@@ -9,7 +9,7 @@
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
-import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
+import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassHurts, brassRect, brassStart, pickUpCapsule, sendHome, stepBrass, type BrassState } from './brassfight';
 
@@ -223,6 +223,8 @@ export interface SimState {
   ledges: LedgeState[];
   ledge: number; // index of the timed ledge under his feet, -1 when not on one
   belt: number; // index of the tray belt under his feet, -1 when not on one
+  tray: number; // index of the tray under his feet, -1 when not on one
+  trayStomps: number[]; // the step each tray's rider was last stomped, -1 for never; same order as level.trays
   jets: JetState[]; // paper bursts, same order as level.jets
   flats: FlatState[]; // drop flats, same order as level.flats
   booms: BoomState[]; // lighting booms, same order as level.booms
@@ -508,6 +510,9 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.ledges = level.ledges.map((d) => ledgeStart(d, tune));
   state.ledge = -1;
   state.belt = -1;
+  state.tray = -1;
+  // A tray's rider stomped flat is back on its tray after a respawn, like every other Staticling.
+  state.trayStomps = (level.trays ?? []).map(() => -1);
   state.flats = (level.flats ?? []).map((d) => flatStart(d, tune));
   state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir }));
   state.brass = level.brass ? brassStart(level.brass) : null;
@@ -705,6 +710,8 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     ledges: [],
     ledge: -1,
     belt: -1,
+    tray: -1,
+    trayStomps: [],
     jets: [],
     flats: [],
     booms: [],
@@ -1346,8 +1353,10 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   }
 
   // A tray belt carries whoever stood on it at the end of the last step, and only then.
-  if (state.belt >= 0) {
-    const dx = level.belts![state.belt]!.dir * tune.beltSpeed * DT;
+  // So does a tray on it: the tray goes the belt's way at the belt's speed.
+  const carrier = state.belt >= 0 ? state.belt : state.tray >= 0 ? level.trays![state.tray]!.belt : -1;
+  if (carrier >= 0) {
+    const dx = level.belts![carrier]!.dir * tune.beltSpeed * DT;
     const carried: Rect = { x: p.x + dx, y: p.y, w: tune.playerWidth, h: tune.playerHeight };
     for (const s of level.solids) {
       if (!overlaps(carried, s)) continue;
@@ -1454,6 +1463,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   }
   // Coming down onto a book cart or an open locker door: its top holds him, like any furniture.
   state.riding = -1;
+  state.tray = -1;
   if (dy >= 0 && !p.grounded) {
     const prevFeet = p.y + box.h;
     const lands = (r: Rect): boolean => {
@@ -1486,6 +1496,12 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
     const bridge = taskBridge(state, level);
     if (bridge && !p.grounded) lands(bridge);
+    // A tray on its belt holds him from above, as a book cart does, and he rides it. Its sides still hurt.
+    for (let i = 0; i < (level.trays ?? []).length && !p.grounded; i++) {
+      const def = level.trays![i]!;
+      const r = trayRect(level.belts![def.belt]!, tune, def, state.tick);
+      if (r && lands(r)) state.tray = i;
+    }
   }
   // The jammed copier's lid. Each landing knocks the jam loose a little, and the copier throws him off,
   // away from the platform: he has to climb back up and make the jump again. Once the jam is cleared it holds him like any lid.
@@ -1649,6 +1665,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   } else {
     stompStaticlings(state, level, tune, body);
     stompRiders(state, level, tune, body);
+    stompTrayRiders(state, level, tune, body);
     const hazard = hazardTouched(state, level, tune, body);
     if (!hazard || state.shieldTimer > 0) {
       // Nothing touched, or protected: the contact is ignored and nothing is spent.
@@ -1774,6 +1791,31 @@ function stompRiders(state: SimState, level: Level, tune: Tunables, body: Rect):
   }
 }
 
+/** The same for a Staticling riding a cafeteria tray. It lies flat on its tray until the tray goes back in through the hatch. */
+function stompTrayRiders(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const p = state.player;
+  if (p.vy <= 0) return;
+  const prevFeet = p.prevY + tune.playerHeight;
+  for (let i = 0; i < (level.trays ?? []).length; i++) {
+    const r = trayRiderLive(state, level, tune, i);
+    if (!r || !overlaps(body, r) || prevFeet > r.y + 4) continue;
+    state.trayStomps[i] = state.tick;
+    p.vy = -tune.stompBounce;
+    p.jumping = false;
+    state.events.push('stomp');
+  }
+}
+
+/** The body of a tray's rider while it can hurt: out over the belt and not stomped flat this trip. */
+export function trayRiderLive(state: SimState, level: Level, tune: Tunables, i: number): Rect | null {
+  const def = level.trays![i]!;
+  if (!def.rider) return null;
+  const belt = level.belts![def.belt]!;
+  const tray = trayRect(belt, tune, def, state.tick);
+  if (!tray || trayRiderDown(belt, tune, def, state.trayStomps[i] ?? -1, state.tick)) return null;
+  return trayRiderRect(belt, tray, tune);
+}
+
 /**
  * The damaging thing the body overlaps, if any: an active plume, a charging
  * cart, a lit burner, a live Staticling, a spill, an open locker door, or the
@@ -1836,10 +1878,11 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   for (let i = 0; i < state.booms.length; i++) {
     for (const r of boomHurtRects(level.booms![i]!, tune, state.booms[i]!.x, state.booms[i]!.dir)) if (overlaps(body, r)) return r;
   }
-  for (const def of level.trays ?? []) {
+  for (let i = 0; i < (level.trays ?? []).length; i++) {
+    const def = level.trays![i]!;
     const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
     if (!tray) continue;
-    const rider = def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
+    const rider = trayRiderLive(state, level, tune, i);
     if (rider && overlaps(body, rider)) return rider;
     if (overlaps(body, tray)) return tray;
   }
@@ -1892,6 +1935,7 @@ function launch(state: SimState, v0: number): void {
   p.coyote = 0;
   state.lift = -1; // he has left whatever lift he stood on
   state.belt = -1; // and whatever belt: it carries him only while he stands on it
+  state.tray = -1; // and whatever tray
   state.events.push('jump');
 }
 

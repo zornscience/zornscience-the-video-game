@@ -295,6 +295,76 @@ describe('trays', () => {
     expect(FULL).toBeGreaterThan(TUNE.trayHeight + TUNE.staticHeight + 20);
   });
 
+  /** Him dropped from `above` px over the middle of a whole tray, on a belt against him, with the tray `t` steps out. */
+  function dropOnto(rider: boolean, above: number, t = 60): { level: Level; state: SimState } {
+    const level: Level = { ...beltRig(-1, [], 300, 240), trays: [{ ...tray, rider }] };
+    const state = createState(level, TUNE);
+    state.tick = t;
+    const r = trayRect(belt, TUNE, tray, t)!;
+    put(state, r.x + (r.w - W) / 2, r.y - above);
+    return { level, state };
+  }
+
+  it('he can land on a tray and ride it: its top holds him and it carries him along the belt at the belt’s speed', () => {
+    const { level, state } = dropOnto(false, 12);
+    const log = record(state, level, TUNE, 30);
+    expect(log.filter((e) => e.event === 'hurt')).toHaveLength(0);
+    expect(state.tray).toBe(0);
+    expect(state.belt).toBe(-1); // on the tray, not the belt under it
+    const r = trayRect(belt, TUNE, tray, state.tick)!;
+    expect(feet(state, TUNE)).toBeCloseTo(r.y);
+    expect(state.player.x + W > r.x && state.player.x < r.x + r.w).toBe(true);
+    const x0 = state.player.x;
+    run(state, level, TUNE, 30);
+    expect(state.player.x - x0).toBeCloseTo(-30 * PER_STEP); // the tray's own pace, the belt's way
+    expect(state.tray).toBe(0);
+    expect(state.hp).toBe(TUNE.health);
+  });
+
+  it('riding a tray to the end of its belt, he steps down onto the belt as the tray goes in, unhurt', () => {
+    const { level, state } = dropOnto(false, 12);
+    const log = record(state, level, TUNE, period);
+    expect(log.filter((e) => e.event === 'hurt' || e.event === 'wipeout')).toHaveLength(0);
+    expect(state.tray).toBe(-1);
+  });
+
+  it('coming down on a tray’s rider stomps it: he bounces, it lies flat and harmless, and he can then ride the tray', () => {
+    const { level, state } = dropOnto(true, 24);
+    // After the bounce the tray has moved on under him: he steers back over its middle, as a player would.
+    const follow = (_: unknown, s: SimState): { dir: -1 | 0 | 1 } => {
+      const r = trayRect(belt, TUNE, tray, s.tick);
+      if (!r || s.player.grounded) return { dir: 0 };
+      const gap = r.x + r.w / 2 - (s.player.x + W / 2);
+      return { dir: gap < -2 ? -1 : gap > 2 ? 1 : 0 };
+    };
+    const log = record(state, level, TUNE, 90, follow);
+    expect(log.filter((e) => e.event === 'stomp')).toHaveLength(1);
+    expect(log.filter((e) => e.event === 'hurt')).toHaveLength(0);
+    expect(state.trayStomps[0]).toBeGreaterThan(60);
+    expect(state.tray).toBe(0);
+    expect(state.hp).toBe(TUNE.health);
+    // Flat on its tray, it hurts nobody, even standing right in it.
+    const r = trayRect(belt, TUNE, tray, state.tick)!;
+    expect(hazardTouched(state, level, TUNE, { x: r.x, y: r.y - 10, w: r.w, h: 10 })).toBeNull();
+  });
+
+  it('a stomped rider is back, whole, when its tray next comes out of the hatch', () => {
+    const { level, state } = dropOnto(true, 24);
+    run(state, level, TUNE, 30);
+    expect(state.trayStomps[0]).toBeGreaterThanOrEqual(0);
+    const probe = (t: number): Rect | null => {
+      state.tick = t;
+      const r = trayRect(belt, TUNE, tray, t);
+      return r ? hazardTouched(state, level, TUNE, { x: r.x, y: r.y - 10, w: r.w, h: 4 }) : null;
+    };
+    expect(probe(ride - 30)).toBeNull(); // still flat on this trip
+    expect(probe(period + 60)).not.toBeNull(); // next trip: it is up again
+  });
+
+  it('walking into a tray from the belt still hurts: only its top can be stood on', () => {
+    expect(meet(false, false).hurt).toBe(1);
+  });
+
   it('is low: it never reaches him on a steel counter beside its belt, or on the floor', () => {
     const level: Level = { ...beltRig(-1, [{ id: 'ST', kind: 'steel', x: 540, y: FLOOR - STEEL.h, w: STEEL.w, h: STEEL.h }], 300, 240), trays: [tray] };
     const state = createState(level, TUNE);

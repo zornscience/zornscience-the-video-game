@@ -18,7 +18,6 @@ import {
   ledgeRect,
   liftRect,
   trayRect,
-  trayRiderRect,
   ballRect,
   boomHurtRects,
   plumeRect,
@@ -40,7 +39,7 @@ import {
   type VentDef,
   type BookCartDef,
 } from './level';
-import { DROP_SETTLE, ventFrames, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
+import { DROP_SETTLE, ventFrames, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, trayRiderLive, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawChallengeArt, drawTask } from './challengeart';
 import { goalTargets, nearestGoal } from './goals';
 import { CHALLENGE_ANCHORS } from './challengepack';
@@ -798,9 +797,9 @@ export function render(
       ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),
       ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir)),
-      ...(level.trays ?? []).flatMap((def) => {
+      ...(level.trays ?? []).flatMap((def, i) => {
         const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
-        const rider = tray && def.rider ? trayRiderRect(level.belts![def.belt]!, tray, tune) : null;
+        const rider = trayRiderLive(state, level, tune, i);
         return [tray, rider].filter((r) => r !== null);
       }),
     ];
