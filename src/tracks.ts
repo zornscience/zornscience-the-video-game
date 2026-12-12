@@ -90,8 +90,7 @@ export const LEVEL_TRACKS: readonly (LoopTrack | null)[] = [
  * What a level plays: its track on the objective card and in play, nothing in the
  * scenes, on the results, Game Over and tardy cards, or once the hall's late rush
  * starts (the rush has its own bass line). The opening scene has its own music. After the last level is won, its exit
- * scene and the final results card play the ending theme. When the real ending
- * scene is built, this is the one place to move that to.
+ * scene (the ending) plays the ending theme.
  */
 export function levelMusicFor(levelIndex: number, phase: string, scene: string | null, rush: boolean, lastLevel = false): LoopTrack | null {
   if (scene === 'intro') return OPENING_THEME; // the game's opening scene, before Level 1

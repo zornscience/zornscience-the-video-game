@@ -18,7 +18,7 @@ import { blank, poly, put, put1, ring, sprite } from './pix';
 import { furniture, groundMark } from './props';
 import { drawSchoolExterior } from './schoolart';
 import { drawStaticArt, staticWalk } from './staticart';
-import { brassDown, brassPose, brassman } from './brass';
+import { brassPose, brassman } from './brass';
 import { C, rect, type Ctx } from './render';
 import { VIEW, frames } from './tunables';
 import { drawZorn, type ZornPose } from './zorn';
@@ -1184,14 +1184,6 @@ function cellarLamp(ctx: Ctx, x: number, y: number): void {
   big(ctx, 'bs-lamp', x - 16, y, 2);
 }
 
-/** The station on the wall at 2x: the 1958 box in it, or not. A word card over it. */
-function sceneStation(ctx: Ctx, x: number, y: number, id: 'bs-station-empty' | 'bs-station-box' | 'bs-station-home', word: string, color: string): void {
-  big(ctx, id, x, y, 2);
-  if (!word) return;
-  rect(ctx, C.outline, x + 20, y - 20, 48, 16);
-  label(ctx, word, x + 44, y - 12, 10, color);
-}
-
 const BS_INTRO: PanelArt[] = [
   // Down the ladder from the Field House hatch. Warm light at the bottom.
   (ctx, k) => {
@@ -1226,17 +1218,6 @@ const BS_INTRO: PanelArt[] = [
 ];
 
 const BRASS_AWAKE: PanelArt[] = [
-  // He slides the 1958 box into its station on the wall. The pointer reads AWAY.
-  (ctx, k, _tick, words) => {
-    drawBsBackdrop(ctx, FLOOR, true);
-    cellarLamp(ctx, 70, 16);
-    const inBox = k > 0.45;
-    sceneStation(ctx, 210, 40, inBox ? 'bs-station-box' : 'bs-station-empty', inBox ? words.basement.away : '', '#f0b040');
-    if (!inBox) big(ctx, 'bs-station-box', 120 + k * 200, 90, 1.2);
-    big(ctx, 'bs-plate', 320, 60, 2);
-    label(ctx, words.basement.year, 350, 74, 10, '#120d0a');
-    zorn(ctx, 110, FLOOR, 3, 1);
-  },
   // The Brassman plants its feet before the arch, the capsule in its chest.
   (ctx, k) => {
     drawBsBackdrop(ctx, FLOOR, true);
@@ -1245,10 +1226,9 @@ const BRASS_AWAKE: PanelArt[] = [
     brassPose(ctx, planted ? 'stand' : 'turn', 240, FLOOR, -1, true, 1.7);
     zorn(ctx, 60, FLOOR, 3, 1);
   },
-  // A Staticling peers from behind a pipe and points at the homeward arrow.
+  // A Staticling peeks out from behind a pipe: it wants a good seat for the fight.
   (ctx, k) => {
     drawBsBackdrop(ctx, FLOOR, true);
-    big(ctx, 'bs-arrow', 90, 70, 3);
     const peek = Math.min(1, k * 2.5);
     big(ctx, 'bs-pointer', 330 - peek * 40, 46, 2.2);
     big(ctx, 'bs-pipe', 260, 40, 2);
@@ -1256,23 +1236,186 @@ const BRASS_AWAKE: PanelArt[] = [
   },
 ];
 
-const BS_OUTRO: PanelArt[] = [
-  // The capsule clicks into the box. The pointer swings to HOME.
-  (ctx, k, _tick, words) => {
-    drawBsBackdrop(ctx, FLOOR, true);
-    const home = k > 0.5;
-    sceneStation(ctx, 150, 30, home ? 'bs-station-home' : 'bs-station-box', home ? words.basement.home : words.basement.away, home ? '#5fe08a' : '#f0b040');
-    if (k < 0.35) big(ctx, 'bs-capsule', 270 - k * 100, 70 + k * 60, 2);
-    big(ctx, 'bs-plate', 340, 50, 2);
-    label(ctx, words.basement.year, 370, 64, 10, '#120d0a');
-    zorn(ctx, 100, FLOOR, 3, 1);
+// ---- The ending ----------------------------------------------------------------
+// After Level 9 (Nick, Dec 12). Back in the classroom of the opening: the
+// plutonium goes back into the device, the portal pulls every Staticling home,
+// it closes, he unplugs the device. The next day he is teaching, tells a joke
+// and the class laughs. The End. It plays through on its own, like the opening.
+// No flashes: the device's glow swells slowly, the portal shrinks, and the pull
+// is shown by things drifting and being dragged toward it at a steady pace.
+
+const PORTAL = { x: 340, y: 80 } as const;
+/** Where the Staticlings are when the ending starts: the spots they hopped to in the opening. */
+const LEFT_BEHIND = [404, 252, 204, 372, 168, 292, 332, 228] as const;
+
+/** The portal breathing, at full size. */
+const portalNow = (tick: number): number => 0.95 + Math.sin(tick / 9) * 0.05;
+
+/** A slow glow round the device once the capsule is home: one swell up, then it holds. */
+function deviceGlow(ctx: Ctx, amount: number): void {
+  if (amount <= 0) return;
+  const cx = DEMO_CX;
+  const cy = DEMO_TOP + DEMO_H / 2;
+  const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 44);
+  g.addColorStop(0, `rgba(176, 150, 255, ${(0.45 * amount).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(176, 150, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(cx - 44, cy - 44, 88, 88);
+}
+
+/** Loose paper and dust drifting toward the portal at a steady pace: the pull. */
+function pull(ctx: Ctx, tick: number, strength: number): void {
+  if (strength <= 0) return;
+  for (let i = 0; i < 14; i++) {
+    const u = ((tick * 0.006 + i * 0.137) % 1);
+    const sx = 20 + ((i * 53) % 260);
+    const sy = 40 + ((i * 37) % 100);
+    const x = sx + (PORTAL.x - sx) * u;
+    const y = sy + (PORTAL.y - sy) * u;
+    ctx.globalAlpha = strength * (1 - u) * 0.9;
+    if (i % 3 === 0) rect(ctx, '#f4f1e6', Math.round(x), Math.round(y), 5, 4); // a scrap of worksheet
+    else rect(ctx, 'rgba(230, 226, 255, 0.9)', Math.round(x), Math.round(y), 3, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * One Staticling dragged into the portal. Before `u` = 0 it digs in where it
+ * stands, leaning toward the portal; from 0 to 1 it is pulled off its feet
+ * along a curve and shrinks into the portal's mouth.
+ */
+function dragged(ctx: Ctx, fromX: number, u: number, tick: number, i: number): void {
+  if (u >= 1) return;
+  if (u <= 0) {
+    // Digging in: it leans away, feet planted, and wobbles slowly (no shaking).
+    const lean = Math.sin(tick / 11 + i) * 1.5;
+    blob(ctx, Math.floor(tick / 10 + i) % 2 ? 'walk-a' : 'walk-b', fromX + lean, FLOOR, fromX > PORTAL.x);
+    return;
+  }
+  const t = ease(u);
+  const x = fromX + (PORTAL.x - fromX) * t;
+  const feet = FLOOR + (PORTAL.y + 14 - FLOOR) * t - Math.sin(t * Math.PI) * 24;
+  ctx.globalAlpha = 1 - span(u, 0.75, 1);
+  blob(ctx, i % 2 ? 'fall-a' : 'fall-b', x, feet, fromX > PORTAL.x, 1.5 * (1 - 0.7 * t));
+  ctx.globalAlpha = 1;
+}
+
+/** The classroom in the ending: the device on the bench, plugged in, and the portal. */
+function endingRoom(ctx: Ctx, capsuleIn: boolean, portal: number, cord: 'loose' | 'plugged' = 'plugged'): void {
+  classroom(ctx);
+  wallPower(ctx, 84, 105, cord, CORD_X, CORD_Y);
+  demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, capsuleIn);
+  if (portal > 0.02) introPortal(ctx, PORTAL.x, PORTAL.y, portal);
+}
+
+/** The teaching room: the board, his desk, four students. `laugh` 0..1 is how hard they laugh. */
+function lesson(ctx: Ctx, tick: number, laugh: number, ha: string): void {
+  room(ctx);
+  windowAt(ctx, 26);
+  atomBoard(ctx, 230, 38, tick);
+  rect(ctx, C.outline, 389, FLOOR - 31, 62, 4);
+  rect(ctx, C.wood, 390, FLOOR - 30, 60, 3);
+  rect(ctx, C.woodLo, 394, FLOOR - 27, 52, 27);
+  put1(ctx, pack('intro-lunch'), 420, FLOOR - 31 - 22, false, 0.22);
+  const seats = [[0, 43], [1, 101], [2, 159], [3, 217]] as const;
+  for (const [i, x] of seats) {
+    // Laughing: each bounces in its seat at its own pace, and two of them throw a hand up.
+    const bounce = laugh > 0 ? Math.round(Math.abs(Math.sin(tick / (6 + i) + i)) * 3 * laugh) : 0;
+    const pose = laugh > 0 && (i === 1 || i === 3) ? 'raise' : 'listen';
+    openingSprite(ctx, `opening-student-${i}-${pose}`, x, FLOOR - bounce);
+    if (laugh > 0.3) {
+      // A "HA!" over each head, coming and going in turn.
+      const on = Math.floor(tick / 18 + i * 1.7) % 3 !== 0;
+      if (on) {
+        const y = 72 - ((i * 7) % 12);
+        rect(ctx, C.outline, x - 15, y - 8, 30, 15);
+        rect(ctx, C.white, x - 14, y - 7, 28, 13);
+        label(ctx, ha, x, y, 9, '#c8463c');
+      }
+    }
+  }
+}
+
+/** A speech bubble with a short mark in it, over a speaker's head at (x, y). */
+function bubble(ctx: Ctx, x: number, y: number, mark: string): void {
+  rect(ctx, C.outline, x - 13, y - 10, 26, 19);
+  rect(ctx, C.white, x - 12, y - 9, 24, 17);
+  rect(ctx, C.outline, x + 2, y + 9, 4, 4);
+  rect(ctx, C.white, x + 3, y + 8, 2, 3);
+  label(ctx, mark, x, y, 12, '#3c6ec8');
+}
+
+const ENDING: PanelArt[] = [
+  // 1. He runs in with the capsule, past the Staticlings still loose in the room, and slots it into the device.
+  (ctx, k, tick) => {
+    const home = k > 0.68;
+    endingRoom(ctx, home, portalNow(tick));
+    deviceGlow(ctx, span(k, 0.68, 0.95));
+    LEFT_BEHIND.forEach((x, i) => {
+      blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, FLOOR - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0);
+    });
+    const stop = 178;
+    const x = walker(ctx, k, 0, 0.42, 470, stop, FLOOR, tick);
+    // The capsule: in his hand while he runs, then a short toss into the bay.
+    const bay = bayAt(DEMO_CX, BENCH_TOP);
+    const held = { x: x - 12, y: FLOOR - 30 };
+    const toss = span(k, 0.5, 0.68);
+    if (toss < 1) {
+      const cx = held.x + (bay.x - held.x) * toss;
+      const cy = held.y + (bay.y - held.y) * toss - Math.sin(toss * Math.PI) * 26;
+      capsuleAt(ctx, cx, cy, 0.24);
+    }
   },
-  // The Brassman lies out cold on the chamber floor, as it fell in play.
-  (ctx) => {
-    drawBsBackdrop(ctx, FLOOR, true);
-    big(ctx, 'bs-arch-lit', 240 - 83, FLOOR - 144, 1.1);
-    brassDown(ctx, 170, FLOOR, 1, false, 1.6);
-    zorn(ctx, 60, FLOOR, 3, 1);
+  // 2. The portal turns around and pulls: paper drifts in, and the Staticlings are dragged in one by one.
+  (ctx, k, tick) => {
+    endingRoom(ctx, true, portalNow(tick));
+    deviceGlow(ctx, 1);
+    pull(ctx, tick, span(k, 0, 0.15));
+    LEFT_BEHIND.forEach((x, i) => {
+      const start = 0.12 + i * 0.09;
+      dragged(ctx, x, (k - start) / 0.16, tick, i);
+    });
+    // He holds on to the bench, leaning away from it all.
+    openingSprite(ctx, 'opening-zorn-startled', 56, FLOOR);
+  },
+  // 3. The last one clings to the doorframe, lets go, and is gone. The portal shrinks shut; he unplugs the device.
+  (ctx, k, tick) => {
+    const shut = span(k, 0.4, 0.62);
+    const unplugged = k > 0.9;
+    endingRoom(ctx, true, portalNow(tick) * (1 - shut), unplugged ? 'loose' : 'plugged');
+    deviceGlow(ctx, 1 - span(k, 0.86, 1));
+    pull(ctx, tick, 1 - span(k, 0.3, 0.5));
+    // Clinging to the doorframe, stretched toward the portal, until its grip goes.
+    const letGo = (k - 0.22) / 0.18;
+    if (letGo <= 0) blob(ctx, 'fall-b', 432, FLOOR - 46 + Math.sin(tick / 12) * 1.5, true);
+    else dragged(ctx, 418, letGo, tick, 1);
+    // Then he walks to the wall and pulls the plug.
+    if (k < 0.68) openingSprite(ctx, 'opening-zorn-startled', 56, FLOOR);
+    else if (k < 0.8) walker(ctx, k, 0.68, 0.8, 56, 113, FLOOR, tick);
+    else if (k < 0.92) openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
+    else zornAt(ctx, 113, FLOOR, 1, 'thumb');
+  },
+  // 4. The next day: back to teaching. The question, in a bubble over his head.
+  (ctx, k, tick) => {
+    lesson(ctx, tick, 0, '');
+    openingSprite(ctx, 'opening-zorn-teach', 365, FLOOR, true);
+    if (k > 0.3) bubble(ctx, 352, 70, '?');
+  },
+  // 5. The punchline. The whole class laughs; he gives them a thumbs-up.
+  (ctx, k, tick, words) => {
+    const laugh = span(k, 0.15, 0.4);
+    lesson(ctx, tick, laugh, words.ending.ha);
+    if (k < 0.15) bubble(ctx, 352, 70, '!');
+    zornAt(ctx, 365, FLOOR, -1, k < 0.15 ? 'idle' : 'thumb', Math.floor(tick / 40));
+  },
+  // 6. The End.
+  (ctx, k, tick, words) => {
+    rect(ctx, '#151a2a', 0, 0, W, VIEW.height);
+    atomBoard(ctx, W / 2 - 62, 18, tick);
+    ctx.globalAlpha = span(k, 0.1, 0.4);
+    label(ctx, words.ending.theEnd, W / 2, 118, 22, '#f6e7b8');
+    ctx.globalAlpha = 1;
+    zornAt(ctx, 78, 160, 1, 'thumb');
   },
 ];
 
@@ -1293,7 +1436,7 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   fieldOutro: FH_OUTRO,
   basementIntro: BS_INTRO,
   brassAwake: BRASS_AWAKE,
-  basementOutro: BS_OUTRO,
+  ending: ENDING,
 };
 
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {

@@ -69,7 +69,7 @@ describe('level music', () => {
 
   it('after the last level is won, its exit scene and the final results play the ending theme', () => {
     expect(ENDING_THEME.loopEnd - ENDING_THEME.loopStart).toBeCloseTo(47.992, 3);
-    expect(levelMusicFor(8, 'outro', 'basementOutro', false, true)).toBe(ENDING_THEME);
+    expect(levelMusicFor(8, 'outro', 'ending', false, true)).toBe(ENDING_THEME);
     expect(levelMusicFor(8, 'results', null, false, true)).toBe(ENDING_THEME);
     expect(levelMusicFor(8, 'play', null, false, true)).toBe(BOSS_THEME);
     expect(levelMusicFor(8, 'gameover', null, false, true)).toBeNull();

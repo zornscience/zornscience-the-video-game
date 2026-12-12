@@ -219,7 +219,7 @@ function applyLang(): void {
     gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
-    basement: { year: t('wordYear'), home: t('wordHome'), away: t('wordAway') },
+    ending: { theEnd: t('wordTheEnd'), ha: t('wordHa') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
   };
   // Not '': an empty lane is a real caption state, and a toast cleared by the switch must still be wiped from the page.
@@ -678,7 +678,6 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   jamCleared: { key: 'toastJam', rank: 7 },
   // The Brassman's chamber: what to do next, at the moment it becomes true.
   capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3'] },
-  capsule: { key: 'toastCapsule', rank: 7, cancels: ['hintCapsule'] },
 };
 /** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
 const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
@@ -728,6 +727,27 @@ function afterStep(nowMs: number): void {
   syncScene();
   syncStageCard();
   if (game.phase === 'results' && card !== 'results') showCard('results');
+  if (game.phase === 'ended' && !app.hidden) backToTitle();
+}
+
+/** The ending is over (or skipped): back to the title screen, the game ready for a New Game. */
+function backToTitle(): void {
+  game.resetForTitle();
+  paused = false;
+  input.clearAll();
+  clock.reset();
+  toasts.clear();
+  hideCard();
+  syncScene();
+  syncStageCard();
+  syncPauseButton();
+  app.hidden = true;
+  unlockZoom();
+  levelMusic = null;
+  music.want(TITLE_THEME);
+  applyLang();
+  titleMenu.show();
+  titleMenu.refreshCampaign();
 }
 
 // ---- Buttons ----------------------------------------------------------------
@@ -998,8 +1018,6 @@ function lockedExitText(centre: number, feetY: number): string {
     const text = t(entry.locked);
     return entry.missing ? text.replace('{list}', missingTargets()) : text;
   }
-  // The Brassman's station by the door takes him only with the capsule.
-  if (level.brass && centre >= level.brass.station.x - 48) return t(s.brass?.capsule === 'loose' ? 'hintCapsule' : 'hintStationLocked');
   return '';
 }
 
@@ -1008,8 +1026,7 @@ function taskChip(middle: number): string {
   const task = game.level.task;
   const s = game.sim;
   const brass = game.level.brass;
-  if (brass && s.brass && middle >= brass.room.from && s.brass.capsule !== 'home') {
-    if (s.brass.capsule === 'carried') return t('hudCapsule');
+  if (brass && s.brass && middle >= brass.room.from) {
     if (s.brass.capsule === 'loose') return t('hudCapsuleLoose');
     return t('hudHits').replace('{n}', String(s.brass.hits));
   }
@@ -1181,6 +1198,7 @@ function finished(): boolean {
 let beforeStep: (() => void) | null = null; // set by the check script's bot (?debug=1)
 
 let laterFetched = false; // see frame()
+let endingArtAsked = false; // see frameWork()
 
 function frame(nowMs: number): void {
   requestAnimationFrame(frame);
@@ -1192,14 +1210,26 @@ function frame(nowMs: number): void {
 }
 
 function frameWork(nowMs: number): void {
+  // Back on the title screen after the ending: nothing runs until New Game or Continue.
+  if (app.hidden) {
+    lastFrameMs = -1;
+    return;
+  }
   if (lastFrameMs >= 0 && !paused) laneMs += Math.min(nowMs - lastFrameMs, 250);
   lastFrameMs = nowMs;
+  // The ending is drawn in the opening's classroom with the opening's sprites: ask for them as the last level starts.
+  if (!game.hasNext && !endingArtAsked) {
+    endingArtAsked = true;
+    void loadOpening();
+  }
   // The opening borrows sheets from later levels. If any of them did not load, it is skipped, never waited on:
   // Level 1 starts at its objective card as it would after Skip, and the sheets are asked for again behind play.
-  if (game.scene?.id === 'intro' && !openingReady() && game.skipScene()) {
+  // The ending uses the same sheets: without them it is skipped too, and the page goes back to the title.
+  if ((game.scene?.id === 'intro' || game.scene?.id === 'ending') && !openingReady() && game.skipScene()) {
     input.dropQueuedJump();
     void loadOpening();
     afterStep(nowMs);
+    if (app.hidden) return;
   }
 
   lastSteps = 0;
@@ -1234,7 +1264,11 @@ function frameWork(nowMs: number): void {
   const autoScene = game.scene !== null && AUTO_SCENES.has(game.scene.id);
   sceneControls.classList.toggle('auto', autoScene);
   sceneControls.classList.toggle('ready', game.scene !== null && !autoScene && game.scene.panelT > frames(PANEL_HOLD));
-  if (game.scene) {
+  if (game.scene?.id === 'ending' && !openingReady()) {
+    // Inside the exit scene's short lockout, before the skip above can take: nothing to draw it with yet.
+    ctx.fillStyle = '#10151c';
+    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  } else if (game.scene) {
     drawScene(ctx, game.scene, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
@@ -1348,11 +1382,21 @@ function startGame(resume: boolean): void {
  * Safari ignores user-scalable=no, so its pinch is stopped at gesturestart.
  * The CSS sets touch-action: none on the game screen for double taps.
  */
+const VIEWPORT_FREE = 'width=device-width, initial-scale=1, viewport-fit=cover';
+let zoomListeners = false;
 function lockZoom(): void {
   document
     .querySelector('meta[name="viewport"]')
     ?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
-  for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+  if (zoomListeners) return;
+  zoomListeners = true;
+  // Only while the game is up: back on the title screen (after the ending) a pinch works again.
+  for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => { if (!app.hidden) e.preventDefault(); }, { passive: false });
+}
+
+/** The title screen stays zoomable: put the page's own viewport back. */
+function unlockZoom(): void {
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', VIEWPORT_FREE);
 }
 
 function launchGame(): void {
@@ -1361,6 +1405,7 @@ function launchGame(): void {
   app.hidden = false;
   lockZoom();
   input.clearAll();
+  clock.reset();
   applyLang();
   syncScene();
   syncStageCard();
@@ -1456,6 +1501,7 @@ if (DEBUG_HOOK) {
       input,
       snapshot: () => ({
         phase: game.phase,
+        onTitle: app.hidden,
         levelId: game.level.id,
         levelIndex: game.levelIndex,
         campaign: { ...game.campaign },

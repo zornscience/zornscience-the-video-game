@@ -216,7 +216,7 @@ const nearPanelEnd = (page) =>
   page.evaluate(() => {
     const z = window.__zorn;
     const sc = z.game.scene;
-    if (sc && sc.id === 'intro') sc.panelT = Math.max(sc.panelT, Math.round(z.autoPanelSeconds(z.scenes.intro[sc.panel]) * 60) - 20);
+    if (sc && (sc.id === 'intro' || sc.id === 'ending')) sc.panelT = Math.max(sc.panelT, Math.round(z.autoPanelSeconds(z.scenes[sc.id][sc.panel]) * 60) - 20);
   });
 
 /**
@@ -228,9 +228,9 @@ async function turnPage(page) {
   const s = await waitFor(page, (x) => !x.scene || (x.scene.panelT > 50 && (x.phase === 'intro' || x.scene.t > 20)), 4000, 'the panel to take a press');
   if (!s.scene) return s;
   const { id, panel } = s.scene;
-  if (id === 'intro') {
+  if (id === 'intro' || id === 'ending') {
     await nearPanelEnd(page);
-    return waitFor(page, (x) => !x.scene || x.scene.id !== id || x.scene.panel !== panel, 3000, 'the opening to turn its page');
+    return waitFor(page, (x) => !x.scene || x.scene.id !== id || x.scene.panel !== panel, 3000, 'the self-playing scene to turn its page');
   }
   await page.evaluate(() => window.__zorn.input.keyDown('Space'));
   const after = await waitFor(page, (x) => !x.scene || x.scene.id !== id || x.scene.panel !== panel, 2000, 'the page to turn');
@@ -2426,18 +2426,17 @@ async function campaign(browser) {
   s = await snap(page);
   const B9 = await bsFacts(page);
   check('Enter on Next level starts the basement with the extra lives and the score carried over', s.levelId === B9.id && s.lives === carried8 && s.shownScore === banked8 && s.title === B9.en.titleBasement && s.phase === 'play', `${s.lives} of ${carried8} extra lives, ${s.title}, ${s.phase}`);
-  const bsScene = await reachStation(page, B9);
-  check('the station has its story over the picture', bsScene.caption.includes(B9.en.basementOutro1), bsScene.caption);
+  const bsScene = await takeCapsule(page, B9);
+  check('taking the capsule starts the ending, its story over the picture', bsScene.scene.id === 'ending' && bsScene.caption.includes(B9.en.ending1), bsScene.caption);
+  check('the last level banks its score into the campaign as the ending starts', bsScene.result && bsScene.result.campaignScore === banked8 + bsScene.result.score, JSON.stringify(bsScene.result));
   await pastLockout(page);
   await page.click('#btn-skip');
-  s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
-  const body9 = await page.textContent('#card-body');
-  check('Level 9 results add to the campaign score and offer the way back to Level 1', body9.includes(B9.en.resultsCampaign) && s.result.campaignScore === banked8 + s.result.score && !s.hasNext && s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === B9.en.backToLab, `${s.cardButtons.join()}; ${banked8} + ${s.result.score} = ${s.result.campaignScore}`);
-  await shot(page, 'campaign-results-9');
-  await sleep(600);
-  await page.click('#card-back');
-  s = await waitFor(page, (x) => x.levelIndex === 0 && x.card === null, 2000, 'Level 1 again');
-  check('Back to Level 1 starts a new campaign: three extra lives, no score', s.lives === 3 && s.score === 0 && s.title === L1.en.title, `${s.lives} lives, ${s.title}`);
+  s = await waitFor(page, (x) => x.onTitle, 2000, 'the title screen');
+  check('Skip in the ending goes back to the title screen, with no results card', s.onTitle && s.card === null && (await page.isVisible('#title-start')), `${s.phase}, card ${s.card}`);
+  await shot(page, 'campaign-title-after-ending');
+  await page.click('#title-start');
+  s = await waitFor(page, (x) => !x.onTitle && x.levelIndex === 0, 3000, 'Level 1 again');
+  check('New Game from there starts a new campaign: three extra lives, no score', s.lives === 3 && s.score === 0 && s.title === L1.en.title, `${s.lives} lives, ${s.title}`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 }
@@ -5309,15 +5308,33 @@ const bsPut = (page, x, feetY, chamber = {}) =>
     if (c.woke !== undefined) Z.game.sim.brassWoke = c.woke;
   }, [x, feetY, chamber]);
 
-/** Into the station with the capsule in his hands: the exit scene. */
-async function reachStation(page, B) {
-  const st = B.exit;
+/** Out cold, the capsule on the floor ahead of him: walking into it takes it, which ends the level and starts the ending. */
+async function takeCapsule(page, B) {
   const D = B.brass;
-  await bsPut(page, st.x - 20, st.y + st.h + 8, { capsule: 'carried', phase: 'down', t: 600, hits: 3, x: D.track.min, prevX: D.track.min, dir: -1, woke: true });
+  const room = D.room.from;
+  await bsPut(page, room + 208 - 60, B.floorY, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1, woke: true });
   await page.keyboard.down('ArrowRight');
-  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the station');
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the capsule');
   await page.keyboard.up('ArrowRight');
   return s;
+}
+
+/**
+ * Watch the ending through, a picture of each panel near its end, and on to the title screen.
+ * Returns the captions seen, in order, and the state once the title is up.
+ */
+async function watchEnding(page, B, lang, name) {
+  const seen = [];
+  for (let k = 1; k <= 6; k++) {
+    const s = await waitFor(page, (x) => x.onTitle || (x.scene && x.scene.id === 'ending' && x.scene.panel === k - 1), 12000, `ending panel ${k}`);
+    if (!s.scene) break;
+    seen.push(s.caption);
+    await nearPanelEnd(page);
+    await sleep(150);
+    await shot(page, `${name}-ending-${k}`);
+  }
+  const end = await waitFor(page, (x) => x.onTitle, 12000, 'the title screen');
+  return { seen, end, wanted: [1, 2, 3, 4, 5, 6].map((k) => B[lang][`ending${k}`]) };
 }
 
 async function bsDesktop(browser) {
@@ -5385,13 +5402,13 @@ async function bsDesktop(browser) {
   check('the bullfight: he jumps up onto the tier as it charges, it slams into the wall dazed, and he was never touched', s.brass.hits === 1 && s.brass.phase === 'dazed' && s.brass.x === D.track.min && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, x ${s.brass.x - room}, hp ${s.hp}`);
   check('the caption lane says what the crash did', said.includes(B.en.hintBrass2), said.join(' | '));
 
-  // The station does nothing without the capsule.
-  await bsPut(page, D.station.x - 10, TL.y);
-  await page.keyboard.down('ArrowRight');
+  // Nothing by the chamber door ends the level without the capsule (Nick, Dec 12: no station, no device down here).
+  await bsPut(page, TL.x + 10, TL.y);
+  await page.keyboard.down('ArrowLeft');
   await sleep(700);
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowLeft');
   s = await snap(page);
-  check('into the station empty-handed: nothing happens', s.phase === 'play' && s.mode === 'play', `${s.phase}, ${s.mode}`);
+  check('by the chamber door without the capsule: nothing happens', s.phase === 'play' && s.mode === 'play', `${s.phase}, ${s.mode}`);
 
   // Out cold after the third crash, against the right wall: a picture, from the left tier.
   await bsPut(page, TL.x + 30, TL.y, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: D.track.max + 20 - 84, x: D.track.max, prevX: D.track.max, dir: 1 });
@@ -5402,34 +5419,30 @@ async function bsDesktop(browser) {
   await safeFor(page, 3);
   await sleep(400);
   await shot(page, 'bs-desktop-capsule-loose');
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.brass.capsule === 'carried', 2000, 'the capsule').catch(() => null);
-  await page.keyboard.up('ArrowRight');
+  // Taking it ends the level at once: the ending starts, with the Brassman left out cold.
+  s = await takeCapsule(page, B);
+  check('walking into the capsule takes it, ends the level and starts the ending', s.phase === 'outro' && s.brass.capsule === 'carried' && s.scene.id === 'ending' && s.caption.includes(B.en.ending1) && s.brass.phase === 'down', `${s.phase}; ${s.caption}; ${s.brass.phase}`);
+  check('the ending shows Skip but no page-turn cue: it plays by itself', await page.isVisible('#btn-skip') && (await page.locator('#scene-controls.auto').count()) === 1);
+  // A press does not turn its page.
+  await sleep(1200);
+  await page.keyboard.press('Space');
+  await sleep(200);
   s = await snap(page);
-  check('walking into the capsule takes it', s.brass.capsule === 'carried', s.brass.capsule);
-  await sleep(300);
-  await shot(page, 'bs-desktop-capsule-carried');
-
-  // Home: the station takes it, the Brassman stays out cold, two panels, and the results.
-  s = await reachStation(page, B);
-  check('the station ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(B.en.basementOutro1) && s.brass.phase === 'down', `${s.caption}; ${s.brass.phase}`);
-  await sleep(600);
-  await shot(page, 'bs-desktop-outro-1');
-  await turnPage(page);
-  s = await waitFor(page, (x) => x.phase !== 'outro' || x.caption.includes(B.en.basementOutro2), 8000, 'panel 2');
-  await sleep(600);
-  await shot(page, 'bs-desktop-outro-2');
-  await pastLockout(page).catch(() => null);
-  if ((await snap(page)).phase === 'outro') await page.click('#btn-skip');
-  s = await waitFor(page, (x) => x.card === 'results', 8000, 'results');
-  const body = await page.textContent('#card-body');
-  check('results card: basement cleared, Replay and Back to Level 1', (await page.textContent('#card-title')) === B.en.resultsTitleBasement && !body.includes(B.en.resultsGoldHintBasement) && !s.hasNext && s.cardButtons.join() === 'card-button,card-back', s.cardButtons.join());
-  await shot(page, 'bs-desktop-results');
+  check('a press does not turn the ending’s page', s.scene && s.scene.panel === 0, JSON.stringify(s.scene));
+  const watched = await watchEnding(page, B, 'en', 'bs-desktop');
+  check('the ending plays its six panels in order', watched.seen.length === 6 && watched.seen.every((c, i) => c.includes(watched.wanted[i])), watched.seen.join(' | '));
+  check('after The End the title screen comes back, with no results card', watched.end.onTitle && watched.end.card === null && (await page.isVisible('#title-start')) && !(await page.isVisible('#game')), `${watched.end.phase}, card ${watched.end.card}`);
+  check('back on the title, the game is ready for New Game at Level 1', watched.end.levelIndex === 0 && watched.end.campaign.banked === 0, `${watched.end.levelIndex}, ${watched.end.campaign.banked}`);
+  await shot(page, 'bs-desktop-title-after');
+  // New Game from that title starts the opening.
+  await page.click('#title-start');
+  s = await waitFor(page, (x) => !x.onTitle, 3000, 'the game');
+  check('New Game from the title after the ending starts Level 1 (its opening is off in this nointro page)', s.levelIndex === 0 && s.levelId === 'lab' && !s.onTitle, `${s.levelId}, ${s.phase}`);
 
   // The scripted player, by keys, all 30 atoms and the fight.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms, three crashes and the capsule home, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'home', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, three crashes and the capsule taken, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'carried', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -5454,7 +5467,7 @@ async function bsDesktop(browser) {
   s = await waitFor(arrive.page, (x) => x.phase === 'intro' && x.scene && x.scene.id === 'brassAwake', 3000, 'the awakening');
   await arrive.page.keyboard.up('ArrowRight');
   check('at the chamber door the awakening scene plays', s.caption.includes(B.en.brassAwake1), s.caption);
-  for (const k of [1, 2, 3]) {
+  for (const k of [1, 2]) {
     if (k > 1) {
       await turnPage(arrive.page);
       await waitFor(arrive.page, (x) => x.caption.includes(B.en[`brassAwake${k}`]), 8000, `panel ${k}`);
@@ -5489,6 +5502,22 @@ async function bsPhone(browser) {
   await safeFor(page, 3);
   await sleep(600);
   await shot(page, 'bs-phone-chamber');
+
+  // The ending in Spanish on the phone: every caption whole, nothing scrolls, then the title screen.
+  await takeCapsule(page, B);
+  const clipped = [];
+  for (let k = 1; k <= 6; k++) {
+    const s = await waitFor(page, (x) => x.onTitle || (x.scene && x.scene.id === 'ending' && x.scene.panel === k - 1), 12000, `ending panel ${k}`);
+    if (!s.scene) break;
+    await sleep(200);
+    const pg = await pageGeometry(page);
+    if (pg.captionClipped || pg.sw > pg.vw || pg.sh > pg.vh || !s.caption.includes(B.es[`ending${k}`])) clipped.push(`${k}: ${s.caption}`);
+    if (k === 1 || k === 5) await shot(page, `bs-phone-ending-${k}`);
+    await nearPanelEnd(page);
+  }
+  const back = await waitFor(page, (x) => x.onTitle, 12000, 'the title screen');
+  check('the ending in Spanish on a 360 px phone: six captions, none clipped, nothing scrolls, then the title', clipped.length === 0 && back.onTitle, clipped.join(' | '));
+  await shot(page, 'bs-phone-title-after');
 
   // The scripted player by touch, the main route.
   const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=9' });
@@ -5846,8 +5875,8 @@ async function betweenScenesOff(browser) {
   await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'play');
   s = await snap(page);
   check('Level 9 opens with no arrival scene', s.levelId === 'basement' && s.scene === null, s.phase);
-  s = await reachStation(page, await bsFacts(page));
-  check('Level 9, the last level: its exit scene (the ending) still plays', s.phase === 'outro' && s.scene && s.scene.id === 'basementOutro', `${s.phase} ${s.scene && s.scene.id}`);
+  s = await takeCapsule(page, await bsFacts(page));
+  check('Level 9, the last level: its exit scene (the ending) still plays', s.phase === 'outro' && s.scene && s.scene.id === 'ending', `${s.phase} ${s.scene && s.scene.id}`);
   await ctx.close();
 }
 

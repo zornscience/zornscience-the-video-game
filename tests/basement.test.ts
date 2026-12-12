@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BASEMENT, BASEMENT_WORDS, CAPSULE, CHAMBER } from '../src/basement';
+import { BASEMENT, CAPSULE, CHAMBER } from '../src/basement';
 import { brassPoseNow } from '../src/basementart';
 import { BASEMENT_FRAMES } from '../src/basementpack';
 import { brassPoseBox, type BrassPose } from '../src/brass';
 import { BRASS_HITS, BRASS_TIME, CAPSULE_ROLL, brassRect, brassStart, capsuleRect } from '../src/brassfight';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
 import type { Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
@@ -50,7 +49,7 @@ describe('the basement chamber (outline section 3 and 4)', () => {
     expect(D.room.to).toBe(L.width);
     expect(D.room.to - D.room.from).toBe(VIEW.width);
     const landed = [D.track.min, D.track.max].map((x, i) => ({ x: x + D.w / 2 + (i === 0 ? CAPSULE_ROLL : -CAPSULE_ROLL) - D.capsule.w / 2, y: FLOOR - D.capsule.h, ...D.capsule }));
-    for (const r of [TL, TR, CW, D.station, ...landed]) {
+    for (const r of [TL, TR, CW, ...landed]) {
       expect(r.x).toBeGreaterThanOrEqual(ROOM);
       expect(r.x + r.w).toBeLessThanOrEqual(D.room.to);
       expect(r.y).toBeGreaterThan(FLOOR - VIEW.height + 40);
@@ -205,7 +204,7 @@ describe('layout rules (outline section 6)', () => {
     expect(s.hp).toBe(TUNE.health);
   });
 
-  it('rule 7: no capsule before the third crash, the station does nothing without it, and it is his once it lands', () => {
+  it('rule 7: no capsule before the third crash, nothing ends the level without it, and taking it once it lands ends the level', () => {
     const s = inChamber(CW.x + 20, CW.y, D.track.max);
     for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('chest');
@@ -213,11 +212,13 @@ describe('layout rules (outline section 6)', () => {
     s.brass!.hits = 2;
     for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('chest');
-    // Into the station empty-handed: nothing.
-    placePlayer(s, L, TUNE, D.station.x + D.station.w / 2 - W / 2, TL.y);
-    for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
-    expect(s.mode).toBe('play');
-    // Knocked loose: in the air it cannot be taken; landed, walked into, it is his; then the station takes it.
+    // Up on the left tier by the door, and at the far wall, with no capsule: nothing (Nick, Dec 12: no station any more).
+    for (const at of [TL.x + 10, L.width - 40]) {
+      placePlayer(s, L, TUNE, at, at < 300 + ROOM ? TL.y : TR.y);
+      for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
+      expect(s.mode).toBe('play');
+    }
+    // Knocked loose: in the air it cannot be taken; landed, walked into, it is his, and the level is cleared.
     Object.assign(s.brass!, { phase: 'down', t: 0, hits: 3, capsule: 'loose', capX: ROOM + 208 });
     const r = capsuleRect(D, s.brass!, FLOOR);
     placePlayer(s, L, TUNE, r.x - 2, FLOOR);
@@ -225,11 +226,8 @@ describe('layout rules (outline section 6)', () => {
     expect(s.brass!.capsule).toBe('loose');
     for (let i = 0; i < frames(BRASS_TIME.fall); i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('carried');
-    expect(exitLocked(s, L)).toBe(false);
-    placePlayer(s, L, TUNE, D.station.x + D.station.w / 2 - W / 2, TL.y);
-    step(s, NO_INPUT, L, TUNE);
     expect(s.mode).toBe('cleared');
-    expect(s.brass).toMatchObject({ capsule: 'home', phase: 'down' });
+    expect(s.brass!.phase).toBe('down');
   });
 
   it('rule 8: a wipeout puts him at the chamber door and the chamber back as it was, without the awakening again', () => {
@@ -353,7 +351,7 @@ describe('scripted clears of the basement (rule 11)', () => {
       expect(count(c, 'brassCrash')).toBe(BRASS_HITS);
       expect(count(c, 'capsuleDrop')).toBe(1);
       expect(count(c, 'capsule')).toBe(1);
-      expect(count(c, 'home')).toBe(1);
+      expect(count(c, 'clear')).toBe(1);
       expect(c.state.run.ticks / SIM_HZ).toBeGreaterThan(30);
       expect(c.state.run.ticks / SIM_HZ).toBeLessThan(75);
     }
@@ -382,7 +380,7 @@ describe('the basement’s words, scenes and art', () => {
     expect(LEVELS).toHaveLength(9);
     const entry = LEVELS[8]!;
     expect(entry.level).toBe(L);
-    expect(entry).toMatchObject({ art: 'basement', intro: 'basementIntro', outro: 'basementOutro', bestKey: BASEMENT_BEST_KEY });
+    expect(entry).toMatchObject({ art: 'basement', intro: 'basementIntro', outro: 'ending', bestKey: BASEMENT_BEST_KEY });
     expect(BASEMENT_BEST_KEY).toBe('zornscience.level9.best.v1');
     for (const other of LEVELS.slice(0, 8)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
     expect(OBJECTIVES.basement).toBe('goalBrass');
@@ -391,21 +389,20 @@ describe('the basement’s words, scenes and art', () => {
 
   it('its captions fit, in both languages', () => {
     const keys: StringKey[] = L.captions.flatMap((c) => [c.keys, c.touch]);
-    keys.push('hintBrass2', 'hintBrass3', 'hintCapsule', 'toastCapsule', 'hintStationLocked', 'goalBrass');
+    keys.push('hintBrass2', 'hintBrass3', 'hintCapsule', 'goalBrass');
     for (const lang of ['en', 'es'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
   });
 
-  it('the words painted in the chamber stay inside the pixel font, in both languages', () => {
-    const words: string[] = Object.values(BASEMENT_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordYear', 'wordHome', 'wordAway'] as const) words.push(STRINGS[lang][k]);
-    for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
-  });
-
-  it('scenes: two to arrive, three when it wakes, two to leave, long enough to read', () => {
+  it('scenes: two to arrive, two when it wakes (no device down here), long enough to read', () => {
     expect(SCENES.basementIntro).toHaveLength(2);
-    expect(SCENES.brassAwake).toHaveLength(3);
-    expect(SCENES.basementOutro).toHaveLength(2);
-    for (const p of [...SCENES.basementIntro, ...SCENES.brassAwake, ...SCENES.basementOutro]) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
+    expect(SCENES.brassAwake).toHaveLength(2);
+    for (const p of [...SCENES.basementIntro, ...SCENES.brassAwake]) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
+    // The device stays in the classroom (Nick, Dec 12): nothing in the basement's words mentions it.
+    for (const lang of ['en', 'es'] as const) {
+      for (const k of ['basementIntro1', 'basementIntro2', 'brassAwake1', 'brassAwake2', 'goalBrass', 'hintCapsule', 'canvasLabelBasement'] as const) {
+        expect(STRINGS[lang][k], `${lang} ${k}`).not.toMatch(/device|aparato|box|caja|station|estaci/i);
+      }
+    }
   });
 
   it('the art is cut to the sizes the rules use', () => {
@@ -428,7 +425,8 @@ describe('the campaign into the basement', () => {
       expect(game.phase).toBe('outro');
       game.skipScene();
       if (game.phase === 'outro') readScene(game);
-      expect(game.phase).toBe('results');
+      // The last level has no results card: its ending goes back to the title.
+      expect(game.phase).toBe(game.hasNext ? 'results' : 'ended');
     };
     expect(game.level.id).toBe('fieldhouse');
     clear('main');
@@ -468,7 +466,7 @@ describe('the campaign into the basement', () => {
       game.step(botStep(game.sim, mem2, game.level, TUNE, ROUTES.basement.main));
     }
     expect(woke).toBe(true);
-    expect(game.scene?.id).toBe('basementOutro'); // the last level's exit scene still plays
+    expect(game.scene?.id).toBe('ending'); // the last level's exit scene still plays
   });
 
   it('the opening still plays before the first level with between-level scenes off', () => {

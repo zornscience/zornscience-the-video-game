@@ -47,7 +47,6 @@ export const CHAMBER = {
   track: { min: 104, max: 336 },
   brass: { w: 40, h: 76 },
   coffee: 200, // centre of the Coffee on the catwalk
-  station: { x: 20, w: 44, h: 38, lift: 8 }, // on the wall over the left tier: its bottom this far above the tier
   sill: 5, // tiles of stone step outside the chamber door, as high as the tier: the doorway
   arch: 240,
 } as const;
@@ -56,13 +55,6 @@ export const CAPSULE = { w: 12, h: 14 } as const;
 
 /** Surfaces, in px above the floor. */
 export const ON = { floor: 0, low: SHELF.low.on, tall: SHELF.tall.on, landing: LANDING.on, pipe: 104, tier: CHAMBER.tier.on, catwalk: CHAMBER.catwalk.on } as const;
-
-/** The words drawn in the basement. A test keeps them inside what the pixel font can draw. */
-export const BASEMENT_WORDS = {
-  year: ['1958', '1958'],
-  home: ['HOME', 'CASA'],
-  away: ['AWAY', 'FUERA'],
-} as const;
 
 type ShelfPlan = { x: number; tall: boolean };
 
@@ -213,8 +205,6 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
   const doors: LockerDoorDef[] = plan.hatches.map((h) => ({ id: h.id, x: px(h.x), offset: h.offset }));
   const vents: VentDef[] = plan.vents.map((v) => ({ id: v.id, x: px(v.x), w: VENT.w, plumeHeight: VENT.plume, offset: v.offset, waitZone: null, ...(v.on ? { baseY: at(v.on) } : {}) }));
 
-  const tierY = at(CHAMBER.tier.on);
-  const st = CHAMBER.station;
   const brass: BrassDef = {
     room: { from: room, to: width },
     door: room,
@@ -223,7 +213,6 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     w: CHAMBER.brass.w,
     h: CHAMBER.brass.h,
     capsule: { w: CAPSULE.w, h: CAPSULE.h },
-    station: { x: c(st.x), y: tierY - st.lift - st.h, w: st.w, h: st.h },
   };
 
   const d = plan.decor;
@@ -260,8 +249,8 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     coffee: { x: c(CHAMBER.coffee), y: at(CHAMBER.catwalk.on) - ATOM_HOVER },
     countdown: false,
     bell: false,
-    // The way out is the station: it opens only to him carrying the capsule (exitLocked in sim.ts).
-    exit: brass.station,
+    // No way out: taking the capsule ends the level (sim.ts; Nick, Dec 12). This box only marks the chamber's far wall, and is never drawn.
+    exit: { x: width - T, y: floorY - CHAMBER.brass.h, w: T, h: CHAMBER.brass.h },
     beats: [...plan.beatStarts.map(px), width],
     captions,
     decor: null,
@@ -277,7 +266,6 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
       arch: c(CHAMBER.arch),
       roughFrom: px(d.roughFrom),
       chamber: room,
-      plate: { x: c(st.x + st.w + 18), y: tierY - st.lift - st.h / 2 },
     },
   };
 }

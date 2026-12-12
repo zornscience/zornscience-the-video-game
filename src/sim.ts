@@ -11,7 +11,7 @@ import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, Roam
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
-import { brassHurts, brassRect, brassStart, pickUpCapsule, sendHome, stepBrass, type BrassState } from './brassfight';
+import { brassHurts, brassRect, brassStart, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
 
 export interface SimInput {
   dir: -1 | 0 | 1;
@@ -70,8 +70,7 @@ export type SimEvent =
   | 'brassDash'
   | 'brassCrash' // it slammed into a wall's stone face
   | 'capsuleDrop' // the third crash: out cold, the capsule flies out onto the floor
-  | 'capsule' // he picked the capsule up
-  | 'home' // the capsule is in the box: the Brassman freezes
+  | 'capsule' // he picked the capsule up: Level 9 is cleared
   | 'wipeout'
   | 'respawn'
   | 'gameover'
@@ -302,7 +301,7 @@ export function jamCleared(state: SimState, level: Level): boolean {
 
 /** The exit is locked while the shared copier still has a latch open, or the level's challenge is not done. */
 export function exitLocked(state: SimState, level: Level): boolean {
-  if (level.brass) return state.brass?.capsule !== 'carried'; // the station takes him only with the capsule
+  if (level.brass) return state.brass?.capsule !== 'carried'; // no door: the level ends as he takes the capsule
   if (level.task && !state.task.done) return true;
   return !!level.jam && state.latch < level.jam.hits;
 }
@@ -1631,12 +1630,13 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     break;
   }
 
-  if (overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2 && !exitLocked(state, level)) {
+  // Level 9 has no door: taking the capsule off the floor ends it (Nick, Dec 12), and the ending takes it home.
+  const out = level.brass ? state.brass?.capsule === 'carried' : overlaps(body, level.exit) && centre >= level.exit.x + level.exit.w / 2 && !exitLocked(state, level);
+  if (out) {
     // The exit works at any atom count. In the lab the bell rings here unless
     // the clock already rang it. On a countdown level an early arrival is on
     // time, and the bell has not rung.
     state.mode = 'cleared';
-    if (level.brass) sendHome(state); // the pointer swings to HOME; the Brassman stays out cold
     if (level.bell && !state.bellRung && !level.countdown) {
       state.bellRung = true;
       state.events.push('bell');

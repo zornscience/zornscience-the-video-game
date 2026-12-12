@@ -478,8 +478,7 @@ export interface BrassDef {
   startX: number; // left edge at the start of an attempt
   w: number;
   h: number;
-  capsule: { w: number; h: number }; // the capsule's box once it is knocked loose onto the floor
-  station: Rect; // the 1958 box on the wall: carrying the capsule into it sends it home (also the level's exit)
+  capsule: { w: number; h: number }; // the capsule's box once it is knocked loose onto the floor: taking it ends the level
 }
 
 /** The basement's scenery (Level 9). Nothing here is collision; x values are px. */
@@ -491,7 +490,6 @@ export interface BasementDecor {
   arch: number; // centre of the copper-rimmed arch on the chamber's back wall
   roughFrom: number; // from here on the wall is rougher stone
   chamber: number; // the chamber's left wall, with the doorway in it
-  plate: Point; // centre of the 1958 plate beside the station
 }
 
 export interface AuditoriumDecor {

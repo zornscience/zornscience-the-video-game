@@ -1,3 +1,5 @@
+> **Superseded December 12, 2026.** Nick changed the story: the device never goes to the basement, taking the capsule ends Level 9, and the ending happens in the classroom, then a joke in class and the title screen. What was built is described in `LEVEL-9-NOTES.md`, section "December 12". This outline is kept for its light limits and history.
+
 # The ending scene: build outline
 
 Written December 6, 2026, against `main` at `3178218` (Levels 1 to 4 merged; Levels 5 to 9 not built). This is a handoff: a plan for another session to build from. Nothing in it is built.

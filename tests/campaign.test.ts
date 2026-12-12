@@ -18,7 +18,7 @@ function botClear(game: Game, pick: 'zero' | 'main' | 'all'): void {
   for (let i = 0; i < 60 * 240 && game.phase === 'play'; i++) game.step(botStep(game.sim, mem, game.level, TUNE, route));
   expect(game.phase).toBe('outro');
   for (let i = 0; i < 60 && !game.skipScene(); i++) game.step(NO_INPUT); // Skip works once the exit scene's lockout is over
-  expect(game.phase).toBe('results');
+  expect(game.phase).toBe(game.hasNext ? 'results' : 'ended'); // the last level's ending goes back to the title
 }
 
 describe('the extra-life cap', () => {

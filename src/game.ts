@@ -15,7 +15,9 @@ import { STRINGS, type StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
 export type { SceneId } from './levels';
-export type Phase = 'intro' | 'stage' | 'play' | 'outro' | 'results' | 'gameover' | 'tardy'; // tardy: the bell beat him on a countdown level; the level starts over
+// tardy: the bell beat him on a countdown level; the level starts over.
+// ended: the last level's ending has played out (or was skipped); the page goes back to the title screen.
+export type Phase = 'intro' | 'stage' | 'play' | 'outro' | 'results' | 'gameover' | 'tardy' | 'ended';
 
 export interface Panel {
   caption: StringKey;
@@ -100,24 +102,31 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'basementIntro1', seconds: 4.4 },
     { caption: 'basementIntro2', seconds: 4.4 },
   ],
+  // At the chamber door (Nick, Dec 12: no device in the basement; he goes straight in to the fight).
   brassAwake: [
-    { caption: 'brassAwake1', seconds: 4.0 },
-    { caption: 'brassAwake2', seconds: 4.2 },
-    { caption: 'brassAwake3', seconds: 4.0 },
+    { caption: 'brassAwake1', seconds: 4.2 },
+    { caption: 'brassAwake2', seconds: 4.0 },
   ],
-  basementOutro: [
-    { caption: 'basementOutro1', seconds: 4.4 },
-    { caption: 'basementOutro2', seconds: 4.6 },
+  // The ending, after he takes the capsule (Nick, Dec 12): back in the classroom
+  // the plutonium goes into the device, the portal pulls every Staticling home,
+  // then he is back to teaching, tells a joke, the class laughs. The End, and the title screen.
+  ending: [
+    { caption: 'ending1', seconds: 5.6 }, // he runs in with the capsule and slots it into the device
+    { caption: 'ending2', seconds: 6.4 }, // the portal reverses: the Staticlings are dragged in one by one
+    { caption: 'ending3', seconds: 5.6 }, // the last one lets go, the portal shuts, he unplugs the device
+    { caption: 'ending4', seconds: 5.0 }, // the next day: teaching, the joke's question
+    { caption: 'ending5', seconds: 5.6 }, // the punchline; the whole class laughs
+    { caption: 'ending6', seconds: 4.0 }, // THE END
   ],
 };
 
 
 /**
- * Scenes that play through on their own (Nick, Dec 11): each panel turns by
+ * Scenes that play through on their own (Nick, Dec 11; the ending joined the opening Dec 12): each panel turns by
  * itself a moment after its animation ends. Presses do not turn the page; only
  * Skip ends the scene, all of it at once. Every other scene waits for the reader.
  */
-export const AUTO_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(['intro']);
+export const AUTO_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'ending']);
 /** The last frame of a self-playing panel stays up this long before the next one comes on. */
 export const AUTO_TAIL = 0.8;
 /**
@@ -378,6 +387,21 @@ export class Game {
     this.startStageCard();
   }
 
+  /**
+   * After the ending, back on the title screen: the game as a fresh page has it,
+   * at Level 1 with its opening, ready for New Game (or Continue, which replaces it).
+   */
+  resetForTitle(): void {
+    this.saveRev = null;
+    this.levelIndex = 0;
+    this.standalone = false;
+    this.campaign = { banked: 0, carry: this.tune.startLives, atoms: 0 };
+    this.entryLives = this.tune.startLives;
+    this.bankedAtEntry = 0;
+    this.begin();
+    this.arrive();
+  }
+
   /** Save the campaign, unless another tab has saved over the revision this run holds. */
   private saveProgress(save: Omit<CampaignSave, 'rev'> | null): void {
     const stored = campaignRev(this.storage);
@@ -394,7 +418,8 @@ export class Game {
    * explicit New Game can set aside an existing checkpoint.
    */
   newCampaign({ rev, save }: CampaignSnapshot): boolean {
-    if (!this.saves || campaignRev(this.storage) !== rev) return false;
+    if (!this.saves) return true; // a direct launch (?level=), back on the title after the ending: it plays on, never saving
+    if (campaignRev(this.storage) !== rev) return false;
     this.saveRev = save ? (writeCampaign(this.storage, null, rev) ?? rev) : rev;
     return true;
   }
@@ -510,7 +535,8 @@ export class Game {
     const mid = this.midScene;
     this.scene = null;
     this.midScene = false;
-    this.phase = wasOutro ? 'results' : 'play';
+    // The last level has no results card: its ending ends the game, and the page goes back to the title.
+    this.phase = wasOutro ? (this.hasNext ? 'results' : 'ended') : 'play';
     if (!wasOutro && !mid) this.startStageCard();
     this.events.push('sceneEnd');
   }
