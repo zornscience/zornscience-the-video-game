@@ -321,6 +321,18 @@ describe('trays', () => {
     expect(state.hp).toBe(TUNE.health);
   });
 
+  it('a fall fast enough to cross the tray’s top and the belt’s in one step lands on the tray, unhurt (review, PR 62)', () => {
+    const { level, state } = dropOnto(false, 0.3);
+    state.player.vy = TUNE.maxFallSpeed; // a long fall: this step carries his feet past both tops
+    const r = trayRect(belt, TUNE, tray, state.tick + 1)!;
+    expect(feet(state, TUNE) + TUNE.maxFallSpeed / SIM_HZ).toBeGreaterThan(r.y + TUNE.trayHeight);
+    const log = record(state, level, TUNE, 1);
+    expect(log.filter((e) => e.event === 'hurt')).toHaveLength(0);
+    expect(state.tray).toBe(0);
+    expect(feet(state, TUNE)).toBeCloseTo(r.y);
+    expect(state.hp).toBe(TUNE.health);
+  });
+
   it('riding a tray to the end of its belt, he steps down onto the belt as the tray goes in, unhurt', () => {
     const { level, state } = dropOnto(false, 12);
     const log = record(state, level, TUNE, period);

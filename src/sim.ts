@@ -1496,11 +1496,24 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
     const bridge = taskBridge(state, level);
     if (bridge && !p.grounded) lands(bridge);
-    // A tray on its belt holds him from above, as a book cart does, and he rides it. Its sides still hurt.
-    for (let i = 0; i < (level.trays ?? []).length && !p.grounded; i++) {
+  }
+  // A tray on its belt holds him from above, as a book cart does, and he rides it. Its sides still hurt.
+  // A fall fast enough to cross both the tray's top and the belt's in one step lands on the tray, the higher of the two.
+  if (dy >= 0) {
+    const prevFeet = p.y + box.h;
+    for (let i = 0; i < (level.trays ?? []).length; i++) {
       const def = level.trays![i]!;
       const r = trayRect(level.belts![def.belt]!, tune, def, state.tick);
-      if (r && lands(r)) state.tray = i;
+      if (!r || box.x >= r.x + r.w || box.x + box.w <= r.x) continue;
+      if (prevFeet > r.y + CART_STEP_UP || box.y + box.h < r.y) continue;
+      if (p.grounded && box.y + box.h <= r.y) continue; // already on something at or above it
+      box.y = r.y - box.h;
+      p.grounded = true;
+      p.vy = 0;
+      p.jumping = false;
+      state.riding = -1;
+      state.tray = i;
+      break;
     }
   }
   // The jammed copier's lid. Each landing knocks the jam loose a little, and the copier throws him off,
