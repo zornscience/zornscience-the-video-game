@@ -989,6 +989,34 @@ async function desktopRules(browser) {
   s = await snap(page);
   check('no second mug when going back to the shelf', s.coffee.timer === 0 && s.coffee.available === false);
   await waitFor(page, (x) => x.shieldTimer === 0, 3000, 'recovery to end');
+  {
+    // Nick, Dec 12: the Coffee shows as a glow around him, not a mug and pips over his head.
+    // Paused, the same frame is drawn with and without the Coffee and the two are compared.
+    await place(page, 10, F.floorY);
+    await sleep(400);
+    await page.keyboard.press('KeyP');
+    const z = await snap(page);
+    const zx = Math.round(z.x) - 16, zy = Math.round(z.y) - 40, bw = F.w + 32, bh = F.h + 48;
+    const setCoffee = (t) => page.evaluate((v) => { const sim = window.__zorn.game.sim; const was = sim.coffee.timer; sim.coffee.timer = v; return was; }, t);
+    const kept = await setCoffee(300);
+    await sleep(100);
+    const lit = await blockAt(page, zx, zy, bw, bh);
+    await shot(page, 'desktop-coffee-glow');
+    await setCoffee(0);
+    await sleep(100);
+    const plain = await blockAt(page, zx, zy, bw, bh);
+    await setCoffee(kept);
+    await page.keyboard.press('KeyP');
+    let ring = 0, overHead = 0;
+    for (let i = 0; i < lit.length; i++) {
+      if (lit[i] === plain[i]) continue;
+      const row = Math.floor(i / bw);
+      if (row < 40 - 8) overHead++; // more than 8 px above the top of his box: where the mug and pips were
+      else ring++;
+    }
+    check('Coffee: a glow is drawn around Zorn while it lasts', ring >= 60, `${ring} px change around him`);
+    check('Coffee: no mug or timer pips over his head', overHead === 0, `${overHead} px change above his head`);
+  }
   s = await wipeoutOnVent(page, F);
   await waitFor(page, (x) => x.mode === 'play', 2000, 'the respawn');
   s = await snap(page);
