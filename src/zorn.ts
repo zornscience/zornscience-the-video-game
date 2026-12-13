@@ -90,6 +90,63 @@ export function drawZorn(
   rect(ctx, C.cyanHi, at(hi - 3, 3), ty + eye - 2, 3, 2);
 }
 
+/** How far the Coffee glow reaches past his outline, in logical pixels, and its opacity at each step out. */
+const GLOW = [0.9, 0.6, 0.34, 0.14];
+
+/**
+ * A soft stepped halo around Mr. Zorn's outline, drawn behind him while the
+ * Coffee lasts. Same position arguments as drawZorn; `alpha` scales it.
+ */
+export function drawZornGlow(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  facing: -1 | 1,
+  pose: ZornPose,
+  frame: number,
+  color: string,
+  alpha: number,
+): void {
+  if (alpha <= 0) return;
+  const id = frameId(pose, frame);
+  const r = GLOW.length;
+  const art = sprite(`zorn:glow:${id}:${color}`, () => {
+    const body = pack(id);
+    const w = body.width + r * 2;
+    const h = body.height + r * 2;
+    const g = blank(w, h);
+    g.drawImage(body, r, r);
+    const src = g.getImageData(0, 0, w, h).data;
+    const solid = (px: number, py: number): boolean => px >= 0 && py >= 0 && px < w && py < h && src[(py * w + px) * 4 + 3]! > 0;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = color;
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        if (solid(px, py)) continue;
+        // Nearest drawn pixel within r, by a rounded distance: the halo steps out in rings.
+        let d = r + 1;
+        for (let oy = -r; oy <= r && d > 1; oy++) {
+          for (let ox = -r; ox <= r; ox++) {
+            const dd = Math.round(Math.hypot(ox, oy));
+            if (dd >= 1 && dd < d && solid(px + ox, py + oy)) d = dd;
+          }
+        }
+        if (d > r) continue;
+        g.globalAlpha = GLOW[d - 1]!;
+        g.fillRect(px, py, 1, 1);
+      }
+    }
+    g.globalAlpha = 1;
+    return g;
+  });
+  const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x - r;
+  const ty = Math.round(y) + BOX.h - ANCHOR.y - r;
+  const was = ctx.globalAlpha;
+  ctx.globalAlpha = was * Math.min(1, alpha);
+  put1(ctx, art, tx, ty, facing === -1);
+  ctx.globalAlpha = was;
+}
+
 /** Offsets of the centre of the top of his head from the top-left of the collision box, in logical pixels. */
 export function zornHead(facing: -1 | 1, pose: ZornPose, frame = 0): { x: number; y: number } {
   const [lo, hi, top] = HEAD[frameId(pose, frame)];

@@ -77,7 +77,8 @@ import {
   type CartPose,
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
-import { drawZorn, zornHead, type ZornPose } from './zorn';
+import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
+import { coffeeGlowAlpha } from './coffeeglow';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -735,21 +736,14 @@ export function render(
         edged(ctx, C.signYellow, lx, y + 10 + i * 11, len, 1, C.goldLo);
       }
     }
+    // The Coffee: a warm glow round him instead of a mug and pips; it blinks and fades in its last 1.5 s.
+    drawZornGlow(ctx, x, y, p.facing, pose, frame, C.gold, coffeeGlowAlpha(state.coffee.timer, state.tick));
     const rim = state.shieldTimer > 0 ? C.shield : undefined;
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn, rim);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
       const h = zornHead(p.facing, pose, frame);
       sparkle(ctx, Math.round(x + h.x) - 2, Math.round(y + h.y) - 1, gags.scalpT / frames(GAG.shineTime));
-    }
-    if (state.coffee.timer > 0) {
-      const total = frames(tune.coffeeTime);
-      // Move the mug and pips below his feet on jumps that reach the top of the view.
-      const mid = x + tune.playerWidth / 2;
-      const mugY = y - camY >= 33 ? y - 24 : y + tune.playerHeight + 14;
-      drawMug(ctx, mid, mugY);
-      const left = Math.ceil((state.coffee.timer / total) * 4);
-      for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, mugY + 12, 4, 2);
     }
     // After a clean hop from one lift to the other: a thought about pendulums.
     if (gags.bubble > 0) drawPendulum(ctx, x + tune.playerWidth, y, state.tick);
