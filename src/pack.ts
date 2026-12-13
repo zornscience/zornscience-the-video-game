@@ -340,7 +340,8 @@ const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
 const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
-const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
+// The hallway beat draws the Level 2 wall kit's locker banks.
+const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -409,6 +410,11 @@ export function openingReady(): boolean {
 /** True when sheet `id` is in. For art drawn only when it is ready (the Brassman's run out of Levels 1 to 8). */
 export function sheetReady(id: SheetId): boolean {
   return images.has(id);
+}
+
+/** True when the sheet frame `id` is cut from is in. Art built from a frame is not cached until it is. */
+export function frameReady(id: PackId): boolean {
+  return images.has(FRAMES[id][0]);
 }
 
 /** True when every sheet of `set` is in. */

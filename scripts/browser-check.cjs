@@ -1381,7 +1381,25 @@ async function phonePortrait(browser) {
   let s = await snap(page);
   check('multi-touch: a JUMP touch neither turns the opening\'s page nor skips it', s.phase === 'intro' && s.scene.panel === 0);
   await rig.up(2);
-  for (let i = 0; i < 9; i++) await turnPage(page);
+  // The hallway panel on this cold start: its locker banks come from the Level 2 wall kit, which must be in by now.
+  for (let i = 0; i < 3; i++) await turnPage(page);
+  await waitFor(page, (x) => x.scene && x.scene.panel === 3 && x.scene.panelT > 20, 3000, 'the hallway panel');
+  const lockers = await page.evaluate(() => {
+    const c = document.getElementById('game');
+    const copy = document.createElement('canvas');
+    copy.width = c.width;
+    copy.height = c.height;
+    const g = copy.getContext('2d', { willReadFrequently: true });
+    g.drawImage(c, 0, 0);
+    const k = c.width / 480;
+    // The right-hand bank (six lockers at x 330, standing on the panel's floor at 150): its doors, clear of its edges.
+    const d = g.getImageData(Math.round(334 * k), Math.round(84 * k), Math.round(54 * k), Math.round(56 * k)).data;
+    const seen = new Set();
+    for (let i = 0; i < d.length; i += 4) seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    return seen.size;
+  });
+  check('opening hallway panel on a cold start: the locker banks are drawn', lockers >= 40, `${lockers} colours where the bank stands`);
+  for (let i = 0; i < 6; i++) await turnPage(page);
   await waitFor(page, (x) => x.scene && x.scene.panel === 9 && x.scene.panelT > 50, 3000, 'the last panel');
   await rig.down(2, J);
   await recStart(page);

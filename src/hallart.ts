@@ -20,7 +20,7 @@ import { HALL_WORDS } from './hall';
 import type { ScreenWords } from './labart';
 import { LOCKER, type Level, type Rect } from './level';
 import { C, rect, type Ctx } from './palette';
-import { pack, type PackId } from './pack';
+import { frameReady, pack, type PackId } from './pack';
 import { ART, blank, fitLines, put, put1, px, refit, sprite, wash, type Sprite } from './pix';
 import { wetSign } from './props';
 import { VIEW } from './tunables';
@@ -124,6 +124,7 @@ function floorStrip(depth: number): Sprite {
 
 /** A frame of the hall's wall kit (art 28), washed a little toward the plaster so it sits behind the things in play. */
 function wallPiece(id: PackId, amount: number): Sprite {
+  if (!frameReady(id)) return pack(id); // blank and not kept: built for real once the sheet is in
   return sprite(`hall:piece:${id}`, () => {
     const src = pack(id);
     const g = blank(src.width, src.height);
@@ -141,6 +142,7 @@ const BANK_ART = { first: 20, doors: [20, 39, 58], door: 19, end: [77, 78, 79, 8
 
 /** A bank of n wall lockers on its plinth, with an end panel on the right. Closed, plain, and a shade quieter than a locker in play. At art density. */
 function bank(n: number, seed: number): Sprite {
+  if (!frameReady('hall-kit-wall-lockers')) return pack('hall-kit-wall-lockers');
   return sprite(`hall:bank:${n}:${seed}`, () => {
     const src = wallPiece('hall-kit-wall-lockers', 0.06);
     const cols: number[] = [];
@@ -160,7 +162,7 @@ function bank(n: number, seed: number): Sprite {
 /** A classroom doorway, 48 wide: a granite surround and a dark wooden door with a window and two panels. At art density. */
 function recess(w: number): Sprite {
   const src = wallPiece('hall-kit-classroom-door', 0);
-  if (w * ART === src.width) return src;
+  if (w * ART === src.width || !frameReady('hall-kit-classroom-door')) return src;
   return sprite(`hall:recess:${w}`, () => refit(src, fitLines(src.width, w * ART, [src.width / 2]), Array.from({ length: src.height }, (_, i) => i)));
 }
 
