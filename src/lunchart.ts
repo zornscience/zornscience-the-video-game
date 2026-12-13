@@ -397,7 +397,7 @@ function drawTray(ctx: Ctx, belt: BeltDef, r: Rect, tune: Tunables, rider: boole
   if (rider && downFor >= 0) {
     // The little ground mark rises off it, outside the belt's clip.
     const mark = groundMark();
-    put(ctx, mark, Math.round(cx - mark.width / 2), r.y - 13 - Math.min(10, Math.floor(downFor / 2)));
+    put(ctx, mark, Math.round(cx - mark.width / ART / 2), r.y - 13 - Math.min(10, Math.floor(downFor / 2)));
   }
 }
 

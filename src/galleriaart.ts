@@ -20,7 +20,7 @@ import { GALLERIA_WORDS, GAL_BENCH } from './galleria';
 import type { Level, Solid } from './level';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, poly, put1, sprite, wash, type Sprite } from './pix';
+import { ART, blank, fitLines, poly, put, put1, refit, sprite, wash, type Sprite } from './pix';
 import { drawStaticArt, staticWalk } from './staticart';
 import { ledgeFrames, type LedgeState, type LiftState } from './sim';
 import { VIEW, type Tunables } from './tunables';
@@ -120,50 +120,46 @@ function tile(ctx: Ctx, s: Sprite, x: number, y: number, w: number, h: number, o
 
 // ---- Pieces drawn in code -----------------------------------------------------------
 
-/** A hanging sign to the cafeteria, in both languages. 70 x 24. */
-function waySign(): Sprite {
-  return sprite('gal:sign', () => {
-    const g = blank(70, 24);
-    rect(g, S.ink, 0, 0, 70, 24);
-    rect(g, C.signBrown, 1, 1, 68, 22);
-    rect(g, S.wood, 1, 1, 68, 1);
-    drawTextCentred(g, GALLERIA_WORDS.signs[0], 35, 4, C.signText);
-    drawTextCentred(g, GALLERIA_WORDS.signs[1], 35, 13, C.signTextLo);
-    return g;
+/** The planter art's shrubs stand this far above its flat top: the tallest sprigs, which he walks through. */
+const PLANTER_LIFT = 2;
+
+const rows = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+/**
+ * The hanging sign board (art 34), its plain middle rows repeated so the board is 24 px tall and takes two
+ * lines of words. 70 x 34 at art density: the short wires on top, then the board from y 10.
+ */
+function signBoard(): Sprite {
+  return sprite('gal:sign-board', () => {
+    const src = pack('gal-kit-hanging-sign');
+    return refit(src, rows(src.width), fitLines(src.height, src.height + 20, [34]));
   });
 }
+const SIGN_BOARD_TOP = 10; // logical px from the art's top to the board's
+const SIGN_WIRES = [12, 58] as const; // the art's wires, logical px from its left
 
-/** The GYMNASIUM entrance, seen down a passage: an arch, a receding hall, and far doors under their sign. 96 x 120. */
+/** A hanging sign to the cafeteria, in both languages, its board's top at y. 70 x 24, with the wires above. */
+function drawWaySign(ctx: Ctx, x: number, y: number, words: readonly [string, string]): void {
+  put(ctx, signBoard(), x, y - SIGN_BOARD_TOP);
+  drawTextCentred(ctx, words[0], x + 35, y + 4, C.signText);
+  drawTextCentred(ctx, words[1], x + 35, y + 13, C.signTextLo);
+}
+
+/** The GYMNASIUM entrance, seen down a passage (art 34): an arch, a receding hall and far doors. 96 x 120, at art density. */
 function gymEntrance(): Sprite {
-  return sprite('gal:gym', () => {
-    const g = blank(96, 120);
-    const r = 40;
-    for (let y = 22; y < 120; y++) {
-      const yy = y - 22;
-      const half = yy < r ? Math.floor(Math.sqrt(r * r - (r - yy) * (r - yy))) : r;
-      rect(g, S.ink, 48 - half, y, half * 2, 1);
-      if (half > 1) rect(g, S.pale, 48 - half + 1, y, half * 2 - 2, 1);
-      if (half > 5) rect(g, S.darkHi, 48 - half + 5, y, half * 2 - 10, 1);
-    }
-    // The passage narrows toward the doors.
-    rect(g, S.dark, 20, 50, 56, 62);
-    rect(g, S.darkLo, 30, 62, 36, 44);
-    rect(g, S.darkHi, 13, 112, 70, 8);
-    rect(g, S.dark, 20, 106, 56, 6);
-    // Far doors, with light in their windows.
-    rect(g, C.walnutLo, 35, 70, 26, 36);
-    rect(g, C.walnut, 36, 71, 11, 35);
-    rect(g, C.walnut, 49, 71, 11, 35);
-    rect(g, C.lamp, 38, 74, 7, 9);
-    rect(g, C.lamp, 51, 74, 7, 9);
-    // The sign over the arch, in both languages.
-    rect(g, S.ink, 13, 0, 70, 22);
-    rect(g, C.signBrown, 14, 1, 68, 20);
-    rect(g, S.wood, 14, 1, 68, 1);
-    drawTextCentred(g, GALLERIA_WORDS.gym[0], 48, 3, C.signText);
-    drawTextCentred(g, GALLERIA_WORDS.gym[1], 48, 12, C.signTextLo);
-    return g;
-  });
+  return pack('gal-kit-gym-entrance');
+}
+
+/**
+ * A run of art `cols` wide that keeps the art's ends and repeats its middle, [from, to), as often as it takes:
+ * for stretching planters and the pedestal without smearing their stones.
+ */
+function tiledCols(srcW: number, target: number, from: number, to: number): number[] {
+  const out = rows(from);
+  const fill = target - from - (srcW - to);
+  for (let i = 0; i < fill; i++) out.push(from + (i % (to - from)));
+  for (let c = to; c < srcW; c++) out.push(c);
+  return out;
 }
 
 /** The fading tear: a ragged slit of violet light, in one of three sizes (0 is widest). */
@@ -279,11 +275,15 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     if (x1 > x0) rect(ctx, S.shade, x0, G + 12, x1 - x0, floorY - G - 12);
   }
 
-  // The GYMNASIUM entrance, down a passage off the concourse.
+  // The GYMNASIUM entrance, down a passage off the concourse, with its name on a board over the arch.
   {
     const gym = gymEntrance();
-    const x = d.gym - camX - gym.width / 2;
-    if (on(x, gym.width)) put1(ctx, gym, x, floorY - gym.height);
+    const w = gym.width / ART;
+    const x = d.gym - camX - w / 2;
+    if (on(x, w)) {
+      put(ctx, gym, x, floorY - gym.height / ART);
+      drawWaySign(ctx, x + (w - 70) / 2, floorY - gym.height / ART + 1, GALLERIA_WORDS.gym);
+    }
   }
 
   // A doorway on the far gallery.
@@ -312,9 +312,8 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
   for (const centre of d.signs) {
     const x = centre - camX - 35;
     if (!on(x, 70)) continue;
-    rect(ctx, S.ink, x + 8, bandTop, 1, G - SIGN_UP - bandTop);
-    rect(ctx, S.ink, x + 61, bandTop, 1, G - SIGN_UP - bandTop);
-    put1(ctx, waySign(), x, G - SIGN_UP);
+    for (const wx of SIGN_WIRES) rect(ctx, S.ink, x + wx, bandTop, 1, G - SIGN_UP - SIGN_BOARD_TOP - bandTop + 2);
+    drawWaySign(ctx, x, G - SIGN_UP, GALLERIA_WORDS.signs);
   }
 
   // The tear by the cafeteria doors, and the small Staticling that cannot fit through it.
@@ -386,16 +385,12 @@ export function tearTry(tick: number): { reach: number; lift: number; pressed: b
 // ---- Things in play -----------------------------------------------------------------
 
 export function drawGalleriaPedestal(ctx: Ctx, x: number, y: number, w: number, h: number, empty: boolean): void {
-  rect(ctx, S.ground, x - 2, y + h - 1, w + 4, 3);
-  rect(ctx, S.ink, x - 1, y - 1, w + 2, h + 2);
-  rect(ctx, S.wallHi, x, y, w, h);
-  rect(ctx, S.pale, x + 3, y + 5, w - 6, h - 10);
-  // Cap and base.
-  rect(ctx, S.pale, x, y, w, 5);
-  rect(ctx, S.rim, x, y, w, 2);
-  rect(ctx, S.wallDark, x, y + 5, w, 1);
-  rect(ctx, S.rim, x, y + h - 5, w, 1);
-  rect(ctx, S.wallDark, x, y + h - 1, w, 1);
+  // The carved limestone pedestal (art 34), 64 x 32, its middle repeated or trimmed to fit w x h. Its top is the surface.
+  const art = sprite(`gal:pedestal:${w}:${h}`, () => {
+    const src = pack('gal-kit-empty-pedestal');
+    return refit(src, tiledCols(src.width, Math.round(w * ART), 48, 80), fitLines(src.height, Math.round(h * ART), [36]));
+  });
+  put(ctx, art, x, y);
   // The plaque. Its subject is elsewhere.
   const [a, b] = GALLERIA_WORDS.plaque;
   const pw = Math.max(textWidth(a), textWidth(b)) + 6;
@@ -481,22 +476,12 @@ export function drawGalleriaSolid(ctx: Ctx, s: Solid, level: Level, camX: number
       return;
     }
     case 'planter': {
-      rect(ctx, S.ground, x - 2, s.y + s.h - 1, s.w + 4, 3);
-      rect(ctx, S.ink, x - 1, s.y - 1, s.w + 2, s.h + 2);
-      // A clipped box hedge in a stone trough. Its flat top is the surface.
-      rect(ctx, C.leafB, x, s.y, s.w, 12);
-      rect(ctx, S.rim, x, s.y, s.w, 1);
-      rect(ctx, C.leafA, x, s.y + 1, s.w, 2);
-      for (let i = 2; i < s.w - 2; i += 5) {
-        rect(ctx, C.leafC, x + i, s.y + 5 + (i % 3), 2, 2);
-        rect(ctx, C.leafA, x + i + 2, s.y + 7 - (i % 2), 1, 1);
-      }
-      rect(ctx, S.ink, x, s.y + 12, s.w, 1);
-      rect(ctx, S.pale, x, s.y + 13, s.w, s.h - 13);
-      rect(ctx, S.rim, x, s.y + 13, s.w, 2);
-      rect(ctx, S.wallLo, x + 3, s.y + 18, s.w - 6, s.h - 24);
-      rect(ctx, S.wallHi, x + 4, s.y + 19, s.w - 8, s.h - 26);
-      rect(ctx, S.wallDark, x, s.y + s.h - 3, s.w, 3);
+      // A stone planter of low shrubs (art 34), 48 x 32, its middle repeated to the planter's width. The shrubs' top is the surface.
+      const art = sprite(`gal:planter:${s.w}:${s.h}`, () => {
+        const src = pack('gal-kit-planter');
+        return refit(src, tiledCols(src.width, Math.round(s.w * ART), 24, 72), fitLines(src.height, Math.round((s.h + PLANTER_LIFT) * ART), [44]));
+      });
+      put(ctx, art, x, s.y - PLANTER_LIFT);
       return;
     }
     case 'pedestal':

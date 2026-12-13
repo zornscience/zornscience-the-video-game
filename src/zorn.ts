@@ -90,6 +90,94 @@ export function drawZorn(
   rect(ctx, C.cyanHi, at(hi - 3, 3), ty + eye - 2, 3, 2);
 }
 
+/** How far the Coffee glow reaches past his outline, in logical pixels, and its opacity at each step out. */
+const GLOW = [0.9, 0.6, 0.34, 0.14];
+const GLOW_R = GLOW.length;
+/** Offsets within the glow's reach, nearest first, each with its ring (rounded distance, 1 to GLOW_R). */
+const GLOW_OFFSETS = (() => {
+  const out: { dx: number; dy: number; ring: number }[] = [];
+  for (let dy = -GLOW_R; dy <= GLOW_R; dy++) {
+    for (let dx = -GLOW_R; dx <= GLOW_R; dx++) {
+      const ring = Math.round(Math.hypot(dx, dy));
+      if (ring >= 1 && ring <= GLOW_R) out.push({ dx, dy, ring });
+    }
+  }
+  return out.sort((p, q) => p.ring - q.ring);
+})();
+
+/** The poses he can be drawn in during play, so the Coffee glow is built before it is first needed. */
+export const PLAY_POSES: readonly [ZornPose, number][] = [
+  ['idle', 0], ['idle', 1], ['run', 0], ['run', 1], ['run', 2], ['run', 3],
+  ['sprint', 0], ['sprint', 1], ['sprint', 2], ['sprint', 3], ['rise', 0], ['fall', 0], ['hit', 0], ['thumb', 0],
+];
+
+function glowSprite(pose: ZornPose, frame: number, color: string) {
+  const id = frameId(pose, frame);
+  return sprite(`zorn:glow:${id}:${color}`, () => {
+    // One read-back of the frame, then one write: a few milliseconds, not a stamp per pixel.
+    const body = pack(id);
+    const w = body.width + GLOW_R * 2;
+    const h = body.height + GLOW_R * 2;
+    const g = blank(w, h);
+    g.drawImage(body, GLOW_R, GLOW_R);
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    const solid = new Uint8Array(w * h);
+    for (let i = 0; i < solid.length; i++) solid[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
+    const r = parseInt(color.slice(1, 3), 16);
+    const gr = parseInt(color.slice(3, 5), 16);
+    const b = parseInt(color.slice(5, 7), 16);
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        const i = py * w + px;
+        d[i * 4 + 3] = 0;
+        if (solid[i]) continue;
+        for (const o of GLOW_OFFSETS) {
+          const x = px + o.dx;
+          const y = py + o.dy;
+          if (x < 0 || y < 0 || x >= w || y >= h || !solid[y * w + x]) continue;
+          d[i * 4] = r;
+          d[i * 4 + 1] = gr;
+          d[i * 4 + 2] = b;
+          d[i * 4 + 3] = Math.round(GLOW[o.ring - 1]! * 255);
+          break;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return g;
+  });
+}
+
+/** Build the Coffee glow for one pose now (see PLAY_POSES), so it is not built mid-sprint. */
+export function warmZornGlow(color: string, pose: ZornPose, frame: number): void {
+  glowSprite(pose, frame, color);
+}
+
+/**
+ * A soft stepped halo around Mr. Zorn's outline, drawn behind him while the
+ * Coffee lasts. Same position arguments as drawZorn; `alpha` scales it.
+ */
+export function drawZornGlow(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  facing: -1 | 1,
+  pose: ZornPose,
+  frame: number,
+  color: string,
+  alpha: number,
+): void {
+  if (alpha <= 0) return;
+  const art = glowSprite(pose, frame, color);
+  const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x - GLOW_R;
+  const ty = Math.round(y) + BOX.h - ANCHOR.y - GLOW_R;
+  const was = ctx.globalAlpha;
+  ctx.globalAlpha = was * Math.min(1, alpha);
+  put1(ctx, art, tx, ty, facing === -1);
+  ctx.globalAlpha = was;
+}
+
 /** Offsets of the centre of the top of his head from the top-left of the collision box, in logical pixels. */
 export function zornHead(facing: -1 | 1, pose: ZornPose, frame = 0): { x: number; y: number } {
   const [lo, hi, top] = HEAD[frameId(pose, frame)];

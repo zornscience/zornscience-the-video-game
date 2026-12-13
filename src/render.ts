@@ -77,7 +77,8 @@ import {
   type CartPose,
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
-import { drawZorn, zornHead, type ZornPose } from './zorn';
+import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
+import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -205,11 +206,11 @@ function drawSpill(ctx: Ctx, sp: SpillDef, level: Level, camX: number, tick: num
     return;
   }
   const s = spillSprite(sp.w, Math.floor(tick / 24) % SPILL_FRAMES);
-  put1(ctx, s, x, level.floorY - 3);
+  put(ctx, s, x, level.floorY - 3);
   // The flask or beaker it poured out of lies tipped over at the puddle's far end, inside its width.
   // Scenery only: what hurts is still spillRect.
   const glass = spillGlass(SPILL_GLASS[glassIndex(sp.id)]!);
-  put1(ctx, glass, x + sp.w - glass.width, level.floorY - 7);
+  put(ctx, glass, x + sp.w - glass.width / ART, level.floorY - 7);
 }
 
 /** Which glassware a spill gets: fixed by its id, so neighbours differ and it never changes. */
@@ -232,7 +233,7 @@ function drawStaticling(ctx: Ctx, def: StaticlingDef, st: StaticlingState, tune:
     // The ground symbol rises out of it and then stays.
     const mark = groundMark();
     const lift = Math.min(10, Math.floor(st.t / 2));
-    put1(ctx, mark, cx - mark.width / 2, def.y - 13 - lift);
+    put(ctx, mark, cx - mark.width / ART / 2, def.y - 13 - lift);
     return;
   }
   if (st.drop === 'fall') {
@@ -373,7 +374,7 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
     drawStaticArt(ctx, cs.riderT < 40 && Math.floor(cs.riderT / 6) % 2 === 0 ? 'out-sparks' : 'out', cx, r.y, cs.dir === -1);
     const mark = groundMark();
     const lift = Math.min(10, Math.floor(cs.riderT / 2));
-    put1(ctx, mark, cx - mark.width / 2, r.y - 13 - lift);
+    put(ctx, mark, cx - mark.width / ART / 2, r.y - 13 - lift);
     return;
   }
   const frame = staticWalk(tick);
@@ -441,7 +442,7 @@ function drawCheckpoints(ctx: Ctx, level: Level, reached: number, camX: number, 
       look.checkpoint(ctx, x, surface, floorY, stamped, i);
       continue;
     }
-    put1(ctx, station(stamped, i > 0), x - 16, floorY - 73);
+    put(ctx, station(stamped, i > 0), x - 16, floorY - 74);
   }
 }
 
@@ -559,7 +560,7 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   const x = e.x - camX;
   if (x > VIEW.width + 16 || x + e.w < -16) return;
   if (look.exit) look.exit(ctx, x + e.w / 2, level, open, locked, tick);
-  else put1(ctx, door(e.w, e.h), x - 6, e.y - 6);
+  else put(ctx, door(), x - 6, e.y + e.h - 71);
   // Lit sign with a moving arrow.
   edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
   rect(ctx, C.white, x - 1, e.y - 21, e.w + 2, H);
@@ -611,9 +612,9 @@ export function render(
   // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   const centreX = p.x + tune.playerWidth / 2;
-  // The Brassman running out ahead of him (Levels 1 to 8): through a hatch, the hatch stands open while it drops through.
+  // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open; a hatch stands open while it drops through.
   const chase = chaseView(gags.chase);
-  const leaving = chase !== null && chase.alpha > 0;
+  const leaving = chase !== null && chase.leaving && chase.alpha > 0;
   drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level) && !chase?.sinking, look);
   drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
@@ -646,7 +647,7 @@ export function render(
     const x = Math.round(lerp(shot.prevX, shot.x, alpha)) - camX;
     if (x + shot.w < 0 || x > VIEW.width) continue;
     const y = Math.round(lerp(shot.prevY, shot.y, alpha));
-    const food = foodArt(shot.kind, shot.ticks);
+    const food = foodArt(shot.kind, shot.ticks, shot.vy);
     if (food) put(ctx, food, x + shot.w / 2 - food.width / ART / 2, y + shot.h / 2 - food.height / ART / 2, shot.dir === -1);
     else put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
   }
@@ -735,21 +736,14 @@ export function render(
         edged(ctx, C.signYellow, lx, y + 10 + i * 11, len, 1, C.goldLo);
       }
     }
+    // The Coffee: a warm glow round him instead of a mug and pips; it blinks and fades in its last 1.5 s.
+    drawZornGlow(ctx, x, y, p.facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick));
     const rim = state.shieldTimer > 0 ? C.shield : undefined;
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn, rim);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
       const h = zornHead(p.facing, pose, frame);
       sparkle(ctx, Math.round(x + h.x) - 2, Math.round(y + h.y) - 1, gags.scalpT / frames(GAG.shineTime));
-    }
-    if (state.coffee.timer > 0) {
-      const total = frames(tune.coffeeTime);
-      // Move the mug and pips below his feet on jumps that reach the top of the view.
-      const mid = x + tune.playerWidth / 2;
-      const mugY = y - camY >= 33 ? y - 24 : y + tune.playerHeight + 14;
-      drawMug(ctx, mid, mugY);
-      const left = Math.ceil((state.coffee.timer / total) * 4);
-      for (let i = 0; i < left; i++) edged(ctx, C.warm, mid - 11 + i * 6, mugY + 12, 4, 2);
     }
     // After a clean hop from one lift to the other: a thought about pendulums.
     if (gags.bubble > 0) drawPendulum(ctx, x + tune.playerWidth, y, state.tick);
@@ -830,10 +824,13 @@ export function render(
 }
 
 /** Cafeteria food in flight from the food fight sheet (art prompt 17): it spins or wobbles every 6 steps. Null for other throws. */
-function foodArt(kind: StaticlingThrow, ticks: number): Sprite | null {
+function foodArt(kind: StaticlingThrow, ticks: number, vy = 0): Sprite | null {
   const alt = Math.floor(ticks / 6) % 2 === 1;
   if (kind === 'meatball') return pack(alt ? 'thrown-meatball-spin' : 'thrown-meatball');
   if (kind === 'jello') return pack(alt ? 'thrown-jello-wobble' : 'thrown-jello');
+  // The Level 1 stopper tumbles; the Level 2 paper plane tips its nose down once it starts to fall.
+  if (kind === 'stopper') return pack(alt ? 'kit-stopper-vertical' : 'kit-stopper-horizontal');
+  if (kind === 'paper-plane') return pack(vy > 40 ? 'kit-paper-plane-down' : 'kit-paper-plane-flat');
   return null;
 }
 

@@ -1,0 +1,1945 @@
+{
+  "atlases": [
+    {
+      "briefNumber": 22,
+      "path": "sprite-packs/level-2/hall-runners.png",
+      "pngSize": [
+        1024,
+        1536
+      ],
+      "sourceSize": [
+        192,
+        256
+      ],
+      "sourceOriginInPng": [
+        32,
+        128
+      ],
+      "exportScale": 5,
+      "sourcePixelsPerGamePixel": 1,
+      "frames": [
+        {
+          "name": "teal-hoodie-1",
+          "sourceRect": [
+            0,
+            0,
+            48,
+            64
+          ],
+          "pngRect": [
+            32,
+            128,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            10,
+            42,
+            58
+          ]
+        },
+        {
+          "name": "teal-hoodie-2",
+          "sourceRect": [
+            48,
+            0,
+            48,
+            64
+          ],
+          "pngRect": [
+            272,
+            128,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            10,
+            10,
+            38,
+            58
+          ]
+        },
+        {
+          "name": "teal-hoodie-3",
+          "sourceRect": [
+            96,
+            0,
+            48,
+            64
+          ],
+          "pngRect": [
+            512,
+            128,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            9,
+            41,
+            58
+          ]
+        },
+        {
+          "name": "teal-hoodie-4",
+          "sourceRect": [
+            144,
+            0,
+            48,
+            64
+          ],
+          "pngRect": [
+            752,
+            128,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            10,
+            9,
+            38,
+            58
+          ]
+        },
+        {
+          "name": "mustard-sweater-1",
+          "sourceRect": [
+            0,
+            64,
+            48,
+            64
+          ],
+          "pngRect": [
+            32,
+            448,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            9,
+            42,
+            58
+          ]
+        },
+        {
+          "name": "mustard-sweater-2",
+          "sourceRect": [
+            48,
+            64,
+            48,
+            64
+          ],
+          "pngRect": [
+            272,
+            448,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            11,
+            9,
+            37,
+            58
+          ]
+        },
+        {
+          "name": "mustard-sweater-3",
+          "sourceRect": [
+            96,
+            64,
+            48,
+            64
+          ],
+          "pngRect": [
+            512,
+            448,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            7,
+            9,
+            41,
+            58
+          ]
+        },
+        {
+          "name": "mustard-sweater-4",
+          "sourceRect": [
+            144,
+            64,
+            48,
+            64
+          ],
+          "pngRect": [
+            752,
+            448,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            10,
+            9,
+            38,
+            58
+          ]
+        },
+        {
+          "name": "burgundy-jacket-1",
+          "sourceRect": [
+            0,
+            128,
+            48,
+            64
+          ],
+          "pngRect": [
+            32,
+            768,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            9,
+            42,
+            58
+          ]
+        },
+        {
+          "name": "burgundy-jacket-2",
+          "sourceRect": [
+            48,
+            128,
+            48,
+            64
+          ],
+          "pngRect": [
+            272,
+            768,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            10,
+            9,
+            37,
+            58
+          ]
+        },
+        {
+          "name": "burgundy-jacket-3",
+          "sourceRect": [
+            96,
+            128,
+            48,
+            64
+          ],
+          "pngRect": [
+            512,
+            768,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            9,
+            42,
+            58
+          ]
+        },
+        {
+          "name": "burgundy-jacket-4",
+          "sourceRect": [
+            144,
+            128,
+            48,
+            64
+          ],
+          "pngRect": [
+            752,
+            768,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            10,
+            9,
+            37,
+            58
+          ]
+        },
+        {
+          "name": "lavender-top-1",
+          "sourceRect": [
+            0,
+            192,
+            48,
+            64
+          ],
+          "pngRect": [
+            32,
+            1088,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            9,
+            42,
+            58
+          ]
+        },
+        {
+          "name": "lavender-top-2",
+          "sourceRect": [
+            48,
+            192,
+            48,
+            64
+          ],
+          "pngRect": [
+            272,
+            1088,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            13,
+            9,
+            35,
+            58
+          ]
+        },
+        {
+          "name": "lavender-top-3",
+          "sourceRect": [
+            96,
+            192,
+            48,
+            64
+          ],
+          "pngRect": [
+            512,
+            1088,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            6,
+            9,
+            41,
+            58
+          ]
+        },
+        {
+          "name": "lavender-top-4",
+          "sourceRect": [
+            144,
+            192,
+            48,
+            64
+          ],
+          "pngRect": [
+            752,
+            1088,
+            240,
+            320
+          ],
+          "visibleBounds": [
+            12,
+            9,
+            35,
+            58
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 27,
+      "path": "sprite-packs/level-1/lab-checkin-exit.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        384,
+        160
+      ],
+      "sourceOriginInPng": [
+        0,
+        192
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "waiting",
+          "sourceRect": [
+            16,
+            12,
+            64,
+            148
+          ],
+          "pngRect": [
+            64,
+            240,
+            256,
+            592
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            64,
+            148
+          ]
+        },
+        {
+          "name": "checked-in",
+          "sourceRect": [
+            112,
+            12,
+            64,
+            148
+          ],
+          "pngRect": [
+            448,
+            240,
+            256,
+            592
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            64,
+            148
+          ]
+        },
+        {
+          "name": "checked-in-twice",
+          "sourceRect": [
+            208,
+            12,
+            64,
+            148
+          ],
+          "pngRect": [
+            832,
+            240,
+            256,
+            592
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            64,
+            148
+          ]
+        },
+        {
+          "name": "classroom-exit",
+          "sourceRect": [
+            292,
+            18,
+            88,
+            142
+          ],
+          "pngRect": [
+            1168,
+            264,
+            352,
+            568
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            88,
+            142
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 28,
+      "path": "sprite-packs/level-2/hall-wall-kit.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        384,
+        256
+      ],
+      "sourceOriginInPng": [
+        0,
+        0
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "sash-window",
+          "sourceRect": [
+            9,
+            8,
+            76,
+            184
+          ],
+          "pngRect": [
+            36,
+            32,
+            304,
+            736
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            76,
+            184
+          ]
+        },
+        {
+          "name": "wall-lockers",
+          "sourceRect": [
+            103,
+            60,
+            86,
+            132
+          ],
+          "pngRect": [
+            412,
+            240,
+            344,
+            528
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            86,
+            132
+          ]
+        },
+        {
+          "name": "classroom-door",
+          "sourceRect": [
+            214,
+            40,
+            96,
+            152
+          ],
+          "pngRect": [
+            856,
+            160,
+            384,
+            608
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            96,
+            152
+          ]
+        },
+        {
+          "name": "fire-alarm",
+          "sourceRect": [
+            338,
+            174,
+            14,
+            18
+          ],
+          "pngRect": [
+            1352,
+            696,
+            56,
+            72
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            14,
+            18
+          ]
+        },
+        {
+          "name": "pennant-string",
+          "sourceRect": [
+            28,
+            196,
+            112,
+            56
+          ],
+          "pngRect": [
+            112,
+            784,
+            448,
+            224
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            112,
+            56
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 29,
+      "path": "sprite-packs/shared/sprites/spills-and-props.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        384,
+        144
+      ],
+      "sourceOriginInPng": [
+        0,
+        224
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "puddle-1",
+          "sourceRect": [
+            0,
+            15,
+            96,
+            18
+          ],
+          "pngRect": [
+            0,
+            284,
+            384,
+            72
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            96,
+            18
+          ]
+        },
+        {
+          "name": "puddle-2",
+          "sourceRect": [
+            96,
+            15,
+            96,
+            18
+          ],
+          "pngRect": [
+            384,
+            284,
+            384,
+            72
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            96,
+            18
+          ]
+        },
+        {
+          "name": "flask-tipped",
+          "sourceRect": [
+            220,
+            12,
+            40,
+            24
+          ],
+          "pngRect": [
+            880,
+            272,
+            160,
+            96
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            40,
+            24
+          ]
+        },
+        {
+          "name": "beaker-tipped",
+          "sourceRect": [
+            316,
+            12,
+            40,
+            24
+          ],
+          "pngRect": [
+            1264,
+            272,
+            160,
+            96
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            40,
+            24
+          ]
+        },
+        {
+          "name": "beaker-broken",
+          "sourceRect": [
+            28,
+            60,
+            40,
+            24
+          ],
+          "pngRect": [
+            112,
+            464,
+            160,
+            96
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            40,
+            24
+          ]
+        },
+        {
+          "name": "stopper-horizontal",
+          "sourceRect": [
+            134,
+            64,
+            20,
+            16
+          ],
+          "pngRect": [
+            536,
+            480,
+            80,
+            64
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            20,
+            16
+          ]
+        },
+        {
+          "name": "stopper-vertical",
+          "sourceRect": [
+            232,
+            62,
+            16,
+            20
+          ],
+          "pngRect": [
+            928,
+            472,
+            64,
+            80
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            16,
+            20
+          ]
+        },
+        {
+          "name": "paper-plane-flat",
+          "sourceRect": [
+            320,
+            64,
+            32,
+            16
+          ],
+          "pngRect": [
+            1280,
+            480,
+            128,
+            64
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            32,
+            16
+          ]
+        },
+        {
+          "name": "paper-plane-down",
+          "sourceRect": [
+            34,
+            107,
+            28,
+            26
+          ],
+          "pngRect": [
+            136,
+            652,
+            112,
+            104
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            28,
+            26
+          ]
+        },
+        {
+          "name": "ground-symbol",
+          "sourceRect": [
+            131,
+            109,
+            26,
+            22
+          ],
+          "pngRect": [
+            524,
+            660,
+            104,
+            88
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            26,
+            22
+          ]
+        },
+        {
+          "name": "wet-floor-sign",
+          "sourceRect": [
+            226,
+            100,
+            28,
+            40
+          ],
+          "pngRect": [
+            904,
+            624,
+            112,
+            160
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            28,
+            40
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 30,
+      "path": "sprite-packs/level-1/lab-joke-props.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        384,
+        256
+      ],
+      "sourceOriginInPng": [
+        0,
+        0
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "blank-whiteboard",
+          "sourceRect": [
+            8,
+            12,
+            176,
+            124
+          ],
+          "pngRect": [
+            32,
+            48,
+            704,
+            496
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            176,
+            124
+          ]
+        },
+        {
+          "name": "atom-poster",
+          "sourceRect": [
+            204,
+            22,
+            80,
+            92
+          ],
+          "pngRect": [
+            816,
+            88,
+            320,
+            368
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            80,
+            92
+          ]
+        },
+        {
+          "name": "flask-poster",
+          "sourceRect": [
+            296,
+            22,
+            80,
+            92
+          ],
+          "pngRect": [
+            1184,
+            88,
+            320,
+            368
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            80,
+            92
+          ]
+        },
+        {
+          "name": "pause-card",
+          "sourceRect": [
+            6,
+            164,
+            128,
+            56
+          ],
+          "pngRect": [
+            24,
+            656,
+            512,
+            224
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            128,
+            56
+          ]
+        },
+        {
+          "name": "black-belt",
+          "sourceRect": [
+            142,
+            164,
+            96,
+            60
+          ],
+          "pngRect": [
+            568,
+            656,
+            384,
+            240
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            96,
+            60
+          ]
+        },
+        {
+          "name": "candy-jar",
+          "sourceRect": [
+            253,
+            172,
+            36,
+            44
+          ],
+          "pngRect": [
+            1012,
+            688,
+            144,
+            176
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            36,
+            44
+          ]
+        },
+        {
+          "name": "felt-pennant",
+          "sourceRect": [
+            314,
+            164,
+            48,
+            60
+          ],
+          "pngRect": [
+            1256,
+            656,
+            192,
+            240
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            48,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 31,
+      "path": "sprite-packs/level-1/lab-room-doorway-v2.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        256,
+        170
+      ],
+      "sourceOriginInPng": [
+        0,
+        2
+      ],
+      "exportScale": 6,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "wall-repeat",
+          "sourceRect": [
+            35,
+            6,
+            16,
+            64
+          ],
+          "pngRect": [
+            210,
+            38,
+            96,
+            384
+          ],
+          "visibleBounds": [
+            1,
+            0,
+            15,
+            64
+          ]
+        },
+        {
+          "name": "wall-lintel",
+          "sourceRect": [
+            94,
+            46,
+            16,
+            24
+          ],
+          "pngRect": [
+            564,
+            278,
+            96,
+            144
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            16,
+            24
+          ]
+        },
+        {
+          "name": "open-door",
+          "sourceRect": [
+            160,
+            10,
+            60,
+            160
+          ],
+          "pngRect": [
+            960,
+            62,
+            360,
+            960
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            60,
+            160
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 32,
+      "path": "sprite-packs/opening/opening-brass-walk.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        330,
+        192
+      ],
+      "sourceOriginInPng": [
+        108,
+        128
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "walk-1",
+          "sourceRect": [
+            0,
+            0,
+            110,
+            96
+          ],
+          "pngRect": [
+            108,
+            128,
+            440,
+            384
+          ],
+          "visibleBounds": [
+            20,
+            7,
+            89,
+            96
+          ]
+        },
+        {
+          "name": "walk-2",
+          "sourceRect": [
+            110,
+            0,
+            110,
+            96
+          ],
+          "pngRect": [
+            548,
+            128,
+            440,
+            384
+          ],
+          "visibleBounds": [
+            21,
+            12,
+            89,
+            96
+          ]
+        },
+        {
+          "name": "walk-3",
+          "sourceRect": [
+            220,
+            0,
+            110,
+            96
+          ],
+          "pngRect": [
+            988,
+            128,
+            440,
+            384
+          ],
+          "visibleBounds": [
+            22,
+            7,
+            87,
+            96
+          ]
+        },
+        {
+          "name": "walk-4",
+          "sourceRect": [
+            0,
+            96,
+            110,
+            96
+          ],
+          "pngRect": [
+            108,
+            512,
+            440,
+            384
+          ],
+          "visibleBounds": [
+            18,
+            4,
+            92,
+            96
+          ]
+        },
+        {
+          "name": "walk-5",
+          "sourceRect": [
+            110,
+            96,
+            110,
+            96
+          ],
+          "pngRect": [
+            548,
+            512,
+            440,
+            384
+          ],
+          "visibleBounds": [
+            23,
+            11,
+            87,
+            96
+          ]
+        },
+        {
+          "name": "walk-6",
+          "sourceRect": [
+            220,
+            96,
+            110,
+            96
+          ],
+          "pngRect": [
+            988,
+            512,
+            440,
+            384
+          ],
+          "visibleBounds": [
+            22,
+            4,
+            87,
+            96
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 33,
+      "path": "sprite-packs/opening/classroom-scene-kit.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        512,
+        341
+      ],
+      "sourceOriginInPng": [
+        0,
+        0
+      ],
+      "exportScale": 3,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "atom-whiteboard",
+          "sourceRect": [
+            15,
+            26,
+            248,
+            132
+          ],
+          "pngRect": [
+            45,
+            78,
+            744,
+            396
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            248,
+            132
+          ]
+        },
+        {
+          "name": "clock-face",
+          "sourceRect": [
+            315,
+            16,
+            148,
+            148
+          ],
+          "pngRect": [
+            945,
+            48,
+            444,
+            444
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            148,
+            148
+          ]
+        },
+        {
+          "name": "teachers-desk",
+          "sourceRect": [
+            25,
+            217,
+            128,
+            64
+          ],
+          "pngRect": [
+            75,
+            651,
+            384,
+            192
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            128,
+            64
+          ]
+        },
+        {
+          "name": "wall-outlet",
+          "sourceRect": [
+            220,
+            224,
+            38,
+            50
+          ],
+          "pngRect": [
+            660,
+            672,
+            114,
+            150
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            38,
+            50
+          ]
+        },
+        {
+          "name": "plug-unplugged",
+          "sourceRect": [
+            330,
+            240,
+            28,
+            18
+          ],
+          "pngRect": [
+            990,
+            720,
+            84,
+            54
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            28,
+            17
+          ]
+        },
+        {
+          "name": "plug-inserted",
+          "sourceRect": [
+            423,
+            240,
+            28,
+            18
+          ],
+          "pngRect": [
+            1269,
+            720,
+            84,
+            54
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            22,
+            18
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 34,
+      "path": "sprite-packs/level-3/sprites/galleria-extras.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        384,
+        256
+      ],
+      "sourceOriginInPng": [
+        0,
+        0
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "gym-entrance",
+          "sourceRect": [
+            4,
+            8,
+            192,
+            240
+          ],
+          "pngRect": [
+            16,
+            32,
+            768,
+            960
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            192,
+            240
+          ]
+        },
+        {
+          "name": "empty-pedestal",
+          "sourceRect": [
+            224,
+            17,
+            128,
+            64
+          ],
+          "pngRect": [
+            896,
+            68,
+            512,
+            256
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            128,
+            64
+          ]
+        },
+        {
+          "name": "planter",
+          "sourceRect": [
+            240,
+            96,
+            96,
+            64
+          ],
+          "pngRect": [
+            960,
+            384,
+            384,
+            256
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            96,
+            64
+          ]
+        },
+        {
+          "name": "hanging-sign",
+          "sourceRect": [
+            222,
+            190,
+            140,
+            48
+          ],
+          "pngRect": [
+            888,
+            760,
+            560,
+            192
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            140,
+            48
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 35,
+      "path": "sprite-packs/level-5/sheets/office-extras.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        768,
+        512
+      ],
+      "sourceOriginInPng": [
+        0,
+        0
+      ],
+      "exportScale": 2,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "copier-idle",
+          "sourceRect": [
+            42,
+            34,
+            315,
+            220
+          ],
+          "pngRect": [
+            84,
+            68,
+            630,
+            440
+          ],
+          "visibleBounds": [
+            19,
+            0,
+            295,
+            220
+          ]
+        },
+        {
+          "name": "copier-happy-hop",
+          "sourceRect": [
+            411,
+            34,
+            315,
+            220
+          ],
+          "pngRect": [
+            822,
+            68,
+            630,
+            440
+          ],
+          "visibleBounds": [
+            19,
+            9,
+            295,
+            220
+          ]
+        },
+        {
+          "name": "corridor-window",
+          "sourceRect": [
+            39,
+            320,
+            128,
+            108
+          ],
+          "pngRect": [
+            78,
+            640,
+            256,
+            216
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            128,
+            108
+          ]
+        },
+        {
+          "name": "mail-slots",
+          "sourceRect": [
+            282,
+            329,
+            172,
+            90
+          ],
+          "pngRect": [
+            564,
+            658,
+            344,
+            180
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            172,
+            90
+          ]
+        },
+        {
+          "name": "wall-shelf",
+          "sourceRect": [
+            533,
+            358,
+            192,
+            32
+          ],
+          "pngRect": [
+            1066,
+            716,
+            384,
+            64
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            192,
+            32
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 36,
+      "path": "sprite-packs/level-8/sheets/fieldhouse-extras.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        256,
+        170
+      ],
+      "sourceOriginInPng": [
+        0,
+        2
+      ],
+      "exportScale": 6,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "stair-flight",
+          "sourceRect": [
+            4,
+            2,
+            112,
+            112
+          ],
+          "pngRect": [
+            24,
+            14,
+            672,
+            672
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            112,
+            112
+          ]
+        },
+        {
+          "name": "ball-machine-idle",
+          "sourceRect": [
+            130,
+            38,
+            44,
+            40
+          ],
+          "pngRect": [
+            780,
+            230,
+            264,
+            240
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            33,
+            39
+          ]
+        },
+        {
+          "name": "ball-machine-fire",
+          "sourceRect": [
+            198,
+            38,
+            44,
+            40
+          ],
+          "pngRect": [
+            1188,
+            230,
+            264,
+            240
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            44,
+            40
+          ]
+        },
+        {
+          "name": "hook-with-key",
+          "sourceRect": [
+            10,
+            120,
+            24,
+            44
+          ],
+          "pngRect": [
+            60,
+            722,
+            144,
+            264
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            24,
+            44
+          ]
+        },
+        {
+          "name": "hook-empty",
+          "sourceRect": [
+            48,
+            120,
+            24,
+            44
+          ],
+          "pngRect": [
+            288,
+            722,
+            144,
+            264
+          ],
+          "visibleBounds": [
+            1,
+            0,
+            23,
+            32
+          ]
+        },
+        {
+          "name": "padlock-closed",
+          "sourceRect": [
+            86,
+            134,
+            12,
+            16
+          ],
+          "pngRect": [
+            516,
+            806,
+            72,
+            96
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            12,
+            16
+          ]
+        },
+        {
+          "name": "padlock-open",
+          "sourceRect": [
+            112,
+            134,
+            12,
+            16
+          ],
+          "pngRect": [
+            672,
+            806,
+            72,
+            96
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            12,
+            16
+          ]
+        },
+        {
+          "name": "closed-hatch",
+          "sourceRect": [
+            124,
+            131,
+            128,
+            24
+          ],
+          "pngRect": [
+            744,
+            788,
+            768,
+            144
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            128,
+            24
+          ]
+        }
+      ]
+    },
+    {
+      "briefNumber": 37,
+      "path": "sprite-packs/level-9/sheets/basement-extras.png",
+      "pngSize": [
+        1536,
+        1024
+      ],
+      "sourceSize": [
+        384,
+        256
+      ],
+      "sourceOriginInPng": [
+        0,
+        0
+      ],
+      "exportScale": 4,
+      "sourcePixelsPerGamePixel": 2,
+      "frames": [
+        {
+          "name": "brassman-down",
+          "sourceRect": [
+            16,
+            20,
+            160,
+            80
+          ],
+          "pngRect": [
+            64,
+            80,
+            640,
+            320
+          ],
+          "visibleBounds": [
+            0,
+            25,
+            160,
+            80
+          ]
+        },
+        {
+          "name": "brassman-twitch",
+          "sourceRect": [
+            208,
+            20,
+            160,
+            80
+          ],
+          "pngRect": [
+            832,
+            80,
+            640,
+            320
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            160,
+            80
+          ]
+        },
+        {
+          "name": "lift-platform",
+          "sourceRect": [
+            10,
+            175,
+            128,
+            16
+          ],
+          "pngRect": [
+            40,
+            700,
+            512,
+            64
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            128,
+            16
+          ]
+        },
+        {
+          "name": "lift-chain",
+          "sourceRect": [
+            157,
+            168,
+            8,
+            32
+          ],
+          "pngRect": [
+            628,
+            672,
+            32,
+            128
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            8,
+            32
+          ]
+        },
+        {
+          "name": "fuse-box-off",
+          "sourceRect": [
+            205,
+            143,
+            48,
+            80
+          ],
+          "pngRect": [
+            820,
+            572,
+            192,
+            320
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            48,
+            80
+          ]
+        },
+        {
+          "name": "fuse-box-on",
+          "sourceRect": [
+            290,
+            143,
+            48,
+            80
+          ],
+          "pngRect": [
+            1160,
+            572,
+            192,
+            320
+          ],
+          "visibleBounds": [
+            0,
+            0,
+            48,
+            80
+          ]
+        }
+      ]
+    }
+  ]
+}

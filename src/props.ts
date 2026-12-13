@@ -317,38 +317,21 @@ export function foodSplat(kind: StaticlingThrow): Sprite {
   });
 }
 
-/** The electrical ground symbol: a stem and three bars, each shorter than the last. 13 x 11. */
+/** The electrical ground symbol: a stem and three bars, each shorter than the last. 13 x 11 logical, at art density: stamp with put. */
 export function groundMark(): Sprite {
-  return sprite('groundMark', () => {
-    const g = blank(13, 11);
-    px(g, C.chalk, 6, 1, 1, 3);
-    px(g, C.chalk, 1, 4, 11, 1);
-    px(g, C.chalk, 3, 6, 7, 1);
-    px(g, C.chalk, 5, 8, 3, 1);
-    outline(g, C.outline);
-    return g;
-  });
+  return pack('kit-ground-symbol');
 }
 
 export const SPILL_FRAMES = 2;
 
-/** A puddle w wide lying on the floor line: 3 px of it stand above the floor, the rest lies on the tiles. w x 9. */
+/**
+ * A puddle w wide lying on the floor line: 3 px of it stand above the floor, the rest lies on the tiles. w x 9 logical,
+ * at art density (stamp with put). The art is 48 px wide; a wider puddle repeats two plain columns of its middle.
+ */
 export function spill(w: number, frame: number): Sprite {
   return sprite(`spill:${w}:${frame}`, () => {
-    const g = blank(w, 9);
-    // Body, with a ragged edge at both ends.
-    px(g, C.purple, 3, 1, w - 6, 7);
-    px(g, C.purple, 1, 3, w - 2, 4);
-    px(g, C.purpleHi, 4, 1, w - 8, 1);
-    px(g, C.violetLo, 2, 6, w - 4, 1);
-    // Bubbles along the top, rising and popping in turn.
-    for (let x = 6; x < w - 6; x += 11) {
-      const up = (Math.floor(x / 11) + frame) % 2;
-      px(g, C.violetHi, x, up ? 0 : 2, 3, 2);
-      px(g, C.white, x, up ? 0 : 2, 1, 1);
-    }
-    outline(g, C.violetLo);
-    return g;
+    const src = pack(frame % 2 ? 'kit-puddle-2' : 'kit-puddle-1');
+    return refit(src, fitLines(src.width, Math.round(w * 2), [34, 62]), lines(src.height));
   });
 }
 
@@ -358,56 +341,10 @@ export const SPILL_GLASS: readonly SpillGlass[] = ['flask', 'beaker', 'broken'];
 /**
  * The glassware a spill came out of, tipped over on the floor with its mouth to
  * the LEFT, towards the puddle, and a last bit of the chemical still inside.
- * Decoration only. 20 x 12; the glass rests on row 10, the outline under it is row 11.
+ * Decoration only. 20 x 12 logical, at art density (stamp with put).
  */
 export function spillGlass(kind: SpillGlass): Sprite {
-  return sprite(`spill-glass:${kind}`, () => {
-    const g = blank(20, 12);
-    const glass = C.glass;
-    const shine = C.white;
-    const edge = C.cyanLo;
-    if (kind === 'flask') {
-      // An Erlenmeyer flask on its side: the neck to the left, the cone widening to its flat base.
-      px(g, edge, 1, 5, 1, 3); // the lip
-      px(g, glass, 2, 5, 4, 3); // the neck
-      for (let i = 0; i <= 10; i++) {
-        const half = 2 + Math.floor(i / 2.5);
-        px(g, glass, 6 + i, 6 - half, 1, 2 * half + 1);
-      }
-      px(g, C.purple, 9, 8, 8, 2); // what is left in it, lying along the low side
-      px(g, C.purpleHi, 10, 8, 5, 1);
-      px(g, edge, 17, 2, 1, 9); // the base
-      px(g, shine, 3, 5, 3, 1);
-      px(g, shine, 8, 3, 5, 1);
-      px(g, edge, 12, 5, 1, 1); // the printed scale
-      px(g, edge, 14, 5, 1, 1);
-    } else {
-      // A beaker on its side: the open mouth (with its spout) to the left, the base to the right.
-      const broken = kind === 'broken';
-      px(g, glass, 3, 3, 12, 8);
-      px(g, edge, 15, 3, 1, 8); // the base
-      if (broken) {
-        // The mouth snapped off in a jagged edge.
-        px(g, glass, 2, 5, 1, 4);
-        for (const [x, y, h] of [[3, 3, 1], [3, 10, 1], [4, 3, 2], [5, 10, 1], [6, 3, 1]] as const) g.clearRect(x, y, 1, h);
-      } else {
-        px(g, glass, 2, 2, 1, 10); // the rim, a pixel proud all round
-        px(g, glass, 1, 1, 2, 2); // the spout
-      }
-      px(g, C.purple, 4, 9, 11, 2);
-      px(g, C.purpleHi, 6, 9, 6, 1);
-      px(g, shine, 5, 4, 8, 1);
-      for (let x = 7; x <= 13; x += 3) px(g, edge, x, 6, 1, 2); // the graduations
-      if (broken) {
-        // Shards scattered over the floor past it.
-        px(g, glass, 17, 9, 2, 1);
-        px(g, glass, 18, 10, 1, 1);
-        px(g, shine, 17, 9, 1, 1);
-      }
-    }
-    outline(g, C.outline);
-    return g;
-  });
+  return pack(kind === 'flask' ? 'kit-flask-tipped' : kind === 'beaker' ? 'kit-beaker-tipped' : 'kit-beaker-broken');
 }
 
 // ---- Runaway Projector ------------------------------------------------------------
@@ -421,58 +358,20 @@ export function cart(pose: CartPose): Sprite {
 
 // ---- Checkpoint and exit -----------------------------------------------------------
 
-/** The attendance station: a post with a clipboard and a lamp. The post stands 16 px in from the sprite's left edge. */
+/**
+ * The attendance station: a post with a clipboard and a lamp, 32 x 74 logical at art density (stamp with put).
+ * The post stands 16 px in from the sprite's left edge and its foot on the sprite's bottom row.
+ */
 export function station(stamped: boolean, again = false): Sprite {
-  return sprite(`station:${stamped ? 1 : 0}:${again ? 1 : 0}`, () => {
-    const g = blank(32, 74);
-    g.translate(1, 1);
-    px(g, C.steelLo, 14, 28, 3, 43);
-    px(g, C.steelHi, 14, 28, 1, 43);
-    px(g, C.steelLo, 8, 70, 14, 2);
-    px(g, C.steelHi, 8, 70, 14, 1);
-    px(g, C.woodLo, 3, 9, 24, 21);
-    px(g, C.paper, 4, 11, 22, 18);
-    for (let i = 0; i < 4; i++) px(g, C.paperLine, 7, 15 + i * 4, 16, 1);
-    px(g, C.steel, 10, 6, 10, 5);
-    px(g, C.steelHi, 10, 6, 10, 1);
-    px(g, C.steelDark, 11, 1, 8, 6);
-    px(g, stamped ? C.stamp : C.steelLo, 12, 2, 6, 4);
-    if (stamped && again) {
-      // The second station stamps twice.
-      limb(g, C.stamp, [6, 19], [9, 23], 1.1);
-      limb(g, C.stamp, [9, 23], [15, 14], 1.1);
-      limb(g, C.stamp, [14, 21], [17, 25], 1.1);
-      limb(g, C.stamp, [17, 25], [24, 16], 1.1);
-    } else if (stamped) {
-      limb(g, C.stamp, [8, 20], [12, 25], 1.2);
-      limb(g, C.stamp, [12, 25], [23, 14], 1.2);
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    outline(g, C.outline);
-    return g;
-  });
+  return pack(!stamped ? 'kit-waiting' : again ? 'kit-checked-in-twice' : 'kit-checked-in');
 }
 
-/** An open doorway into the blue-locker hall, in a wooden frame. The opening is w x h logical and starts 6 px in. */
-export function door(w: number, h: number): Sprite {
-  return sprite(`door:${w}:${h}`, () => {
-    const g = blank(w + 12, h + 7);
-    px(g, C.exitFrame, 1, 1, w + 10, h + 5);
-    px(g, C.woodHi, 1, 1, w + 10, 1);
-    px(g, C.woodLo, 1, 1, 2, h + 5);
-    px(g, C.exitDark, 6, 6, w, h);
-    // Lockers down the hall, and light on the floor.
-    for (let i = 0; i < 3; i++) {
-      px(g, C.exitHall, 8 + i * 8, 10, 6, h - 10);
-      px(g, C.winFrameHi, 8 + i * 8, 10, 6, 1);
-      px(g, C.exitDark, 10 + i * 8, 14, 3, 1);
-      px(g, C.steel, 12 + i * 8, 25, 1, 3);
-    }
-    px(g, C.winFrame, 6, h, w, 6);
-    px(g, C.winFrameHi, 6, h, w, 1);
-    outline(g, C.outline);
-    return g;
-  });
+/**
+ * The open doorway into the blue-locker hall, in a wooden frame: 44 x 71 logical at art density (stamp with put).
+ * The opening is 32 x 64 and starts 6 px in; the frame's foot is its bottom row.
+ */
+export function door(): Sprite {
+  return pack('kit-classroom-exit');
 }
 
 // ---- Locker hall ---------------------------------------------------------------
@@ -480,16 +379,7 @@ export function door(w: number, h: number): Sprite {
 // Level 2 sprite pack (see render.ts and hallart.ts). What is left here is the
 // art the pack does not have, drawn at the pack's pixel size.
 
-/** A fold-out wet-floor sign with a warning mark. 14 x 20, standing on the floor. */
+/** A fold-out wet-floor sign with a slipping figure. 14 x 20 logical, at art density (stamp with put), standing on the floor. */
 export function wetSign(): Sprite {
-  return sprite('wetSign', () => {
-    const g = blank(14, 20);
-    poly(g, C.signYellow, [[5, 1], [9, 1], [13, 19], [1, 19]]);
-    px(g, C.goldHi, 5, 1, 4, 1);
-    px(g, C.outline, 6, 6, 2, 6);
-    px(g, C.outline, 6, 14, 2, 2);
-    px(g, C.goldLo, 2, 18, 10, 1);
-    outline(g, C.outline);
-    return g;
-  });
+  return pack('kit-wet-floor-sign');
 }

@@ -11,7 +11,7 @@ import { GAG, eyeRollProgress, type GagState } from './gags';
 import { BACK_COUNTER_TOP, type Level, type PosterKind, type Rect } from './level';
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
-import { ART, blank, ell, outline, poly, put, put1, px, refit, ring, sprite, wash, type Sprite } from './pix';
+import { ART, blank, put, put1, px, refit, sprite, wash, type Sprite } from './pix';
 import { VIEW, frames } from './tunables';
 
 /** Words shown on lab signs and equipment, already in the player's language. */
@@ -42,12 +42,8 @@ const B = {
   woodHi: '#f2dcae',
   woodLo: '#d0a96a',
   handle: '#9a8f7c',
-  candy: ['#f0503c', '#ffc533', '#3fc4ff', '#5fae38'],
-  pennant: '#c8463c',
   screen: '#eef1f4',
   screenShade: '#cfd5dc',
-  posterA: '#f3ecd2',
-  posterB: '#dfeaf4',
 } as const;
 
 const on = (x: number, w: number): boolean => x < VIEW.width && x + w > 0;
@@ -100,20 +96,6 @@ function counterBay(): Sprite {
     return g;
   });
 }
-
-function jarSprite(): Ctx {
-  // The Friday candy jar. 18 x 22 logical.
-  const g = blank(36, 44);
-  px(g, C.glass, 4, 10, 28, 32);
-  px(g, C.white, 6, 12, 3, 26);
-  for (let i = 0; i < 20; i++) px(g, B.candy[(i * 3 + Math.floor(i / 5)) % 4]!, 7 + (i % 5) * 5, 36 - Math.floor(i / 5) * 5, 4, 4);
-  px(g, C.steelLo, 6, 4, 24, 6);
-  px(g, C.steelHi, 6, 4, 24, 2);
-  px(g, C.steelLo, 14, 1, 8, 3);
-  outline(g, C.outline);
-  return g;
-}
-
 
 const LIGHT_SPACING = 144;
 
@@ -221,12 +203,14 @@ export function drawWall(ctx: Ctx, level: Level, camX: number): void {
   }
 }
 
-function eyes(ctx: Ctx, cx: number, cy: number, gap: number, look: { x: number; y: number }): void {
-  for (const ex of [cx - gap, cx + gap]) {
-    rect(ctx, C.outline, ex - 3, cy - 3, 7, 7);
-    rect(ctx, C.white, ex - 2.5, cy - 2.5, 6, 6);
-    rect(ctx, C.outline, ex - 1 + look.x, cy - 1 + look.y, 2.5, 2.5);
-  }
+/** Where each poster's painted eyes are, logical px from its top left: left eye x, eye row, right eye x. */
+const POSTER_EYES = [
+  [14.5, 15, 25],
+  [15, 18, 24.5],
+] as const;
+
+function pupils(ctx: Ctx, x: number, y: number, eye: readonly [number, number, number], look: { x: number; y: number }): void {
+  for (const ex of [eye[0], eye[2]]) rect(ctx, C.outline, x + ex - 1 + look.x, y + eye[1] - 1 + look.y, 2.5, 2.5);
 }
 
 /** Small picture on the joke board, one per joke, so the board visibly changes between runs. */
@@ -257,53 +241,25 @@ function doodle(ctx: Ctx, joke: number, x: number, y: number): void {
   }
 }
 
-function posterArt(which: number): Ctx {
-  // The picture on an eye poster, below where its eyes go. 40 x 52 art px.
-  const g = blank(40, 52);
-  if (which === 0) {
-    ring(g, C.goldLo, 20, 26, 17, 7, 0.6, 2.4);
-    ring(g, C.goldLo, 20, 26, 17, 7, -0.6, 2.4);
-    ring(g, C.gold, 20, 26, 17, 7, 0.6, 1.2);
-    ring(g, C.gold, 20, 26, 17, 7, -0.6, 1.2);
-    ell(g, C.nucC, 20, 26, 5, 5);
-    ell(g, C.nucA, 19, 25, 3.4, 3.4);
-  } else {
-    px(g, C.glass, 16, 6, 8, 12);
-    poly(g, C.glass, [[15, 17], [25, 17], [34, 46], [6, 46]]);
-    poly(g, C.purple, [[13, 26], [27, 26], [33, 46], [7, 46]]);
-    px(g, C.purpleHi, 12, 32, 2, 10);
-    outline(g, C.steelDark);
-  }
-  return g;
-}
-
 export function drawDecor(ctx: Ctx, level: Level, gags: GagState, words: ScreenWords, camX: number): void {
   const d = level.decor;
   if (!d) return;
   const h = 1 / ART; // one art pixel, for fine edges
 
-  // Joke of the Day board: a whiteboard in a metal frame.
+  // Joke of the Day board: the whiteboard art (88 x 62, the board's rect), with the joke written on it in code.
+  // Its writing area runs from about (5, 6) to (83, 54) inside the frame; the marker tray is below that.
   {
     const b = d.jokeBoard;
     const x = b.x - camX;
     if (on(x, b.w)) {
-      rect(ctx, C.outline, x - 2 - h, b.y - 2 - h, b.w + 4 + 1, b.h + 4 + 1);
-      rect(ctx, C.steel, x - 2, b.y - 2, b.w + 4, b.h + 4);
-      rect(ctx, C.steelHi, x - 2, b.y - 2, b.w + 4, 1);
-      rect(ctx, C.white, x, b.y, b.w, b.h);
-      rect(ctx, C.paper, x, b.y + b.h - 4, b.w, 4);
-      rect(ctx, C.inkRed, x + 6, b.y + 6, 40, 3); // heading
-      rect(ctx, C.inkRed, x + 6, b.y + 11, 26, 1);
+      put(ctx, pack('lab-kit-blank-whiteboard'), x, b.y);
+      rect(ctx, C.inkRed, x + 8, b.y + 9, 40, 3); // heading
+      rect(ctx, C.inkRed, x + 8, b.y + 14, 26, 1);
       // The joke itself as marker lines; their lengths change with the joke.
       const lens = [[58, 44, 50], [62, 36, 54], [48, 60, 30], [40, 56, 46], [60, 52, 22], [52, 40, 58]][gags.joke % 6]!;
-      for (let i = 0; i < 3; i++) rect(ctx, C.ink, x + 6, b.y + 20 + i * 8, Math.min(lens[i]!, b.w - 30), 2);
-      doodle(ctx, gags.joke, x + b.w - 22, b.y + 38);
-      rect(ctx, C.ink, x + 6, b.y + 46, 18, 2);
-      // Marker tray.
-      rect(ctx, C.outline, x + 8 - h, b.y + b.h + 2 - h, b.w - 16 + 1, 3 + 1);
-      rect(ctx, C.steelLo, x + 8, b.y + b.h + 2, b.w - 16, 3);
-      rect(ctx, C.inkRed, x + 14, b.y + b.h, 8, 2);
-      rect(ctx, C.shirt, x + 26, b.y + b.h, 8, 2);
+      for (let i = 0; i < 3; i++) rect(ctx, C.ink, x + 8, b.y + 20 + i * 7, Math.min(lens[i]!, b.w - 34), 2);
+      doodle(ctx, gags.joke, x + b.w - 25, b.y + 34);
+      rect(ctx, C.ink, x + 8, b.y + 44, 18, 2);
     }
   }
 
@@ -316,75 +272,45 @@ export function drawDecor(ctx: Ctx, level: Level, gags: GagState, words: ScreenW
     d.eyePosters.forEach((p, i) => {
       const x = p.x - camX;
       if (!on(x, p.w)) return;
-      rect(ctx, C.outline, x - h, p.y - h, p.w + 1, p.h + 1);
-      rect(ctx, i === 0 ? B.posterA : B.posterB, x, p.y, p.w, p.h);
-      rect(ctx, C.white, x, p.y, p.w, 1);
-      const cx = Math.round(x + p.w / 2);
-      put(ctx, sprite(`poster${i}`, () => posterArt(i)), cx - 10, p.y + 19);
+      // The poster art (40 x 46) has the two white eyes painted on; the pupils are drawn here.
+      put(ctx, pack(i === 0 ? 'lab-kit-atom-poster' : 'lab-kit-flask-poster'), x, p.y);
+      const eye = POSTER_EYES[i]!;
       // By default they look toward the board between them.
-      eyes(ctx, cx, p.y + 10, 5, sweep ?? { x: i === 0 ? 1 : -1, y: 0 });
-      if (rolling) rect(ctx, C.outline, cx - 4, p.y + 16.5, 8, 1); // flat, unimpressed mouth
+      pupils(ctx, x, p.y, eye, sweep ?? { x: i === 0 ? 1 : -1, y: 0 });
+      if (rolling) rect(ctx, C.outline, x + (eye[0] + eye[2]) / 2 - 4, p.y + eye[1] + 5.5, 8, 1); // flat, unimpressed mouth
     });
   }
 
   // Friday candy jar, standing on the back counter.
   {
     const x = d.candyJar.x - camX;
-    if (on(x - 10, 20)) put(ctx, sprite('jar', jarSprite), x - 9, d.candyJar.y - 21.5);
+    if (on(x - 10, 20)) put(ctx, pack('lab-kit-candy-jar'), x - 9, d.candyJar.y - 22);
   }
 
-  // Red square pennant with a geometric snowflake.
+  // Red square pennant with a geometric snowflake, hanging from its rod (24 x 30, the rod's middle at the top centre).
   {
     const x = d.pennant.x - camX;
-    const y = d.pennant.y;
-    if (on(x - 14, 28)) {
-      rect(ctx, C.steelLo, x - 14, y, 28, 1);
-      rect(ctx, C.outline, x - 11 - h, y + 2 - h, 22 + 1, 22 + 1);
-      rect(ctx, B.pennant, x - 11, y + 2, 22, 22);
-      ctx.fillStyle = C.white;
-      ctx.fillRect(x - 1, y + 5, 2, 16);
-      ctx.fillRect(x - 8, y + 12, 16, 2);
-      for (let i = 0; i < 5; i++) {
-        ctx.fillRect(x - 6 + i * 2 + (i > 1 ? 1 : 0), y + 7 + i * 2 + (i > 1 ? 1 : 0), 2, 2);
-        ctx.fillRect(x + 4 - i * 2 - (i > 1 ? 1 : 0), y + 7 + i * 2 + (i > 1 ? 1 : 0), 2, 2);
-      }
-    }
+    if (on(x - 12, 24)) put(ctx, pack('lab-kit-felt-pennant'), x - 12, d.pennant.y);
   }
 
-  // BRAIN BREAK sign by the first place to wait: a pause mark on a plain card.
+  // BRAIN BREAK sign by the first place to wait: the card art (64 x 28) has the pause mark; the words go in its right half.
   {
     const b = d.brainBreak;
     const x = b.x - camX;
     if (on(x, b.w)) {
-      rect(ctx, C.outline, x - h, b.y - h, b.w + 1, b.h + 1);
-      rect(ctx, B.posterB, x, b.y, b.w, b.h);
-      rect(ctx, C.white, x, b.y, b.w, 1);
-      rect(ctx, C.winFrame, x + 6, b.y + 5, 5, 12);
-      rect(ctx, C.winFrame, x + 15, b.y + 5, 5, 12);
-      drawText(ctx, words.brainBreak[0], x + 26, b.y + 4, C.winFrame);
-      drawText(ctx, words.brainBreak[1], x + 26, b.y + 15, C.winFrame);
+      put(ctx, pack('lab-kit-pause-card'), x, b.y);
+      for (let i = 0; i < 2; i++) {
+        const word = words.brainBreak[i]!;
+        drawText(ctx, word, x + 46 - Math.round(textWidth(word) / 2), b.y + 6 + i * 10, C.winFrame);
+      }
     }
   }
 
-  // Framed black belt.
+  // Framed black belt (48 x 30).
   {
     const b = d.blackBelt;
     const x = b.x - camX;
-    if (on(x, b.w)) {
-      rect(ctx, C.outline, x - 2 - h, b.y - 2 - h, b.w + 4 + 1, b.h + 4 + 1);
-      rect(ctx, C.woodLo, x - 2, b.y - 2, b.w + 4, b.h + 4);
-      rect(ctx, C.woodHi, x - 2, b.y - 2, b.w + 4, 1);
-      rect(ctx, C.paper, x, b.y, b.w, b.h);
-      // The belt runs edge to edge, tied in the middle, tails hanging apart.
-      const mx = Math.round(x + b.w / 2);
-      rect(ctx, C.shoe, x, b.y + 9, b.w, 5);
-      rect(ctx, C.shoe, mx - 3, b.y + 8, 6, 7);
-      for (let i = 0; i < 6; i++) {
-        rect(ctx, C.shoe, mx - 4 - i * 2, b.y + 15 + i * 2, 4, 2);
-        rect(ctx, C.shoe, mx + i * 2, b.y + 15 + i * 2, 4, 2);
-      }
-      for (let i = 0; i < 5; i++) rect(ctx, C.gold, x + 4 + i * 2, b.y + 10, 1, 3); // five stripes: 5th dan
-    }
+    if (on(x, b.w)) put(ctx, pack('lab-kit-black-belt'), x, b.y);
   }
 
   // Pull-down projector screen: NO SIGNAL until the autofocus finds a head.
@@ -494,5 +420,5 @@ export function drawOkSlide(ctx: Ctx, x: number, y: number, w: number, h: number
   drawTextCentred(ctx, text, x + w / 2 - 22, y + Math.round((h - 14) / 2) + 2, C.osdGreen, 2);
   drawText(ctx, '✓', Math.round(x + w / 2 - 22 + textWidth(text, 2) / 2 + 4), y + Math.round((h - 14) / 2) + 2, C.osdGreen, 2);
   // The slide: the candy jar.
-  put(ctx, sprite('jar', jarSprite), x + w - 30, y + h - 30);
+  put(ctx, pack('lab-kit-candy-jar'), x + w - 30, y + h - 30);
 }

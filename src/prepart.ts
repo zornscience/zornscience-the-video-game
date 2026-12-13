@@ -71,8 +71,9 @@ const ROOMS = ['215', '216'];
  * The wall over the doorway is solid (level.ts doorwayHeads); nothing drawn here is.
  */
 export { DOORWAY };
-const BLUE = { hi: '#6496ea', mid: '#2f5fb5', lo: '#234887', edge: '#07092a' } as const;
-const DOOR = { wood: '#4f3324', woodHi: '#6d4833', woodLo: '#33211a', glass: '#aab3c2', glassHi: '#dfe5ee', knob: '#d9861a' } as const;
+/** The wall strip's repeat, and how far the doorway's head piece reaches above the head line, logical px. */
+const WALL_TILE = 32;
+const LINTEL_HEAD = 7;
 
 /** The top of the doorway, in view px. */
 function headY(level: Level): number {
@@ -121,21 +122,11 @@ function drawWalls(ctx: Ctx, level: Level, camX: number): void {
   for (const cx of d.doorways) {
     const left = wallLeft(cx, camX);
     if (left + W + 2 < 0 || left - 2 > VIEW.width) continue;
-    // The wall's end: plaster faces either side and the studs between, cut through.
-    rect(ctx, C.outline, left - 1, roof, W + 2, head - roof);
-    rect(ctx, C.wallShade, left, roof, W, head - roof - 3);
-    rect(ctx, C.wallLo, left + 1, roof, 1, head - roof - 3);
-    rect(ctx, C.wallLo, left + W - 2, roof, 1, head - roof - 3);
-    // A zigzag down the middle, as in the sketch: the inside of the wall.
-    ctx.fillStyle = C.outline;
-    for (let y = Math.max(roof, -8); y < head - 5; y++) {
-      const k = ((y % 6) + 6) % 6;
-      ctx.fillRect(left + 2 + (k < 3 ? k : 6 - k), y, 1, 1);
-    }
-    // The doorway's head, the blue frame seen end-on.
-    rect(ctx, BLUE.edge, left - 1, head - 3, W + 2, 4);
-    rect(ctx, BLUE.mid, left, head - 3, W, 2);
-    rect(ctx, BLUE.hi, left, head - 3, W, 1);
+    // The wall's end (art 31): a plaster strip 8 x 32 repeated up from the doorway's head piece, which
+    // carries the wooden head and the top of the hinge jamb. The head's underside is 7 px below its top.
+    const lintelTop = head - LINTEL_HEAD;
+    put(ctx, pack('lab-kit-door-wall-lintel'), left, lintelTop);
+    for (let y = lintelTop - WALL_TILE; y + WALL_TILE > roof && y + WALL_TILE > -8; y -= WALL_TILE) put(ctx, pack('lab-kit-door-wall-repeat'), left, y);
   }
 }
 
@@ -154,27 +145,8 @@ export function drawDoorways(ctx: Ctx, level: Level, camX: number): void {
   d.doorways.forEach((cx, i) => {
     const x = wallLeft(cx, camX) + W; // the hinge side
     if (x + DW + 2 < 0 || x - W > VIEW.width) return;
-    const h = foot - head;
-    // The door, a dark wooden slab with its edge outlined.
-    rect(ctx, DOOR.woodLo, x, head, DW, h);
-    rect(ctx, DOOR.wood, x + 2, head + 2, DW - 4, h - 3);
-    rect(ctx, DOOR.woodHi, x + 2, head + 2, DW - 4, 1);
-    rect(ctx, C.outline, x + DW, head, 1, h);
-    rect(ctx, C.outline, x, head - 1, DW + 1, 1);
-    // Its window, high on the side away from the hinge.
-    const gx = x + 9;
-    const gw = DW - 15;
-    rect(ctx, DOOR.woodLo, gx - 1, head + 9, gw + 2, 24);
-    rect(ctx, DOOR.glass, gx, head + 10, gw, 22);
-    rect(ctx, DOOR.glassHi, gx, head + 10, gw, 5);
-    rect(ctx, DOOR.glassHi, gx + 2, head + 17, 2, 8);
-    // A kick plate, and the knob.
-    rect(ctx, DOOR.woodLo, x + 4, foot - 12, DW - 8, 8);
-    rect(ctx, C.outline, x + DW - 6, head + 44, 3, 3);
-    rect(ctx, DOOR.knob, x + DW - 6, head + 44, 2, 2);
-    // The hinges, at the wall.
-    rect(ctx, C.outline, x, head + 8, 2, 5);
-    rect(ctx, C.outline, x, foot - 16, 2, 5);
+    // The door (art 31), 30 x 80, hinged on its left edge at the wall, standing on the floor.
+    put(ctx, pack('lab-kit-door-open-door'), x, foot - DOORWAY.head);
     // The number of the room ahead, on the wall over the door.
     const plate = pack('prep-plate');
     const pw = plate.width / ART;
