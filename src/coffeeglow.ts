@@ -5,6 +5,11 @@
 // dim and bright and fades out. The blink is 2.5 per second, under the 3
 // per second limit for flashing content, and it is a small halo, not the screen.
 
+import { C } from './palette';
+
+/** The glow's colour. */
+export const COFFEE_GLOW_COLOR = C.gold;
+
 /** Steps (1/60 s) at the end of the Coffee during which the glow blinks and fades. */
 export const COFFEE_GLOW_END = 90;
 /** Steps per half blink in the closing phase: 12 bright, 12 dim. */

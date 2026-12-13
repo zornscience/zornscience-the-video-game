@@ -92,6 +92,67 @@ export function drawZorn(
 
 /** How far the Coffee glow reaches past his outline, in logical pixels, and its opacity at each step out. */
 const GLOW = [0.9, 0.6, 0.34, 0.14];
+const GLOW_R = GLOW.length;
+/** Offsets within the glow's reach, nearest first, each with its ring (rounded distance, 1 to GLOW_R). */
+const GLOW_OFFSETS = (() => {
+  const out: { dx: number; dy: number; ring: number }[] = [];
+  for (let dy = -GLOW_R; dy <= GLOW_R; dy++) {
+    for (let dx = -GLOW_R; dx <= GLOW_R; dx++) {
+      const ring = Math.round(Math.hypot(dx, dy));
+      if (ring >= 1 && ring <= GLOW_R) out.push({ dx, dy, ring });
+    }
+  }
+  return out.sort((p, q) => p.ring - q.ring);
+})();
+
+/** The poses he can be drawn in during play, so the Coffee glow is built before it is first needed. */
+export const PLAY_POSES: readonly [ZornPose, number][] = [
+  ['idle', 0], ['idle', 1], ['run', 0], ['run', 1], ['run', 2], ['run', 3],
+  ['sprint', 0], ['sprint', 1], ['sprint', 2], ['sprint', 3], ['rise', 0], ['fall', 0], ['hit', 0], ['thumb', 0],
+];
+
+function glowSprite(pose: ZornPose, frame: number, color: string) {
+  const id = frameId(pose, frame);
+  return sprite(`zorn:glow:${id}:${color}`, () => {
+    // One read-back of the frame, then one write: a few milliseconds, not a stamp per pixel.
+    const body = pack(id);
+    const w = body.width + GLOW_R * 2;
+    const h = body.height + GLOW_R * 2;
+    const g = blank(w, h);
+    g.drawImage(body, GLOW_R, GLOW_R);
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    const solid = new Uint8Array(w * h);
+    for (let i = 0; i < solid.length; i++) solid[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
+    const r = parseInt(color.slice(1, 3), 16);
+    const gr = parseInt(color.slice(3, 5), 16);
+    const b = parseInt(color.slice(5, 7), 16);
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        const i = py * w + px;
+        d[i * 4 + 3] = 0;
+        if (solid[i]) continue;
+        for (const o of GLOW_OFFSETS) {
+          const x = px + o.dx;
+          const y = py + o.dy;
+          if (x < 0 || y < 0 || x >= w || y >= h || !solid[y * w + x]) continue;
+          d[i * 4] = r;
+          d[i * 4 + 1] = gr;
+          d[i * 4 + 2] = b;
+          d[i * 4 + 3] = Math.round(GLOW[o.ring - 1]! * 255);
+          break;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return g;
+  });
+}
+
+/** Build the Coffee glow for one pose now (see PLAY_POSES), so it is not built mid-sprint. */
+export function warmZornGlow(color: string, pose: ZornPose, frame: number): void {
+  glowSprite(pose, frame, color);
+}
 
 /**
  * A soft stepped halo around Mr. Zorn's outline, drawn behind him while the
@@ -108,39 +169,9 @@ export function drawZornGlow(
   alpha: number,
 ): void {
   if (alpha <= 0) return;
-  const id = frameId(pose, frame);
-  const r = GLOW.length;
-  const art = sprite(`zorn:glow:${id}:${color}`, () => {
-    const body = pack(id);
-    const w = body.width + r * 2;
-    const h = body.height + r * 2;
-    const g = blank(w, h);
-    g.drawImage(body, r, r);
-    const src = g.getImageData(0, 0, w, h).data;
-    const solid = (px: number, py: number): boolean => px >= 0 && py >= 0 && px < w && py < h && src[(py * w + px) * 4 + 3]! > 0;
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = color;
-    for (let py = 0; py < h; py++) {
-      for (let px = 0; px < w; px++) {
-        if (solid(px, py)) continue;
-        // Nearest drawn pixel within r, by a rounded distance: the halo steps out in rings.
-        let d = r + 1;
-        for (let oy = -r; oy <= r && d > 1; oy++) {
-          for (let ox = -r; ox <= r; ox++) {
-            const dd = Math.round(Math.hypot(ox, oy));
-            if (dd >= 1 && dd < d && solid(px + ox, py + oy)) d = dd;
-          }
-        }
-        if (d > r) continue;
-        g.globalAlpha = GLOW[d - 1]!;
-        g.fillRect(px, py, 1, 1);
-      }
-    }
-    g.globalAlpha = 1;
-    return g;
-  });
-  const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x - r;
-  const ty = Math.round(y) + BOX.h - ANCHOR.y - r;
+  const art = glowSprite(pose, frame, color);
+  const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x - GLOW_R;
+  const ty = Math.round(y) + BOX.h - ANCHOR.y - GLOW_R;
   const was = ctx.globalAlpha;
   ctx.globalAlpha = was * Math.min(1, alpha);
   put1(ctx, art, tx, ty, facing === -1);

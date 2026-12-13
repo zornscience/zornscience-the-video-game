@@ -78,7 +78,7 @@ import {
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
-import { coffeeGlowAlpha } from './coffeeglow';
+import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -737,7 +737,7 @@ export function render(
       }
     }
     // The Coffee: a warm glow round him instead of a mug and pips; it blinks and fades in its last 1.5 s.
-    drawZornGlow(ctx, x, y, p.facing, pose, frame, C.gold, coffeeGlowAlpha(state.coffee.timer, state.tick));
+    drawZornGlow(ctx, x, y, p.facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick));
     const rim = state.shieldTimer > 0 ? C.shield : undefined;
     drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn, rim);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {

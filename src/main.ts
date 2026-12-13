@@ -28,10 +28,11 @@ import { ToastLane, type Toast } from './toasts';
 import { goalTargets } from './goals';
 import { setupTitleMenu } from './titlemenu';
 import { TUNE, VIEW, frames } from './tunables';
-import { drawZorn } from './zorn';
+import { drawZorn, PLAY_POSES, warmZornGlow } from './zorn';
 import { drawText } from './font';
 import { FpsMeter } from './fpsmeter';
 import { warmPlan, warmStep, type WarmJob } from './warm';
+import { COFFEE_GLOW_COLOR } from './coffeeglow';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -1300,7 +1301,9 @@ function warmLevel(): void {
     const frames = packFramesFor(LEVELS[game.levelIndex]!.art);
     // The Brassman's run out through the exit (Levels 1 to 8) borrows the Level 9 dash cycle.
     if (chaseLevel(game.level)) frames.push('bs-brass-dash0', 'bs-brass-dash1');
-    warmJob = { level: game.level, frames, queue, total: frames.length + queue.length };
+    // The Coffee glow round each of his play poses: built here, not on the first sprint with the Coffee.
+    const builds = game.level.coffee ? PLAY_POSES.map(([pose, frame]) => () => warmZornGlow(COFFEE_GLOW_COLOR, pose, frame)) : [];
+    warmJob = { level: game.level, frames, builds, queue, total: frames.length + builds.length + queue.length };
   }
   if (warmJob.queue.length === 0 && warmJob.frames.length === 0) return;
   const busy = game.phase === 'play' && !game.scene && !paused;

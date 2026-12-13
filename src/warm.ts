@@ -25,6 +25,8 @@ export interface WarmJob {
   level: Level;
   /** Sprite-pack frames still to cut, before any drawing: every pose and frame, whether or not it is on screen yet. */
   frames: PackId[];
+  /** Other sprites to build before any drawing, one call each (the Coffee glow round each of his poses). */
+  builds?: (() => void)[];
   /** Camera positions still to draw, each with every tick. */
   queue: { x: number; tick: number }[];
   total: number;
@@ -65,6 +67,10 @@ export function warmStep(job: WarmJob, state: SimState, tune: Tunables, options:
   const t0 = now();
   while (job.frames.length > 0) {
     pack(job.frames.shift()!);
+    if (now() - t0 >= budgetMs) return false;
+  }
+  while (job.builds && job.builds.length > 0) {
+    job.builds.shift()!();
     if (now() - t0 >= budgetMs) return false;
   }
   if (job.queue.length === 0) return true;
