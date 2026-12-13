@@ -14,7 +14,7 @@ import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
 import { openingSprite } from './openingart';
-import { blank, poly, put, put1, ring, sprite } from './pix';
+import { blank, poly, put, put1, sprite } from './pix';
 import { furniture, groundMark } from './props';
 import { drawSchoolExterior } from './schoolart';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -92,28 +92,26 @@ function chevrons(ctx: Ctx, x: number, y: number, color: string, count: number, 
  * on the device's side. The unplugged position leaves a visible gap.
  */
 function wallPower(ctx: Ctx, x: number, y: number, cord: 'none' | 'loose' | 'plugged', toX = 0, toY = 0): void {
-  rect(ctx, C.outline, x - 1, y - 1, 19, 25);
-  rect(ctx, C.paper, x, y, 17, 23);
-  for (const top of [y + 4, y + 14]) {
-    rect(ctx, C.outline, x + 5, top, 2, 4);
-    rect(ctx, C.outline, x + 10, top, 2, 4);
-  }
+  // The outlet (art 33), 19 x 25, its sockets' middles at (9.5, 8.5) and (9.5, 17.5).
+  put(ctx, pack('opening-kit-wall-outlet'), x - 1, y - 1);
   if (cord === 'none') return;
   const plugged = cord === 'plugged';
-  const plug = plugged ? x + 3 : x + 32;
-  const plugY = plugged ? y + 11 : y + 19;
+  // The plug art has its cord on the left; it is drawn flipped, so the prongs face the outlet and the cord runs right.
+  const plug = plugged ? x + 2 : x + 28;
+  const plugY = plugged ? y + 12 : y + 19;
   ctx.strokeStyle = C.outline;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(plug + 12, plugY + 4);
-  ctx.bezierCurveTo(plug + 30, plugY + 5, toX - 14, toY + 10, toX, toY);
+  ctx.moveTo(plug + 12, plugY + 6);
+  ctx.bezierCurveTo(plug + 30, plugY + 7, toX - 14, toY + 10, toX, toY);
   ctx.stroke();
-  if (!plugged) {
-    rect(ctx, C.steel, plug - 6, plugY + 1, 7, 2);
-    rect(ctx, C.steel, plug - 6, plugY + 5, 7, 2);
-  }
-  rect(ctx, C.outline, plug, plugY, 14, 9);
-  rect(ctx, C.steelDark, plug + 2, plugY + 1, 10, 3);
+  put(ctx, pack(plugged ? 'opening-kit-plug-inserted' : 'opening-kit-plug-unplugged'), plug, plugY, true);
+}
+
+/** The teacher's desk (art 33), 64 x 32, its top on FLOOR - 32, with the packed lunch on it. */
+function desk(ctx: Ctx): void {
+  put(ctx, pack('opening-kit-teachers-desk'), 388, FLOOR - 32);
+  put1(ctx, pack('intro-lunch'), 420, FLOOR - 31 - 22, false, 0.22);
 }
 
 function demonstrator(ctx: Ctx, x: number, y: number, scale: number, carrying: boolean): void {
@@ -172,30 +170,19 @@ function boxAt(ctx: Ctx, cx: number, bottom: number, scale: number, full = true)
   put1(ctx, art, cx - (art.width * scale) / 2, bottom - art.height * scale, false, scale);
 }
 
-/** A whiteboard with an atom: its electrons go round while he talks. */
+/** A whiteboard with an atom (art 33, 124 x 66): its electrons go round the painted rings while he talks. */
 function atomBoard(ctx: Ctx, x: number, y: number, tick: number): void {
-  const art = sprite('scene:atom-board', () => {
-    const g = blank(124, 66);
-    rect(g, C.outline, 0, 0, 124, 66);
-    rect(g, '#c9ccd4', 1, 1, 122, 64);
-    rect(g, '#fbfcff', 4, 4, 116, 58);
-    for (let i = 0; i < 3; i++) ring(g, '#3c6ec8', 42, 33, 26, 9, (i * Math.PI) / 3, 1.2);
-    rect(g, '#d8433a', 39, 30, 6, 6);
-    rect(g, '#f07a6a', 40, 31, 2, 2);
-    for (let i = 0; i < 4; i++) rect(g, '#7a8090', 78, 14 + i * 10, 30 - (i % 2) * 8, 2);
-    return g;
-  });
-  put1(ctx, art, x - 2, y - 2);
-  const cx = x + 40;
-  const cy = y + 31;
+  put(ctx, pack('opening-kit-atom-whiteboard'), x - 2, y - 2);
+  // The painted rings: centre (37.5, 33.5) of the art, 22.5 x 8, turned 90, 150 and 210 degrees.
+  const cx = x - 2 + 37.5;
+  const cy = y - 2 + 33.5;
   for (let i = 0; i < 3; i++) {
     const a = tick / 14 + i * 2.1;
-    const ex = Math.cos(a) * 26;
-    const ey = Math.sin(a) * 9;
-    const r = (i * Math.PI) / 3;
+    const ex = Math.cos(a) * 22.5;
+    const ey = Math.sin(a) * 8;
+    const r = Math.PI / 2 + (i * Math.PI) / 3;
     rect(ctx, '#d8433a', Math.round(cx + ex * Math.cos(r) - ey * Math.sin(r)) - 1, Math.round(cy + ex * Math.sin(r) + ey * Math.cos(r)) - 1, 3, 3);
   }
-
 }
 
 /** The door nobody remembers: old wood, a brass plate, a draught of cold air under it. `open` 0..1 swings it in. */
@@ -298,48 +285,36 @@ function pourOut(i: number, u: number, mouthX: number): { x: number; y: number; 
   return { x, y, frame, flip: to < mouthX };
 }
 
-// The Brassman's walk: the awake frame cut at the hips into a body and two
-// legs. Each leg swings from its hip, the phase tied to the distance walked
-// so a planted boot does not slide, the body dips as the legs spread, and the
-// swinging leg lifts its boot as it passes.
+// The Brassman's walk (art 32): six frames of a stiff stomp facing right, two
+// steps, in 110 x 96 cells like the opening sheet's, feet on the bottom row.
+// The frame follows the distance walked, so a planted boot does not slide.
 const BRASS_CELL = { w: 110, h: 96 } as const; // the opening sheet's cell, anchored bottom middle
-const BRASS_HIP_Y = 73;
-const BRASS_LEG = BRASS_CELL.h - BRASS_HIP_Y; // hip to sole
-const BRASS_PIECES = {
-  body: { x: 0, y: 0, w: 110, h: 75 },
-  near: { x: 36, y: 71, w: 22, h: 25, hipX: 47 }, // the leg on the left of the picture, in front
-  far: { x: 57, y: 71, w: 22, h: 25, hipX: 67 },
-} as const;
-const BRASS_SWING = 0.5; // radians either side of straight down
-const BRASS_STEP = 2 * BRASS_LEG * Math.sin(BRASS_SWING); // ground covered by one step
+const BRASS_STEP = 22; // ground covered by one step, px: three frames
 const BRASS_GREEN = '#59ff7c';
+type BrassWalkFrame = 'opening-brass-awake' | `opening-brass-walk-${1 | 2 | 3 | 4 | 5 | 6}`;
 
-function brassPiece(piece: keyof typeof BRASS_PIECES, green: boolean): HTMLCanvasElement {
-  return sprite(`scene:brass-walk:${piece}:${green ? 'green' : 'brass'}`, () => {
-    const p = BRASS_PIECES[piece];
-    const g = blank(p.w, p.h);
-    g.drawImage(pack('opening-brass-awake'), p.x, p.y, p.w, p.h, 0, 0, p.w, p.h);
-    if (green) {
-      g.globalCompositeOperation = 'source-atop';
-      rect(g, BRASS_GREEN, 0, 0, p.w, p.h);
-    }
+function brassFrame(id: BrassWalkFrame, green: boolean): HTMLCanvasElement {
+  if (!green) return pack(id);
+  return sprite(`scene:brass-walk:${id}:green`, () => {
+    const src = pack(id);
+    const g = blank(src.width, src.height);
+    g.drawImage(src, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    rect(g, BRASS_GREEN, 0, 0, src.width, src.height);
     return g;
   });
 }
 
 /**
  * The Brassman walking right, feet at (cx, feetY), `walked` px along his way.
+ * Before his first step he stands in the awake pose.
  * `glow` 0..1 washes him green, with a halo and a few motes rising off him:
  * one slow swell, never a flash.
  */
 function brassWalking(ctx: Ctx, cx: number, feetY: number, walked: number, glow: number, tick: number): void {
-  const phase = (walked / BRASS_STEP) * Math.PI;
-  const swing = BRASS_SWING * Math.sin(phase);
+  const id: BrassWalkFrame = walked > 0 ? `opening-brass-walk-${((Math.floor((walked * 3) / BRASS_STEP) % 6) + 1) as 1 | 2 | 3 | 4 | 5 | 6}` : 'opening-brass-awake';
   const left = cx - BRASS_CELL.w / 2;
-  // The planted leg is at an angle, so the hips sit lower than when standing.
-  const hipY = feetY - BRASS_LEG * Math.cos(swing);
-  const dip = BRASS_LEG - BRASS_LEG * Math.cos(swing);
-  const top = feetY - BRASS_CELL.h + dip;
+  const top = feetY - BRASS_CELL.h;
   if (glow > 0) {
     const g = ctx.createRadialGradient(cx, feetY - 52, 6, cx, feetY - 52, 64);
     g.addColorStop(0, `rgba(89, 255, 124, ${(0.5 * glow).toFixed(3)})`);
@@ -347,26 +322,11 @@ function brassWalking(ctx: Ctx, cx: number, feetY: number, walked: number, glow:
     ctx.fillStyle = g;
     ctx.fillRect(cx - 64, feetY - 116, 128, 128);
   }
-  const layers: [boolean, number][] = [[false, 1]];
-  if (glow > 0) layers.push([true, 0.42 * glow]);
-  for (const [green, alpha] of layers) {
-    ctx.globalAlpha = alpha;
-    // Far leg, near leg, then the body over both hips. A leg swinging forward (toward +x) lifts its boot.
-    for (const [piece, angle, lift] of [
-      ['far', -swing, 3 * Math.max(0, -Math.cos(phase))],
-      ['near', swing, 3 * Math.max(0, Math.cos(phase))],
-    ] as const) {
-      const p = BRASS_PIECES[piece];
-      ctx.save();
-      ctx.translate(left + p.hipX, hipY - (walked > 0 ? lift : 0));
-      ctx.rotate(-angle);
-      ctx.drawImage(brassPiece(piece, green), p.x - p.hipX, p.y - BRASS_HIP_Y);
-      ctx.restore();
-    }
-    ctx.drawImage(brassPiece('body', green), Math.round(left * 2) / 2, Math.round(top * 2) / 2);
-  }
-  ctx.globalAlpha = 1;
+  ctx.drawImage(brassFrame(id, false), Math.round(left), Math.round(top));
   if (glow > 0) {
+    ctx.globalAlpha = 0.42 * glow;
+    ctx.drawImage(brassFrame(id, true), Math.round(left), Math.round(top));
+    ctx.globalAlpha = 1;
     for (let i = 0; i < 6; i++) {
       const rise = (tick * 0.5 + i * 17) % 50;
       const mx = cx - 24 + ((i * 19) % 48);
@@ -386,10 +346,7 @@ const INTRO: PanelArt[] = [
     windowAt(ctx, 26);
     atomBoard(ctx, 230, 38, tick);
     // His desk, with the packed lunch on it (the ending opens it).
-    rect(ctx, C.outline, 389, FLOOR - 31, 62, 4);
-    rect(ctx, C.wood, 390, FLOOR - 30, 60, 3);
-    rect(ctx, C.woodLo, 394, FLOOR - 27, 52, 27);
-    put1(ctx, pack('intro-lunch'), 420, FLOOR - 31 - 22, false, 0.22);
+    desk(ctx);
     const seats = [[0, 43], [1, 101], [2, 159], [3, 217]] as const;
     for (const [i, x] of seats) {
       const pose = i === 1 && k > 0.42 ? 'raise' : 'listen';
@@ -403,18 +360,9 @@ const INTRO: PanelArt[] = [
     rect(ctx, '#151a2a', 0, 0, W, VIEW.height);
     const cx = W / 2;
     const cy = 72;
-    rect(ctx, C.outline, cx - 37, cy - 37, 74, 74);
-    ctx.fillStyle = '#f7f3e6';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-    ctx.fill();
+    // The clock face (art 33), 74 x 74 with its tick marks; the hands are drawn here.
+    put(ctx, pack('opening-kit-clock-face'), cx - 37, cy - 37);
     ctx.strokeStyle = C.outline;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    for (let h = 0; h < 12; h++) {
-      const a = (h / 12) * Math.PI * 2;
-      rect(ctx, C.outline, Math.round(cx + Math.sin(a) * 28) - 1, Math.round(cy - Math.cos(a) * 28) - 1, 3, 3);
-    }
     // 10:00 to 3:30, the minute hand spinning five and a half times.
     const minutes = 600 + 330 * ease(Math.min(1, k * 1.4));
     const ma = ((minutes % 60) / 60) * Math.PI * 2;
@@ -732,7 +680,7 @@ const HALL_OUTRO: PanelArt[] = [
     drawBrassPoster(ctx, 153, 18, 133, 97, false);
     put1(ctx, pack('cart-roll-0'), 29, FLOOR - ANCHOR.cart.y * 2, false, 2);
     drawStaticArt(ctx, 'out', 73, FLOOR - 64, false, 2);
-    put1(ctx, groundMark(), 52, FLOOR - 64 - 18 - 15);
+    put(ctx, groundMark(), 52, FLOOR - 64 - 18 - 15);
     const hop = Math.min(1, k * 2.4);
     put1(ctx, pack('scene-staticling'), 60 + hop * 99, 63 + hop * 53 - Math.sin(hop * Math.PI) * 24, false, 0.74);
     zorn(ctx, 189, FLOOR, 3, 1);
@@ -1313,10 +1261,7 @@ function lesson(ctx: Ctx, tick: number, laugh: number, ha: string): void {
   room(ctx);
   windowAt(ctx, 26);
   atomBoard(ctx, 230, 38, tick);
-  rect(ctx, C.outline, 389, FLOOR - 31, 62, 4);
-  rect(ctx, C.wood, 390, FLOOR - 30, 60, 3);
-  rect(ctx, C.woodLo, 394, FLOOR - 27, 52, 27);
-  put1(ctx, pack('intro-lunch'), 420, FLOOR - 31 - 22, false, 0.22);
+  desk(ctx);
   const seats = [[0, 43], [1, 101], [2, 159], [3, 217]] as const;
   for (const [i, x] of seats) {
     // Laughing: each bounces in its seat at its own pace, and two of them throw a hand up.

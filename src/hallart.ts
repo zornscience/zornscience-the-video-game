@@ -21,7 +21,7 @@ import type { ScreenWords } from './labart';
 import { LOCKER, type Level, type Rect } from './level';
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
-import { blank, put1, px, sprite, wash, type Sprite } from './pix';
+import { ART, blank, fitLines, put, put1, px, refit, sprite, wash, type Sprite } from './pix';
 import { wetSign } from './props';
 import { VIEW } from './tunables';
 
@@ -122,102 +122,51 @@ function floorStrip(depth: number): Sprite {
   });
 }
 
-/** A bank of n wall lockers on its plinth, with an end panel on the right. Closed, plain, and a shade quieter than a locker in play. */
+/** A frame of the hall's wall kit (art 28), washed a little toward the plaster so it sits behind the things in play. */
+function wallPiece(id: PackId, amount: number): Sprite {
+  return sprite(`hall:piece:${id}`, () => {
+    const src = pack(id);
+    const g = blank(src.width, src.height);
+    g.drawImage(src, 0, 0);
+    wash(g, C.plaster, amount);
+    return g;
+  });
+}
+
+/**
+ * Where the doors are in the art's bank of four (art px): its left edge and first door, then one door from each seam
+ * (19 px each, widened to 20 by repeating a middle column so a bank is 10 logical px a locker), and the end panel.
+ */
+const BANK_ART = { first: 20, doors: [20, 39, 58], door: 19, end: [77, 78, 79, 83, 84, 85] } as const;
+
+/** A bank of n wall lockers on its plinth, with an end panel on the right. Closed, plain, and a shade quieter than a locker in play. At art density. */
 function bank(n: number, seed: number): Sprite {
   return sprite(`hall:bank:${n}:${seed}`, () => {
-    const w = n * BANK.w + BANK.end;
-    const g = blank(w, BANK_H);
-    px(g, C.bank, 0, 0, w, BANK.h);
-    for (let i = 0; i < n; i++) {
-      const x = i * BANK.w;
-      px(g, C.bankLine, x, 0, 1, BANK.h); // the seam between two doors
-      px(g, C.bankHi, x + 1, 1, 1, BANK.h - 1);
-      for (let y = 4; y <= 12; y += 2) px(g, C.bankLo, x + 3, y, 6, 1); // louvres
-      for (let y = BANK.h - 11; y <= BANK.h - 5; y += 2) px(g, C.bankLo, x + 3, y, 6, 1);
-      px(g, C.steel, x + 4, 16, 3, 1); // number plate
-      px(g, C.bankLine, x + 6, 25, 3, 6); // the latch in its recess
-      px(g, C.steelHi, x + 7, 26, 1, 3);
-      const n1 = grain(i, seed, 7) % 11;
-      if (n1 === 0) px(g, C.paper, x + 3, 19, 4, 5); // a note taped to a door
-      if (n1 === 1) px(g, C.gold, x + 4, 34, 3, 3); // a sticker
-    }
-    px(g, C.bankHi, 0, 0, w, 1);
-    px(g, C.bankLo, n * BANK.w, 1, BANK.end, BANK.h - 1);
-    px(g, C.bankLine, n * BANK.w, 0, 1, BANK.h);
-    // The plinth: a course of cream tile.
-    px(g, C.plinth, 0, BANK.h, w, BANK.plinth);
-    px(g, C.bankLine, 0, BANK.h, w, 1);
-    px(g, C.plinthLo, 0, BANK_H - 1, w, 1);
-    for (let x = 6; x < w; x += 12) px(g, C.plinthLo, x, BANK.h + 1, 1, BANK.plinth - 1);
-    return g;
-  });
-}
-
-/** A classroom doorway, w wide: a granite surround and a dark wooden door with a window and two panels. */
-function recess(w: number): Sprite {
-  return sprite(`hall:recess:${w}`, () => {
-    const h = RECESS_H;
-    const g = blank(w, h);
-    px(g, C.granite, 0, 0, w, h);
-    flecks(g, [C.graniteHi, C.graniteHi, C.graniteMid], 0, 0, w, h, 20, 4, 512);
-    flecks(g, [C.graniteLo, C.graniteDark], 0, 0, w, h, 3, 8, 512);
-    px(g, C.graniteLo, 0, 0, w, 1);
-    px(g, C.graniteLo, 0, 0, 1, h);
-    px(g, C.graniteLo, w - 1, 0, 1, h);
-    px(g, C.graniteDark, 6, 6, w - 12, h - 6);
-    // The door.
-    const dw = w - 14;
-    px(g, C.walnutLo, 7, 7, dw, h - 7);
-    px(g, C.walnut, 9, 9, dw - 4, h - 9);
-    px(g, C.walnutHi, 9, 9, dw - 4, 1);
-    px(g, C.walnutLo, 12, 13, dw - 10, 27); // the window
-    px(g, C.steel, 13, 14, dw - 12, 25);
-    px(g, C.steelHi, 13, 14, dw - 12, 6);
-    for (let y = 16; y < 20; y += 2) px(g, C.steel, 13, y, dw - 12, 1); // a blind, part way down
-    for (const y of [44, 60]) {
-      px(g, C.walnutLo, 12, y, dw - 10, 12); // panels
-      px(g, C.walnut, 13, y + 1, dw - 12, 10);
-      px(g, C.walnutHi, 13, y + 11, dw - 12, 1);
-    }
-    px(g, C.goldLo, 7 + dw - 5, 42, 2, 3); // the knob
-    px(g, C.paper, 15, 30, 7, 6); // something taped inside the glass
-    px(g, C.inkRed, 16, 32, 5, 1);
-    return g;
-  });
-}
-
-/** A sash window in a dark wooden frame, looking out on the brick of the next wing. Its sill is the wainscot's cap. */
-function sash(): Sprite {
-  return sprite('hall:sash', () => {
-    const w = SIZE.window.w;
-    const h = SIZE.window.h;
-    const g = blank(w, h);
-    px(g, C.walnutLo, 0, 0, w, h);
-    px(g, C.walnut, 1, 1, w - 2, h - 2);
-    const panes: [number, number][] = [[4, 40], [48, 40]];
-    for (const [y, tall] of panes) {
-      px(g, C.walnutLo, 3, y - 1, w - 6, tall + 2);
-      px(g, C.brick, 4, y, w - 8, tall);
-      for (let r = 0; r < tall; r += 4) {
-        px(g, C.brickLo, 4, y + r + 3, w - 8, 1);
-        for (let x = 4 + (((y + r) / 4) % 2 === 0 ? 3 : 7); x < w - 4; x += 8) px(g, C.brickLo, x, y + r, 1, 3);
+    const src = wallPiece('hall-kit-wall-lockers', 0.06);
+    const cols: number[] = [];
+    for (let c = 0; c < BANK_ART.first; c++) cols.push(c);
+    for (let k = 1; k < n; k++) {
+      const u = BANK_ART.doors[(k - 1 + seed) % BANK_ART.doors.length]!;
+      for (let c = 0; c < BANK_ART.door; c++) {
+        cols.push(u + c);
+        if (c === 10) cols.push(u + c);
       }
     }
-    // Sky over the roof line, in the upper sash.
-    px(g, C.sky, 4, 4, w - 8, 13);
-    px(g, C.skyHi, 4, 4, w - 8, 4);
-    px(g, C.steelLo, 4, 17, w - 8, 2);
-    // Daylight on the glass.
-    g.globalAlpha = 0.28;
-    for (let i = 0; i < 16; i++) {
-      px(g, C.white, 8 + i, 26 - i, 2, 1);
-      px(g, C.white, 12 + i, 74 - i, 3, 1);
-    }
-    g.globalAlpha = 1;
-    px(g, C.walnutHi, 1, 44, w - 2, 1); // the meeting rail
-    wash(g, C.plaster, 0.1);
-    return g;
+    cols.push(...BANK_ART.end);
+    return refit(src, cols, Array.from({ length: src.height }, (_, i) => i));
   });
+}
+
+/** A classroom doorway, 48 wide: a granite surround and a dark wooden door with a window and two panels. At art density. */
+function recess(w: number): Sprite {
+  const src = wallPiece('hall-kit-classroom-door', 0);
+  if (w * ART === src.width) return src;
+  return sprite(`hall:recess:${w}`, () => refit(src, fitLines(src.width, w * ART, [src.width / 2]), Array.from({ length: src.height }, (_, i) => i)));
+}
+
+/** A sash window in a dark wooden frame, looking out on the brick of the next wing. Its sill is the wainscot's cap. At art density. */
+function sash(): Sprite {
+  return wallPiece('hall-kit-sash-window', 0.1);
 }
 
 /** Chart paper taped along the wainscot: student work, too small to read. */
@@ -248,41 +197,14 @@ function papers(variant: number): Sprite {
   });
 }
 
-const PENNANT_COLOURS = [C.inkRed, C.winFrame, C.blindA, C.hazardA, C.redLo, C.coat, C.gasD, C.warm] as const;
-
-/** Two strings of small paper pennants up by the ceiling. No names on them: Fair Verona's students are going to invented places. */
-function bunting(variant: number): Sprite {
-  return sprite(`hall:bunting:${variant}`, () => {
-    const g = blank(SIZE.bunting.w, SIZE.bunting.h);
-    for (let row = 0; row < 2; row++) {
-      const y0 = row * 15;
-      px(g, C.graniteLo, 0, y0, SIZE.bunting.w, 1);
-      for (let i = 0; i < 8; i++) {
-        const x0 = i * 7 + (row === 0 ? 0 : 3);
-        if (x0 + 6 > SIZE.bunting.w) continue;
-        const colour = PENNANT_COLOURS[(i * 3 + row * 5 + variant * 2) % PENNANT_COLOURS.length]!;
-        for (let dy = 0; dy < 12; dy++) {
-          const wide = Math.max(1, 6 - Math.floor(dy / 2));
-          px(g, colour, x0 + Math.floor((6 - wide) / 2), y0 + 1 + dy, wide, 1);
-        }
-        px(g, colour === C.coat ? C.shirt : C.goldHi, x0 + 1, y0 + 3, 4, 1);
-      }
-    }
-    wash(g, C.plaster, 0.12);
-    return g;
-  });
+/** A string of small paper pennants up by the ceiling. No names on them: Fair Verona's students are going to invented places. At art density. */
+function bunting(): Sprite {
+  return wallPiece('hall-kit-pennant-string', 0.12);
 }
 
-/** A fire-alarm pull beside a doorway. */
+/** A fire-alarm pull beside a doorway. At art density. */
 function alarm(): Sprite {
-  return sprite('hall:alarm', () => {
-    const g = blank(SIZE.alarm.w, SIZE.alarm.h);
-    px(g, C.redLo, 0, 0, 7, 9);
-    px(g, C.red, 1, 1, 5, 7);
-    px(g, C.white, 2, 4, 3, 1);
-    wash(g, C.plaster, 0.1);
-    return g;
-  });
+  return wallPiece('hall-kit-fire-alarm', 0.1);
 }
 
 /** The school's poster. `figure` is false once the Brassman has left it. */
@@ -429,6 +351,9 @@ const FRAME: Partial<Record<ItemKind, PackId>> = {
   safety: 'safety-sign',
 };
 
+/** The wall items drawn from the wall kit, at art density. */
+const ART_ITEMS: ReadonlySet<ItemKind> = new Set<ItemKind>(['window', 'bunting', 'alarm']);
+
 function itemSprite(it: Item, tick: number, rush: boolean): Sprite {
   switch (it.kind) {
     case 'window':
@@ -436,7 +361,7 @@ function itemSprite(it: Item, tick: number, rush: boolean): Sprite {
     case 'papers':
       return papers(it.variant % 3);
     case 'bunting':
-      return bunting(it.variant % 3);
+      return bunting();
     case 'alarm':
       return alarm();
     case 'pennant':
@@ -496,7 +421,8 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
   for (const it of plan.items) {
     const x = it.x - camX;
     if (!on(x - 8, it.w + 40)) continue;
-    put1(ctx, itemSprite(it, tick, rush), x, it.y);
+    if (ART_ITEMS.has(it.kind)) put(ctx, itemSprite(it, tick, rush), x, it.y);
+    else put1(ctx, itemSprite(it, tick, rush), x, it.y);
     if (it.kind === 'speaker' && rush) {
       // The late-rush music, for a player with the sound off: notes drift up from each speaker. Steady, no flashing.
       for (let n = 0; n < 2; n++) {
@@ -508,7 +434,7 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
   }
   for (const b of plan.banks) {
     const x = b.x - camX;
-    if (on(x, b.n * BANK.w + BANK.end)) put1(ctx, bank(b.n, b.seed % 5), x, foot - BANK_H);
+    if (on(x, b.n * BANK.w + BANK.end)) put(ctx, bank(b.n, b.seed % 3), x, foot - BANK_H);
   }
 
   if (d) {
@@ -558,13 +484,13 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
 
     for (const r of d.recesses) {
       const x = r.x - camX;
-      if (on(x, r.w)) put1(ctx, recess(r.w), x, foot - RECESS_H);
+      if (on(x, r.w)) put(ctx, recess(r.w), x, foot - RECESS_H);
     }
     // A fold-out sign stands at the back of each wet floor.
     const sign = wetSign();
     for (const centre of d.wetSigns) {
-      const x = centre - camX - sign.width / 2;
-      if (on(x, sign.width)) put1(ctx, sign, x, floorY - 3 - sign.height);
+      const x = centre - camX - sign.width / ART / 2;
+      if (on(x, sign.width / ART)) put(ctx, sign, x, floorY - 3 - sign.height / ART);
     }
   }
 }
@@ -596,7 +522,7 @@ export function drawHallBackdrop(ctx: Ctx, floorY: number): void {
 
 /** A bank of n wall lockers for a cutscene, standing at the foot of the wall behind `floorY`. `scale` 2 is a close-up. */
 export function drawBank(ctx: Ctx, x: number, floorY: number, n: number, scale = 1): void {
-  put1(ctx, bank(n, 1), x, floorY - HALL_BACK - BANK_H * scale, false, scale);
+  put1(ctx, bank(n, 1), x, floorY - HALL_BACK - BANK_H * scale, false, scale / ART);
 }
 
 // ---- Students late for class ---------------------------------------------------

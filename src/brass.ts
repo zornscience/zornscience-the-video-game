@@ -3,7 +3,7 @@
 import { CHAMBER } from './basement';
 import { BASEMENT_ANCHORS, BASEMENT_FRAMES } from './basementpack';
 import { pack } from './pack';
-import { ART, put1 } from './pix';
+import { ART, put, put1 } from './pix';
 import type { Ctx } from './palette';
 
 export const BRASS = {
@@ -86,32 +86,22 @@ export function brassPose(ctx: Ctx, pose: BrassPose, cx: number, feetY: number, 
 }
 
 /**
- * The Brassman out cold, flat on its back: its standing pose laid on the floor,
- * 76 px long, its boots at feetX and its head towards `head` (-1 left, 1 right).
- * The pack has no lying pose, so this turns the standing one a quarter turn.
+ * The Brassman knocked flat on its back (art 37), 80 x 40, boots at feetX and head toward `head` (1: to the right, as
+ * drawn). `twitch` is the frame with one arm jerked up. With the capsule still in it, the capsule sits in its chest window.
  */
-export function brassDown(ctx: Ctx, feetX: number, floorY: number, head: -1 | 1, capsule: boolean, scale = 1): void {
-  const art = pack('bs-brass-stand');
-  const fit = scale * brassPoseFit('stand');
-  const w = (art.width / ART) * fit; // across the body: how high it lies
-  const h = (art.height / ART) * fit; // head to boots: how long it lies
-  const sink = 4 * scale; // the art's clear margin along its back: lay the body itself on the floor
-  ctx.save();
-  if (head === 1) {
-    // A quarter turn clockwise: the top of the art (its head) ends up on the right.
-    ctx.translate(Math.round(feetX + h), Math.round(floorY - w + sink));
-    ctx.rotate(Math.PI / 2);
-  } else {
-    ctx.translate(Math.round(feetX - h), Math.round(floorY + sink));
-    ctx.rotate(-Math.PI / 2);
-  }
-  ctx.drawImage(art, 0, 0, w, h);
+export function brassDown(ctx: Ctx, feetX: number, floorY: number, head: -1 | 1, capsule: boolean, twitch = false): void {
+  const art = pack(twitch ? 'bs-kit-brassman-twitch' : 'bs-kit-brassman-down');
+  const w = art.width / ART;
+  const h = art.height / ART;
+  const left = head === 1 ? feetX : feetX - w;
+  put(ctx, art, left, floorY - h, head === -1);
   if (capsule) {
     const cap = pack('bs-capsule');
-    const a = BASEMENT_ANCHORS.brass.stand;
-    const cw = 7 * fit;
+    const cw = 7 * brassPoseFit('stand');
     const ch = (cap.height / cap.width) * cw;
-    ctx.drawImage(cap, (a.x + a.chestX) * fit - cw / 2, h - a.chestY * fit - ch / 2, cw, ch);
+    const chestX = head === 1 ? DOWN_CHEST.x : w - DOWN_CHEST.x;
+    ctx.drawImage(cap, Math.round(left + chestX - cw / 2), Math.round(floorY - h + DOWN_CHEST.y - ch / 2), cw, ch);
   }
-  ctx.restore();
 }
+/** The chest window of the knocked-out art, logical px from its top left, head to the right. */
+const DOWN_CHEST = { x: 46, y: 19.5 } as const;

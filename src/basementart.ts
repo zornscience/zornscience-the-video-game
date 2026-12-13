@@ -134,21 +134,18 @@ export function drawBsFloor(ctx: Ctx, level: Level, camX: number): void {
   rect(ctx, K.rim, 0, floorY, W, 1);
 }
 
-/** A service lift: a steel platform with its guard rail, hung from two chains up to the ceiling. */
+/**
+ * A service lift (art 37): a steel platform with a low guard rail, 64 x 8, its deck 4 px below the top of the art,
+ * hung from two chains (a 4 x 16 link repeated) up past the top of the view.
+ */
 function drawLift(ctx: Ctx, x: number, y: number, w: number): void {
   const X = Math.round(x);
   const Y = Math.round(y);
-  rect(ctx, K.ink, X + 3, 0, 3, Y);
-  rect(ctx, K.ink, X + w - 6, 0, 3, Y);
-  for (let cy = (Y % 6) - 6; cy < Y; cy += 6) {
-    rect(ctx, K.ironHi, X + 4, cy, 1, 3);
-    rect(ctx, K.ironHi, X + w - 5, cy + 3, 1, 3);
-  }
-  rect(ctx, K.ink, X - 1, Y - 1, w + 2, 8);
-  rect(ctx, K.iron, X, Y, w, 6);
-  rect(ctx, K.rim, X, Y, w, 1);
-  rect(ctx, K.ironHi, X, Y + 3, w, 1);
+  const chain = pack('bs-kit-lift-chain');
+  for (const cx of [X + 1, X + w - 5]) for (let cy = Y - 4 - 16; cy > -16; cy -= 16) put(ctx, chain, cx, cy);
+  put(ctx, pack('bs-kit-lift-platform'), X, Y - LIFT_DECK);
 }
+const LIFT_DECK = 4;
 
 /** Shelves, pipes, the landing, the sill, the lifts, the chamber's tiers, catwalk and the station. */
 export function drawBsFurniture(f: Frame): void {
@@ -274,7 +271,8 @@ export function drawBsFront(f: Frame): void {
     // Knocked flat on its back, its boots to the wall it hit.
     if (on(cx - 90, 180)) {
       const feet = b.dir === -1 ? x - camX + 4 : x - camX + def.w - 4;
-      brassDown(ctx, feet, floorY, (-b.dir) as -1 | 1, b.capsule === 'chest');
+      // Now and then an arm twitches up.
+      brassDown(ctx, feet, floorY, (-b.dir) as -1 | 1, b.capsule === 'chest', b.t > frames(BRASS_TIME.fall) && Math.floor(b.t / 20) % 6 === 5);
     }
   } else if (on(cx - 40, 80)) {
     // Dazed, it sways a pixel each way.
@@ -313,20 +311,16 @@ export function drawBsOver(f: Frame): void {
 
 // ---- Check-ins ----------------------------------------------------------------------------
 
-/** A check-in: an old fuse box on the wall with a lever, its lamp green once he has checked in. */
+/**
+ * A check-in: an old fuse box on the wall (art 37), 24 x 40, its lever down and lamp dark until he checks in, then
+ * the lever up and the lamp green. Its conduit carries on down to the floor in code.
+ */
 export function drawBsCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: boolean): void {
   const X = Math.round(x);
-  const top = floorY - 92;
-  rect(ctx, K.ink, X - 2, top + 30, 4, floorY - top - 30); // conduit down to the floor
-  rect(ctx, K.ink, X - 11, top - 1, 22, 32);
-  rect(ctx, K.iron, X - 10, top, 20, 30);
-  rect(ctx, K.ironHi, X - 10, top, 20, 1);
-  rect(ctx, K.ink, X - 6, top + 8, 12, 14);
-  rect(ctx, stamped ? '#7d7f86' : '#5b5d64', X - 5, top + 9, 10, 12);
-  // The lever: down until he checks in, then up.
-  rect(ctx, '#c9a04a', X + 5, stamped ? top + 4 : top + 16, 6, 3);
-  rect(ctx, K.ink, X - 3, top - 6, 6, 5);
-  rect(ctx, stamped ? K.green : '#3a3f48', X - 2, top - 5, 4, 3);
+  const top = floorY - 98;
+  rect(ctx, K.ink, X - 7, top + 39, 5, floorY - top - 39);
+  rect(ctx, K.iron, X - 6, top + 39, 3, floorY - top - 39);
+  put(ctx, pack(stamped ? 'bs-kit-fuse-box-on' : 'bs-kit-fuse-box-off'), X - 12, top);
 }
 
 /** The cellar behind a scene, with the floor at floorY. */
