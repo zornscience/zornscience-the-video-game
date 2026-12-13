@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory } from '../src/bot';
 import { CHASE, chaseLength, chaseView, chaseWaiting, type ChaseRun } from '../src/chase';
-import { exitLocked } from '../src/sim';
+import { NO_INPUT, exitLocked } from '../src/sim';
 import { Game } from '../src/game';
 import { LEVELS } from '../src/levels';
 import { TUNE, VIEW } from '../src/tunables';
@@ -96,6 +96,41 @@ describe('the Brassman waits at each exit and dashes out ahead of him', () => {
     expect(s.starts).toBe(0);
     expect(s.run).toBeNull();
   });
+
+  // Review of PR 63: the Field House's last key picked up on the deck past the waiting Brassman cleared the
+  // level mid-drop. However late the exit opens, the whole escape now ends by the time he can reach the door.
+  for (const [label, past, coffee] of [
+    ['just past it', 8, false],
+    ['well past it, on coffee', 40, true],
+  ] as const) {
+    it(`Field House: a lock that opens with him ${label} still lets it finish through the hatch before the clear`, () => {
+      const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false, start: last - 1 });
+      const level = game.level;
+      const run = game.gags.chase!;
+      expect(run.hatch).toBe(true);
+      const p = game.sim.player;
+      p.x = run.from + past - TUNE.playerWidth / 2;
+      p.prevX = p.x;
+      p.y = run.feetY - TUNE.playerHeight;
+      p.prevY = p.y;
+      p.vx = 0;
+      p.vy = 0;
+      p.grounded = true;
+      if (coffee) game.sim.coffee.timer = 5;
+      game.sim.task.done = false;
+      for (let i = 0; i < 30; i++) game.step(NO_INPUT);
+      expect(run.t, 'locked: it stays').toBe(-1);
+      game.sim.task.done = true;
+      let steps = 0;
+      while (game.phase === 'play' && steps < 600) {
+        game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
+        steps += 1;
+      }
+      expect(game.phase).not.toBe('play');
+      expect(exitLocked(game.sim, level)).toBe(false);
+      expect(run.t, `escape ${chaseLength(run)} steps, cleared at step ${run.t}`).toBeGreaterThanOrEqual(chaseLength(run));
+    });
+  }
 
   it('each attempt starts with it waiting at the exit', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false, start: 0 });

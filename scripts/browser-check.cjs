@@ -6184,7 +6184,7 @@ async function chaseRuns(browser) {
     check(`Level ${n}: as he nears, it sets off from ahead of him toward the exit`, run !== null && run.from > run.centre + 40 && run.to > run.from, run ? `from ${run.from.toFixed(0)}, to ${run.to}, him ${run.centre.toFixed(0)}` : 'no run');
     await sleep(350);
     await shot(page, `chase-level-${n}`);
-    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= x.gags.chase.startle + Math.ceil((x.gags.chase.to - x.gags.chase.from) / 3) + (x.gags.chase.hatch ? 18 : 0), 4000, 'the run to finish').catch(() => null);
+    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= x.gags.chase.startle + Math.ceil((x.gags.chase.to - x.gags.chase.from) / x.gags.chase.speed) + (x.gags.chase.hatch ? x.gags.chase.sink : 0), 4000, 'the run to finish').catch(() => null);
     check(`Level ${n}: it goes through the exit and is gone`, done !== null, '');
   }
   await ctx.close();
