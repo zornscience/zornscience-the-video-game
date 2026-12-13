@@ -611,9 +611,9 @@ export function render(
   // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   const centreX = p.x + tune.playerWidth / 2;
-  // The Brassman running out ahead of him (Levels 1 to 8): through a hatch, the hatch stands open while it drops through.
+  // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open; a hatch stands open while it drops through.
   const chase = chaseView(gags.chase);
-  const leaving = chase !== null && chase.alpha > 0;
+  const leaving = chase !== null && chase.leaving && chase.alpha > 0;
   drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level) && !chase?.sinking, look);
   drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);

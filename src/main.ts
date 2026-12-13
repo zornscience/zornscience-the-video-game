@@ -1298,8 +1298,8 @@ function warmLevel(): void {
   if (warmJob?.level !== game.level) {
     const queue = warmPlan(game.level);
     const frames = packFramesFor(LEVELS[game.levelIndex]!.art);
-    // The Brassman's run out through the exit (Levels 1 to 8) borrows the Level 9 dash cycle.
-    if (chaseLevel(game.level)) frames.push('bs-brass-dash0', 'bs-brass-dash1');
+    // The Brassman at the exit (Levels 1 to 8) borrows the Level 9 stand, turn and dash poses.
+    if (chaseLevel(game.level)) frames.push('bs-brass-stand', 'bs-brass-turn', 'bs-brass-dash0', 'bs-brass-dash1');
     warmJob = { level: game.level, frames, queue, total: frames.length + queue.length };
   }
   if (warmJob.queue.length === 0 && warmJob.frames.length === 0) return;

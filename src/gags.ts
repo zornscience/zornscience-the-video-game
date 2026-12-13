@@ -2,7 +2,7 @@
 // watches the simulation and remembers what has already been shown, so a
 // line is said once per attempt and not again after a wipeout.
 
-import { chaseOver, chaseStart, type ChaseRun } from './chase';
+import { chaseOver, chaseTrigger, chaseWaiting, type ChaseRun } from './chase';
 import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
 import { frames, type Tunables } from './tunables';
@@ -48,7 +48,7 @@ export interface GagState {
   cartSaid: boolean; // the first file cart cue on screen has been explained
   ballSaid: boolean; // the first launcher warning on screen has been explained
   dropSaid: boolean; // the first ceiling Staticling has been explained
-  chase: ChaseRun | null; // the Brassman running out through the exit ahead of him (Levels 1 to 8), null before the exit is in view
+  chase: ChaseRun | null; // the Brassman waiting at the exit, then dashing out through it as he comes near (Levels 1 to 8); null in Level 9
   fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
   bubble: number; // frames left of the pendulum thought
   pops: Pop[];
@@ -73,7 +73,7 @@ export function createGags(level: Level, attempt: number): GagState {
     cartSaid: false,
     ballSaid: false,
     dropSaid: false,
-    chase: null,
+    chase: chaseWaiting(level),
     fromLift: -1,
     bubble: 0,
     pops: [],
@@ -217,12 +217,11 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     g.dropSaid = true;
     out.push('gagDrop');
   }
-  // Levels 1 to 8: the first time the exit comes into view, the Brassman runs out through it ahead of him.
+  // Levels 1 to 8: the Brassman waits at the exit until he comes near (with the exit open), then dashes out through it.
   if (g.chase) {
-    if (!chaseOver(g.chase)) g.chase.t += 1;
-  } else if (playing) {
-    g.chase = chaseStart(state, level, tune);
-    if (g.chase) out.push('gagBrass');
+    if (g.chase.t >= 0) {
+      if (!chaseOver(g.chase)) g.chase.t += 1;
+    } else if (playing && chaseTrigger(g.chase, state, level, tune)) out.push('gagBrass');
   }
   if (g.bubble > 0) g.bubble -= 1;
   if (state.lift >= 0) {

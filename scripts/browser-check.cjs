@@ -6114,49 +6114,77 @@ async function resultsTally(browser) {
 async function chaseRuns(browser) {
   const check = checker('chaseRuns');
   const { ctx, page, go } = await openPage(browser, { width: 960, height: 540, query: '&nointro&level=1' });
-  const short = [300, 210, 210, 300, 300, 300, 300, 300]; // px short of the exit: clear of the hall's lockers and the galleria's well
+  const short = [300, 210, 160, 300, 300, 300, 300, 300]; // px short of the exit: clear of the hall's lockers and the galleria's beam gap
+  const place = (back) => {
+    const Z = window.__zorn;
+    const g = Z.game;
+    const e = g.level.exit;
+    const p = g.sim.player;
+    p.x = e.x - back;
+    p.prevX = p.x;
+    p.y = e.y + e.h - Z.tune.playerHeight;
+    p.prevY = p.y;
+    p.vx = 0;
+    p.vy = 0;
+    g.sim.camera.x = p.x - 200;
+    g.sim.camera.prevX = g.sim.camera.x;
+  };
   for (let n = 1; n <= 9; n++) {
     await go(`&nointro&level=${n}`);
     await waitFor(page, (x) => x.phase === 'play' && !x.scene, 20000, `Level ${n} in play`);
-    await sleep(1500); // the run borrows the Level 9 dash cycle, fetched behind play
-    const seen = await page.evaluate((back) => {
-      const Z = window.__zorn;
-      const g = Z.game;
-      const e = g.level.exit;
-      const p = g.sim.player;
-      const before = g.gags.chase;
-      p.x = e.x - back;
-      p.prevX = p.x;
-      p.y = e.y + e.h - Z.tune.playerHeight;
-      p.prevY = p.y;
-      p.vx = 0;
-      p.vy = 0;
-      g.sim.camera.x = p.x - 200;
-      g.sim.camera.prevX = g.sim.camera.x;
-      return { before };
-    }, short[n - 1] ?? 300);
+    await sleep(1500); // it borrows the Level 9 poses, fetched behind play
+    const before = await page.evaluate(() => {
+      const c = window.__zorn.game.gags.chase;
+      return c ? { ...c } : null;
+    });
+    if (n === 9) {
+      check('Level 9: no Brassman waits at the exit; it waits in its chamber', before === null, JSON.stringify(before));
+      continue;
+    }
+    check(`Level ${n}: the Brassman is waiting just short of the exit from the start`, before !== null && before.t === -1 && before.to - before.from >= 36 && before.to - before.from <= 72, JSON.stringify(before));
+    // A locked exit keeps it standing there, even with him right beside it.
+    const locked = await page.evaluate((place) => {
+      const g = window.__zorn.game;
+      if (!g.level.task && !g.level.jam) return null;
+      if (g.level.task) g.sim.task.done = false;
+      if (g.level.jam) g.sim.latch = 0;
+      new Function(`return (${place})`)()(120);
+      return true;
+    }, place.toString());
+    if (locked) {
+      await sleep(400);
+      const still = await page.evaluate(() => window.__zorn.game.gags.chase.t);
+      check(`Level ${n}: with the exit locked, it stays standing there as he comes near`, still === -1, `t ${still}`);
+      await shot(page, `chase-level-${n}-locked`);
+    }
+    await page.evaluate((args) => {
+      const g = window.__zorn.game;
+      if (g.level.task) g.sim.task.done = true;
+      if (g.level.jam) g.sim.latch = g.level.jam.hits;
+      new Function(`return (${args.place})`)()(args.back);
+    }, { place: place.toString(), back: short[n - 1] ?? 300 });
+    await sleep(200);
+    await shot(page, `chase-level-${n}-waiting`);
+    // The galleria's beam gap sits too close to its exit to start him out of reach: there it goes at once.
+    const waiting = await page.evaluate(() => window.__zorn.game.gags.chase.t);
+    if (n !== 3) check(`Level ${n}: it keeps waiting while he is still well short of it`, waiting === -1, `t ${waiting}`);
     await page.keyboard.down('ArrowRight');
     let run = null;
     const start = Date.now();
-    while (Date.now() - start < 2500) {
+    while (Date.now() - start < 3500) {
       run = await page.evaluate(() => {
         const g = window.__zorn.game;
         const c = g.gags.chase;
-        return c ? { ...c, centre: g.sim.player.x + window.__zorn.tune.playerWidth / 2 } : null;
+        return c && c.t >= 0 ? { ...c, centre: g.sim.player.x + window.__zorn.tune.playerWidth / 2 } : null;
       });
       if (run) break;
       await sleep(30);
     }
     await page.keyboard.up('ArrowRight');
-    if (n === 9) {
-      check('Level 9: the Brassman does not run out of the basement; it waits in its chamber', seen.before === null && run === null, JSON.stringify(run));
-      continue;
-    }
-    check(`Level ${n}: not shown before the exit is in view`, seen.before === null, JSON.stringify(seen.before));
-    check(`Level ${n}: once the exit is in view, the Brassman runs at it from ahead of him`, run !== null && run.from > run.centre + 40 && run.to > run.from, run ? `from ${run.from.toFixed(0)}, to ${run.to}, him ${run.centre.toFixed(0)}` : 'no run');
+    check(`Level ${n}: as he nears, it sets off from ahead of him toward the exit`, run !== null && run.from > run.centre + 40 && run.to > run.from, run ? `from ${run.from.toFixed(0)}, to ${run.to}, him ${run.centre.toFixed(0)}` : 'no run');
     await sleep(350);
     await shot(page, `chase-level-${n}`);
-    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= Math.ceil((x.gags.chase.to - x.gags.chase.from) / 3) + (x.gags.chase.hatch ? 18 : 0), 4000, 'the run to finish').catch(() => null);
+    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= x.gags.chase.startle + Math.ceil((x.gags.chase.to - x.gags.chase.from) / 3) + (x.gags.chase.hatch ? 18 : 0), 4000, 'the run to finish').catch(() => null);
     check(`Level ${n}: it goes through the exit and is gone`, done !== null, '');
   }
   await ctx.close();
