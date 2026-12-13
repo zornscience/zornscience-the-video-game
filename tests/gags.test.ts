@@ -266,9 +266,10 @@ describe('wall art placement', () => {
     LEVEL.projectors.forEach((p, i) => {
       for (const stopX of [p.xMin, p.xMax - TUNE.projectorWidth]) {
         const marks: [string, Rect][] = [['arrow', { x: stopX + 1, y: top - 35, w: TUNE.projectorWidth - 2, h: 35 }]];
+        // Only the first cart shows a screen (NO SIGNAL); the later carts show just the arrow and pips.
         for (const lang of ['en', 'es'] as const) {
-          const text = i === 0 ? STRINGS[lang].osdNoSignal : STRINGS[lang].osdInput;
-          marks.push([`${lang} screen`, cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, text)]);
+          if (i !== 0) break;
+          marks.push([`${lang} screen`, cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, STRINGS[lang].osdNoSignal)]);
         }
         for (const [name, r] of marks) {
           for (const s of LEVEL.solids) {
@@ -282,17 +283,6 @@ describe('wall art placement', () => {
         }
       }
     });
-  });
-
-  it('without the sideways shift, the INPUT? screen would cover the furniture a cart stops against', () => {
-    // Guards the test above: centred over the cart, the screen does overlap the table at the right stop.
-    const p = LEVEL.projectors[1]!;
-    const top = LEVEL.floorY - TUNE.projectorHeight;
-    const stopX = p.xMax - TUNE.projectorWidth;
-    const centred = cartOsdRect([], stopX, TUNE.projectorWidth, top, STRINGS.es.osdInput);
-    const table = LEVEL.solids.find((s) => s.id === 'T7')!;
-    expect(hit(centred, table)).toBe(true);
-    expect(cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, STRINGS.es.osdInput).x + centred.w).toBeLessThanOrEqual(table.x - 2);
   });
 
   it('every word on an equipment screen can be drawn by the pixel font, in both languages', () => {
