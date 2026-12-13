@@ -59,7 +59,6 @@ import {
   SPILL_FRAMES,
   atom,
   cart,
-  chargeMark,
   chevron,
   door,
   furniture,
@@ -535,22 +534,6 @@ function drawProjectorRiders(ctx: Ctx, cx: number, top: number, pr: Pick<Project
   }
 }
 
-/** Mark the cart's remaining charge path with directional chevrons. */
-function drawChargePath(ctx: Ctx, pr: ProjectorState, level: Level, tune: Tunables, camX: number): void {
-  if (pr.phase !== 'warn' && pr.phase !== 'charge') return;
-  const from = pr.dir === 1 ? pr.x + tune.projectorWidth : pr.x;
-  const to = pr.targetX + (pr.dir === 1 ? tune.projectorWidth : 0);
-  const length = Math.abs(to - from);
-  const mark = chargeMark(pr.phase === 'warn');
-  if (length < mark.width) return;
-  const y = level.floorY - (tune.projectorHeight + mark.height) / 2;
-  // Anchor the arrows to the stopping point so they stay put as the cart passes them.
-  for (let distance = 0; distance + mark.width <= length; distance += 32) {
-    const x = to - pr.dir * (distance + mark.width / 2) - camX - mark.width / 2;
-    put1(ctx, mark, x, y, pr.dir === -1);
-  }
-}
-
 /** How near the galleria doors he has to be, in px, for them to stand open. */
 const EXIT_OPENS = 112;
 
@@ -651,14 +634,13 @@ export function render(
     else put1(ctx, staticlingProp(shot.kind), x, y, shot.dir === -1);
   }
 
-  // Charge arrows go under the carts and the player; carts go under the pickups.
-  for (let i = 0; i < level.projectors.length; i++) drawChargePath(ctx, state.projectors[i]!, level, tune, camX);
+  // Carts go under the pickups.
   for (let i = 0; i < level.projectors.length; i++) {
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
     // The stopped screen keeps clear of the furniture beside the cart.
-    const word = pr.phase !== 'recover' ? null : i === 0 ? options.words.noSignal : options.words.input;
+    const word = pr.phase !== 'recover' ? null : i === 0 ? options.words.noSignal : null;
     const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - pr.x + x : null;
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
   }
