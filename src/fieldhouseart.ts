@@ -20,7 +20,7 @@ import { drawTextCentred, textWidth } from './font';
 import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type Rect, type TaskDef, type TopDef, type VentDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, put, sprite, type Sprite } from './pix';
+import { ART, blank, put, refit, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { ventFrames, type BookCartState, type VentState } from './sim';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -178,46 +178,41 @@ function drawDeck(ctx: Ctx, t: TopDef, x: number, floorY: number, clear: readonl
 export const FLIGHT = 40;
 
 /**
- * A stair: a steel landing on a post, and a flight of three treads on a stringer coming up to it from the track on
- * its left. He jumps to the landing; the flight is scenery.
+ * A stair (art 36): a flight of three treads on a steel stringer rising from the track on its left to a landing on a
+ * post. He jumps to the landing; the flight is scenery. The art's landing is lower and shorter than the stair's
+ * (40 x 19 px against 52 x 48), so its rows are spread evenly over the height, every third one repeated, and the
+ * landing's plain right end is repeated to the landing's width: at art density each repeat is half a logical pixel.
  */
-function drawStair(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
-  const X = Math.round(x);
+function stairArt(t: TopDef, floorY: number): Sprite {
   const up = floorY - t.y;
-  // The landing and its post at the far end.
-  rect(ctx, K.ink, X, t.y, t.w, 6);
-  rect(ctx, K.steelHi, X + 1, t.y + 1, t.w - 2, 2);
-  rect(ctx, K.cyan, X + 1, t.y + 3, t.w - 2, 1);
-  rect(ctx, K.steel, X + 1, t.y + 4, t.w - 2, 1);
-  rect(ctx, K.ink, X + t.w - 8, t.y + 6, 6, up - 6);
-  rect(ctx, K.steel, X + t.w - 7, t.y + 6, 4, up - 6);
-  // The stringer: a steel beam from the track up to the landing's near edge, one column at a time.
-  const foot = X - FLIGHT;
-  for (let i = 0; i <= FLIGHT; i++) {
-    const sy = Math.round(floorY - ((up - 6) * i) / FLIGHT);
-    // Cut off at the track: nothing of the stair is drawn below the floor line.
-    rect(ctx, K.ink, foot + i, sy - 1, 1, Math.min(8, floorY - sy + 1));
-    rect(ctx, K.steel, foot + i, sy, 1, Math.min(6, floorY - sy));
-  }
-  // Three treads on it, each a step up from the last.
-  const run = FLIGHT / 4;
-  for (let i = 1; i <= 3; i++) {
-    const tx = Math.round(foot + run * i - 2);
-    const ty = Math.round(floorY - (up * i) / 4);
-    rect(ctx, K.ink, tx, ty, run + 3, 3);
-    rect(ctx, K.steelHi, tx + 1, ty, run + 1, 1);
-  }
-  // A handrail along the flight, on two short posts.
-  const rail = 18;
-  for (let i = 4; i <= FLIGHT; i++) {
-    const ry = Math.round(floorY - ((up - 6) * i) / FLIGHT) - rail;
-    rect(ctx, K.ink, foot + i, ry - 1, 1, 4);
-    rect(ctx, K.steelHi, foot + i, ry, 1, 2);
-  }
-  for (const i of [6, FLIGHT - 2]) {
-    const by = Math.round(floorY - ((up - 6) * i) / FLIGHT);
-    rect(ctx, K.ink, foot + i, by - rail, 2, rail);
-  }
+  return sprite(`fh:stair:${t.w}:${up}`, () => {
+    const src = pack('fh-kit-stair-flight');
+    const A = STAIR_ART;
+    // Columns: the flight to the landing's left edge, widened to FLIGHT; then the landing, widened at its plain right end.
+    const cols: number[] = [];
+    const flightW = FLIGHT * ART;
+    for (let i = 0; i < flightW; i++) cols.push(Math.min(A.landingX - 1, Math.floor((i * A.landingX) / flightW)));
+    const landW = t.w * ART;
+    const extra = landW - (src.width - A.landingX);
+    for (let c: number = A.landingX; c < src.width; c++) {
+      cols.push(c);
+      if (c === A.deckEnd) for (let k = 0; k < extra; k++) cols.push(c);
+    }
+    // Rows: above the landing as drawn, then the rest spread to the landing's height above the track.
+    const rows: number[] = [];
+    for (let r = 0; r < A.landingY; r++) rows.push(r);
+    const below = src.height - A.landingY;
+    const want = up * ART;
+    for (let i = 0; i < want; i++) rows.push(A.landingY + Math.min(below - 1, Math.floor((i * below) / want)));
+    return refit(src, cols, rows);
+  });
+}
+/** Where the stair art's landing starts, art px: its top row, its left column and a plain column of its deck. */
+const STAIR_ART = { landingY: 32, landingX: 74, deckEnd: 108 } as const;
+
+function drawStair(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
+  const art = stairArt(t, floorY);
+  put(ctx, art, Math.round(x) - FLIGHT, t.y - STAIR_ART.landingY / ART);
 }
 
 /** The stretches of track each stair takes up, flight and landing, for keeping deck legs out of them. */
@@ -244,31 +239,11 @@ export function drawFhFurniture(ctx: Ctx, level: Level, camX: number): void {
 
 // ---- Hazards ----------------------------------------------------------------------------
 
-/** The ball machine: a pitching machine clamped under a deck's lip, its barrel angled up over the gap. 22 x 20. */
-const machineArt = (): Sprite =>
-  sprite('fh:ball-machine', () => {
-    const g = blank(22, 20);
-    // The barrel, from the body up and to the right, ending in its mouth.
-    for (let i = 0; i < 5; i++) rect(g, K.ink, 6 + i * 2, 9 - i * 2, 6, 6);
-    for (let i = 0; i < 5; i++) rect(g, K.steelHi, 7 + i * 2, 10 - i * 2, 4, 4);
-    rect(g, K.ink, 15, 0, 7, 7);
-    rect(g, K.ink, 16, 1, 5, 5);
-    rect(g, K.orange, 16, 1, 5, 1);
-    rect(g, K.orange, 20, 1, 1, 5);
-    // The body: steel with an orange band, a clamp up its back against the deck, a dial.
-    rect(g, K.ink, 0, 9, 14, 11);
-    rect(g, K.steel, 1, 10, 12, 9);
-    rect(g, K.orange, 1, 14, 12, 2);
-    rect(g, K.orangeHi, 1, 14, 12, 1);
-    rect(g, K.ink, 0, 3, 3, 7);
-    rect(g, K.steelHi, 1, 4, 1, 5);
-    rect(g, K.ink, 8, 11, 3, 2);
-    rect(g, K.cyan, 9, 11, 1, 1);
-    return g;
-  });
-
-/** The machine's size as drawn (its art at 1.5x), and where its mouth is in it: the ball leaves from there. */
-export const MACHINE = { w: 33, h: 30, mouthX: 27, mouthY: 5 } as const;
+/**
+ * The ball machine (art 36): a pitching machine clamped upside-down under a deck's lip, its barrel angled up over the
+ * gap. Drawn at 1.5x its art (33 x 30), with its mouth at (21, 12): the ball leaves from there.
+ */
+export const MACHINE = { w: 33, h: 30, mouthX: 21, mouthY: 12 } as const;
 
 /**
  * Where the ball machine stands: clamped under the left lip of the gap, its mouth just over the deck line where the
@@ -290,14 +265,10 @@ export function drawFhVent(ctx: Ctx, v: VentDef, vs: VentState, level: Level, ca
   if (!v.volley) return; // the Field House has no floor vents
   const m = machineSpot(v, level);
   const mx = Math.round(m.x - camX);
-  const kick = vs.phase === 'active' && vs.t < 6 ? 1 : 0;
-  ctx.drawImage(machineArt(), mx - kick, Math.round(m.y) + kick, MACHINE.w, MACHINE.h);
+  // As it fires, the frame with the puff at its mouth and the body kicked back.
+  const firing = vs.phase === 'active' && vs.t < 8;
+  ctx.drawImage(pack(firing ? 'fh-kit-ball-machine-fire' : 'fh-kit-ball-machine-idle'), mx, Math.round(m.y), MACHINE.w, MACHINE.h);
   if (vs.phase !== 'active') return;
-  if (vs.t < 8) {
-    ctx.fillStyle = K.puff;
-    const r = 2 + Math.floor(vs.t / 2);
-    ctx.fillRect(mx + MACHINE.mouthX - r, Math.round(m.y) + MACHINE.mouthY - r, r * 2, r * 2);
-  }
   const k = Math.min(1, vs.t / ventFrames(tune).active);
   const b = volleyBallAt(v, v.baseY ?? level.floorY, k);
   put(ctx, pack('fh-ball'), b.x - camX, b.y);
@@ -343,26 +314,6 @@ function drawCrew(ctx: Ctx, crew: Rect[], camX: number, right: boolean, moving: 
 
 // ---- The challenge: three keys -------------------------------------------------------------
 
-/** One key on a ring, hanging from a hook: brass, drawn in code. */
-const keyArt = (): Sprite =>
-  sprite('fh:key', () => {
-    const g = blank(12, 22);
-    // The hook and its cord.
-    rect(g, K.ink, 5, 0, 2, 6);
-    // The ring.
-    rect(g, K.ink, 2, 5, 8, 8);
-    rect(g, K.brass, 3, 6, 6, 6);
-    rect(g, K.ink, 5, 8, 2, 2);
-    rect(g, K.brassHi, 3, 6, 2, 1);
-    // The shaft and its bit.
-    rect(g, K.ink, 4, 12, 4, 10);
-    rect(g, K.brass, 5, 12, 2, 9);
-    rect(g, K.ink, 7, 16, 4, 2);
-    rect(g, K.ink, 7, 19, 3, 2);
-    rect(g, K.brassLo, 8, 16, 2, 1);
-    return g;
-  });
-
 /** The keys still on their hooks, each on a bracket over its deck. A taken key leaves its empty hook. */
 export function drawKeys({ ctx, state, camX }: Frame, task: TaskDef): void {
   const tick = state.tick;
@@ -377,9 +328,13 @@ export function drawKeys({ ctx, state, camX }: Frame, task: TaskDef): void {
     rect(ctx, K.ink, x + 4, r.y - 16, r.w + 3, 3);
     rect(ctx, K.steelHi, x + 5, r.y - 15, r.w + 1, 1);
     rect(ctx, K.ink, x + 5, r.y - 13, 2, 3);
-    if (state.task.got[i]) continue;
+    // The key on its hook and cord (art 36), 12 x 22; a taken key leaves the hook and cord.
+    if (state.task.got[i]) {
+      put(ctx, pack('fh-kit-hook-empty'), x, r.y - 10);
+      continue;
+    }
     const sway = Math.round(Math.sin(tick / 30 + i) * 0.6);
-    ctx.drawImage(keyArt(), x + sway, r.y - 10);
+    put(ctx, pack('fh-kit-hook-with-key'), x + sway, r.y - 10);
   }
 }
 
@@ -402,17 +357,10 @@ export function drawFhHatch(ctx: Ctx, cx: number, floorY: number, locked: boolea
   const h = hatch.height / ART;
   put(ctx, hatch, cx - w / 2, floorY - h + 6);
   if (!locked) return;
-  // The lid, closed over the opening, and three padlocks along its front edge.
-  rect(ctx, K.ink, Math.round(cx - w / 2 + 10), floorY - h + 9, w - 20, h - 9);
-  rect(ctx, K.steel, Math.round(cx - w / 2 + 11), floorY - h + 10, w - 22, h - 11);
-  for (let i = 0; i < 3; i++) {
-    const px = Math.round(cx - 18 + i * 18);
-    rect(ctx, K.ink, px - 4, floorY - 12, 8, 8);
-    rect(ctx, K.brass, px - 3, floorY - 11, 6, 6);
-    rect(ctx, K.ink, px - 3, floorY - 16, 6, 4);
-    rect(ctx, '#c9ccd6', px - 2, floorY - 15, 4, 3);
-    rect(ctx, K.ink, px - 1, floorY - 9, 2, 2);
-  }
+  // The lid (art 36), shut over the opening, as wide as the hatch, and three padlocks along its front edge.
+  put(ctx, pack('fh-kit-closed-hatch'), cx - w / 2, floorY - 6);
+  const lock = pack('fh-kit-padlock-closed');
+  for (let i = 0; i < 3; i++) put(ctx, lock, Math.round(cx - 18 + i * 18) - 3, floorY - 4);
 }
 
 /** The track behind a scene, with the floor at floorY. */

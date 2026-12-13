@@ -67,6 +67,15 @@ import { PREP_FRAMES } from './preppack';
 import { SHARED_FRAMES } from './sharedpack';
 import challengeUrl from './assets/challenge-sheet.png';
 import { CHALLENGE_FRAMES } from './challengepack';
+import kitUrl from './assets/kit-sheet.png';
+import labKitUrl from './assets/lab-kit-sheet.png';
+import hallKitUrl from './assets/hall-kit-sheet.png';
+import openingKitUrl from './assets/opening-kit-sheet.png';
+import galKitUrl from './assets/galleria-kit-sheet.png';
+import officeKitUrl from './assets/office-kit-sheet.png';
+import fhKitUrl from './assets/fieldhouse-kit-sheet.png';
+import bsKitUrl from './assets/basement-kit-sheet.png';
+import { KIT_FRAMES } from './kitpack';
 import { blank, sprite, type Sprite } from './pix';
 
 const SHEETS = {
@@ -124,6 +133,15 @@ const SHEETS = {
   challenge: challengeUrl,
   // Level 1's prep area and doorways, cut by scripts/cut-prep.py at twice logical density.
   prep: prepUrl,
+  // The Dec 12 art (prompts 27 to 37), cut by scripts/cut-dec12.py at twice logical density: one sheet per place it is drawn.
+  kit: kitUrl,
+  labKit: labKitUrl,
+  hallKit: hallKitUrl,
+  openingKit: openingKitUrl,
+  galKit: galKitUrl,
+  officeKit: officeKitUrl,
+  fhKit: fhKitUrl,
+  bsKit: bsKitUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -293,6 +311,7 @@ const FRAMES = {
   ...HALL_STUDENT_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
+  ...KIT_FRAMES,
 } as const satisfies Record<string, readonly [SheetId, number, number, number, number]>;
 
 export type PackId = keyof typeof FRAMES;
@@ -306,22 +325,23 @@ export type PackId = keyof typeof FRAMES;
  * level's sheet that fails to load must not stop an earlier level.
  */
 export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse' | 'basement';
-const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx', 'hallStudents']);
-const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper']);
+const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx', 'hallStudents', 'hallKit']);
+const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper', 'galKit']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
-const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom']);
+const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom']);
-const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom']);
-const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom']);
+const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit']);
+const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // Only Level 1 draws the prep area and its doorways.
-const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep']);
+const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
-const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingBasement', 'openingStaticlings', 'openingSchoolFX']);
-const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'galArch', 'bsPlay', 'bsRoom'];
+const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
+// The hallway beat draws the Level 2 wall kit's locker banks.
+const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -390,6 +410,11 @@ export function openingReady(): boolean {
 /** True when sheet `id` is in. For art drawn only when it is ready (the Brassman's run out of Levels 1 to 8). */
 export function sheetReady(id: SheetId): boolean {
   return images.has(id);
+}
+
+/** True when the sheet frame `id` is cut from is in. Art built from a frame is not cached until it is. */
+export function frameReady(id: PackId): boolean {
+  return images.has(FRAMES[id][0]);
 }
 
 /** True when every sheet of `set` is in. */

@@ -70,3 +70,22 @@ Read each sheet left to right, then top to bottom.
 | `level-6/running-track.png` | 4 × 1 | left end, middle, right end, bracket | Round 2 (prompt 20). Note the order. Cut by `scripts/cut-gym-extras.py`. |
 
 Every sheet carries a faint haze of nearly transparent pixels (alpha below 16) around the art, up to a quarter of the canvas on `brassman.png`. It is invisible at full size, but the cutter should clear alpha below 16 before trimming, or the trimmed frames will be far larger than the art.
+
+## Dec 12 pack (prompts #22, #27-#37)
+
+Every Dec 12 sheet is an exact nearest-neighbour enlargement with hard alpha, and `dec12-atlas.json` gives each frame's source rectangle and enlargement. `scripts/cut-dec12.py` reduces each sheet, checks the enlargement is exact, crops the frames and packs them by level into `src/assets/*-kit-sheet.png`, writing the frame table to `src/kitpack.ts`. `scripts/cut-hall-students.py` cuts the hall runners (#22, 5x) into `src/assets/hall-students-sheet.png` at 1x.
+
+| Sheet | Prompt | Used for |
+| --- | --- | --- |
+| `level-1/lab-checkin-exit.png` | 27 | check-in post (waiting, checked in, twice), classroom exit doorway |
+| `shared/sprites/spills-and-props.png` | 29 | puddles, tipped flask/beaker, broken beaker, stopper, paper plane, ground symbol, wet-floor sign |
+| `level-1/lab-joke-props.png` | 30 | joke whiteboard, posters (code adds the rolling eyes), pause card, black belt, candy jar, felt pennant |
+| `level-1/lab-room-doorway-v2.png` | 31 | doorway wall tile, lintel, open door |
+| `level-2/hall-wall-kit.png` | 28 | sash window, locker bank (re-composed to any number of doors), classroom door, fire alarm, pennants |
+| `level-2/hall-runners.png` | 22 | four hall runners, 4 frames each, face right |
+| `opening/opening-brass-walk.png` | 32 | six-frame Brassman walk in opening beat 10 |
+| `opening/classroom-scene-kit.png` | 33 | atom whiteboard (code adds the electrons), clock face (code adds the hands), teacher's desk, outlet, plug |
+| `level-3/sprites/galleria-extras.png` | 34 | gym entrance, empty pedestal (code adds the plaque words), planter, hanging sign (stretched for words) |
+| `level-5/sheets/office-extras.png` | 35 | copier idle and happy hop, corridor window, mail slots, wall shelf |
+| `level-8/sheets/fieldhouse-extras.png` | 36 | stair flight (stretched to the game's landing), ball machine (drawn at 1.5x), key hooks, padlocks, closed hatch |
+| `level-9/sheets/basement-extras.png` | 37 | knocked-out Brassman and twitch, lift platform and chain, fuse box off/on |
