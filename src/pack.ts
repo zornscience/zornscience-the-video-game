@@ -51,6 +51,8 @@ import { FIELDHOUSE_FRAMES } from './fieldhousepack';
 import bsPlayUrl from './assets/basement-play-sheet.png';
 import bsRoomUrl from './assets/basement-room-sheet.png';
 import { BASEMENT_FRAMES } from './basementpack';
+import bsFightUrl from './assets/basement-fight-sheet.png';
+import { FIGHT_FRAMES } from './fightpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
@@ -127,6 +129,7 @@ const SHEETS = {
   // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
   bsPlay: bsPlayUrl,
   bsRoom: bsRoomUrl,
+  bsFight: bsFightUrl,
   // The shared pack, for every level: Staticlings, ceiling tiles, portals, the protein bar. Cut by scripts/cut-shared.py at twice logical density.
   shared: sharedUrl,
   // The unlock challenges' art (HDMI box, screen, burner, hoist, construction props, soup), cut by scripts/cut-challenges.py at twice logical density.
@@ -307,6 +310,7 @@ const FRAMES = {
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
   ...BASEMENT_FRAMES,
+  ...FIGHT_FRAMES,
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
@@ -334,7 +338,7 @@ const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'offic
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom']);
 const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit']);
-const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit']);
+const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // Only Level 1 draws the prep area and its doorways.

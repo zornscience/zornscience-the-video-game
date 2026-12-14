@@ -76,7 +76,7 @@ import {
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
-import { fightIntro } from './brassfight';
+import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
 
 export { C, rect, type Ctx } from './palette';
@@ -707,11 +707,12 @@ export function render(
     const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
     const y = Math.round(lerp(p.prevY, p.y, alpha));
     const fast = state.coffee.timer > 0;
-    // In the Brassman fight he kicks on his own (brassfight.ts), and spins as he changes into his dobok.
     const fight = state.brass;
-    const changing = !!fight && fightIntro(fight) && fight.intro < fight.fightAt;
-    const facing: -1 | 1 = changing && Math.floor(fight!.intro / 5) % 2 === 1 ? ((-p.facing) as -1 | 1) : p.facing;
-    const pose: ZornPose = state.flinch > 0
+    const changeProgress = fight && fightIntro(fight) && fight.intro < fight.fightAt ? fight.intro / fight.fightAt : undefined;
+    const facing = p.facing;
+    const pose: ZornPose = changeProgress !== undefined
+      ? 'change'
+      : state.flinch > 0
       ? 'hit'
       : state.dobok && fight && fight.kick > 0
       ? 'kick'
@@ -723,12 +724,18 @@ export function render(
         ? fast
           ? 'sprint'
           : 'run'
-        : thumbsUp(gags, state, level, tune)
+        : state.dobok && fight && fight.intro >= 0 && fight.phase !== 'down'
+          ? 'guard'
+          : thumbsUp(gags, state, level, tune)
           ? 'thumb'
           : 'idle';
     // Run frames follow distance covered, so the feet match the ground speed.
     const running = pose === 'run' || pose === 'sprint';
-    const frame = running ? Math.floor(Math.abs(p.x) / 16) & 3 : pose === 'idle' ? Math.floor(state.tick / 36) & 1 : 0;
+    let frame = 0;
+    if (changeProgress !== undefined) frame = changeProgress < 0.28 ? 0 : changeProgress < 0.62 ? 1 : 2;
+    else if (pose === 'kick' && fight) frame = Number(fight.kick <= frames(BRASS_TIME.kickPose) - 2);
+    else if (running) frame = Math.floor(Math.abs(p.x) / 16) & 3;
+    else if (pose === 'idle') frame = Math.floor(state.tick / 36) & 1;
     if (fast && Math.abs(p.vx) > tune.maxSpeed * 0.75) {
       // Speed lines trail behind him for as long as the Coffee lasts. They thin out in its last two seconds.
       const back = p.facing === 1 ? x - 4 : x + tune.playerWidth + 4;
@@ -741,7 +748,7 @@ export function render(
       }
     }
     // The Coffee: a warm glow round him instead of a mug and pips; it blinks and fades in its last 1.5 s.
-    drawZornGlow(ctx, x, y, facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick));
+    drawZornGlow(ctx, x, y, facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick), state.dobok);
     const rim = state.shieldTimer > 0 ? C.shield : undefined;
     drawZorn(ctx, x, y, facing, pose, frame, state.goggles.worn, rim, state.dobok);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {

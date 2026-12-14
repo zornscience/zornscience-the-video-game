@@ -372,14 +372,15 @@ describe('the fight', () => {
       }
     }
     const s = inChamber(ROOM + 200, FLOOR, ROOM + 300);
-    const seen = new Map<string, BrassPose>();
+    const seen = new Map<string, ReturnType<typeof brassPoseNow>>();
     for (const phase of ['idle', 'stalk', 'windup', 'punch', 'recover', 'reel'] as const) {
       Object.assign(s.brass!, { phase, t: 0 });
       seen.set(phase, brassPoseNow(s, L, TUNE));
     }
-    expect(seen.get('windup')).toBe('lean');
-    expect(['dash0', 'dash1']).toContain(seen.get('punch'));
+    expect(seen.get('windup')).toBe('windup');
+    expect(seen.get('punch')).toBe('punch');
     expect(seen.get('recover')).toBe('recover');
+    expect(seen.get('reel')).toBe('reel');
   });
 });
 

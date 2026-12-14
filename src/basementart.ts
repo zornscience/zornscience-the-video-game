@@ -7,25 +7,23 @@
 // Brassman's poses are the Level 9 sprite pack's frames, cut at art density by
 // scripts/cut-level9.py (stamp them with put). What the pack has no art for is
 // drawn in code here, in the pack's colours: the steps, the lifts, the hatch's
-// open door, the fuse-box check-ins, the chamber's walls, and (Dec 14, CODE
-// STAND-INS until ChatGPT's art for prompts #38-#42 arrives) the arena dressing
-// (stands, crowd, banners, spotlights, the ring mat), the rocket fist, the
-// kick sparks, the dobok-change puff, FIGHT! and the two life bars. All of it
-// is original art for the fictional Fair Verona High School.
+// open door, the fuse-box check-ins, and the chamber's walls. The fight atlas
+// supplies the arena, rocket punch, flying coat and localized title. The
+// kick sparks, change puff, crowd movement and life bars are drawn here.
 //
 // No hazard gives a warning: a hatch does not rattle before it opens, a vent
-// gives nothing away, and the Brassman's windup (its own lean pose) is its only
+// gives nothing away, and the Brassman's windup is its only
 // tell: no warning icon, floor arrow or target mark.
 
 import { BASEMENT_ANCHORS } from './basementpack';
 import { PIPE, SHELF } from './basement';
-import { brassDown, brassPose, type BrassPose } from './brass';
-import { BRASS_HITS, BRASS_TIME, FIST, capsuleRect, fightIntro, onChamberFloor } from './brassfight';
+import { brassDown, brassFightPose, brassPose, type BrassFightPose } from './brass';
+import { BRASS_HITS, BRASS_TIME, capsuleRect, fightIntro, onChamberFloor } from './brassfight';
 import { drawText, textWidth } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
 import { rect, type Ctx } from './palette';
-import { ART, put } from './pix';
+import { ART, put, put1 } from './pix';
 import type { Frame } from './render';
 import type { SimState, VentState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
@@ -137,99 +135,66 @@ export function drawBsFloor(ctx: Ctx, level: Level, camX: number): void {
   rect(ctx, 'rgba(0, 0, 0, 0.3)', 0, floorY + 2, W, VIEW.height - floorY);
   const brass = level.brass;
   if (brass) {
-    // The ring mat between the side tiers: deep red, a white boundary line, a gold centre circle seen edge-on.
     const x = Math.round(brass.room.from + brass.floor.from - camX);
     const w = brass.floor.to - brass.floor.from;
-    if (on(x, w)) {
-      rect(ctx, ARENA.mat, x, floorY + 1, w, 14);
-      rect(ctx, ARENA.matLo, x, floorY + 15, w, 3);
-      rect(ctx, ARENA.line, x + 6, floorY + 3, w - 12, 1);
-      rect(ctx, ARENA.line, x + 6, floorY + 12, w - 12, 1);
-      const mid = x + Math.round(w / 2);
-      rect(ctx, ARENA.gold, mid - 24, floorY + 6, 48, 1);
-      rect(ctx, ARENA.gold, mid - 30, floorY + 8, 60, 1);
-      rect(ctx, ARENA.gold, mid - 24, floorY + 10, 48, 1);
-    }
+    if (on(x, w)) stampStrip(ctx, pack('bs-arena-mat'), x, floorY + 1, w);
   }
   rect(ctx, K.rim, 0, floorY, W, 1);
 }
 
-/** The arena's colours (code stand-ins). */
-const ARENA = {
-  back: 'rgba(6, 4, 10, 0.55)',
-  bench: '#3b2a22',
-  benchHi: '#6a4c38',
-  benchLo: '#1d140f',
-  banner: '#b3121b',
-  bannerHi: '#e43a2c',
-  gold: '#e8b947',
-  mat: '#7d1016',
-  matLo: '#4a080c',
-  line: '#f1e6d8',
-  beam: 'rgba(255, 236, 190, 0.09)',
-  crowd: ['#7fd8ff', '#9ee7ff', '#5fc2f0'] as const,
-} as const;
+function stampStrip(ctx: Ctx, tile: ReturnType<typeof pack>, x: number, y: number, width: number): void {
+  const step = tile.width / ART;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, width, tile.height / ART);
+  ctx.clip();
+  for (let sx = x; sx < x + width; sx += step) {
+    if (on(sx, step)) put(ctx, tile, sx, y);
+  }
+  ctx.restore();
+}
 
-/**
- * The arena's back: three rows of stands packed with cheering Staticlings, two red banners, two spotlights.
- * `left` is the chamber's left wall on screen, `wide` its width. The crowd jumps when a kick lands.
- */
+/** Three rows of cheering Staticlings, flanked by the Brassman's banners and lights. */
 function drawArena(ctx: Ctx, left: number, wide: number, floorY: number, state: SimState): void {
   const L = Math.round(left);
-  rect(ctx, ARENA.back, L, 0, wide, floorY);
+  rect(ctx, 'rgba(6, 4, 10, 0.55)', L, 0, wide, floorY);
   const b = state.brass;
   const cheer = !!b && b.kick > 0 && b.kickHit;
   const fight = !!b && b.intro >= 0;
-  // Stands: three stepped rows, the lowest just over the side tiers.
+  const standsY = floorY - 105;
+  ctx.save();
+  ctx.globalAlpha *= 0.72;
+  stampStrip(ctx, pack('bs-arena-stands'), L + 8, standsY, wide - 16);
+  const fan = pack('bs-arena-crowd');
+  const jumping = pack('bs-arena-cheer');
   for (let row = 0; row < 3; row++) {
-    const y = floorY - 64 - row * 26;
-    rect(ctx, ARENA.benchLo, L + 8, y, wide - 16, 26);
-    rect(ctx, ARENA.bench, L + 8, y + 18, wide - 16, 6);
-    rect(ctx, ARENA.benchHi, L + 8, y + 18, wide - 16, 1);
-    // The crowd: a Staticling every 18 px, staggered by row; they bounce in time, and leap on a kick.
+    const seat = standsY + 5 + row * 15;
     for (let cx = 20 + (row % 2) * 9; cx < wide - 20; cx += 18) {
-      if (Math.abs(cx - 240) < 46) continue; // the arch stands in front of the middle
-      const k = (cx * 7 + row * 13) % 3;
+      if (Math.abs(cx - wide / 2) < 46 || !on(L + cx - 5, 10)) continue;
       const bounce = fight ? (cheer ? 4 + ((cx + row) % 3) : Math.round(Math.abs(Math.sin(state.tick * 0.12 + cx * 0.3 + row)) * 2)) : 0;
-      const sx = L + cx;
-      const sy = y + 8 - bounce;
-      rect(ctx, K.ink, sx - 5, sy - 1, 11, 11);
-      rect(ctx, ARENA.crowd[k]!, sx - 4, sy, 9, 9);
-      rect(ctx, '#e8fbff', sx - 3, sy + 1, 3, 1);
-      rect(ctx, K.ink, sx - 2, sy + 4, 1, 2);
-      rect(ctx, K.ink, sx + 2, sy + 4, 1, 2);
-      if (fight && (cheer || (cx + row * 5) % 4 === 0)) {
-        // Arms up.
-        rect(ctx, ARENA.crowd[k]!, sx - 6, sy - 4 + (state.tick >> 3) % 2, 1, 4);
-        rect(ctx, ARENA.crowd[k]!, sx + 6, sy - 4 + ((state.tick >> 3) + 1) % 2, 1, 4);
-      }
+      put(ctx, fight && (cheer || bounce === 2) ? jumping : fan, L + cx - 5, seat - 9 - bounce);
     }
   }
-  // Two red banners hung on cords from the ceiling, gold-trimmed, below the life bars.
+  ctx.restore();
+  const banner = pack('bs-arena-banner');
   for (const bx of [44, wide - 76]) {
-    const X = L + bx;
-    const T = 30;
-    rect(ctx, K.ink, X + 4, 0, 1, T);
-    rect(ctx, K.ink, X + 27, 0, 1, T);
-    rect(ctx, K.ink, X - 1, T - 1, 34, 41);
-    rect(ctx, ARENA.banner, X, T, 32, 38);
-    rect(ctx, ARENA.bannerHi, X, T, 32, 3);
-    rect(ctx, ARENA.gold, X, T + 34, 32, 2);
-    rect(ctx, ARENA.gold, X + 10, T + 12, 12, 12);
-    rect(ctx, ARENA.banner, X + 13, T + 15, 6, 6);
-    // A swallowtail.
-    rect(ctx, K.ink, X + 14, T + 38, 4, 3);
+    const x = L + bx;
+    rect(ctx, K.ink, x + 5, 0, 1, 30);
+    rect(ctx, K.ink, x + 25, 0, 1, 30);
+    put(ctx, banner, x, 30);
   }
-  // Spotlights from the top corners, crossing over the ring.
-  ctx.fillStyle = ARENA.beam;
-  for (const [from, to] of [[40, 300], [wide - 40, 180]] as const) {
+  // The light cones animate independently of their fixtures.
+  const lamp = pack('bs-arena-light');
+  ctx.fillStyle = 'rgba(255, 236, 190, 0.09)';
+  for (const [from, to, flip] of [[35, 300, false], [wide - 35, 180, true]] as const) {
     ctx.beginPath();
-    ctx.moveTo(L + from - 6, 0);
-    ctx.lineTo(L + from + 6, 0);
+    ctx.moveTo(L + from - 3, 21);
+    ctx.lineTo(L + from + 3, 21);
     ctx.lineTo(L + to + 50, floorY);
     ctx.lineTo(L + to - 50, floorY);
     ctx.closePath();
     ctx.fill();
+    put(ctx, lamp, L + from - 8, 5, flip);
   }
 }
 
@@ -315,18 +280,17 @@ export function drawBsHatch(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Le
 }
 
 /** Which pose the Brassman shows while it is on its feet. Waiting while he is up off the floor, it scrapes a boot now and then. */
-export function brassPoseNow(state: SimState, level: Level, tune: Tunables): BrassPose {
+export function brassPoseNow(state: SimState, level: Level, tune: Tunables): BrassFightPose | 'stand' | 'scrape' | 'turn' {
   const b = state.brass;
   if (!b) return 'stand';
   switch (b.phase) {
     case 'windup':
-      return 'lean';
     case 'punch':
-      return Math.floor(b.t / 6) % 2 === 0 ? 'dash0' : 'dash1';
     case 'recover':
     case 'reel':
-    case 'down': // drawn laid flat (drawBsFront): this is for tests only
-      return 'recover';
+      return b.phase;
+    case 'down': // drawBsFront draws the separate knockout frame.
+      return 'stand';
     case 'stalk':
       // Stomping at him: the scrape and the stand, in turn.
       return Math.floor(b.t / 14) % 2 === 0 ? 'turn' : 'stand';
@@ -353,43 +317,6 @@ function dazedStars(ctx: Ctx, cx: number, topY: number, tick: number): void {
     const x = cx + Math.cos(a) * 13;
     const y = topY - 5 + Math.sin(a) * 3;
     star(ctx, x, y, Math.sin(a) > 0 ? K.amber : '#fff3c4');
-  }
-}
-
-const FIST_ART = { brass: '#c9a04a', hi: '#ecd08a', lo: '#8a6a2c', flame: '#ff8a1e', flameHi: '#ffe066' } as const;
-
-/**
- * The rocket fist (CODE STAND-IN, prompt #40): its forearm out straight from the shoulder to a big brass fist in
- * the hurt box, a flame jetting back from the wrist while it flies; still out, smoking, while it recovers.
- */
-function drawFist(ctx: Ctx, def: { w: number }, bx: number, floorY: number, dir: -1 | 1, flying: boolean, t: number): void {
-  const front = dir === 1 ? bx + def.w : bx;
-  const fx = dir === 1 ? front + FIST.w : front - FIST.w; // the fist's far edge
-  const cy = floorY - (FIST.top + FIST.bottom) / 2;
-  const armFrom = dir === 1 ? front - 10 : front + 10;
-  const ax = Math.min(armFrom, fx);
-  // Forearm.
-  rect(ctx, K.ink, Math.round(ax), Math.round(cy - 4), Math.round(Math.abs(fx - armFrom)), 8);
-  rect(ctx, FIST_ART.lo, Math.round(ax), Math.round(cy - 3), Math.round(Math.abs(fx - armFrom)), 6);
-  rect(ctx, FIST_ART.brass, Math.round(ax), Math.round(cy - 3), Math.round(Math.abs(fx - armFrom)), 3);
-  // The fist: knuckles forward.
-  const kx = dir === 1 ? fx - 12 : fx;
-  rect(ctx, K.ink, Math.round(kx) - 1, Math.round(cy - 7), 14, 14);
-  rect(ctx, FIST_ART.brass, Math.round(kx), Math.round(cy - 6), 12, 12);
-  rect(ctx, FIST_ART.hi, Math.round(kx) + 1, Math.round(cy - 6), 10, 2);
-  rect(ctx, FIST_ART.lo, Math.round(kx), Math.round(cy + 4), 12, 2);
-  for (let i = 0; i < 3; i++) rect(ctx, K.ink, Math.round(dir === 1 ? kx + 9 : kx + 2), Math.round(cy - 4 + i * 3), 1, 2);
-  if (flying) {
-    // The rocket: a flame from the wrist, back past its body.
-    const len = 14 + (t % 4) * 2;
-    const wx = dir === 1 ? kx - 2 : kx + 14;
-    const tip = wx - dir * len;
-    const fx0 = Math.min(wx, tip);
-    rect(ctx, FIST_ART.flame, Math.round(fx0), Math.round(cy - 3), len, 6);
-    rect(ctx, FIST_ART.flameHi, Math.round(dir === 1 ? wx - len / 2 : wx), Math.round(cy - 1), Math.round(len / 2), 2);
-  } else if (t % 20 < 12) {
-    // A wisp of smoke off the knuckles.
-    rect(ctx, 'rgba(230, 230, 230, 0.5)', Math.round(kx + 3), Math.round(cy - 12 - (t % 20) / 3), 5, 4);
   }
 }
 
@@ -428,16 +355,19 @@ export function drawBsFront(f: Frame): void {
       // Now and then an arm twitches up.
       brassDown(ctx, feet, floorY, b.dir, b.capsule === 'chest', b.t > frames(BRASS_TIME.fall) && Math.floor(b.t / 20) % 6 === 5);
     }
-  } else if (on(cx - 60, 120)) {
+  } else if (on(cx - 64, 128)) {
     // Kicked, it shudders a pixel each way. It faces him even as it is knocked back.
     const shake = b.phase === 'reel' ? (b.t % 4 < 2 ? 1 : -1) : 0;
-    const facing = b.phase === 'reel' ? ((-b.dir) as -1 | 1) : b.dir;
-    brassPose(ctx, brassPoseNow(state, level, tune), cx + shake, floorY, facing, b.capsule === 'chest');
-    if (b.phase === 'punch' || b.phase === 'recover') drawFist(ctx, def, x - camX, floorY, b.dir, b.phase === 'punch', b.t);
+    const pose = brassPoseNow(state, level, tune);
+    if (pose === 'stand' || pose === 'turn' || pose === 'scrape') {
+      brassPose(ctx, pose, cx + shake, floorY, b.dir, b.capsule === 'chest');
+    } else {
+      brassFightPose(ctx, pose, cx + shake, floorY, b.dir, b.capsule === 'chest');
+    }
     if (b.phase === 'reel') dazedStars(ctx, cx + shake, floorY - def.h, b.t);
   }
   // His heel on its brass.
-  if (b.kick > 0) {
+  if (b.kick > 0 && b.kick <= frames(BRASS_TIME.kickPose) - 2) {
     const p = state.player;
     const px = p.prevX + (p.x - p.prevX) * alpha;
     const toward = px + tune.playerWidth / 2 < x + def.w / 2 ? 1 : -1;
@@ -501,7 +431,7 @@ export function drawBsBackdrop(ctx: Ctx, floorY: number, rough = false): void {
   rect(ctx, K.rim, 0, floorY, W, 1);
 }
 
-// ---- The fight's overlay (CODE STAND-INS until prompts #38 and #42 are drawn) ------------------------------------
+// ---- The fight's overlay --------------------------------------------------
 
 const BAR = { y: 13, h: 8, w: 170, edge: 12 } as const;
 const BAR_ART = { frame: '#120d0a', empty: '#5a0d12', fill: '#f6d743', fillHi: '#fff4a8', fillLo: '#c79a1c', lost: '#d5352b', armor: '#5fb8ff', label: '#fff3e0' } as const;
@@ -537,41 +467,18 @@ function lifeBar(ctx: Ctx, x: number, label: string, segs: number, full: number,
 
 /** FIGHT!, slammed in big and red with a dark outline and a hot top edge, leaning forward. `k` runs 0 to 1 while it shows. */
 function fightTitle(ctx: Ctx, text: string, k: number): void {
-  const slam = Math.min(1, k / 0.12);
-  const scale = 6 + (1 - slam) * 6;
-  const w = textWidth(text, scale);
-  const h = 7 * scale;
-  const x = Math.round(W / 2 - w / 2);
-  const y = Math.round(92 - h / 2);
-  const was = ctx.globalAlpha;
-  ctx.globalAlpha = was * (k > 0.85 ? Math.max(0, (1 - k) / 0.15) : 1);
+  const art = pack(text === '¡PELEA!' ? 'bs-fight-es' : 'bs-fight-en');
+  const scale = 1 + (1 - Math.min(1, k / 0.12));
+  const w = art.width / ART * scale;
+  const h = art.height / ART * scale;
   ctx.save();
-  // Lean it forward: an italic slant about its baseline.
-  ctx.translate(W / 2, y + h);
-  ctx.transform(1, 0, -0.18, 1, 0, 0);
-  ctx.translate(-W / 2, -(y + h));
-  const o = Math.max(2, Math.round(scale / 3));
-  drawText(ctx, text, x + o, y + o + 2, 'rgba(0, 0, 0, 0.6)', scale);
-  for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o]] as const) drawText(ctx, text, x + dx, y + dy, '#1a0303', scale);
-  drawText(ctx, text, x, y, '#c8141a', scale);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, y, W, Math.round(h * 0.38));
-  ctx.clip();
-  drawText(ctx, text, x, y, '#ff5a2a', scale);
+  if (k > 0.85) ctx.globalAlpha *= Math.max(0, (1 - k) / 0.15);
+  ctx.drawImage(art, Math.round((W - w) / 2), Math.round(92 - h / 2), w, h);
   ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, y + Math.round(h * 0.78), W, h);
-  ctx.clip();
-  drawText(ctx, text, x, y, '#7a080c', scale);
-  ctx.restore();
-  ctx.restore();
-  ctx.globalAlpha = was;
 }
 
 /** The puff he changes into his dobok in: grey-white clouds billowing round him, and the lab coat flying off. */
-function changePuff(ctx: Ctx, cx: number, feetY: number, k: number): void {
+function changePuff(ctx: Ctx, cx: number, feetY: number, k: number, facing: -1 | 1): void {
   const grow = Math.sin(Math.min(1, k) * Math.PI);
   ctx.fillStyle = `rgba(236, 236, 240, ${0.92 * grow})`;
   for (let i = 0; i < 9; i++) {
@@ -588,11 +495,10 @@ function changePuff(ctx: Ctx, cx: number, feetY: number, k: number): void {
   if (k > 0.45) {
     // The lab coat sails up and away.
     const c = (k - 0.45) / 0.55;
-    const X = Math.round(cx + 6 + c * 40);
-    const Y = Math.round(feetY - 48 - c * 50);
-    rect(ctx, K.ink, X - 1, Y - 1, 14, 18);
-    rect(ctx, '#f4f1f6', X, Y, 12, 16);
-    rect(ctx, '#c9c4d0', X + 5, Y, 2, 16);
+    const coat = pack('dobok-coat');
+    const x = cx + facing * (18 + c * 40) - coat.width / 2;
+    const y = feetY - 56 - c * 50;
+    put1(ctx, coat, x, y, facing === -1);
   }
 }
 
@@ -604,7 +510,7 @@ function drawFightOverlay(f: Frame): void {
   const p = state.player;
   if (fightIntro(b) && b.intro < b.fightAt) {
     const px = p.prevX + (p.x - p.prevX) * alpha;
-    changePuff(ctx, px + tune.playerWidth / 2 - camX, p.y + tune.playerHeight, b.intro / b.fightAt);
+    changePuff(ctx, px + tune.playerWidth / 2 - camX, p.y + tune.playerHeight, b.intro / b.fightAt, p.facing);
   }
   if (b.capsule === 'carried') return;
   // The life bars: his on the left, the Brassman's on the right.
