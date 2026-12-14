@@ -7,7 +7,7 @@ import { drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaBackdrop, drawGalle
 import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { K as GYM_K, drawGymBackdrop } from './gymart';
-import { drawAudBackdrop } from './auditoriumart';
+import { drawAudBackdrop, drawAudSeat } from './auditoriumart';
 import { drawFhBackdrop } from './fieldhouseart';
 import { drawBsBackdrop } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
@@ -1039,9 +1039,7 @@ const AUD_OUTRO: PanelArt[] = [
     for (let i = 0; i < 9; i++) {
       const x = 60 + i * 44;
       const up = i === 5 && k > 0.5;
-      rect(ctx, C.outline, x - 1, FLOOR + 6, 32, up ? 24 : 16);
-      rect(ctx, '#7a2a3a', x, FLOOR + 7, 30, up ? 22 : 14);
-      rect(ctx, '#a33c4f', x + 2, FLOOR + 8, 26, 3);
+      drawAudSeat(ctx, x, FLOOR + (up ? 5 : 11), up);
     }
     zorn(ctx, 400, FLOOR, 3, -1);
   },
