@@ -4572,6 +4572,50 @@ async function officeDesktop(browser) {
   check('in the jammed copier’s room the HUD counts the landings', chip1 === F.en.hudJam.replace('{n}', '0').replace('{of}', String(F.jam.hits)), chip1);
   const lidGoal = await page.evaluate(() => { const Z = window.__zorn; const r = Z.game.sim.roamer; return { goals: Z.goals(), x: r.x, y: Z.level.floorY - Z.level.roamer.h }; });
   check('the goal pointer is over the copier’s lid, wherever it is', lidGoal.goals.length === 1 && Math.abs(lidGoal.goals[0].x - lidGoal.x) < 4 && lidGoal.goals[0].y === lidGoal.y, JSON.stringify(lidGoal.goals));
+  // Its side is random, so before it fires, sheets poke out of that side's tray: no symbol, and seen with the sound off.
+  // He waits on the floor a little left of it, shielded, so both of its sides are in view.
+  await page.evaluate(() => {
+    const Z = window.__zorn;
+    const g = Z.game;
+    Z.teleport(g.sim.roamer.x - 90, g.level.floorY);
+    g.sim.shieldTimer = 1800;
+  });
+  await sleep(800);
+  for (const dir of [-1, 1]) {
+    const look = async (phase) => page.evaluate(async ([phase, dir]) => {
+      const Z = window.__zorn;
+      const r = Z.game.sim.roamer;
+      r.phase = phase;
+      r.t = 0;
+      r.dir = dir;
+      r.fired = false;
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const c = document.getElementById('game');
+      const copy = document.createElement('canvas');
+      copy.width = c.width;
+      copy.height = c.height;
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(c, 0, 0);
+      const k = c.width / 480;
+      const def = Z.level.roamer;
+      const x = Math.round(r.x) - Math.round(Z.game.sim.camera.x);
+      const mouth = dir < 0 ? x : x + def.w;
+      const y = Z.level.floorY - def.band.high + (def.band.high - def.band.low) / 2;
+      const out = [];
+      for (let ly = Math.round(y - 16); ly < Math.round(y); ly++) {
+        for (let i = 0; i < 20; i++) {
+          const lx = mouth + dir * (i + 1);
+          out.push(Array.from(g.getImageData(Math.floor((lx + 0.5) * k), Math.floor((ly + 0.5) * k), 1, 1).data.slice(0, 3)).join());
+        }
+      }
+      return { out, muted: Z.snapshot().muted, hp: Z.game.sim.hp, phase: r.phase };
+    }, [phase, dir]);
+    const rest = await look('safe');
+    const warn = await look('warn');
+    const changed = rest.out.filter((v, i) => v !== warn.out[i]).length;
+    check(`muted, the jammed copier shows paper at its ${dir < 0 ? 'left' : 'right'} tray before it fires there`, warn.muted && warn.phase === 'warn' && changed > 80, `${changed} of ${rest.out.length} px changed; muted ${warn.muted}`);
+  }
+  await page.evaluate(() => { const r = window.__zorn.game.sim.roamer; r.phase = 'safe'; r.t = 0; });
   await capStart(page);
   for (let i = 0; i < F.jam.hits; i++) {
     await page.evaluate(() => {

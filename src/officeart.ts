@@ -545,6 +545,12 @@ export function drawJammedCopierBurst(ctx: Ctx, level: Level, state: SimState, t
   if (!def || !r) return;
   const band = roamerJet(def, level.floorY, roamerX(state, alpha), r.dir);
   const jet: PaperJetDef = { id: def.id, copier: def.id, dir: r.dir, offset: 0, ...band };
+  if (r.phase === 'warn' && !jamCleared(state, level)) {
+    // It picks its side at random, so before it fires a sheet pokes out of the tray on that side: steady, no symbol and
+    // no shaking, and readable with the sound off. It is inside the copier's own outline and hurts nothing.
+    const mouth = r.dir < 0 ? band.x + band.w - camX : band.x - camX;
+    trayPaper(ctx, mouth, band.y + band.h / 2, r.dir);
+  }
   drawJet(ctx, jet, { phase: r.phase, t: r.t, fired: r.fired }, tune, camX, tick, level.floorY);
 }
 
@@ -628,6 +634,20 @@ const BURST_FADE: readonly (readonly [number, number, number])[] = [
   [-16, -8, 0.45],
   [-8, 0, 0.2],
 ];
+
+/** Two sheets of paper poking `dir`-ward out of a tray whose slot is at mouthX, just above y: 18 px out. */
+function trayPaper(ctx: Ctx, mouthX: number, y: number, dir: -1 | 1): void {
+  const out = 18;
+  const x = Math.round(dir < 0 ? mouthX - out : mouthX - 2);
+  for (const [dy, lift] of [[0, 0], [-5, 3]] as const) {
+    const top = Math.round(y - 9 + dy);
+    const sx = x + (dir < 0 ? -lift : lift);
+    rect(ctx, K.ink, sx - 1, top - 1, out + 4, 9);
+    rect(ctx, C.white, sx, top, out + 2, 7);
+    rect(ctx, '#d9ceb2', sx, top + 5, out + 2, 2);
+    for (let k = 0; k < 2; k++) rect(ctx, '#9a8f78', sx + 3, top + 2 + k * 2, out - 5, 1);
+  }
+}
 
 /** A small lamp on a copier's tray, 6 px across. */
 function lamp(ctx: Ctx, mouthX: number, y: number, color: string): void {
