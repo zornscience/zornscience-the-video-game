@@ -592,6 +592,10 @@ export function render(
   const camX = Math.round(lerp(state.camera.prevX, state.camera.x, alpha));
   // In a tall room the view also follows him up and down. Everything below is drawn at its world height.
   const camY = Math.round(lerp(state.camera.prevY, state.camera.y, alpha));
+  // The canvas is never cleared between frames, so a backdrop that misses a row would keep last frame's pixels there
+  // (his sprite smeared into the Field House roof, Dec 14). Ground the whole view first; the backdrop paints over it.
+  ctx.fillStyle = '#10151c';
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.save();
   ctx.translate(0, -camY);
   const p = state.player;
@@ -841,17 +845,33 @@ function splatArt(kind: StaticlingThrow): Sprite | null {
 
 const POINTER = '#ffd84a';
 const POINTER_EDGE = '#3a2200';
+const POINTER_HI = '#fff4b8';
 /** How far above a goal's top the arrow's tip sits, px, where the goal's art stands taller than its touch box. */
 const POINTER_LIFT: Partial<Record<string, number>> = { spot: 8, keys: 6, hoist: 8, soup: 8 };
 /** Goals whose art has no room above it (the HDMI switch sits under the projector screen) are pointed at from the left. */
 const POINTER_SIDE: Partial<Record<string, number>> = { hdmi: 19 };
 
-/** A solid arrow, outlined, with its tip at (x, y), pointing down, up, left or right. */
-function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'right'): void {
-  // Drawn pointing down from (0, 0), then turned: a head 11 wide and 6 tall on a shaft 5 wide and 6 tall.
-  const pts: [number, number][] = [[0, 0], [7, -7], [3, -7], [3, -14], [-3, -14], [-3, -7], [-7, -7]];
+/** How big the pointers are drawn: over a goal, and at the view's edge (Nick, Dec 14: bigger and easier to spot). */
+const POINTER_SCALE = 1.6;
+const EDGE_SCALE = 2;
+const POINTER_BADGE = 'rgba(12, 16, 24, 0.55)';
+
+/** A solid arrow, outlined, with its tip at (x, y), pointing down, up, left or right, `scale` times the base size. */
+function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'right', scale = POINTER_SCALE, badge = false): void {
+  // Drawn pointing down from (0, 0), then turned: a head 14 wide and 7 tall on a shaft 6 wide and 7 tall, times scale.
+  const base: [number, number][] = [[0, 0], [7, -7], [3, -7], [3, -14], [-3, -14], [-3, -7], [-7, -7]];
+  const pts = base.map(([px, py]): [number, number] => [px * scale, py * scale]);
   const turn = (px: number, py: number): [number, number] =>
     dir === 'down' ? [x + px, y + py] : dir === 'up' ? [x + px, y - py] : dir === 'left' ? [x - py, y + px] : [x + py, y - px];
+  if (badge) {
+    // A dark rounded patch behind an edge arrow, so it stands out on a pale wall as well as a dark one.
+    const [cx, cy] = turn(0, -7 * scale);
+    const r = 11 * scale;
+    ctx.fillStyle = POINTER_BADGE;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const path = (): void => {
     ctx.beginPath();
     pts.forEach(([px, py], i) => {
@@ -863,17 +883,26 @@ function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'ri
   };
   path();
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = POINTER_EDGE;
   ctx.stroke();
   ctx.fillStyle = POINTER;
   ctx.fill();
+  // A light rim along the head's upper edges, so the shape reads as a solid arrow at a glance.
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = POINTER_HI;
+  ctx.beginPath();
+  const [ax, ay] = turn(pts[6]![0] + 1, pts[6]![1] + 1);
+  const [bx, by] = turn(pts[2]![0] - 1, pts[2]![1] + 1);
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.stroke();
 }
 
 function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number, camY: number): void {
   const goals = goalTargets(state, level);
   if (goals.length === 0) return;
-  const bob = Math.round(Math.sin(state.tick / 9) * 2);
+  const bob = Math.round(Math.sin(state.tick / 9) * 3);
   const lift = POINTER_LIFT[level.task?.kind ?? ''] ?? 6;
   let shown = false;
   for (const g of goals) {
@@ -882,8 +911,9 @@ function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number,
     shown = true;
     const side = POINTER_SIDE[level.task?.kind ?? ''];
     const tip = Math.round(g.y) - lift;
-    if (tip - 14 < camY + 2) arrow(ctx, cx, camY + 2 - bob, 'up'); // above the view: an arrow at its top edge, pointing up
-    else if (g.y > camY + VIEW.height) arrow(ctx, cx, camY + VIEW.height - 2 + bob, 'down'); // below it
+    const len = 14 * POINTER_SCALE;
+    if (tip - len < camY + 2) arrow(ctx, cx, camY + 4 - bob, 'up', EDGE_SCALE, true); // above the view: an arrow at its top edge, pointing up
+    else if (g.y > camY + VIEW.height) arrow(ctx, cx, camY + VIEW.height - 4 + bob, 'down', EDGE_SCALE, true); // below it
     else if (side !== undefined) arrow(ctx, cx - side + bob, Math.round(g.y) + 8, 'right');
     else arrow(ctx, cx, tip + bob, 'down');
   }
@@ -893,6 +923,6 @@ function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number,
   const near = nearestGoal(goals, centre);
   if (!near) return;
   const left = near.x + near.w / 2 < camX;
-  const y = Math.max(camY + 40, Math.min(camY + VIEW.height - 40, Math.round(near.y + near.h / 2)));
-  arrow(ctx, left ? 4 - bob : VIEW.width - 5 + bob, y, left ? 'left' : 'right');
+  const y = Math.max(camY + 44, Math.min(camY + VIEW.height - 44, Math.round(near.y + near.h / 2)));
+  arrow(ctx, left ? 6 - bob : VIEW.width - 7 + bob, y, left ? 'left' : 'right', EDGE_SCALE, true);
 }

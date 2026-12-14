@@ -1008,7 +1008,7 @@ function decideRaw(
   // Jump a prop flying toward him. A high shot is easier to run under.
   if (hold === 0) {
     for (const { shot } of state.staticlings) {
-      if (shot && shot.dir === -1 && shot.x >= right && shot.x <= right + 44 && shot.y >= feet - 36 && shot.y < feet) hold = FULL;
+      if (shot && !shot.lofted && shot.dir === -1 && shot.x >= right && shot.x <= right + 44 && shot.y >= feet - 36 && shot.y < feet) hold = FULL;
     }
   }
 
