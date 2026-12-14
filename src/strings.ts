@@ -538,8 +538,6 @@ const en = {
 
   basementIntro1: 'Down the ladder from the Field House hatch. The boot prints go on into the dark.',
   basementIntro2: 'Shelves, pipes and warm lamps. Somewhere below, something brass is pacing.',
-  brassAwake1: 'The Brassman plants its feet before the arch, the capsule in its chest.',
-  brassAwake2: 'A Staticling peeks out from behind a pipe. It wants a good seat for this.',
 
   // ---- The ending (after Level 9) ----
   ending1: 'Back in his classroom, Mr. Zorn slides the plutonium into the strange device.',
@@ -1126,8 +1124,6 @@ const es: Strings = {
 
   basementIntro1: 'Escalera abajo desde la trampilla del pabellón. Las huellas siguen en lo oscuro.',
   basementIntro2: 'Estantes, tuberías y lámparas cálidas. Abajo, algo de latón da vueltas.',
-  brassAwake1: 'El Brassman se planta ante el arco, con la cápsula en el pecho.',
-  brassAwake2: 'Un estático se asoma tras una tubería. Quiere un buen sitio para verlo.',
 
   // ---- El final (después del nivel 9) ----
   ending1: 'De vuelta en su aula, el Sr. Zorn mete el plutonio en el extraño aparato.',

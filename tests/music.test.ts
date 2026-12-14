@@ -80,6 +80,6 @@ describe('level music', () => {
     expect(levelMusicFor(0, 'intro', 'intro', false)).toBe(OPENING_THEME);
     expect(OPENING_THEME.loop).toBe(false);
     expect(levelMusicFor(3, 'intro', 'lunchIntro', false)).toBeNull();
-    expect(levelMusicFor(8, 'intro', 'brassAwake', false)).toBeNull();
+    expect(levelMusicFor(8, 'intro', 'basementIntro', false)).toBeNull();
   });
 });

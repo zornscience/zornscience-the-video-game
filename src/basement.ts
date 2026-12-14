@@ -40,13 +40,12 @@ export const CHAMBER = {
   // The side tiers are solid stone from the floor up: their inner faces are the walls the Brassman charges into.
   // The right one runs on to the chamber's end wall.
   tier: { on: 52, left: [16, 84], right: [396, 464], rightBase: 480 },
-  catwalk: { on: 104, from: 148, to: 332 },
   // Where a charge stops: its body 20 px short of a face, so the charging art's
   // reach (19 px past the body) just meets the stone, and he is safe on a tier
   // even hanging 19 px over its edge.
   track: { min: 104, max: 336 },
   brass: { w: 40, h: 76 },
-  coffee: 200, // centre of the Coffee on the catwalk
+  coffee: 50, // centre of the Coffee, over the left tier (Nick, Dec 14: no middle platform)
   sill: 5, // tiles of stone step outside the chamber door, as high as the tier: the doorway
   arch: 240,
 } as const;
@@ -54,7 +53,7 @@ export const CHAMBER = {
 export const CAPSULE = { w: 12, h: 14 } as const;
 
 /** Surfaces, in px above the floor. */
-export const ON = { floor: 0, low: SHELF.low.on, tall: SHELF.tall.on, landing: LANDING.on, pipe: 104, tier: CHAMBER.tier.on, catwalk: CHAMBER.catwalk.on } as const;
+export const ON = { floor: 0, low: SHELF.low.on, tall: SHELF.tall.on, landing: LANDING.on, pipe: 104, tier: CHAMBER.tier.on } as const;
 
 type ShelfPlan = { x: number; tall: boolean };
 
@@ -187,7 +186,6 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     ...plan.pipes.map((x, i) => ({ id: `P${i + 1}`, kind: 'pipe' as const, x: px(x), y: at(ON.pipe), w: PIPE.w, h: PIPE.thick })),
     { id: 'TL', kind: 'tier', x: c(CHAMBER.tier.left[0]), y: at(CHAMBER.tier.on), w: CHAMBER.tier.left[1] - CHAMBER.tier.left[0], h: SHELF.thick },
     { id: 'TR', kind: 'tier', x: c(CHAMBER.tier.right[0]), y: at(CHAMBER.tier.on), w: CHAMBER.tier.right[1] - CHAMBER.tier.right[0], h: SHELF.thick },
-    { id: 'CW', kind: 'catwalk', x: c(CHAMBER.catwalk.from), y: at(CHAMBER.catwalk.on), w: CHAMBER.catwalk.to - CHAMBER.catwalk.from, h: SHELF.thick },
   ];
 
   const solids: Solid[] = [
@@ -247,7 +245,7 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     })),
     goggles: plan.goggles.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
     proteins: plan.proteins.map((g) => ({ x: px(g.x), y: at(g.on) - ATOM_HOVER })),
-    coffee: { x: c(CHAMBER.coffee), y: at(CHAMBER.catwalk.on) - ATOM_HOVER },
+    coffee: { x: c(CHAMBER.coffee), y: at(CHAMBER.tier.on) - ATOM_HOVER },
     countdown: false,
     bell: false,
     // No way out: taking the capsule ends the level (sim.ts; Nick, Dec 12). This box only marks the chamber's far wall, and is never drawn.

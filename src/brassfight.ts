@@ -5,8 +5,8 @@
 // puff (only the first time in an attempt), then a red FIGHT! fills the screen.
 // He cannot move during that, and the Brassman waits. Then:
 //
-//   idle     at least 0.6 s. It faces him. While he is up on a tier or the
-//            catwalk it waits there.
+//   idle     at least 0.6 s. It faces him. While he is up on a side tier it
+//            waits there.
 //   stalk    he is on the arena floor but out of its reach: it walks at him.
 //   windup   in reach, it rears back and picks the wall on his side of it.
 //   punch    the rocket punch: it bursts forward, faster and faster, fist out,
