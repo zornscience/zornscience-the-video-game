@@ -306,16 +306,19 @@ export function brassPoseNow(state: SimState, level: Level, tune: Tunables): Bra
 function star(ctx: Ctx, x: number, y: number, colour: string): void {
   const X = Math.round(x);
   const Y = Math.round(y);
-  rect(ctx, colour, X - 1, Y, 3, 1);
-  rect(ctx, colour, X, Y - 1, 1, 3);
+  rect(ctx, K.ink, X - 3, Y - 1, 7, 3);
+  rect(ctx, K.ink, X - 1, Y - 3, 3, 7);
+  rect(ctx, colour, X - 2, Y, 5, 1);
+  rect(ctx, colour, X, Y - 2, 1, 5);
+  rect(ctx, colour, X - 1, Y - 1, 3, 3);
 }
 
-/** Stars circling over its head while it reels from a kick. */
+/** Stars circling over its head while it is stunned against the wall or reels from a kick. */
 function dazedStars(ctx: Ctx, cx: number, topY: number, tick: number): void {
-  for (let i = 0; i < 3; i++) {
-    const a = tick * 0.12 + (i * Math.PI * 2) / 3;
-    const x = cx + Math.cos(a) * 13;
-    const y = topY - 5 + Math.sin(a) * 3;
+  for (let i = 0; i < 4; i++) {
+    const a = tick * 0.12 + (i * Math.PI * 2) / 4;
+    const x = cx + Math.cos(a) * 16;
+    const y = topY - 8 + Math.sin(a) * 4;
     star(ctx, x, y, Math.sin(a) > 0 ? K.amber : '#fff3c4');
   }
 }
@@ -364,7 +367,8 @@ export function drawBsFront(f: Frame): void {
     } else {
       brassFightPose(ctx, pose, cx + shake, floorY, b.dir, b.capsule === 'chest');
     }
-    if (b.phase === 'reel') dazedStars(ctx, cx + shake, floorY - def.h, b.t);
+    // Stunned against the stone, and reeling from a kick: stars round its head.
+    if (b.phase === 'reel' || b.phase === 'recover') dazedStars(ctx, cx + shake, floorY - def.h, b.t);
   }
   // His heel on its brass.
   if (b.kick > 0 && b.kick <= frames(BRASS_TIME.kickPose) - 2) {

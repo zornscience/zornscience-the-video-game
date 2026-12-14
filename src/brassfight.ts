@@ -8,20 +8,22 @@
 //   idle     at least 0.6 s. It faces him. While he is up on a tier or the
 //            catwalk it waits there.
 //   stalk    he is on the arena floor but out of its reach: it walks at him.
-//   windup   in reach, it rears back (its lean pose) and locks where he stands.
+//   windup   in reach, it rears back and picks the wall on his side of it.
 //   punch    the rocket punch: it bursts forward, faster and faster, fist out,
-//            and stops where he stood (or at a tier's face). Only the fist hurts.
-//            Clear it by being somewhere else: up on a tier, back out of reach,
-//            or over the fist with a well-timed jump.
-//   recover  1.3 s, steaming, fist still out: the opening.
+//            all the way to that wall. Only the fist hurts. Clear it by jumping
+//            over the fist (its body passes under him), or by getting up onto a
+//            side tier (it slams into the stone below him).
+//   recover  it slams into the tier's stone face and is stunned for 2.5 s,
+//            steaming, stars round its head (Nick, Dec 14 playtest): the
+//            opening. Time to get round behind it and kick.
 //   reel     after a kick lands: knocked back, then idle again.
 //   down     the third kick knocks it flat. The plutonium capsule flies out of
 //            its chest onto the floor. Taking it ends the level (sim.ts); the
 //            ending carries it back to the classroom.
 //
-// He kicks on his own: walk (or jump) into it. During its recovery the kick
-// lands. At any other time it blocks: he bounces off, and it answers with a
-// punch. Its body never hurts; only the rocket fist does.
+// He kicks on his own: walk (or jump) into it. While it is stunned the kick
+// lands. At any other time it blocks and he bounces off (nothing else happens).
+// Its body never hurts; only the rocket fist does.
 //
 // No warning icon, floor arrow or target mark: the windup pose is its only
 // tell (Nick, Dec 6 and Dec 14: no hazard warnings). A wipeout starts the fight
@@ -58,9 +60,10 @@ export interface BrassState {
 export const BRASS_TIME = {
   idle: 0.6,
   walk: 45, // stalking speed
-  windup: [0.7, 0.6, 0.5], // shorter after each kick that lands
-  punch: 0.4,
-  recover: 1.3,
+  windup: [0.8, 0.7, 0.6], // shorter after each kick that lands
+  punch: 420, // px/s on average, wall to wall; it starts slow and bursts (ease-in)
+  punchMin: 0.2, // s: the shortest punch, when it is already near the wall
+  recover: 2.5, // stunned against the wall
   reel: 0.7,
   fall: 0.6, // the capsule's flight out of its chest
   change: 0.8, // the puff he changes in
@@ -70,13 +73,11 @@ export const BRASS_TIME = {
 } as const;
 export const BRASS_REACH = {
   range: 120, // gap between their bodies at which it winds up
-  punch: 150, // the furthest a punch carries its body
-  overshoot: 24, // a punch aims this far past the near edge of his body
   reel: 40, // knocked back by a kick
   kick: 6, // he kicks when his body is this close to its body
 } as const;
 /** The rocket fist, out in front of its body: px from its front edge, and px above the floor. */
-export const FIST = { w: 18, top: 50, bottom: 36 } as const;
+export const FIST = { w: 18, top: 46, bottom: 32 } as const;
 /** Kicks that knock it out. */
 export const BRASS_HITS = 3;
 /** How far past its body's centre the capsule lands, the way it was knocked, px. */
@@ -146,12 +147,14 @@ export function bodyGap(def: BrassDef, b: BrassState, px: number, tune: Tunables
   return Math.max(px - (b.x + def.w), b.x - (px + tune.playerWidth));
 }
 
-/** Where a punch from its body at x aimed at his body (left edge px) stops: the left edge it ends with. */
+/** Where a punch from its body at x aimed at his body (left edge px) stops: the wall on his side (its left edge there). */
 export function punchEnd(def: BrassDef, x: number, px: number, tune: Tunables): number {
-  const toRight = px + tune.playerWidth / 2 > x + def.w / 2;
-  const gap = toRight ? px - (x + def.w) : x - (px + tune.playerWidth);
-  const dist = Math.min(BRASS_REACH.punch, Math.max(0, gap) + BRASS_REACH.overshoot);
-  return Math.min(def.track.max, Math.max(def.track.min, x + (toRight ? dist : -dist)));
+  return px + tune.playerWidth / 2 > x + def.w / 2 ? def.track.max : def.track.min;
+}
+
+/** Steps a punch from `from` to `to` takes. */
+export function punchSteps(from: number, to: number): number {
+  return Math.max(frames(BRASS_TIME.punchMin), Math.round((Math.abs(to - from) / BRASS_TIME.punch) * 60));
 }
 
 /** The loose capsule on the floor: walking into it picks it up. */
@@ -248,7 +251,7 @@ export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
     }
     case 'windup': {
       if (b.t >= windupSteps(b.hits)) {
-        b.steps = Math.max(1, frames(BRASS_TIME.punch));
+        b.steps = punchSteps(b.from, b.targetX);
         enter(b, 'punch');
         events.push('brassPunch');
       }
@@ -256,8 +259,10 @@ export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
     }
     case 'punch': {
       if (b.t >= b.steps) {
+        // Into the stone: stunned.
         b.x = b.targetX;
         enter(b, 'recover');
+        events.push('brassCrash');
       } else b.x = b.from + (b.targetX - b.from) * easeIn(b.t / b.steps);
       break;
     }
@@ -286,9 +291,9 @@ export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
 }
 
 /**
- * His automatic kick: once he is close enough to its body, he kicks. During its
- * recovery the kick lands; any other time it blocks and answers with a punch. Either
- * way he bounces back. Runs after he moves, before anything can hurt him.
+ * His automatic kick: once he is close enough to its body, he kicks. While it is
+ * stunned the kick lands; any other time it blocks. Either way he bounces back.
+ * Runs after he moves, before anything can hurt him.
  */
 export function kickBrass(state: SimState, level: Level, tune: Tunables, body: Rect): void {
   const def = level.brass;
@@ -324,7 +329,6 @@ export function kickBrass(state: SimState, level: Level, tune: Tunables, body: R
     state.events.push('kick');
   } else {
     state.events.push('kickBlocked');
-    startWindup(b, def, body.x + away * 30, tune, state.events); // it answers where he is about to land
   }
 }
 

@@ -72,6 +72,7 @@ export type SimEvent =
   | 'brassPunch' // the rocket punch bursts forward
   | 'kick' // his kick landed during its recovery
   | 'kickBlocked' // his kick hit its guard: he bounces off
+  | 'brassCrash' // the rocket punch slammed it into a tier's stone face: stunned
   | 'capsuleDrop' // the third kick: out cold, the capsule flies out onto the floor
   | 'capsule' // he picked the capsule up: Level 9 is cleared
   | 'wipeout'
