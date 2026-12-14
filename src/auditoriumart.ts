@@ -1,5 +1,5 @@
-// The auditorium (Level 7): the stage seen from the wings, the fly loft above
-// it, the grand curtain on the upstage wall, wing steps, risers, catwalks hung
+// The auditorium (Level 7): a plaster proscenium, coffered ceiling, brass
+// pendants and navy curtains, with wing steps, risers, catwalks hung
 // on cables, the drop flats, the lighting booms, the three spotlights of the
 // challenge, the stage manager's booth (the check-in) and the loading dock.
 // The flats, boom, catwalk, riser, steps, spotlight, booth, dock door, stage
@@ -20,7 +20,7 @@ import { drawTextCentred, textWidth } from './font';
 import { BOOM_RIDER, boomRect, type Level, type TaskDef, type TopDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put, sprite, type Sprite } from './pix';
+import { ART, blank, ell, limb, poly, put, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { flatNow, type SimState } from './sim';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -34,24 +34,20 @@ export const SHOW_FLAT_CUE = false;
 
 /** The pack's colours, for the pieces drawn in code. */
 export const K = {
-  loft: '#0f0b16', // the fly loft, up in the dark
-  wall: '#231a2e', // the upstage wall
-  wallHi: '#2e2340',
-  wallLo: '#1a1322',
-  brick: '#2a2036',
+  wall: '#a8977f',
   ink: '#0a0710',
-  steel: '#4a3e5c',
-  steelHi: '#6d5d86',
-  cable: '#3a3046',
+  steel: '#474449',
+  steelHi: '#82766f',
+  cable: '#413a35',
   gold: '#f2b84a',
   goldHi: '#ffe08a',
-  rope: '#b49a6a',
+  rope: '#786247',
   sand: '#6a5a46',
   beam: 'rgba(255, 228, 150, 0.16)',
   pool: 'rgba(255, 228, 150, 0.22)',
   red: '#d8433a',
   green: '#5fe08a',
-  sign: '#3a2c4e',
+  sign: '#294039',
 } as const;
 
 /** How far below the top of the stage-floor frame its lit gold edge is, logical px: that edge is the stage. */
@@ -83,9 +79,134 @@ function board(words: readonly [string, string]): Sprite {
 
 // ---- Room ---------------------------------------------------------------------------------
 
-/** The loft, the upstage wall, the curtain, the battens, the fly rail and the signs: all scenery. */
-/** The top of the upstage wall, where the grand curtain's rod hangs. */
 const WALL_TOP = 60;
+const HOUSE_BAY = 228;
+
+function coffer(): Sprite {
+  return sprite('aud:coffer', () => {
+    const g = blank(114 * ART, 56 * ART);
+    const w = g.canvas.width;
+    rect(g, '#8d7d68', 0, 0, w, g.canvas.height);
+    for (const x of [1, 115]) {
+      poly(g, '#baaa91', [[x, 2], [x + 93, 2], [x + 112, 79], [x + 16, 79]]);
+      poly(g, '#564e45', [[x + 5, 6], [x + 89, 6], [x + 104, 72], [x + 22, 72]]);
+      for (let i = 1; i < 4; i++) {
+        limb(g, '#807460', [x + 5 + i * 21, 6], [x + 22 + i * 21, 72], 1.3);
+      }
+      for (const y of [22, 39, 55]) rect(g, '#8e806d', x + 12 + Math.floor(y / 5), y, 80, 2);
+      limb(g, '#d4c2a4', [x + 16, 78], [x + 112, 78], 1.25);
+    }
+    rect(g, '#a7967e', 0, 80, w, 32);
+    rect(g, '#c2ae91', 0, 81, w, 3);
+    rect(g, '#82735e', 0, 92, w, 2);
+    rect(g, '#c4b095', 0, 99, w, 4);
+    rect(g, '#786956', 0, 109, w, 3);
+    return g;
+  });
+}
+
+/** The green-backed quatrefoil vents and shallow moulded plaster arches. */
+function plasterBay(): Sprite {
+  return sprite('aud:plaster', () => {
+    const g = blank(HOUSE_BAY * ART, 122 * ART);
+    const w = g.canvas.width;
+    const h = g.canvas.height;
+    rect(g, '#b2a088', 0, 0, w, h);
+    rect(g, '#c6b295', 0, 0, w, 4);
+    rect(g, '#86745f', 0, 4, w, 3);
+    rect(g, '#a18e72', 0, 25, w, 2);
+    for (let x = 12; x < w; x += 23) {
+      rect(g, '#a49074', x - 9, 9, 18, 15);
+      rect(g, '#baaa8e', x - 8, 10, 16, 12);
+      ornament(g, x, 16, 2.3, '#9a8568');
+    }
+    for (const x of [15, 371]) {
+      rect(g, '#827360', x - 3, 32, 71, h - 42);
+      rect(g, '#c6b396', x, 33, 65, h - 44);
+      rect(g, '#354a40', x + 5, 38, 55, h - 54);
+      for (let y = 46; y < h - 25; y += 16) {
+        for (const dx of [14, 32, 50]) {
+          poly(g, '#ad9c7d', [[x + dx, y - 7], [x + dx + 8, y], [x + dx, y + 7], [x + dx - 8, y]]);
+          ornament(g, x + dx, y, 2.15, '#42564a');
+        }
+      }
+      rect(g, '#dbc5a6', x, h - 13, 65, 2);
+    }
+    for (let i = 0; i < 3; i++) {
+      const left = 98 + i * 4;
+      const right = w - left;
+      poly(g, ['#88765e', '#cbb698', '#ab977c'][i]!, [
+        [left, h - 9 - i * 3], [left, 98 + i * 2], [left + 15, 78 + i * 3],
+        [w / 2, 40 + i * 4], [right - 15, 78 + i * 3], [right, 98 + i * 2],
+        [right, h - 9 - i * 3],
+      ]);
+    }
+    rect(g, '#c5b093', 0, h - 3, w, 3);
+    return g;
+  });
+}
+
+function ornament(g: Ctx, x: number, y: number, r: number, color: string): void {
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+    ell(g, color, x + dx * r * 0.7, y + dy * r * 0.7, r, r);
+  }
+}
+
+/** The chased brass rim, suspension chains and glowing opal-glass bowl. */
+function pendant(): Sprite {
+  return sprite('aud:pendant', () => {
+    const g = blank(96, 112);
+    ell(g, 'rgba(255,225,151,0.16)', 48, 78, 45, 31);
+    ell(g, 'rgba(255,230,163,0.15)', 48, 76, 35, 27);
+    ell(g, '#6b5339', 48, 5, 13, 4);
+    ell(g, '#bd975b', 48, 5, 10, 2);
+    rect(g, '#6e563b', 47, 7, 2, 28);
+    for (const x of [23, 48, 73]) {
+      limb(g, '#7d6241', [48, 32], [x, 68], 1);
+      for (let i = 1; i < 5; i++) {
+        const t = i / 5;
+        ell(g, '#c6a36a', 48 + (x - 48) * t, 32 + t * 36, 1.4, 1.6);
+      }
+    }
+    ell(g, '#785b3c', 48, 75, 29, 13);
+    ell(g, '#c49654', 48, 75, 27, 10);
+    poly(g, '#c7a778', [[27, 76], [69, 76], [67, 91], [59, 103], [48, 109], [37, 103], [29, 91]]);
+    poly(g, '#f7dfac', [[29, 77], [67, 77], [64, 92], [56, 102], [48, 107], [40, 102], [32, 92]]);
+    poly(g, '#fff0c2', [[39, 77], [58, 77], [56, 91], [48, 105], [41, 91]]);
+    for (const x of [35, 48, 61]) limb(g, '#a88455', [x, 77], [48, 106], 0.7);
+    for (const x of [23, 34, 48, 62, 73]) ell(g, '#fff0c1', x, 75, 3, 3);
+    return g;
+  });
+}
+
+function drawHouse(ctx: Ctx, floorY: number, camX: number, roof = 0): void {
+  rect(ctx, K.wall, 0, roof, W, floorY - roof);
+  const grid = coffer();
+  for (let x = -wrap(camX, 114); x < W; x += 114) put(ctx, grid, x, 0);
+  const panel = plasterBay();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 55, W, floorY - 55);
+  ctx.clip();
+  for (let x = -wrap(camX, HOUSE_BAY); x < W; x += HOUSE_BAY) put(ctx, panel, x, 55);
+  ctx.restore();
+  const wood = floorY - 37;
+  rect(ctx, '#574131', 0, wood, W, 37);
+  rect(ctx, '#866649', 0, wood, W, 2);
+  rect(ctx, '#a5835e', 0, wood + 1, W, 1);
+  for (let x = -wrap(camX, 27); x < W; x += 27) {
+    rect(ctx, '#6a4d37', x + 2, wood + 5, 23, 28);
+    rect(ctx, '#7c5e42', x + 4, wood + 7, 19, 1);
+    rect(ctx, '#483628', x + 24, wood + 5, 1, 29);
+  }
+}
+
+function drawPendants(ctx: Ctx, camX: number): void {
+  const light = pendant();
+  for (let x = 90 - wrap(camX, HOUSE_BAY) - HOUSE_BAY; x < W; x += HOUSE_BAY) {
+    if (on(x, light.width / ART)) put(ctx, light, x, 27);
+  }
+}
 
 /**
  * One bay of the grand curtain, its rod at y = top and its hem on the stage at `bottom`: the pack's
@@ -95,12 +216,95 @@ const WALL_TOP = 60;
 function drawCurtain(ctx: Ctx, x: number, top: number, bottom: number): void {
   const c = A.curtain;
   const drape = pack('curtain-drape');
-  const from = top + c.top;
+  const valance = pack('curtain-top');
+  const depth = Math.round(c.top * 0.64);
+  const from = top + depth;
   const to = bottom - c.hem;
   // The plain drape, stretched down the wall: its folds run straight down, so it stays seamless.
   ctx.drawImage(drape, Math.round(x * 2) / 2, from, drape.width / 2, to - from);
-  put(ctx, pack('curtain-top'), x, top);
+  ctx.drawImage(valance, Math.round(x * ART) / ART, top, c.w, depth);
   put(ctx, pack('curtain-hem'), x, to);
+}
+
+/** A shallow Tudor arch with a pointed crown and rounded shoulders. */
+function arch(ctx: Ctx, x: number, top: number, w: number, bottom: number, inset: number): void {
+  const mid = x + w / 2;
+  const left = x + inset;
+  const right = x + w - inset;
+  const crown = top + inset;
+  const shoulder = Math.min(31, w * 0.115);
+  ctx.beginPath();
+  ctx.moveTo(left, bottom);
+  ctx.lineTo(left, crown + 49);
+  ctx.bezierCurveTo(left, crown + 19, left + shoulder, crown + 14, mid, crown);
+  ctx.bezierCurveTo(right - shoulder, crown + 14, right, crown + 19, right, crown + 49);
+  ctx.lineTo(right, bottom);
+  ctx.closePath();
+}
+
+function drawProscenium(ctx: Ctx, x: number, top: number, w: number, floorY: number): void {
+  const bands = ['#75634e', '#d4bda0', '#9d866b', '#c9b294', '#e0c9a8', '#8d755c'];
+  for (let i = 0; i < bands.length; i++) {
+    arch(ctx, x, top, w, floorY, i * 2);
+    ctx.fillStyle = bands[i]!;
+    ctx.fill();
+  }
+  ctx.save();
+  arch(ctx, x, top, w, floorY, 12);
+  ctx.clip();
+  rect(ctx, '#151e2e', x, top, w, floorY - top);
+  ctx.save();
+  ctx.translate(x, 0);
+  ctx.scale(w / A.curtain.w, 1);
+  drawCurtain(ctx, 0, top + 6, floorY);
+  ctx.restore();
+  ctx.restore();
+  for (const dx of [1, w - 11]) {
+    rect(ctx, '#614634', x + dx, floorY - 36, 10, 36);
+    rect(ctx, '#8b6749', x + dx + 2, floorY - 34, 4, 34);
+    rect(ctx, '#b28d65', x + dx, floorY - 36, 10, 2);
+  }
+  ornament(ctx, x + w / 2, top + 5, 2.1, '#a78b65');
+}
+
+/** One folding auditorium seat, with its wooden arm caps. */
+export function drawAudSeat(ctx: Ctx, x: number, y: number, up = false, scale = 1): void {
+  const seat = sprite(`aud:seat:${up}`, () => {
+    const g = blank(61, 53);
+    poly(g, '#26342b', [[8, 3], [15, 0], [47, 0], [54, 4], [54, 31], [50, 47], [12, 47], [7, 32]]);
+    poly(g, '#405b4b', [[10, 5], [16, 2], [46, 2], [52, 6], [50, 31], [11, 31]]);
+    rect(g, '#566d58', 16, 3, 30, 2);
+    poly(g, '#30473a', up
+      ? [[12, 15], [49, 15], [52, 37], [48, 44], [13, 44], [9, 36]]
+      : [[10, 32], [51, 32], [57, 42], [53, 49], [7, 49], [3, 43]]);
+    rect(g, '#212a25', 3, 35, 4, 18);
+    rect(g, '#212a25', 54, 35, 4, 18);
+    rect(g, '#9c744b', 0, 32, 11, 4);
+    rect(g, '#9c744b', 50, 32, 11, 4);
+    rect(g, '#bc9462', 1, 32, 9, 1);
+    rect(g, '#bc9462', 51, 32, 9, 1);
+    return g;
+  });
+  ctx.drawImage(seat, Math.round(x * ART) / ART, y, seat.width / ART * scale, seat.height / ART * scale);
+}
+
+function drawAudienceBank(ctx: Ctx, x: number, floorY: number): void {
+  const bank = sprite('aud:audience-bank', () => {
+    const g = blank(164 * ART, 47 * ART);
+    g.scale(ART, ART);
+    for (let row = 0; row < 3; row++) {
+      const y = row * 10;
+      rect(g, '#827463', 2 + row, y + 15, 157, 11);
+      rect(g, '#524737', 2 + row, y + 25, 157, 1);
+      for (let i = 0; i < 7; i++) {
+        if (i === 3) continue;
+        drawAudSeat(g, 4 + i * 22 + row, y, false, 0.66);
+      }
+      rect(g, '#bba167', 69 + row, y + 18, 20, 1);
+    }
+    return g;
+  });
+  put(ctx, bank, x, floorY - bank.height / ART);
 }
 
 /** Where ropes and cables start: above the top of the view's reach, so they never end in midair when the view climbs. */
@@ -110,29 +314,18 @@ export function drawAudWall(ctx: Ctx, level: Level, camX: number): void {
   const d = level.auditorium;
   if (!d) return;
   const floorY = level.floorY;
-  const roof = level.top;
-  rect(ctx, K.loft, 0, roof, W, floorY - roof);
-  // The upstage wall: dark brick below the loft.
-  rect(ctx, K.wall, 0, 60, W, floorY - 60);
-  rect(ctx, K.wallHi, 0, 60, W, 1);
-  const brick = 24;
-  for (let y = 68; y < floorY; y += 8) {
-    rect(ctx, K.wallLo, 0, y, W, 1);
-    const off = ((y - 68) / 8) % 2 === 0 ? 0 : brick / 2;
-    for (let x = -wrap(camX * 0.9 + off, brick); x < W; x += brick) rect(ctx, K.wallLo, Math.round(x), y - 7, 1, 7);
+  drawHouse(ctx, floorY, camX, level.top);
+  for (const position of [64, 288, 828]) {
+    const x = position - camX;
+    if (on(x, 164)) drawAudienceBank(ctx, x, floorY);
   }
-  // Loft beams, slower than the stage so the depth reads.
-  for (let x = -wrap(camX * 0.6, 120); x < W; x += 120) {
-    rect(ctx, K.ink, Math.round(x), roof, 6, 60 - roof);
-    rect(ctx, '#1a1424', Math.round(x) + 1, roof, 4, 60 - roof);
-  }
-  rect(ctx, '#1a1424', 0, 30, W, 3);
 
-  // The grand curtain, one bay at each decor point, hung from the top of the wall down to the stage.
+  // The grand curtain within the carved stage opening.
   for (const cx of d.curtains) {
     const x = cx - camX;
-    if (on(x, A.curtain.w)) drawCurtain(ctx, x, WALL_TOP, floorY);
+    if (on(x - 14, A.curtain.w + 28)) drawProscenium(ctx, x - 14, WALL_TOP, A.curtain.w + 28, floorY);
   }
+  drawPendants(ctx, camX);
   // Battens: a pipe across the loft with a row of dark lamps. They are not the challenge's spotlights.
   for (const b of d.battens) {
     const x = b.x - camX;
@@ -162,16 +355,20 @@ export function drawAudWall(ctx: Ctx, level: Level, camX: number): void {
   for (const s of d.signs) {
     const b = board(AUDITORIUM_WORDS[s.words]);
     const x = s.x - camX - b.width / 2;
-    if (on(x, b.width)) ctx.drawImage(b, Math.round(x), 128);
+    if (on(x, b.width)) ctx.drawImage(b, Math.round(x), 112);
   }
 }
 
 /** The stage floor: the pack's strip, repeated, its lit edge on the line he walks on. */
 export function drawAudFloor(ctx: Ctx, level: Level, camX: number): void {
+  drawStageFloor(ctx, level.floorY, camX);
+}
+
+function drawStageFloor(ctx: Ctx, floorY: number, camX: number): void {
   const floor = pack('stage');
   const step = floor.width / 2;
-  rect(ctx, K.ink, 0, level.floorY, W, VIEW.height - level.floorY);
-  for (let x = -wrap(camX, step); x < W; x += step) put(ctx, floor, x, level.floorY - STAGE_EDGE);
+  rect(ctx, '#33261e', 0, floorY, W, VIEW.height - floorY);
+  for (let x = -wrap(camX, step); x < W; x += step) put(ctx, floor, x, floorY - STAGE_EDGE);
 }
 
 /** Wing steps, risers and catwalks. Each lit gold edge is the surface he stands on. */
@@ -306,11 +503,8 @@ export function drawAudDoor(ctx: Ctx, cx: number, floorY: number, locked: boolea
 
 /** The stage behind a scene, with the floor at floorY. */
 export function drawAudBackdrop(ctx: Ctx, floorY: number): void {
-  rect(ctx, K.loft, 0, 0, W, floorY);
-  rect(ctx, K.wall, 0, 40, W, floorY - 40);
-  for (let y = 48; y < floorY; y += 8) rect(ctx, K.wallLo, 0, y, W, 1);
-  for (let x = -20; x < W; x += A.curtain.w - 4) drawCurtain(ctx, x, 44, floorY);
-  const floor = pack('stage');
-  rect(ctx, K.ink, 0, floorY, W, VIEW.height - floorY);
-  for (let x = 0; x < W; x += floor.width / 2) put(ctx, floor, x, floorY - STAGE_EDGE);
+  drawHouse(ctx, floorY, 0);
+  drawProscenium(ctx, 83, 48, 312, floorY);
+  drawPendants(ctx, 0);
+  drawStageFloor(ctx, floorY, 0);
 }
