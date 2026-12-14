@@ -911,11 +911,13 @@ function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number,
     shown = true;
     const side = POINTER_SIDE[level.task?.kind ?? ''];
     const tip = Math.round(g.y) - lift;
-    const len = 14 * POINTER_SCALE;
-    if (tip - len < camY + 2) arrow(ctx, cx, camY + 4 - bob, 'up', EDGE_SCALE, true); // above the view: an arrow at its top edge, pointing up
-    else if (g.y > camY + VIEW.height) arrow(ctx, cx, camY + VIEW.height - 4 + bob, 'down', EDGE_SCALE, true); // below it
+    // Off screen is judged by the goal's own box, never by the arrow's size: a goal just inside the top edge is in view.
+    if (g.y + g.h <= camY) arrow(ctx, cx, camY + 4 - bob, 'up', EDGE_SCALE, true); // above the view: an arrow at its top edge, pointing up
+    else if (g.y >= camY + VIEW.height) arrow(ctx, cx, camY + VIEW.height - 4 + bob, 'down', EDGE_SCALE, true); // below it
     else if (side !== undefined) arrow(ctx, cx - side + bob, Math.round(g.y) + 8, 'right');
-    else arrow(ctx, cx, tip + bob, 'down');
+    else if (tip - 14 * POINTER_SCALE - 3 >= camY) arrow(ctx, cx, tip + bob, 'down');
+    else if (tip - 14 - 3 >= camY) arrow(ctx, cx, tip + bob, 'down', 1); // little room above it: the base-size arrow
+    else arrow(ctx, Math.round(g.x - camX) - 4 + bob, Math.round(g.y + g.h / 2), 'right'); // none: pointed at from its left
   }
   if (shown) return;
   // None in view: one arrow at the edge, towards the nearest, at its height where the view allows.
