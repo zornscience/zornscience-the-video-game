@@ -1,5 +1,6 @@
-// The Field House (Level 8): the indoor track seen from the infield, a long
-// atrium wall of windows behind it, mezzanine decks on steel, hurdle islands,
+// The Field House (Level 8): an indoor track around blue-trimmed courts, with
+// clerestory windows, open steel joists, rolled divider nets and blue bleachers.
+// The mezzanine decks and hurdle islands stand in front of the room, alongside
 // the equipment carts with their Staticling riders, the ball machines and
 // their volleyballs over the mezzanine gaps, the custodian's keys, the lap-timer posts (the
 // check-ins) and the maintenance hatch. The cart, grate, plume, volleyball,
@@ -20,7 +21,7 @@ import { drawTextCentred, textWidth } from './font';
 import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type Rect, type TaskDef, type TopDef, type VentDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, put, refit, sprite, type Sprite } from './pix';
+import { ART, blank, ell, limb, poly, put, refit, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { ventFrames, type BookCartState, type VentState } from './sim';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -31,15 +32,9 @@ const A = FIELDHOUSE_ANCHORS;
 
 /** The pack's colours, for the pieces drawn in code. */
 export const K = {
-  roof: '#0d1424', // up in the trusses
-  wall: '#1b2740', // the atrium wall
-  wallHi: '#26365a',
-  wallLo: '#141d31',
   ink: '#070b14',
   steel: '#3b4d74',
   steelHi: '#6c86b8',
-  cyan: '#45e0f0',
-  track: '#a8322e',
   brass: '#e8b84a',
   brassHi: '#ffe28a',
   brassLo: '#a8782a',
@@ -72,7 +67,7 @@ function board(words: readonly [string, string]): Sprite {
     const g = blank(w, h);
     rect(g, K.ink, 0, 0, w, h);
     rect(g, K.sign, 1, 1, w - 2, h - 2);
-    rect(g, K.cyan, 1, 1, w - 2, 1);
+    rect(g, '#d3b16a', 1, 1, w - 2, 1);
     drawTextCentred(g, words[0], w / 2, 4, C.signText);
     if (!one) drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
     return g;
@@ -81,30 +76,131 @@ function board(words: readonly [string, string]): Sprite {
 
 // ---- Room ---------------------------------------------------------------------------------
 
-/** The roof trusses, the atrium wall, its windows, the equipment racks and the signs: all scenery. */
+const ROOF_BAY = 192;
+const ROOF_DEPTH = 64;
+const WINDOW_TOP = 75;
+
+/** The corrugated ceiling, painted steel joists, lights and rolled divider curtain. */
+function roofBay(): Sprite {
+  return sprite('fh:roof', () => {
+    const g = blank(ROOF_BAY * ART, ROOF_DEPTH * ART);
+    const w = g.canvas.width;
+    rect(g, '#bbb9af', 0, 0, w, 106);
+    for (let x = -35; x < w; x += 8) {
+      poly(g, '#a7a79e', [[x, 0], [x + 2, 0], [x + 39, 105], [x + 37, 105]]);
+      poly(g, '#cfcdc1', [[x + 2, 0], [x + 3, 0], [x + 40, 105], [x + 39, 105]]);
+    }
+    for (const y of [6, 49]) {
+      rect(g, '#929389', 0, y + 4, w, 27);
+      rect(g, '#b1b1a8', 0, y + 6, w, 22);
+      for (let x = 0; x < w; x += 48) {
+        limb(g, '#dfddd1', [x, y + 28], [x + 24, y + 5], 1.6);
+        limb(g, '#d3d1c5', [x + 24, y + 5], [x + 48, y + 28], 1.6);
+      }
+      rect(g, '#e3e1d6', 0, y, w, 5);
+      rect(g, '#e4e2d7', 0, y + 28, w, 4);
+      rect(g, '#85867d', 0, y + 32, w, 2);
+    }
+    for (const x of [90, 282]) {
+      rect(g, '#666960', x + 9, 33, 2, 15);
+      ell(g, '#c8c5ae', x + 11, 48, 19, 6);
+      rect(g, '#73766d', x, 43, 22, 6);
+      rect(g, '#f9f3da', x + 1, 46, 20, 3);
+      rect(g, '#fff9e9', x + 5, 47, 13, 2);
+    }
+    // The black mesh is gathered in shallow swags below its guide rail.
+    rect(g, '#6d716a', 0, 94, w, 2);
+    for (let x = 0; x < w; x += 96) {
+      const fold = [[x, 96], [x + 14, 101], [x + 34, 108], [x + 57, 110], [x + 78, 104], [x + 96, 96]] as const;
+      for (let i = 1; i < fold.length; i++) {
+        limb(g, '#424740', fold[i - 1]!, fold[i]!, 3.7);
+        limb(g, '#585c53', fold[i - 1]!, fold[i]!, 1.5);
+      }
+      rect(g, '#313833', x, 90, 2, 9);
+    }
+    return g;
+  });
+}
+
+function drawRoof(ctx: Ctx, camX: number): void {
+  const roof = roofBay();
+  for (let x = -wrap(Math.round(camX * 0.65), ROOF_BAY); x < W; x += ROOF_BAY) put(ctx, roof, x, 0);
+}
+
+/** Cream walls, lower masonry, and a glimpse of the courts beyond the near lane. */
+function drawRoom(ctx: Ctx, camX: number, floorY: number): void {
+  const wallTop = ROOF_DEPTH - 7;
+  const masonry = floorY - 67;
+  const court = floorY - 29;
+  rect(ctx, '#ddd8c7', 0, wallTop, W, floorY - wallTop);
+  rect(ctx, '#c7bda7', 0, masonry, W, court - masonry);
+  rect(ctx, '#b2aa97', 0, masonry, W, 1);
+  for (let y = masonry + 7; y < court; y += 8) {
+    rect(ctx, '#b8af9c', 0, y, W, 1);
+    const stagger = (y - masonry) % 16 < 8 ? 9 : 0;
+    for (let x = -wrap(camX + stagger, 18); x < W; x += 18) rect(ctx, '#b8af9c', x, y - 6, 1, 6);
+  }
+  for (let x = -wrap(camX - 24, 192); x < W; x += 192) {
+    rect(ctx, '#c8c3b2', x, wallTop, 7, court - wallTop);
+    rect(ctx, '#ece5d3', x, wallTop, 3, court - wallTop);
+  }
+  rect(ctx, '#a89e88', 0, court, W, 2);
+  rect(ctx, '#c8aa80', 0, court + 2, W, 18);
+  rect(ctx, '#587892', 0, court + 20, W, 7);
+  rect(ctx, '#c4c5b8', 0, court + 26, W, 1);
+  rect(ctx, '#8b9287', 0, court + 27, W, 2);
+  for (let x = -wrap(camX, 224); x < W + 10; x += 224) {
+    poly(ctx, '#eee6d0', [[x, court + 3], [x + 1, court + 3], [x + 12, court + 19], [x + 10, court + 19]]);
+    rect(ctx, '#d9c29e', x + 16, court + 12, 52, 1);
+    rect(ctx, '#d4bb94', x + 114, court + 7, 78, 1);
+  }
+  drawRoof(ctx, camX);
+}
+
+/** A low run of blue seats with yellow aisle steps, behind the playable lane. */
+function bleachers(): Sprite {
+  return sprite('fh:bleachers', () => {
+    const g = blank(238, 70);
+    poly(g, '#92958d', [[11, 1], [207, 1], [231, 57], [230, 63], [1, 63]]);
+    for (let row = 0; row < 4; row++) {
+      const x = 12 - 2 * row;
+      const y = 4 + row * 13;
+      const w = 199 + 8 * row;
+      rect(g, '#535e69', x, y + 3, w, 11);
+      rect(g, '#456785', x, y, w, 7);
+      rect(g, '#7190a5', x + 1, y, w - 2, 2);
+      rect(g, '#b59a60', x + 155, y, 18 + row * 2, 10);
+      rect(g, '#d4ba78', x + 155, y, 18 + row * 2, 2);
+    }
+    rect(g, '#535953', 11, 60, 6, 9);
+    rect(g, '#535953', 213, 60, 6, 9);
+    return g;
+  });
+}
+
+/** The background architecture, racked equipment and bilingual signs. */
 export function drawFhWall(ctx: Ctx, level: Level, camX: number): void {
   const d = level.fieldhouse;
   if (!d) return;
   const floorY = level.floorY;
-  const roof = level.top;
-  rect(ctx, K.roof, 0, roof, W, floorY - roof);
-  // Roof trusses, slower than the track so the depth reads.
-  for (let x = -wrap(camX * 0.6, 96); x < W; x += 96) {
-    const rx = Math.round(x);
-    rect(ctx, K.ink, rx, roof, 4, 34 - roof);
-    for (let i = 0; i < 4; i++) rect(ctx, '#18233a', rx + 4 + i * 11, 6 + (i % 2) * 10, 12, 2);
-  }
-  rect(ctx, '#18233a', 0, 30, W, 3);
-  // The wall: panels below the trusses.
-  rect(ctx, K.wall, 0, 34, W, floorY - 34);
-  rect(ctx, K.wallHi, 0, 34, W, 1);
-  for (let x = -wrap(camX * 0.9, 48); x < W; x += 48) rect(ctx, K.wallLo, Math.round(x), 35, 1, floorY - 35);
-  rect(ctx, K.wallLo, 0, 150, W, 1);
-  // Windows onto the courtyard.
+  drawRoom(ctx, camX, floorY);
   const win = pack('fh-window');
   for (const wx of d.windows) {
     const x = wx - camX;
-    if (on(x, win.width / ART)) put(ctx, win, x, 44);
+    const w = win.width / ART;
+    if (!on(x, w)) continue;
+    if (d.banners.some(s => {
+      const half = board(FIELDHOUSE_WORDS[s.words]).width / 2;
+      return wx < s.x + half + 8 && wx + w > s.x - half - 8;
+    })) continue;
+    put(ctx, win, x, WINDOW_TOP);
+  }
+  const seats = bleachers();
+  const seatW = seats.width / ART;
+  for (let x = 126 - wrap(camX, 592) - 592; x < W; x += 592) {
+    const worldX = x + camX;
+    if (!on(x, seatW) || d.racks.some(rx => worldX < rx + 88 && worldX + seatW > rx - 8)) continue;
+    put(ctx, seats, x, floorY - seats.height / ART - 24);
   }
   // Equipment racks against the wall, standing on the floor.
   const rack = pack('fh-rack');
@@ -120,22 +216,20 @@ export function drawFhWall(ctx: Ctx, level: Level, camX: number): void {
 }
 
 /** Banners hang high between the windows, clear of the atom line. */
-const BANNER_Y = 64;
+const BANNER_Y = 62;
 
 /** The track floor: the pack's strip, repeated, its top edge on the line he walks on. */
 export function drawFhFloor(ctx: Ctx, level: Level, camX: number): void {
-  const floor = sprite('fh:track-floor', () => {
-    const src = pack('fh-floor');
-    const g = blank(src.width, src.height);
-    const tread = 72; // Rows before the steel structure under the lane.
-    const inset = 8; // Crop the vertical end caps from the tread only.
-    g.drawImage(src, 0, 0);
-    g.drawImage(src, inset, 0, src.width - 2 * inset, tread, 0, 0, src.width, tread);
-    return g;
-  });
+  drawTrack(ctx, level.floorY, camX);
+}
+
+function drawTrack(ctx: Ctx, floorY: number, camX: number): void {
+  const floor = pack('fh-floor');
   const step = floor.width / ART;
-  rect(ctx, K.ink, 0, level.floorY, W, VIEW.height - level.floorY);
-  for (let x = -wrap(camX, step); x < W; x += step) put(ctx, floor, x, level.floorY - FLOOR_EDGE);
+  rect(ctx, '#4c4d47', 0, floorY, W, VIEW.height - floorY);
+  for (let y = floorY - FLOOR_EDGE; y < VIEW.height; y += floor.height / ART) {
+    for (let x = -wrap(camX, step); x < W; x += step) put(ctx, floor, x, y);
+  }
 }
 
 /** Part of a sprite, `w` logical px from its left, at x, y. */
@@ -373,14 +467,13 @@ export function drawFhHatch(ctx: Ctx, cx: number, floorY: number, locked: boolea
 
 /** The track behind a scene, with the floor at floorY. */
 export function drawFhBackdrop(ctx: Ctx, floorY: number): void {
-  rect(ctx, K.roof, 0, 0, W, floorY);
-  rect(ctx, K.wall, 0, 30, W, floorY - 30);
-  for (let x = 0; x < W; x += 48) rect(ctx, K.wallLo, x, 31, 1, floorY - 31);
+  const windowTop = 62;
+  drawRoom(ctx, 0, floorY);
   const win = pack('fh-window');
-  for (let x = 10; x < W; x += 110) put(ctx, win, x, 40);
-  const floor = pack('fh-floor');
-  rect(ctx, K.ink, 0, floorY, W, VIEW.height - floorY);
-  for (let x = 0; x < W; x += floor.width / ART) put(ctx, floor, x, floorY - FLOOR_EDGE);
+  for (let x = 12; x < W; x += 144) put(ctx, win, x, windowTop);
+  const seats = bleachers();
+  put(ctx, seats, 394, floorY - seats.height / ART - 24);
+  drawTrack(ctx, floorY, 0);
 }
 
 /** The stair's landing height, for a test. */

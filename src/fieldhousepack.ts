@@ -11,10 +11,10 @@ export const FIELDHOUSE_FRAMES = {
   'fh-deck': ['fhPlay', 0, 146, 256, 56],
   'fh-edge-left': ['fhPlay', 258, 146, 109, 53],
   'fh-edge-right': ['fhPlay', 369, 146, 109, 53],
-  'fh-floor': ['fhRoom', 0, 0, 323, 92],
-  'fh-timer': ['fhRoom', 325, 0, 108, 128],
+  'fh-floor': ['fhRoom', 0, 0, 324, 92],
+  'fh-timer': ['fhRoom', 326, 0, 108, 128],
   'fh-hatch': ['fhRoom', 0, 130, 128, 40],
-  'fh-window': ['fhRoom', 130, 130, 192, 179],
+  'fh-window': ['fhRoom', 130, 130, 192, 112],
   'fh-rack': ['fhRoom', 324, 130, 160, 98],
 } as const;
 
