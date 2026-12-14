@@ -1645,7 +1645,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     state.coffee.timer = frames(tune.coffeeTime);
     state.events.push('coffee');
   }
-  // Checkpoints are stamped in order, each once. A stamp also refills the life bar.
+  // Checkpoints are stamped in order, each once. A stamp does not touch the life bar (Nick, Dec 14): the bar
+  // refills only from a protein bar or when a wipeout starts him again here.
   // One on an upper floor is stamped only from that floor or above it: walking under it does not count,
   // but it does not hold back the ones after it either.
   for (let k = state.checkpointAt + 1; k < level.checkpoints.length; k++) {
@@ -1654,7 +1655,6 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     if (stop.surfaceY !== undefined && (p.y + tune.playerHeight > stop.surfaceY + 1 || (stop.surfaceTo !== undefined && centre > stop.surfaceTo))) continue;
     state.checkpointAt = k;
     state.checkpoint = true;
-    state.hp = tune.health;
     state.events.push('checkpoint');
     break;
   }

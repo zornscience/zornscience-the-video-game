@@ -39,6 +39,29 @@ export function sprite(key: string, build: () => Ctx): Sprite {
   return s;
 }
 
+/**
+ * The part of `src` inside its opaque box: art pixels `left`, `top`, `right`, `bottom` in from each edge are cut off.
+ * A floor length uses it to drop the see-through fringe the pack leaves round it, which would otherwise show
+ * the wall through a strip along the floor's top edge and a sliver at every seam, both moving as the view scrolls.
+ */
+export function trimmed(src: Sprite, left: number, top: number, right: number, bottom: number): Sprite {
+  // Kept per source canvas, so a stand-in frame drawn before its sheet is in is never what stays.
+  const key = `${left},${top},${right},${bottom}`;
+  let byCut = trims.get(src);
+  if (!byCut) trims.set(src, (byCut = new Map()));
+  let s = byCut.get(key);
+  if (!s) {
+    const w = src.width - left - right;
+    const h = src.height - top - bottom;
+    const g = blank(w, h);
+    g.drawImage(src, left, top, w, h, 0, 0, w, h);
+    s = g.canvas;
+    byCut.set(key, s);
+  }
+  return s;
+}
+const trims = new WeakMap<Sprite, Map<string, Sprite>>();
+
 /** Stamp a sprite with its top-left at logical x, y (rounded to the art grid). */
 export function put(ctx: Ctx, s: Sprite, x: number, y: number, flip = false): void {
   const px = Math.round(x * ART) / ART;

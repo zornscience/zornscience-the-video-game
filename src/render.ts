@@ -59,7 +59,6 @@ import {
   SPILL_FRAMES,
   atom,
   cart,
-  chevron,
   door,
   furniture,
   goggles as gogglesSprite,
@@ -331,9 +330,7 @@ function drawLocker(ctx: Ctx, d: LockerDoorDef, ds: VentState, level: Level, tun
   }
   if (t >= len.warn - SWING) put1(ctx, pack('locker-opening'), fx, fy);
   else put1(ctx, pack('locker-rattle'), fx + (Math.floor(t / 4) % 2 === 0 ? 0 : 1), fy);
-  // The pack's cue above the cap.
-  const cue = pack('locker-cue');
-  put1(ctx, cue, x + LOCKER.w / 2 - cue.width / 2, floorY - LOCKER.h - 9 - (Math.floor(t / 6) % 2));
+  // The pack's yellow cue mark over the cap is not shown: no warning symbols (Nick, Dec 14).
 }
 
 /** Which of the pack's cart frames to show: an easy roll, or the quicker, wobblier one of the late rush. */
@@ -378,13 +375,11 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
   }
   const frame = staticWalk(tick);
   if (cs.rider === 'gather') {
-    // The warning chevron rises as the rider's shape firms up.
+    // The rider's shape firms up. No warning chevron over it (Nick, Dec 14).
     const k = Math.min(1, cs.riderT / frames(tune.riderGather));
     ctx.globalAlpha = 0.25 + 0.5 * k;
     drawStaticArt(ctx, frame, cx, r.y, cs.dir === -1);
     ctx.globalAlpha = 1;
-    const mark = chevron();
-    put1(ctx, mark, cx - mark.width / 2, r.y - STATIC_ART_HEIGHT - mark.height - Math.round(k * 5));
     return;
   }
   drawStaticArt(ctx, frame, cx, r.y, cs.dir === -1);

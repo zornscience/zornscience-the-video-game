@@ -2933,7 +2933,7 @@ async function galleriaDesktop(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 0, 3000, 'the gallery check-in');
   await page.keyboard.up('ArrowRight');
-  check('keys: walking past the check-in up on the gallery stamps it and refills the life bar', s.checkpoint && s.hp === F.hp, `life ${s.hp}`);
+  check('keys: walking past the check-in up on the gallery stamps it and leaves the life bar as it was', s.checkpoint && s.hp === 1, `life ${s.hp}`);
   await settle(page);
   await shot(page, 'galleria-desktop-checkin');
   const grille = F.vents.find((v) => v.baseY === F.gallery && v.x > cp.x);
@@ -2986,7 +2986,7 @@ async function galleriaDesktop(browser) {
   s = await waitFor(page, (x) => x.ledges[X].phase < 2 && x.grounded && x.ledge === -1, 6000, 'the bleacher to slide back under him');
   check('when it slides back he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp && s.wipeouts === calm, `feet ${feet(s)}, life ${s.hp}`);
 
-  // The second check-in. Its hint is read before the stamp, with the bar as it is; the stamp's own line announces the refill.
+  // The second check-in. Its hint is read before the stamp; the stamp leaves the bar as it is.
   const cp2 = F.checkpoints[1];
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
   await stand(page, cp2.x - 24, F.floorY); // on the well floor under it, as after a missed hop between the lifts
@@ -3006,7 +3006,7 @@ async function galleriaDesktop(browser) {
   await sleep(300);
   const stamped = await capStop(page);
   s = await snap(page);
-  check('keys: walking past it stamps it and the bar refills, with no caption', s.hp === F.hp && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
+  check('keys: walking past it stamps it, the bar stays as it was, with no caption', s.hp === 2 && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
 
   // The construction zone. The gallery runs on to the pit, where the beam hangs out of reach; the hoist's switch is down
   // in the work yard under the gallery's last stretch; from the switch he sees the beam swing down; a lift takes him back up.
@@ -3616,7 +3616,7 @@ async function lunchDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(300);
   const stamped1 = await capStop(page);
-  check('keys: walking past the first check-in stamps it and refills the life bar, with no caption', s.hp === F.hp && stamped1.length === 0, `life ${s.hp}; ${stamped1.join(' | ')}`);
+  check('keys: walking past the first check-in stamps it and leaves the life bar as it was, with no caption', s.hp === 1 && stamped1.length === 0, `life ${s.hp}; ${stamped1.join(' | ')}`);
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
 
   // The first belt runs with him.
@@ -3675,7 +3675,7 @@ async function lunchDesktop(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
   await page.keyboard.up('ArrowRight');
-  check('keys: walking past the second check-in stamps it and refills the life bar', s.hp === F.hp, `life ${s.hp}`);
+  check('keys: walking past the second check-in stamps it and leaves the life bar as it was', s.hp === 1, `life ${s.hp}`);
   await settle(page);
   await shot(page, 'lunch-desktop-checkin');
 
@@ -4389,7 +4389,7 @@ async function lifeAndThreats(browser) {
   await place(page, (sp.x + sp.w / 2) / 16 - 3, F.floorY);
   await settle(page);
   await shot(page, 'threat-spill');
-  const dry = (await snap(page)).hp; // placing him past a station stamps it, which refills the bar
+  const dry = (await snap(page)).hp; // the bar as it is now
   await place(page, (sp.x + sp.w / 2) / 16, F.floorY);
   s = await waitFor(page, (x) => x.hp === dry - 1, 1500, 'the spill');
   check('standing in a spill costs a segment', s.hp === dry - 1 && s.lives === 3, `hp ${dry} -> ${s.hp}`);
@@ -4415,7 +4415,7 @@ async function lifeAndThreats(browser) {
   s = await waitFor(page, (x) => x.hp === 2, 3000, 'the flame');
   check('the lit flame costs a segment', s.hp === 2 && s.burners[0].phase === 'active', s.burners[0].phase);
 
-  // Second attendance station: its own caption, a refill, and the respawn point.
+  // Second attendance station: its own caption, no refill (Nick, Dec 14), and the respawn point.
   const c1 = L.checkpoints[0];
   const c2 = L.checkpoints[1];
   await restartFromPause(page, 'click');
@@ -4431,7 +4431,7 @@ async function lifeAndThreats(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second station');
   await page.keyboard.up('ArrowRight');
-  check('keys: the second station stamps and refills the bar', s.checkpointAt === 1 && s.hp === 3, `hp ${s.hp}`);
+  check('keys: the second station stamps and leaves the bar as it was', s.checkpointAt === 1 && s.hp === 1, `hp ${s.hp}`);
   await sleep(1200);
   const said = await capStop(page);
   check('the second station is not captioned', said.length === 0, JSON.stringify(said));

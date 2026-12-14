@@ -94,7 +94,7 @@ describe('life bar', () => {
     expect(state.hp).toBe(2);
   });
 
-  it('a checkpoint refills the bar when it is stamped, once', () => {
+  it('a checkpoint is stamped once and leaves the bar as it is (Nick, Dec 14)', () => {
     const withStop = rig({ vents: [vent(200)], checkpointX: 420 });
     const state = createState(withStop, tune);
     const p0 = plumeRect(withStop, withStop.vents[0]!);
@@ -103,7 +103,17 @@ describe('life bar', () => {
     expect(state.hp).toBe(2);
     const log = record(state, withStop, tune, 600, () => ({ dir: 1 }), (s) => s.events.includes('checkpoint'));
     expect(count(log, 'checkpoint')).toBe(1);
-    expect(state.hp).toBe(3);
+    expect(state.hp).toBe(2);
+  });
+
+  it('goggles taken on the last heart add the armor and give no hearts back', () => {
+    const level = rig({ goggles: atBody(140) });
+    const state = createState(level, tune);
+    state.hp = 1;
+    const log = record(state, level, tune, 600, () => ({ dir: 1 }), (s) => s.events.includes('goggles'));
+    expect(count(log, 'goggles')).toBe(1);
+    expect(state.goggles.worn).toBe(true);
+    expect(state.hp).toBe(1);
   });
 });
 
