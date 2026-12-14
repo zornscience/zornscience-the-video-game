@@ -29,6 +29,7 @@ export interface ScreenWords {
   auditorium: { rehearsal: string; seeScreen: string; survey: string; fieldHouse: string; basement: string }; // in the auditorium's scenes
   fieldhouse: { lapTimer: string; hatch: string; down: string }; // in the Field House's scenes
   ending: { theEnd: string; ha: string }; // in the ending scene
+  fight: { fight: string; zorn: string; brass: string }; // the Brassman fight's title and life bars
   opening: { school: string; later: string }; // in the opening scene
 }
 

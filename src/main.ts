@@ -222,6 +222,7 @@ function applyLang(): void {
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
     fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
     ending: { theEnd: t('wordTheEnd'), ha: t('wordHa') },
+    fight: { fight: t('wordFight'), zorn: t('wordFightZorn'), brass: t('wordFightBrass') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
   };
   // Not '': an empty lane is a real caption state, and a toast cleared by the switch must still be wiped from the page.
@@ -710,8 +711,8 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         ? BELL_LATE
         : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
           ? TASK_TOASTS[game.level.task.kind][event]
-          : event === 'brassCrash' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
-            ? { key: game.sim.brass.hits === 1 ? 'hintBrass2' : 'hintBrass3', rank: 6, cancels: ['hintBrass2'] } // the third crash's news is the capsule
+          : event === 'kick' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
+            ? { key: game.sim.brass.hits === 1 ? 'hintBrass2' : 'hintBrass3', rank: 6, cancels: ['hintBrass2'] } // the third kick's news is the capsule
             : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
@@ -1576,6 +1577,7 @@ if (DEBUG_HOOK) {
         doors: game.sim.doors.map((d) => ({ ...d })),
         brass: game.sim.brass ? { ...game.sim.brass } : null,
         brassWoke: game.sim.brassWoke,
+        dobok: game.sim.dobok,
         carts: game.sim.carts.map((c) => ({ ...c })),
         jets: game.sim.jets.map((j) => ({ ...j })),
         latch: game.sim.latch,

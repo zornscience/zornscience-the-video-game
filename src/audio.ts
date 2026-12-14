@@ -42,8 +42,9 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   projCharge: { file: 'cart.mp3', vol: 0.2 },
   cartCue: { file: 'cart.mp3', vol: 0.18 },
   jetActive: { file: 'paper.mp3', vol: 0.81 },
-  brassCrash: { file: 'crash.mp3', vol: 0.4 },
-  brassDash: { file: 'stomp.mp3', vol: 0.15 },
+  kick: { file: 'crash.mp3', vol: 0.4 },
+  kickBlocked: { file: 'stomp.mp3', vol: 0.2 },
+  brassPunch: { file: 'whoosh.mp3', vol: 0.3 },
   // Landing on a Staticling (Nick, Dec 11: a new sound, on every stomp). A quick, sped-up crackle of
   // static under a synth "pop" (see play()): the electric blob shorting out. Short and high, so it is
   // not mistaken for the slower ceiling-tile buzz that warns of a drop.
@@ -330,10 +331,20 @@ export class Sfx {
       case 'ballBounce':
         this.tone('sine', 140, 70, 0.07, 0.07);
         break;
-      case 'brassCrash':
-        // Brass into stone.
+      case 'kick':
+        // His heel into brass.
         this.tone('sawtooth', 140, 40, 0.25, 0.09);
         this.burst(0.12, 0.06);
+        break;
+      case 'kickBlocked':
+        this.tone('square', 520, 380, 0.06, 0.05);
+        break;
+      case 'fightChange':
+        this.burst(0.25, 0.04);
+        break;
+      case 'fightStart':
+        // FIGHT!: a low brass stab.
+        [196, 147].forEach((f, i) => this.tone('sawtooth', f, f, 0.22, 0.07, i * 0.16));
         break;
       case 'capsule':
         // Got it: the last pickup of the game.
@@ -376,8 +387,8 @@ export class Sfx {
       case 'brassWake':
         this.tone('sawtooth', 60, 180, 0.6, 0.06);
         break;
-      case 'brassDash':
-        this.tone('sawtooth', 100, 60, 0.1, 0.05);
+      case 'brassPunch':
+        this.tone('sawtooth', 100, 300, 0.18, 0.05);
         break;
       case 'capsuleDrop':
         this.tone('sine', 1200, 600, 0.2, 0.04);

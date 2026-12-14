@@ -76,6 +76,7 @@ import {
 } from './props';
 import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
+import { fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
 
 export { C, rect, type Ctx } from './palette';
@@ -700,14 +701,20 @@ export function render(
     const total = frames(tune.respawnDelay);
     const k = state.mode === 'hit' ? 1 - state.hitTimer / total : 1;
     ctx.globalAlpha = Math.max(0.25, 1 - k);
-    drawZorn(ctx, state.hitAt.x - camX, state.hitAt.y - k * 30, p.facing, 'hit');
+    drawZorn(ctx, state.hitAt.x - camX, state.hitAt.y - k * 30, p.facing, 'hit', 0, false, undefined, state.dobok);
     ctx.globalAlpha = 1;
   } else {
     const x = Math.round(lerp(p.prevX, p.x, alpha)) - camX;
     const y = Math.round(lerp(p.prevY, p.y, alpha));
     const fast = state.coffee.timer > 0;
+    // In the Brassman fight he kicks on his own (brassfight.ts), and spins as he changes into his dobok.
+    const fight = state.brass;
+    const changing = !!fight && fightIntro(fight) && fight.intro < fight.fightAt;
+    const facing: -1 | 1 = changing && Math.floor(fight!.intro / 5) % 2 === 1 ? ((-p.facing) as -1 | 1) : p.facing;
     const pose: ZornPose = state.flinch > 0
       ? 'hit'
+      : state.dobok && fight && fight.kick > 0
+      ? 'kick'
       : !p.grounded
       ? p.vy < 0
         ? 'rise'
@@ -734,9 +741,9 @@ export function render(
       }
     }
     // The Coffee: a warm glow round him instead of a mug and pips; it blinks and fades in its last 1.5 s.
-    drawZornGlow(ctx, x, y, p.facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick));
+    drawZornGlow(ctx, x, y, facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick));
     const rim = state.shieldTimer > 0 ? C.shield : undefined;
-    drawZorn(ctx, x, y, p.facing, pose, frame, state.goggles.worn, rim);
+    drawZorn(ctx, x, y, facing, pose, frame, state.goggles.worn, rim, state.dobok);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
       // The autofocus has found the shiniest thing in the room.
       const h = zornHead(p.facing, pose, frame);

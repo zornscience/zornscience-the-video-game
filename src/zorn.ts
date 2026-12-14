@@ -8,9 +8,9 @@
 
 import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
-import { blank, outline, put1, sprite } from './pix';
+import { blank, outline, put1, sprite, type Sprite } from './pix';
 
-export type ZornPose = 'idle' | 'run' | 'sprint' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower';
+export type ZornPose = 'idle' | 'run' | 'sprint' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower' | 'kick';
 
 const TILE_W = 96;
 const ANCHOR = { x: 48, y: 70 };
@@ -26,6 +26,8 @@ function frameId(pose: ZornPose, frame: number): keyof typeof HEAD {
       return (['sprint-0', 'sprint-1', 'sprint-2', 'sprint-3'] as const)[frame & 3]!;
     case 'lower':
       return 'selfie-lower';
+    case 'kick':
+      return 'idle-0'; // the kick is built on his standing frame (see dobokSprite)
     default:
       return pose;
   }
@@ -51,9 +53,107 @@ const HEAD = {
   'sprint-3': [58, 76, 18, 28],
 } as const satisfies Partial<Record<PackId, readonly [number, number, number, number]>>;
 
+// ---- The taekwondo dobok (Level 9's fight) -----------------------------------------------------------------
+// A CODE STAND-IN until ChatGPT's dobok sheet arrives (art-prompts/dec14-fight-art-prompts.md): his own frames
+// recoloured. The blue polo becomes the dobok's front with black lapel trim, the trousers turn white, a black
+// belt goes on at the waist, and the kick is his standing frame with the front leg out straight.
+
+const DOBOK = {
+  white: [244, 241, 246],
+  shade: [196, 192, 204],
+  black: [22, 20, 24],
+  skin: [249, 184, 138],
+  skinLo: [204, 138, 100],
+} as const;
+
+function dobokSprite(id: keyof typeof HEAD, kick: boolean): Sprite {
+  return sprite(`zorn:dobok:${id}:${kick}`, () => {
+    const body = pack(id);
+    const w = body.width;
+    const h = body.height;
+    const g = blank(w, h);
+    g.drawImage(body, 0, 0);
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    const at = (x: number, y: number): number => (y * w + x) * 4;
+    const isPolo = (x: number, y: number): boolean => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return false;
+      const i = at(x, y);
+      return d[i + 3]! > 0 && d[i + 2]! > 110 && d[i + 2]! > d[i]! + 50;
+    };
+    const set = (x: number, y: number, c: readonly number[]): void => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const i = at(x, y);
+      d[i] = c[0]!;
+      d[i + 1] = c[1]!;
+      d[i + 2] = c[2]!;
+      d[i + 3] = 255;
+    };
+    // Where the polo ends, and its middle there: the belt goes just under it.
+    let last = 0;
+    let sum = 0;
+    let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isPolo(x, y)) last = y;
+    for (let x = 0; x < w; x++) if (isPolo(x, last)) (sum += x), (n += 1);
+    const mid = n ? Math.round(sum / n) : w / 2;
+    const polo = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) polo[y * w + x] = isPolo(x, y) ? 1 : 0;
+    const wasPolo = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && polo[y * w + x] === 1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = at(x, y);
+        if (d[i + 3] === 0) continue;
+        if (wasPolo(x, y)) {
+          // The front of the dobok: black trim along its edges, white inside.
+          const edge = !wasPolo(x - 1, y) || !wasPolo(x + 1, y) || !wasPolo(x, y - 1);
+          set(x, y, edge ? DOBOK.black : DOBOK.white);
+          continue;
+        }
+        const r = d[i]!;
+        const gr = d[i + 1]!;
+        const b = d[i + 2]!;
+        const lum = (r + gr + b) / 3;
+        const sat = Math.max(r, gr, b) - Math.min(r, gr, b);
+        if (y > last - 3 && lum >= 28 && lum <= 100 && sat < 30) {
+          // The trousers: white, keeping their folds as a light shade.
+          const v = Math.round(170 + ((lum - 28) / 72) * 74);
+          set(x, y, [v, v - 2, v + 2]);
+        }
+      }
+    }
+    if (kick) {
+      // The front leg comes up off the floor and out straight at hip height.
+      for (let y = last + 14; y < h; y++) for (let x = mid - 3; x < w; x++) d[at(x, y) + 3] = 0;
+      const hip = last + 4;
+      for (let x = mid - 4; x < mid + 26; x++) {
+        for (let y = hip - 1; y <= hip + 6; y++) set(x, y, y === hip - 1 || y === hip + 6 ? DOBOK.black : y >= hip + 4 ? DOBOK.shade : DOBOK.white);
+      }
+      // The bare foot, toes up.
+      for (let x = mid + 26; x < mid + 33; x++) {
+        for (let y = hip - 2; y <= hip + 5; y++) {
+          const rim = x === mid + 32 || y === hip - 2 || y === hip + 5;
+          set(x, y, rim ? DOBOK.black : y >= hip + 3 ? DOBOK.skinLo : DOBOK.skin);
+        }
+      }
+    }
+    // The belt: twice round the waist, the knot at the front and its two tails.
+    for (let x = Math.max(0, mid - 9); x <= Math.min(w - 1, mid + 9); x++) {
+      if (d[at(x, last + 1) + 3]! > 0 || d[at(x, last + 2) + 3]! > 0) {
+        set(x, last + 1, DOBOK.black);
+        set(x, last + 2, DOBOK.black);
+      }
+    }
+    for (let y = last + 3; y < last + 8; y++) set(mid + 1, y, DOBOK.black);
+    for (let y = last + 3; y < last + 7; y++) set(mid + 3, y, DOBOK.black);
+    g.putImageData(img, 0, 0);
+    return g;
+  });
+}
+
 /**
  * Draw Mr. Zorn. x, y are the top-left of his 20 x 58 collision box, in
  * logical pixels. `goggles` adds safety goggles and `rim` traces his sprite.
+ * `dobok` draws him in his taekwondo dobok (Level 9's fight); only then is the 'kick' pose drawn as a kick.
  */
 export function drawZorn(
   ctx: Ctx,
@@ -64,13 +164,15 @@ export function drawZorn(
   frame = 0,
   goggles = false,
   rim?: string,
+  dobok = false,
 ): void {
   const id = frameId(pose, frame);
   // The tile is mirrored about its foot anchor, which is its own centre line.
   const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x;
   const ty = Math.round(y) + BOX.h - ANCHOR.y;
-  const body = pack(id);
-  const art = rim ? sprite(`zorn:rim:${id}:${rim}`, () => {
+  const kick = dobok && pose === 'kick';
+  const body = dobok ? dobokSprite(id, kick) : pack(id);
+  const art = rim ? sprite(`zorn:rim:${id}:${rim}:${dobok}:${kick}`, () => {
     const g = blank(body.width, body.height);
     g.drawImage(body, 0, 0);
     outline(g, rim);
