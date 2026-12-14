@@ -1,29 +1,37 @@
-// The Brassman in its chamber (Level 9): a bullfight (Nick, Dec 11). It is not
-// solid and it cannot be jumped (76 px tall, over his 68 px jump): touching it
-// costs a segment in every phase until it is out cold. Its refuges are the side
-// tiers and the catwalk.
+// The Brassman in its arena (Level 9): a kick battle (Nick, Dec 14). It
+// replaces the Dec 11 bullfight completely.
 //
-//   idle    at least 1.0 s. It faces him. It leaves idle only on a step when he
-//           stands on the chamber floor: while he is up on a tier or the
-//           catwalk it waits.
-//   cue     1.2 s. It lowers its head: on the first step it picks the wall on
-//           his side of it, and it will charge all the way there.
-//   dash    300 px/s, straight at that wall. It does not stop for him: the
-//           only way clear is up onto a tier (or the catwalk).
-//   dazed   2.0 s after it slams into the wall's stone face. Then idle again.
-//   down    after the third crash it falls flat and stays down. The capsule is
-//           knocked out of its chest and rolls onto the floor beside it. Taking
-//           it ends the level; the ending carries it back to the classroom.
+// As he walks in, the fight opens: he changes into his taekwondo dobok in a
+// puff (only the first time in an attempt), then a red FIGHT! fills the screen.
+// He cannot move during that, and the Brassman waits. Then:
 //
-// No floor arrow and no target mark: the lowered head is its only tell (Nick,
-// Dec 6: no hazard warnings). A wipeout starts the fight over: no crashes, the
-// capsule back in its chest.
+//   idle     at least 0.6 s. It faces him. While he is up on a tier or the
+//            catwalk it waits there.
+//   stalk    he is on the arena floor but out of its reach: it walks at him.
+//   windup   in reach, it rears back (its lean pose) and locks where he stands.
+//   punch    the rocket punch: it bursts forward, faster and faster, fist out,
+//            and stops where he stood (or at a tier's face). Only the fist hurts.
+//            Clear it by being somewhere else: up on a tier, back out of reach,
+//            or over the fist with a well-timed jump.
+//   recover  1.3 s, steaming, fist still out: the opening.
+//   reel     after a kick lands: knocked back, then idle again.
+//   down     the third kick knocks it flat. The plutonium capsule flies out of
+//            its chest onto the floor. Taking it ends the level (sim.ts); the
+//            ending carries it back to the classroom.
+//
+// He kicks on his own: walk (or jump) into it. During its recovery the kick
+// lands. At any other time it blocks: he bounces off, and it answers with a
+// punch. Its body never hurts; only the rocket fist does.
+//
+// No warning icon, floor arrow or target mark: the windup pose is its only
+// tell (Nick, Dec 6 and Dec 14: no hazard warnings). A wipeout starts the fight
+// over: no kicks, the capsule back in its chest, FIGHT! again as he walks in.
 
 import type { BrassDef, Level, Rect } from './level';
 import type { SimEvent, SimState } from './sim';
-import { DT, frames, type Tunables } from './tunables';
+import { frames, type Tunables } from './tunables';
 
-export type BrassPhase = 'idle' | 'cue' | 'dash' | 'dazed' | 'down';
+export type BrassPhase = 'idle' | 'stalk' | 'windup' | 'punch' | 'recover' | 'reel' | 'down';
 export type CapsuleAt = 'chest' | 'loose' | 'carried';
 
 export interface BrassState {
@@ -31,21 +39,50 @@ export interface BrassState {
   t: number; // steps into the phase
   x: number; // left edge of its body
   prevX: number;
-  dir: -1 | 1; // the way it faces: towards him while idle, the way it charges after
-  from: number; // where the dash started
-  targetX: number; // the wall it charges at: locked on the first step of the cue
-  steps: number; // steps the dash takes
-  hits: number; // times it has slammed into a wall this attempt
+  dir: -1 | 1; // the way it faces: towards him, and the way it punches or is knocked
+  from: number; // where a punch or a reel started
+  targetX: number; // where a punch or a reel ends
+  steps: number; // steps a punch or reel takes
+  hits: number; // kicks that have landed this attempt
   capsule: CapsuleAt;
   capX: number; // centre of the loose capsule on the floor, px (meaningful once it is loose)
+  intro: number; // steps of the opening (dobok change and FIGHT!) so far; -1 before he walks in
+  introLen: number; // steps the opening takes this time
+  fightAt: number; // step of the opening where FIGHT! appears (0 when he is already in his dobok)
+  kick: number; // steps left of his kick pose
+  kickHit: boolean; // the last kick landed (else it was blocked)
+  cooldown: number; // steps before he can kick again
 }
 
-/** Times in seconds, speed in px/s. */
-export const BRASS_TIME = { idle: 1.0, cue: 1.2, dazed: 2.0, fall: 0.6, speed: 300 } as const;
-/** Crashes into a wall that knock it out. */
+/** Times in seconds, speeds in px/s, distances in px. */
+export const BRASS_TIME = {
+  idle: 0.6,
+  walk: 45, // stalking speed
+  windup: [0.7, 0.6, 0.5], // shorter after each kick that lands
+  punch: 0.4,
+  recover: 1.3,
+  reel: 0.7,
+  fall: 0.6, // the capsule's flight out of its chest
+  change: 0.8, // the puff he changes in
+  fight: 1.2, // FIGHT! on screen
+  kickPose: 0.3,
+  kickCooldown: 0.4,
+} as const;
+export const BRASS_REACH = {
+  range: 120, // gap between their bodies at which it winds up
+  punch: 150, // the furthest a punch carries its body
+  overshoot: 24, // a punch aims this far past the near edge of his body
+  reel: 40, // knocked back by a kick
+  kick: 6, // he kicks when his body is this close to its body
+} as const;
+/** The rocket fist, out in front of its body: px from its front edge, and px above the floor. */
+export const FIST = { w: 18, top: 50, bottom: 36 } as const;
+/** Kicks that knock it out. */
 export const BRASS_HITS = 3;
-/** How far from its body's centre the capsule lands, away from the wall, px. */
-export const CAPSULE_ROLL = 84;
+/** How far past its body's centre the capsule lands, the way it was knocked, px. */
+export const CAPSULE_ROLL = 70;
+/** His bounce off it: a landed kick, and a blocked one. px/s, and how long his Left and Right do nothing. */
+export const KICK_BOUNCE = { hit: { vx: 110, vy: 100 }, block: { vx: 170, vy: 130 }, lock: 0.25 } as const;
 
 export function brassStart(def: BrassDef): BrassState {
   return {
@@ -60,20 +97,42 @@ export function brassStart(def: BrassDef): BrassState {
     hits: 0,
     capsule: 'chest',
     capX: def.startX,
+    intro: -1,
+    introLen: 0,
+    fightAt: 0,
+    kick: 0,
+    kickHit: false,
+    cooldown: 0,
   };
 }
 
-/** Its body at left edge x: what hurts. */
+/** Its body at left edge x. It does not hurt; it is what he kicks. */
 export function brassRect(def: BrassDef, floorY: number, x: number): Rect {
   return { x, y: floorY - def.h, w: def.w, h: def.h };
 }
 
-/** True while it can hurt him: every phase but out cold. */
-export function brassHurts(b: BrassState): boolean {
-  return b.phase !== 'down';
+/** The rocket fist while a punch is under way: what hurts. Null at any other time. */
+export function fistRect(def: BrassDef, b: BrassState, floorY: number): Rect | null {
+  if (b.phase !== 'punch') return null;
+  return { x: b.dir === 1 ? b.x + def.w : b.x - FIST.w, y: floorY - FIST.top, w: FIST.w, h: FIST.top - FIST.bottom };
 }
 
-/** True while he stands on the chamber's floor: grounded, feet on the floor, between its walls. */
+/** True while it can hurt him: only mid-punch. */
+export function brassHurts(b: BrassState): boolean {
+  return b.phase === 'punch';
+}
+
+/** True once the opening is over and the fight is on. */
+export function fightOn(b: BrassState): boolean {
+  return b.intro >= 0 && b.intro >= b.introLen;
+}
+
+/** True while the opening holds him still: the dobok change, then FIGHT!. */
+export function fightIntro(b: BrassState | null): boolean {
+  return !!b && b.intro >= 0 && b.intro < b.introLen;
+}
+
+/** True while he stands on the arena's floor: grounded, feet on the floor, between its walls. */
 export function onChamberFloor(state: SimState, level: Level, tune: Tunables): boolean {
   const def = level.brass;
   if (!def) return false;
@@ -82,9 +141,17 @@ export function onChamberFloor(state: SimState, level: Level, tune: Tunables): b
   return p.grounded && Math.abs(p.y + tune.playerHeight - level.floorY) < 0.01 && centre >= def.room.from && centre < def.room.to;
 }
 
-/** The wall a charge aimed at his centre `centre` ends at, from its body at x: the left edge it stops with. */
-export function brassWall(def: BrassDef, x: number, centre: number): number {
-  return centre < x + def.w / 2 ? def.track.min : def.track.max;
+/** The gap between his body and its body, px: negative when they overlap. */
+export function bodyGap(def: BrassDef, b: BrassState, px: number, tune: Tunables): number {
+  return Math.max(px - (b.x + def.w), b.x - (px + tune.playerWidth));
+}
+
+/** Where a punch from its body at x aimed at his body (left edge px) stops: the left edge it ends with. */
+export function punchEnd(def: BrassDef, x: number, px: number, tune: Tunables): number {
+  const toRight = px + tune.playerWidth / 2 > x + def.w / 2;
+  const gap = toRight ? px - (x + def.w) : x - (px + tune.playerWidth);
+  const dist = Math.min(BRASS_REACH.punch, Math.max(0, gap) + BRASS_REACH.overshoot);
+  return Math.min(def.track.max, Math.max(def.track.min, x + (toRight ? dist : -dist)));
 }
 
 /** The loose capsule on the floor: walking into it picks it up. */
@@ -102,6 +169,29 @@ function enter(b: BrassState, phase: BrassPhase): void {
   b.t = 0;
 }
 
+/** Steps of its windup after `hits` kicks. */
+export function windupSteps(hits: number): number {
+  return frames(BRASS_TIME.windup[Math.min(hits, BRASS_TIME.windup.length - 1)]!);
+}
+
+function startWindup(b: BrassState, def: BrassDef, px: number, tune: Tunables, events: SimEvent[]): void {
+  b.from = b.x;
+  b.targetX = punchEnd(def, b.x, px, tune);
+  b.dir = px + tune.playerWidth / 2 < b.x + def.w / 2 ? -1 : 1;
+  enter(b, 'windup');
+  events.push('brassWindup');
+}
+
+/** Ease-in: it starts slow and bursts forward. */
+function easeIn(k: number): number {
+  return k * k;
+}
+
+/** Ease-out: knocked back hard, then it slides to a stop. */
+function easeOut(k: number): number {
+  return 1 - (1 - k) * (1 - k);
+}
+
 /** One step of the Brassman. Runs with the other threats, before he moves. */
 export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
   const def = level.brass;
@@ -109,51 +199,132 @@ export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
   if (!def || !b) return;
   b.prevX = b.x;
   const events: SimEvent[] = state.events;
-  const centre = state.player.x + tune.playerWidth / 2;
+  const p = state.player;
+  const centre = p.x + tune.playerWidth / 2;
+  if (b.kick > 0) b.kick -= 1;
+  if (b.cooldown > 0) b.cooldown -= 1;
+
+  // The opening: he walks in, changes (once an attempt), FIGHT!.
+  if (b.intro < 0) {
+    if (state.mode === 'play' && centre >= def.room.from + 40) {
+      b.intro = 0;
+      b.fightAt = state.dobok ? 0 : frames(BRASS_TIME.change);
+      b.introLen = b.fightAt + frames(BRASS_TIME.fight);
+      if (b.fightAt > 0) events.push('fightChange');
+      else events.push('fightStart');
+    }
+    b.dir = centre < b.x + def.w / 2 ? -1 : 1;
+    return;
+  }
+  if (b.intro < b.introLen) {
+    if (state.mode !== 'play') return;
+    b.intro += 1;
+    if (b.fightAt > 0 && b.intro === Math.floor(b.fightAt / 2)) state.dobok = true; // inside the puff
+    if (b.fightAt > 0 && b.intro === b.fightAt) events.push('fightStart');
+    b.dir = centre < b.x + def.w / 2 ? -1 : 1;
+    return;
+  }
+
   b.t += 1;
+  const floor = state.mode === 'play' && onChamberFloor(state, level, tune);
   switch (b.phase) {
-    case 'idle': {
+    case 'idle':
+    case 'stalk': {
       b.dir = centre < b.x + def.w / 2 ? -1 : 1;
-      if (b.t >= frames(BRASS_TIME.idle) && state.mode === 'play' && onChamberFloor(state, level, tune)) {
-        const wall = brassWall(def, b.x, centre);
-        if (wall === b.x) break; // already against that wall: he is on top of it, and it hurts as it is
-        b.targetX = wall;
-        b.from = b.x;
-        b.dir = wall < b.x ? -1 : 1;
-        enter(b, 'cue');
-        events.push('brassCue');
+      if (!floor) {
+        if (b.phase === 'stalk') enter(b, 'idle');
+        break;
+      }
+      const gap = bodyGap(def, b, p.x, tune);
+      if (gap <= BRASS_REACH.range) {
+        if (b.phase === 'stalk' || b.t >= frames(BRASS_TIME.idle)) startWindup(b, def, p.x, tune, events);
+        break;
+      }
+      if (b.phase === 'idle' && b.t < frames(BRASS_TIME.idle)) break;
+      if (b.phase === 'idle') enter(b, 'stalk');
+      const next = b.x + b.dir * BRASS_TIME.walk * (1 / 60);
+      b.x = Math.min(def.track.max, Math.max(def.track.min, next));
+      break;
+    }
+    case 'windup': {
+      if (b.t >= windupSteps(b.hits)) {
+        b.steps = Math.max(1, frames(BRASS_TIME.punch));
+        enter(b, 'punch');
+        events.push('brassPunch');
       }
       break;
     }
-    case 'cue': {
-      if (b.t >= frames(BRASS_TIME.cue)) {
-        b.steps = Math.max(1, Math.round(Math.abs(b.targetX - b.from) / BRASS_TIME.speed / DT));
-        enter(b, 'dash');
-        events.push('brassDash');
-      }
-      break;
-    }
-    case 'dash': {
+    case 'punch': {
       if (b.t >= b.steps) {
         b.x = b.targetX;
-        b.hits += 1;
-        events.push('brassCrash');
-        if (b.hits >= BRASS_HITS) {
-          // Out cold: it falls back from the wall, and the capsule flies out of its chest.
-          enter(b, 'down');
-          b.capsule = 'loose';
-          b.capX = b.x + def.w / 2 - b.dir * CAPSULE_ROLL;
-          events.push('capsuleDrop');
-        } else enter(b, 'dazed');
-      } else b.x = b.from + ((b.targetX - b.from) * b.t) / b.steps;
+        enter(b, 'recover');
+      } else b.x = b.from + (b.targetX - b.from) * easeIn(b.t / b.steps);
       break;
     }
-    case 'dazed': {
-      if (b.t >= frames(BRASS_TIME.dazed)) enter(b, 'idle');
+    case 'recover': {
+      if (b.t >= frames(BRASS_TIME.recover)) enter(b, 'idle');
+      break;
+    }
+    case 'reel': {
+      if (b.t >= b.steps) {
+        b.x = b.targetX;
+        if (b.hits >= BRASS_HITS) {
+          // Out cold: it falls flat, and the capsule flies out of its chest the way it was knocked.
+          enter(b, 'down');
+          b.capsule = 'loose';
+          const lo = def.room.from + def.floor.from + def.capsule.w;
+          const hi = def.room.from + def.floor.to - def.capsule.w;
+          b.capX = Math.min(hi, Math.max(lo, b.x + def.w / 2 + b.dir * CAPSULE_ROLL));
+          events.push('capsuleDrop');
+        } else enter(b, 'idle');
+      } else b.x = b.from + (b.targetX - b.from) * easeOut(b.t / b.steps);
       break;
     }
     case 'down':
       break;
+  }
+}
+
+/**
+ * His automatic kick: once he is close enough to its body, he kicks. During its
+ * recovery the kick lands; any other time it blocks and answers with a punch. Either
+ * way he bounces back. Runs after he moves, before anything can hurt him.
+ */
+export function kickBrass(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const def = level.brass;
+  const b = state.brass;
+  if (!def || !b || state.mode !== 'play' || !fightOn(b) || b.cooldown > 0) return;
+  if (b.phase === 'punch' || b.phase === 'reel' || b.phase === 'down') return;
+  const r = brassRect(def, level.floorY, b.x);
+  if (body.y >= r.y + r.h || body.y + body.h <= r.y) return;
+  if (bodyGap(def, b, body.x, tune) > BRASS_REACH.kick) return;
+  const p = state.player;
+  const away: -1 | 1 = body.x + body.w / 2 < r.x + r.w / 2 ? -1 : 1; // from it to him
+  p.facing = (-away) as -1 | 1;
+  b.kick = frames(BRASS_TIME.kickPose);
+  b.cooldown = frames(BRASS_TIME.kickCooldown);
+  const land = b.phase === 'recover';
+  b.kickHit = land;
+  const bounce = land ? KICK_BOUNCE.hit : KICK_BOUNCE.block;
+  p.vx = away * bounce.vx;
+  p.vy = Math.min(p.vy, -bounce.vy);
+  p.grounded = false;
+  p.jumping = false;
+  p.buffer = 0;
+  p.coyote = 0;
+  state.lift = -1;
+  state.knock = frames(KICK_BOUNCE.lock);
+  if (land) {
+    b.hits += 1;
+    b.dir = (-away) as -1 | 1; // knocked away from him
+    b.from = b.x;
+    b.targetX = Math.min(def.track.max, Math.max(def.track.min, b.x - away * BRASS_REACH.reel));
+    b.steps = frames(BRASS_TIME.reel);
+    enter(b, 'reel');
+    state.events.push('kick');
+  } else {
+    state.events.push('kickBlocked');
+    startWindup(b, def, body.x + away * 30, tune, state.events); // it answers where he is about to land
   }
 }
 

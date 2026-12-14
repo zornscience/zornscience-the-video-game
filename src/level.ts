@@ -474,11 +474,12 @@ export interface FieldhouseDecor {
 export interface BrassDef {
   room: { from: number; to: number }; // the chamber's floor, wall to wall: he is "on the chamber floor" with his feet on it between these
   door: number; // passing this (his centre) the first time in an attempt wakes the Brassman: the awakening scene
-  track: { min: number; max: number }; // the left edge of its body stays between these: each is where a charge slams into a wall
+  track: { min: number; max: number }; // the left edge of its body stays between these: 20 px short of each side tier's face
   startX: number; // left edge at the start of an attempt
   w: number;
   h: number;
   capsule: { w: number; h: number }; // the capsule's box once it is knocked loose onto the floor: taking it ends the level
+  floor: { from: number; to: number }; // the open arena floor between the side tiers' faces, px from room.from
 }
 
 /** The basement's scenery (Level 9). Nothing here is collision; x values are px. */

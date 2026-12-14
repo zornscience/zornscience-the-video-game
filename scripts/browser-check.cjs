@@ -5457,13 +5457,16 @@ const bsPut = (page, x, feetY, chamber = {}) =>
     Z.game.sim.flinch = 0;
     if (Z.game.sim.brass) Object.assign(Z.game.sim.brass, c);
     if (c.woke !== undefined) Z.game.sim.brassWoke = c.woke;
+    if (c.dobok !== undefined) Z.game.sim.dobok = c.dobok;
   }, [x, feetY, chamber]);
+/** The fight already on: he is in his dobok and FIGHT! has been and gone. */
+const FIGHT_ON = { woke: true, dobok: true, intro: 0, introLen: 0, fightAt: 0 };
 
 /** Out cold, the capsule on the floor ahead of him: walking into it takes it, which ends the level and starts the ending. */
 async function takeCapsule(page, B) {
   const D = B.brass;
   const room = D.room.from;
-  await bsPut(page, room + 208 - 60, B.floorY, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1, woke: true });
+  await bsPut(page, room + 208 - 60, B.floorY, { ...FIGHT_ON, phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1 });
   await page.keyboard.down('ArrowRight');
   const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the capsule');
   await page.keyboard.up('ArrowRight');
@@ -5522,36 +5525,64 @@ async function bsDesktop(browser) {
     await shot(page, `bs-desktop-${name}`);
   }
 
-  // Up on the left tier inside the chamber, it waits: it never leaves idle while he is off the floor (rule 5).
-  await bsPut(page, TL.x + 30, TL.y, { woke: true });
+  // Walking in from the sill: he changes into his dobok in a puff, then a red FIGHT!; neither of them moves meanwhile.
+  await bsPut(page, room - 40, B.floorY - 52, { woke: true, dobok: false });
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.brass.intro >= 8 && x.brass.intro < x.brass.fightAt, 4000, 'the change');
+  await page.keyboard.up('ArrowRight');
+  await shot(page, 'bs-desktop-change');
+  s = await waitFor(page, (x) => x.brass.intro >= x.brass.fightAt + 12, 3000, 'FIGHT!');
+  await shot(page, 'bs-desktop-fight-title');
+  check('walking in, he changes into his dobok and FIGHT! fills the screen while the Brassman waits', s.dobok === true && s.brass.x === D.startX && s.brass.fightAt > 0, `dobok ${s.dobok}, brass ${s.brass.x - room}`);
+  const x1 = s.x;
+  await page.keyboard.down('ArrowRight');
+  await sleep(150);
+  s = await snap(page);
+  await page.keyboard.up('ArrowRight');
+  check('he cannot move until FIGHT! is gone', s.brass.intro >= s.brass.introLen || Math.abs(s.x - x1) < 3, `x ${s.x} vs ${x1}, intro ${s.brass.intro}/${s.brass.introLen}`);
+
+  // Up on the left tier inside the arena, it waits: it does not come at him while he is off the floor.
+  await bsPut(page, TL.x + 30, TL.y, { ...FIGHT_ON, phase: 'idle', t: 0, x: D.startX, prevX: D.startX, hits: 0 });
   await sleep(2500);
   s = await snap(page);
   check('on the tier for 2.5 s, the Brassman stays idle and he is untouched', s.brass.phase === 'idle' && s.hp === B.hp, `${s.brass.phase}, hp ${s.hp}`);
   await shot(page, 'bs-desktop-chamber');
-  check("the whole chamber is on screen: the camera has stopped at the level’s right edge", Math.round(s.cameraX) === B.width - 480, `camera ${s.cameraX}`);
+  check("the whole arena is on screen: the camera has stopped at the level’s right edge", Math.round(s.cameraX) === B.width - 480, `camera ${s.cameraX}`);
 
-  // Down onto the floor, back to the left tier's face: it lowers its head; he jumps back up (by key); it slams
-  // into the face below him, dazed, and the caption lane says what next.
+  // Down onto the floor, back to the left tier's face: it rears back; he jumps up onto the tier (by key); the rocket
+  // punch stops short of the stone below him; while it steams he walks off the tier into it and kicks.
   await capStart(page);
-  await bsPut(page, TL.x + TL.w + 16, B.floorY, { woke: true });
-  s = await waitFor(page, (x) => x.brass.phase === 'cue', 2000, 'the lean');
-  await sleep(200);
-  await shot(page, 'bs-desktop-lean');
+  await bsPut(page, TL.x + TL.w + 16, B.floorY, { ...FIGHT_ON, phase: 'idle', t: 60, x: room + 200, prevX: room + 200 });
+  s = await waitFor(page, (x) => x.brass.phase === 'windup', 2000, 'the windup');
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.down('Space');
-  await sleep(450);
+  await shot(page, 'bs-desktop-windup');
+  await sleep(400);
   await page.keyboard.up('Space');
-  await sleep(200);
+  await sleep(150);
   await page.keyboard.up('ArrowLeft');
-  s = await waitFor(page, (x) => x.brass.phase === 'dazed', 4000, 'the crash');
-  await sleep(100);
-  await shot(page, 'bs-desktop-crash');
-  await sleep(700);
-  await shot(page, 'bs-desktop-dazed');
+  s = await waitFor(page, (x) => x.brass.phase === 'punch' && x.brass.t >= 12, 3000, 'the punch');
+  await shot(page, 'bs-desktop-punch');
+  s = await waitFor(page, (x) => x.brass.phase === 'recover', 3000, 'the recovery');
+  check('the rocket punch stops short of the tier, under him, and never touches him', s.hp === B.hp && s.brass.x === D.track.min, `hp ${s.hp}, brass ${s.brass.x - room}`);
+  await shot(page, 'bs-desktop-recover');
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.brass.hits === 1, 3000, 'the kick');
+  await page.keyboard.up('ArrowRight');
+  await shot(page, 'bs-desktop-kick');
+  await sleep(250);
+  await shot(page, 'bs-desktop-reel');
   s = await snap(page);
   const said = await capStop(page);
-  check('the bullfight: he jumps up onto the tier as it charges, it slams into the wall dazed, and he was never touched', s.brass.hits === 1 && s.brass.phase === 'dazed' && s.brass.x === D.track.min && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, x ${s.brass.x - room}, hp ${s.hp}`);
-  check('the caption lane says what the crash did', said.includes(B.en.hintBrass2), said.join(' | '));
+  check('he kicks on his own while it steams: the kick lands, it reels back, and he was never touched', s.brass.hits === 1 && (s.brass.phase === 'reel' || s.brass.phase === 'idle') && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, hp ${s.hp}`);
+  check('the caption lane says what the kick did', said.includes(B.en.hintBrass2), said.join(' | '));
+
+  // Standing still in its reach, the punch lands: a life bar segment.
+  await bsPut(page, room + 200, B.floorY, { ...FIGHT_ON, phase: 'idle', t: 60, x: room + 290, prevX: room + 290 });
+  s = await waitFor(page, (x) => x.hp < B.hp, 4000, 'the punch landing');
+  await sleep(120);
+  await shot(page, 'bs-desktop-punched');
+  check('standing still in its reach, the rocket punch costs a segment', s.hp === B.hp - 1, `hp ${s.hp}`);
 
   // Nothing by the chamber door ends the level without the capsule (Nick, Dec 12: no station, no device down here).
   await bsPut(page, TL.x + 10, TL.y);
@@ -5561,12 +5592,12 @@ async function bsDesktop(browser) {
   s = await snap(page);
   check('by the chamber door without the capsule: nothing happens', s.phase === 'play' && s.mode === 'play', `${s.phase}, ${s.mode}`);
 
-  // Out cold after the third crash, against the right wall: a picture, from the left tier.
-  await bsPut(page, TL.x + 30, TL.y, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: D.track.max + 20 - 84, x: D.track.max, prevX: D.track.max, dir: 1 });
+  // Out cold after the third kick, knocked to the right: a picture, from the left tier.
+  await bsPut(page, TL.x + 30, TL.y, { ...FIGHT_ON, phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: D.track.max + 20 + 50, x: D.track.max, prevX: D.track.max, dir: 1 });
   await sleep(500);
   await shot(page, 'bs-desktop-down');
-  // Out cold after the third crash: the capsule on the floor, picked up by walking into it.
-  await bsPut(page, room + 208 - 60, B.floorY, { phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1 });
+  // Out cold after the third kick: the capsule on the floor, picked up by walking into it.
+  await bsPut(page, room + 208 - 60, B.floorY, { ...FIGHT_ON, phase: 'down', t: 600, hits: 3, capsule: 'loose', capX: room + 208, x: D.track.min, prevX: D.track.min, dir: -1 });
   await safeFor(page, 3);
   await sleep(400);
   await shot(page, 'bs-desktop-capsule-loose');
@@ -5593,7 +5624,7 @@ async function bsDesktop(browser) {
   // The scripted player, by keys, all 30 atoms and the fight.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms, three crashes and the capsule taken, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'carried', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, three kicks and the capsule taken, with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === B.total && run.atExit.wipeouts === 0 && run.atExit.brass.capsule === 'carried', `${run.atExit.atomCount}/${B.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -5649,7 +5680,7 @@ async function bsPhone(browser) {
   await settle(page);
   await shot(page, 'bs-phone-opening');
   const TL = B.tops.find((t) => t.id === 'TL');
-  await bsPut(page, TL.x + 30, TL.y, { woke: true });
+  await bsPut(page, TL.x + 30, TL.y, FIGHT_ON);
   await safeFor(page, 3);
   await sleep(600);
   await shot(page, 'bs-phone-chamber');

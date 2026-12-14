@@ -9,10 +9,10 @@
 // on a floor with a way back up.
 //
 // The chamber is the last 30 tiles, exactly one view wide, so the camera stops
-// with all of it on screen. The Brassman charges across its floor (see
-// brassfight.ts) and slams into the side tiers' stone faces; the third crash
-// knocks it out and the capsule loose; carrying it into the 1958 box by the
-// door is the way out.
+// with all of it on screen. Since Dec 14 it is an arena: Mr. Zorn changes into
+// his dobok, FIGHT!, and he kicks the Brassman three times while it recovers
+// from its rocket punches (see brassfight.ts). The third kick knocks the
+// capsule loose; taking it ends the level.
 
 import { BASEMENT_ANCHORS } from './basementpack';
 import { ATOM_HOVER, LOCKER, roomSolids, withDrops, type AtomKind, type BrassDef, type Caption, type Level, type LiftDef, type LockerDoorDef, type Solid, type TopDef, type VentDef } from './level';
@@ -213,6 +213,7 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     w: CHAMBER.brass.w,
     h: CHAMBER.brass.h,
     capsule: { w: CAPSULE.w, h: CAPSULE.h },
+    floor: { from: CHAMBER.tier.left[1], to: CHAMBER.tier.right[0] },
   };
 
   const d = plan.decor;

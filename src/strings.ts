@@ -518,8 +518,8 @@ const en = {
 
   // ---- Level 9: the basement below ----
   titleBasement: 'ZornScience: The Basement Below',
-  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, wait out the steam, then make the Brassman charge into the walls three times and grab the capsule.',
-  goalBrass: 'Make the Brassman charge into the walls 3 times, then grab the capsule.',
+  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, wait out the steam, then kick the Brassman three times in its arena and grab the capsule.',
+  goalBrass: 'Kick the Brassman 3 times, then grab the capsule.',
   paBasement: '“The mascot is asked to remain on its pedestal.”',
   hintBsStairs: 'Down the old stairs: shelves, warm lamps, and quiet.',
   hintBsShelves: 'Shelf tops hold you. Staticlings walk the floor between the units.',
@@ -529,11 +529,11 @@ const en = {
   hintBsStone: 'Rough stone. The arch is ahead.',
   hintBsStatic: 'The last two Staticlings, down from the pipes.',
   hintBsDoor: 'The chamber door. A check-in, and a protein bar.',
-  hintBrass1: 'Stand on the floor by a wall. When it lowers its head, jump up onto the step.',
-  hintBrass2: 'Dazed! Two more charges.',
-  hintBrass3: 'Dazed again! One more charge.',
+  hintBrass1: 'Dodge its rocket punch, then walk into it while it steams. You kick on your own.',
+  hintBrass2: 'Kick! Two more.',
+  hintBrass3: 'Kick! One more.',
   hintCapsule: 'Out cold! The capsule fell out. Grab it!',
-  hudHits: 'Charges {n}/3',
+  hudHits: 'Kicks {n}/3',
   hudCapsuleLoose: 'Capsule on the floor',
 
   basementIntro1: 'Down the ladder from the Field House hatch. The boot prints go on into the dark.',
@@ -549,6 +549,9 @@ const en = {
   ending5: '“Because they have all the solutions!” The whole class laughs.',
   ending6: 'The End. Thanks for playing!',
   wordTheEnd: 'THE END',
+  wordFight: 'FIGHT!',
+  wordFightZorn: 'MR. ZORN',
+  wordFightBrass: 'BRASSMAN',
   wordHa: 'HA!',
 
   resultsTitleBasement: 'The Basement Below cleared',
@@ -1103,8 +1106,8 @@ const es: Strings = {
 
   // ---- Nivel 9: el sótano de abajo ----
   titleBasement: 'ZornScience: El sótano de abajo',
-  canvasLabelBasement: 'El sótano de abajo y el Brassman. Sube en los montacargas, espera al vapor, haz que el Brassman embista las paredes tres veces y agarra la cápsula.',
-  goalBrass: 'Haz que el Brassman embista las paredes 3 veces y agarra la cápsula.',
+  canvasLabelBasement: 'El sótano de abajo y el Brassman. Sube en los montacargas, espera al vapor, dale tres patadas al Brassman en su arena y agarra la cápsula.',
+  goalBrass: 'Dale 3 patadas al Brassman y agarra la cápsula.',
   paBasement: '«Se ruega a la mascota que permanezca en su pedestal».',
   hintBsStairs: 'Por la escalera vieja: estantes, lámparas cálidas y silencio.',
   hintBsShelves: 'Los estantes te sostienen. Hay estáticos en el suelo entre ellos.',
@@ -1114,11 +1117,11 @@ const es: Strings = {
   hintBsStone: 'Piedra tosca. El arco está más adelante.',
   hintBsStatic: 'Los dos últimos estáticos, bajando de las tuberías.',
   hintBsDoor: 'La puerta de la cámara. Un control y una barrita de proteína.',
-  hintBrass1: 'Quédate en el suelo junto a una pared. Si baja la cabeza, salta al escalón.',
-  hintBrass2: '¡Aturdido! Faltan dos embestidas.',
-  hintBrass3: '¡Aturdido otra vez! Falta una.',
+  hintBrass1: 'Esquiva su puño cohete y acércate mientras echa vapor. Pateas solo.',
+  hintBrass2: '¡Patada! Faltan dos.',
+  hintBrass3: '¡Patada! Falta una.',
   hintCapsule: '¡Noqueado! Se le cayó la cápsula. ¡Agárrala!',
-  hudHits: 'Embestidas {n}/3',
+  hudHits: 'Patadas {n}/3',
   hudCapsuleLoose: 'Cápsula en el suelo',
 
   basementIntro1: 'Escalera abajo desde la trampilla del pabellón. Las huellas siguen en lo oscuro.',
@@ -1134,6 +1137,9 @@ const es: Strings = {
   ending5: '«¡Porque tienen todas las soluciones!» Toda la clase se ríe.',
   ending6: 'Fin. ¡Gracias por jugar!',
   wordTheEnd: 'FIN',
+  wordFight: '¡PELEA!',
+  wordFightZorn: 'SR. ZORN',
+  wordFightBrass: 'BRASSMAN',
   wordHa: '¡JA!',
 
   resultsTitleBasement: 'Sótano de abajo superado',

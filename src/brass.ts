@@ -2,6 +2,7 @@
 
 import { CHAMBER } from './basement';
 import { BASEMENT_ANCHORS, BASEMENT_FRAMES } from './basementpack';
+import { FIGHT_BRASS } from './fightpack';
 import { pack } from './pack';
 import { ART, put, put1 } from './pix';
 import type { Ctx } from './palette';
@@ -83,6 +84,24 @@ export function brassPose(ctx: Ctx, pose: BrassPose, cx: number, feetY: number, 
   const ch = (cap.height / cap.width) * cw;
   const chest = brassChest(pose, cx, feetY, facing, scale);
   ctx.drawImage(cap, Math.round((chest.x - cw / 2) * ART) / ART, Math.round((chest.y - ch / 2) * ART) / ART, cw, ch);
+}
+
+export type BrassFightPose = keyof typeof FIGHT_BRASS;
+
+/** The arena frames share a horizontal body anchor and boots baseline, facing left. */
+export function brassFightPose(ctx: Ctx, pose: BrassFightPose, cx: number, feetY: number, facing: -1 | 1, capsule: boolean): void {
+  const art = pack(`bs-fight-${pose}`);
+  const flip = facing === 1;
+  const left = cx - art.width / ART / 2;
+  const top = feetY - 184 / ART;
+  put(ctx, art, left, top, flip);
+  if (!capsule) return;
+  const [x, y] = FIGHT_BRASS[pose].chest;
+  const cap = pack('bs-capsule');
+  const width = 7;
+  const height = width * cap.height / cap.width;
+  const chestX = left + (flip ? art.width - x : x) / ART;
+  ctx.drawImage(cap, Math.round(chestX - width / 2), Math.round(top + y / ART - height / 2), width, height);
 }
 
 /**

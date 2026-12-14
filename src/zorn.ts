@@ -10,7 +10,7 @@ import { C, rect, type Ctx } from './palette';
 import { pack, type PackId } from './pack';
 import { blank, outline, put1, sprite } from './pix';
 
-export type ZornPose = 'idle' | 'run' | 'sprint' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower';
+export type ZornPose = 'idle' | 'run' | 'sprint' | 'rise' | 'fall' | 'hit' | 'thumb' | 'selfie' | 'lower' | 'kick' | 'guard' | 'change';
 
 const TILE_W = 96;
 const ANCHOR = { x: 48, y: 70 };
@@ -26,6 +26,10 @@ function frameId(pose: ZornPose, frame: number): keyof typeof HEAD {
       return (['sprint-0', 'sprint-1', 'sprint-2', 'sprint-3'] as const)[frame & 3]!;
     case 'lower':
       return 'selfie-lower';
+    case 'kick':
+    case 'guard':
+    case 'change':
+      return 'idle-0';
     default:
       return pose;
   }
@@ -51,9 +55,33 @@ const HEAD = {
   'sprint-3': [58, 76, 18, 28],
 } as const satisfies Partial<Record<PackId, readonly [number, number, number, number]>>;
 
+// The Lab poses used outside gameplay have no matching dobok frames.
+function spriteId(pose: ZornPose, frame: number, dobok: boolean): PackId {
+  if (pose === 'change') return (['dobok-change-0', 'dobok-change-1', 'dobok-change-2'] as const)[frame]!;
+  const id = frameId(pose, frame);
+  if (!dobok) return id;
+  if (pose === 'kick') return frame === 0 ? 'dobok-chamber' : 'dobok-kick';
+  if (pose === 'guard' || id === 'thumb' || id === 'selfie' || id === 'selfie-lower') return 'dobok-guard';
+  return `dobok-${id}`;
+}
+
+const FIGHT_HEADS: Partial<Record<PackId, readonly [number, number, number, number]>> = {
+  'dobok-chamber': [33, 50, 12, 21],
+  'dobok-kick': [27, 44, 12, 21],
+  'dobok-guard': [39, 55, 12, 21],
+  'dobok-change-0': [40, 55, 28, 38],
+  'dobok-change-1': [45, 61, 28, 38],
+  'dobok-change-2': [42, 58, 28, 38],
+};
+
+function footAnchor(pose: ZornPose): number {
+  return pose === 'change' ? 86 : ANCHOR.y;
+}
+
 /**
  * Draw Mr. Zorn. x, y are the top-left of his 20 x 58 collision box, in
  * logical pixels. `goggles` adds safety goggles and `rim` traces his sprite.
+ * `dobok` draws him in his taekwondo dobok (Level 9's fight); only then is the 'kick' pose drawn as a kick.
  */
 export function drawZorn(
   ctx: Ctx,
@@ -64,11 +92,12 @@ export function drawZorn(
   frame = 0,
   goggles = false,
   rim?: string,
+  dobok = false,
 ): void {
-  const id = frameId(pose, frame);
+  const id = spriteId(pose, frame, dobok);
   // The tile is mirrored about its foot anchor, which is its own centre line.
   const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x;
-  const ty = Math.round(y) + BOX.h - ANCHOR.y;
+  const ty = Math.round(y) + BOX.h - footAnchor(pose);
   const body = pack(id);
   const art = rim ? sprite(`zorn:rim:${id}:${rim}`, () => {
     const g = blank(body.width, body.height);
@@ -78,7 +107,7 @@ export function drawZorn(
   }) : body;
   put1(ctx, art, tx, ty, facing === -1);
   if (!goggles) return;
-  const [lo, hi, , eye] = HEAD[id];
+  const [lo, hi, , eye] = FIGHT_HEADS[id] ?? HEAD[frameId(pose, frame)];
   // A lens over the eyes at the front of the head, a strap round the back.
   const at = (col: number, w: number): number => (facing === 1 ? tx + col : tx + TILE_W - col - w);
   const strap = hi - 8 - lo;
@@ -111,8 +140,8 @@ export const PLAY_POSES: readonly [ZornPose, number][] = [
   ['sprint', 0], ['sprint', 1], ['sprint', 2], ['sprint', 3], ['rise', 0], ['fall', 0], ['hit', 0], ['thumb', 0],
 ];
 
-function glowSprite(pose: ZornPose, frame: number, color: string) {
-  const id = frameId(pose, frame);
+function glowSprite(pose: ZornPose, frame: number, color: string, dobok = false) {
+  const id = spriteId(pose, frame, dobok);
   return sprite(`zorn:glow:${id}:${color}`, () => {
     // One read-back of the frame, then one write: a few milliseconds, not a stamp per pixel.
     const body = pack(id);
@@ -167,11 +196,12 @@ export function drawZornGlow(
   frame: number,
   color: string,
   alpha: number,
+  dobok = false,
 ): void {
   if (alpha <= 0) return;
-  const art = glowSprite(pose, frame, color);
+  const art = glowSprite(pose, frame, color, dobok);
   const tx = Math.round(x) + BOX.w / 2 - ANCHOR.x - GLOW_R;
-  const ty = Math.round(y) + BOX.h - ANCHOR.y - GLOW_R;
+  const ty = Math.round(y) + BOX.h - footAnchor(pose) - GLOW_R;
   const was = ctx.globalAlpha;
   ctx.globalAlpha = was * Math.min(1, alpha);
   put1(ctx, art, tx, ty, facing === -1);

@@ -11,7 +11,7 @@ import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, Roam
 import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
-import { brassHurts, brassRect, brassStart, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
+import { brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
 
 export interface SimInput {
   dir: -1 | 0 | 1;
@@ -66,10 +66,13 @@ export type SimEvent =
   | 'flatDrop' // a scenery flat lets go and drops to the stage (no sound before it: the rhythm is learned)
   | 'flatLand' // it hits the stage
   | 'brassWake' // he passed the chamber door for the first time this attempt: the awakening scene
-  | 'brassCue' // the Brassman lowers its head: it has picked its wall (no sound: the lean is its only tell)
-  | 'brassDash'
-  | 'brassCrash' // it slammed into a wall's stone face
-  | 'capsuleDrop' // the third crash: out cold, the capsule flies out onto the floor
+  | 'fightChange' // he walked into the arena for the first time this attempt: the puff he changes into his dobok in
+  | 'fightStart' // FIGHT! (after the change, or straight away when he is already in his dobok)
+  | 'brassWindup' // the Brassman rears back for a rocket punch (no sound: the pose is its only tell)
+  | 'brassPunch' // the rocket punch bursts forward
+  | 'kick' // his kick landed during its recovery
+  | 'kickBlocked' // his kick hit its guard: he bounces off
+  | 'capsuleDrop' // the third kick: out cold, the capsule flies out onto the floor
   | 'capsule' // he picked the capsule up: Level 9 is cleared
   | 'wipeout'
   | 'respawn'
@@ -231,6 +234,7 @@ export interface SimState {
   booms: BoomState[]; // lighting booms, same order as level.booms
   brass: BrassState | null; // the Brassman and its chamber (Level 9). Back to its first state after every wipeout
   brassWoke: boolean; // the awakening scene has played this attempt: a respawn does not play it again
+  dobok: boolean; // he has changed into his taekwondo dobok this attempt: a respawn keeps it on
   latch: number; // landings on the jammed copier so far. Like atoms, they count after a wipeout.
   roamer: RoamerState | null; // the jammed copier (Level 5)
   knock: number; // frames his Left and Right still do nothing after a landing on the jammed copier threw him
@@ -718,6 +722,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     booms: [],
     brass: null,
     brassWoke: false,
+    dobok: false,
     latch: 0,
     roamer: null,
     knock: 0,
@@ -1337,12 +1342,20 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepLedges(state, level, tune);
   stepFlats(state, level, tune);
   stepBooms(state, level, tune);
+  const held = fightIntro(state.brass); // read before the Brassman steps: the opening's last step still holds him
   stepBrass(state, level, tune);
   stepRoamer(state, level, tune);
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
     if (state.hitTimer <= 0) respawn(state, level, tune);
+    stepCamera(state, level, tune);
+    return;
+  }
+
+  // The fight's opening (the dobok change, then FIGHT!) holds him exactly where he is, even in mid-air: no input,
+  // momentum or gravity until FIGHT! is gone. He picks up again with the speed he had.
+  if (held) {
     stepCamera(state, level, tune);
     return;
   }
@@ -1690,6 +1703,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     stompStaticlings(state, level, tune, body);
     stompRiders(state, level, tune, body);
     stompTrayRiders(state, level, tune, body);
+    kickBrass(state, level, tune, body);
     const hazard = hazardTouched(state, level, tune, body);
     if (!hazard || state.shieldTimer > 0) {
       // Nothing touched, or protected: the contact is ignored and nothing is spent.
@@ -1894,10 +1908,9 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     const r = flatNow(state, level, tune, i);
     if (overlaps(body, r)) return r;
   }
-  const brass = state.brass;
-  if (level.brass && brass && brassHurts(brass)) {
-    const r = brassRect(level.brass, level.floorY, brass.x);
-    if (overlaps(body, r)) return r;
+  if (level.brass && state.brass) {
+    const r = fistRect(level.brass, state.brass, level.floorY);
+    if (r && overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.booms.length; i++) {
     for (const r of boomHurtRects(level.booms![i]!, tune, state.booms[i]!.x, state.booms[i]!.dir)) if (overlaps(body, r)) return r;

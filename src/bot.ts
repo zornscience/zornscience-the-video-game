@@ -8,7 +8,7 @@
 // that rehearsal takes no hit. Because the simulation is deterministic, the
 // real run then matches the rehearsal step for step.
 
-import { capsuleLanded } from './brassfight';
+import { capsuleLanded, fightOn } from './brassfight';
 import { LEDGE_SIZE, boomRect, bookCartRect, cartSpeed, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
 import { createState, jamCleared, roamerLid, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
@@ -1109,11 +1109,12 @@ function decideRaw(
 }
 
 /**
- * The bullfight, from the left tier. Step down onto the floor by the tier on the
- * side away from the Brassman and stand with his back to its stone face; the
- * moment it lowers its head, jump back up onto that tier and let it charge into
- * the face below him. While it is dazed, cross by the catwalk to the other tier
- * and do it again: three crashes. Then down to the capsule on the floor: taking it ends the level.
+ * The kick battle, from the left tier. Step down onto the floor by the tier and
+ * stand with his back to its stone face. The Brassman walks up and winds up a
+ * rocket punch: the moment it rears back, jump up onto the tier, and the punch
+ * stops short of the stone below him. While it steams, walk off the tier into
+ * it: the kick lands and he bounces back to the face. Three kicks. Then over to
+ * the capsule on the floor: taking it ends the level.
  */
 function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, wantCoffee: boolean): BotInput {
   const def = level.brass!;
@@ -1131,23 +1132,13 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
   };
   const TL = { from: 16, to: 84 };
   const TR = { from: 396, to: 464 };
-  const CW = { from: 148, to: 332 };
   const STAND = 16; // his centre this far out from a tier's face: his back to the stone
   const onFloor = up < 1;
-  const onTierL = Math.abs(up - 52) < 1 && rel < 240;
-  const onTierR = Math.abs(up - 52) < 1 && rel >= 240;
+  const onTier = Math.abs(up - 52) < 1;
   const onCat = Math.abs(up - 104) < 1;
+  const left = rel < 240; // the side he fights from: the tier nearest him
+  const spot = left ? TL.to + STAND : TR.from - STAND;
   const bx = b.x + def.w / 2 - room;
-  // From a tier up to the catwalk, and from the catwalk down to a tier.
-  const tierToCat = (): BotInput => (onTierL ? (rel < TL.to - 6 ? go(TL.to - 4) : leap(1, CW.from + 16)) : rel > TR.from + 6 ? go(TR.from + 4) : leap(-1, CW.to - 16));
-  const catTo = (left: boolean): BotInput =>
-    left ? (rel > CW.from + 6 ? go(CW.from + 4) : leap(-1, 40)) : rel < CW.to - 6 ? go(CW.to - 4) : leap(1, TR.from + 24);
-  // Up a tier from the floor, his back to its face.
-  const climb = (left: boolean): BotInput => {
-    const spot = left ? TL.to + STAND : TR.from - STAND;
-    if (Math.abs(rel - spot) > 6) return go(spot);
-    return leap(left ? -1 : 1, left ? TL.to - 24 : TR.from + 24);
-  };
 
   // The Coffee floats over the catwalk, just over his head: a hop takes it in passing.
   const cup = level.coffee;
@@ -1162,27 +1153,37 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
     if (!capsuleLanded(b)) return { dir: 0, jump: false };
     const at = b.capX - room;
     if (onFloor || onCat) return go(at);
-    return go(onTierL ? TL.to + 12 : TR.from - 12);
+    return go(left ? TL.to + 12 : TR.from - 12);
   }
+  if (b.intro < 0) return go(60); // on in over the sill, onto the left tier: the fight opens
+  if (!fightOn(b)) return { dir: 0, jump: false }; // the change and FIGHT!: he cannot move anyway
 
-  // The fight. It charges at the wall on his side of it, so bait it from the tier on the far side from where it stands.
-  const left = bx >= 240;
-  if (onFloor) {
-    if (b.phase === 'cue' || b.phase === 'dash') return climb(rel < 240);
-    // Wait, back to the stone, for it to lower its head.
-    const spot = left ? TL.to + STAND : TR.from - STAND;
-    if ((rel < 240) !== left) return climb(rel < 240); // on the wrong side: back up and round
-    return go(spot);
+  // The Coffee first, on a route that wants it: up from the left tier onto the catwalk (it waits while he is up
+  // there), along to the mug, then back down to the tier.
+  const CW = { from: 148, to: 332 };
+  if (wantCoffee && cup && state.coffee.available && b.phase === 'idle' && (onTier || onCat) && left) {
+    if (onCat) return go(cup.x - room + 8);
+    return rel < TL.to - 6 ? go(TL.to - 4) : leap(1, CW.from + 16);
   }
-  if (b.phase !== 'idle') return { dir: 0, jump: false }; // wait where it cannot reach
-  if (left) {
-    if (onTierL) return go(TL.to + 12); // walk off its inner edge, onto the floor by its face
-    if (onCat) return catTo(true);
-    return tierToCat();
+  if (onCat) return rel > CW.from + 6 ? go(CW.from + 4) : leap(-1, 40);
+
+  if (b.phase === 'recover') {
+    // The opening: off the tier and into it. The kick is his own.
+    if (onTier) return go(left ? TL.to + 12 : TR.from - 12);
+    return go(bx);
   }
-  if (onTierR) return go(TR.from - 12);
-  if (onCat) return catTo(false);
-  return tierToCat();
+  if (b.phase === 'windup' || b.phase === 'punch') {
+    // Up out of its reach: from his spot by the face, onto the tier.
+    if (!onFloor) return { dir: 0, jump: false };
+    if (Math.abs(rel - spot) > 6) return go(spot);
+    return leap(left ? -1 : 1, left ? TL.to - 24 : TR.from + 24);
+  }
+  // Waiting for it to come at him: on the floor, back to the stone.
+  if (onTier) {
+    if (b.phase === 'reel') return { dir: 0, jump: false };
+    return go(left ? TL.to + 12 : TR.from - 12);
+  }
+  return go(spot);
 }
 
 // ---- The jammed copier ----
