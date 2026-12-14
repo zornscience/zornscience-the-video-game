@@ -81,8 +81,9 @@ describe('the basement arena (Nick, Dec 14: a kick battle)', () => {
     expect([D.track.min - ROOM, D.track.max + D.w - ROOM]).toEqual([104, 376]);
     expect([D.floor.from, D.floor.to]).toEqual([84, 396]);
     expect([D.w, D.h]).toEqual([CHAMBER.brass.w, CHAMBER.brass.h]);
-    expect(BRASS_TIME).toMatchObject({ idle: 0.6, walk: 45, windup: [0.7, 0.6, 0.5], punch: 0.4, recover: 1.3, reel: 0.7, fall: 0.6, change: 0.8, fight: 1.2 });
-    expect(BRASS_REACH).toMatchObject({ range: 120, punch: 150, kick: 6 });
+    expect(BRASS_TIME).toMatchObject({ idle: 0.6, walk: 45, windup: [0.8, 0.7, 0.6], punch: 420, punchMin: 0.2, recover: 2.5, reel: 0.7, fall: 0.6, change: 0.8, fight: 1.2 });
+    expect(BRASS_REACH).toMatchObject({ range: 120, reel: 40, kick: 6 });
+    expect(FIST).toMatchObject({ w: 18, top: 46, bottom: 32 });
     expect(BRASS_HITS).toBe(3);
     expect(D.startX).toBe(D.track.max);
   });
@@ -211,7 +212,7 @@ describe('the fight', () => {
     return false;
   }
 
-  it('three ways out of the punch: up onto a tier, back out of reach, or a jump over the fist', () => {
+  it('two ways out of the punch: up onto a tier, or a jump over the fist', () => {
     // Up: back to the left tier's face, as it rears back, a full jump up and over onto the tier.
     for (let d = 0; d <= 24; d += 4) {
       for (let gap = 30; gap <= BRASS_REACH.range; gap += 15) {
@@ -219,16 +220,63 @@ describe('the fight', () => {
         expect(hit, `up: ${d} from the face, gap ${gap}`).toBe(false);
       }
     }
-    // Back: with room behind him, he runs off out of its reach.
-    for (let gap = 60; gap <= BRASS_REACH.range; gap += 15) {
-      expect(dodge(ROOM + 230, gap, () => ({ dir: -1, jumpHeld: false, jumpPressed: false })), `back: gap ${gap}`).toBe(false);
-    }
     // Over: a full jump timed to the punch clears the fist (its body passes under him and does not hurt).
     let cleared = 0;
-    for (let at = 0; at < windupSteps(0) + 6; at += 2) {
+    for (let at = 0; at < windupSteps(0) + 20; at += 2) {
       if (!dodge(ROOM + 230, 70, (_s, i) => ({ dir: 0, jumpHeld: i >= at && i < at + 24, jumpPressed: i === at }))) cleared += 1;
     }
-    expect(cleared).toBeGreaterThan(0);
+    expect(cleared).toBeGreaterThanOrEqual(5); // a window of 10+ steps, not a frame-perfect press
+    // Running away no longer works: the punch carries it to the wall.
+    expect(dodge(ROOM + 230, 90, () => ({ dir: -1, jumpHeld: false, jumpPressed: false }))).toBe(true);
+  });
+
+  it('the rocket punch runs all the way to the wall on his side, slams in, and leaves it stunned for 2.5 s', () => {
+    for (const [zx, bx, wall] of [
+      [ROOM + 200, ROOM + 300, D.track.min],
+      [ROOM + 300, ROOM + 180, D.track.max],
+    ] as const) {
+      const s = inChamber(zx, FLOOR, bx);
+      expect(until(s, 'brassWindup', 3)).toBeGreaterThan(0);
+      expect(until(s, 'brassPunch', 3)).toBeGreaterThan(0);
+      placePlayer(s, L, TUNE, CW.x + 20, CW.y); // out of the way, up on the catwalk
+      expect(until(s, 'brassCrash', 3)).toBeGreaterThan(0);
+      expect(s.brass).toMatchObject({ phase: 'recover', x: wall });
+      let stunned = 0;
+      while (s.brass!.phase === 'recover' && stunned < SIM_HZ * 5) {
+        step(s, NO_INPUT, L, TUNE);
+        stunned += 1;
+      }
+      expect(stunned).toBe(frames(BRASS_TIME.recover));
+    }
+  });
+
+  it('jump over the punch, land behind it, and kick it while it is stunned against the wall: no hit taken', () => {
+    for (const [zx, bx, at] of [
+      [200, 330, 50],
+      [150, 260, 44],
+      [300, 180, 42],
+      [110, 200, 40],
+    ] as const) {
+      const s = inChamber(ROOM + zx, FLOOR, ROOM + bx);
+      expect(until(s, 'brassWindup', 3)).toBeGreaterThan(0);
+      let i = 0;
+      let kicked = false;
+      for (; s.brass!.phase !== 'recover' && !kicked && i < SIM_HZ * 3; i++) {
+        step(s, { dir: 0, jumpHeld: i >= at && i < at + 24, jumpPressed: i === at }, L, TUNE);
+        kicked = s.events.includes('kick'); // coming down on it as it hits the wall counts
+        expect(hurtIn(s), `${zx}/${bx}: over`).toBe(false);
+      }
+      expect(kicked || s.brass!.phase === 'recover', `${zx}/${bx} after ${i}`).toBe(true);
+      for (let j = 0; j < frames(BRASS_TIME.recover) && !kicked; j++) {
+        const toward = s.player.x + W / 2 < s.brass!.x + D.w / 2 ? 1 : -1;
+        step(s, { dir: toward, jumpHeld: false, jumpPressed: false }, L, TUNE);
+        kicked = s.events.includes('kick');
+        expect(hurtIn(s), `${zx}/${bx}: in`).toBe(false);
+      }
+      expect(kicked, `${zx}/${bx}`).toBe(true);
+      expect(s.brass!.hits).toBe(1);
+      expect(s.hp).toBe(TUNE.health);
+    }
   });
 
   it('it waits while he is up on a tier or the catwalk', () => {
@@ -249,14 +297,15 @@ describe('the fight', () => {
     }
   });
 
-  it('he kicks by himself: during its recovery the kick lands and knocks it back; any other time it blocks, he bounces off and it winds up', () => {
+  it('he kicks by himself: while it is stunned the kick lands and knocks it back; any other time it blocks and he just bounces off', () => {
     // Blocked: walk into it while it stands.
     const s = inChamber(ROOM + 150, FLOOR, ROOM + 200);
     s.brass!.t = 0;
     const steps = until(s, 'kickBlocked', 3, RIGHT);
     expect(steps).toBeGreaterThan(0);
-    expect(s.events).toContain('brassWindup');
-    expect(s.brass).toMatchObject({ phase: 'windup', hits: 0, kickHit: false });
+    expect(s.events).not.toContain('brassWindup'); // no counter-punch
+    expect(s.brass!.phase).not.toBe('windup');
+    expect(s.brass).toMatchObject({ hits: 0, kickHit: false });
     expect(s.player.vx).toBeLessThan(0); // bounced back
     expect(s.hp).toBe(TUNE.health);
     // Landed: walk into it while it steams.

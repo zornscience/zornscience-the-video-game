@@ -66,3 +66,21 @@ Nick's notes: the fight takes place in an arena-like room; the Brassman and Mr. 
 - **Life bars** (drawn in the canvas, top corners, only once the fight opens): his is the same 3-segment life bar as the hearts (plus a blue pip while he wears goggles); the Brassman's has 3 segments, one per kick. The HUD chip says "Kicks n/3".
 - **Fight artwork (#38–#42):** the five transparent source sheets are in `sprite-packs/level-9/sheets/`. Run `python3 scripts/cut-basement-fight.py` after editing them to rebuild the Level 9 runtime atlas. Mr. Zorn's dobok and change use the player pixel density. The Brassman, arena props and both language titles use two art pixels per logical pixel. The life bars, smoke puff, kick sparks and crowd movement are drawn in code.
 - **Not confirmed by Nick:** every number above; that the body is harmless; that a blocked kick triggers a punch; that kicks work from a tier's edge; the Spanish ("¡PELEA!", "Patadas n/3").
+
+## December 14, later: the wall stun (Nick's playtest)
+
+Nick could not win the fight. Why the bot could and a person could not:
+
+- A kick landed only in a 1.3 s recovery after a punch, and nothing on screen marked it.
+- Walking into it at any other time was blocked, and the block made it wind up and punch at point-blank range.
+- Backing out of reach failed near a wall: even a perfect back-off-and-return took a hit or two per fight there.
+- The bot only won because it stood at one exact spot by the left tier's face.
+
+The fix, as Nick asked:
+
+- The rocket punch now carries it all the way to the wall on his side (420 px/s on average, ease-in). It slams into the tier's stone face (`brassCrash`) and is stunned for 2.5 s, with stars circling its head.
+- The kick lands only while it is stunned. A blocked kick just bounces him off: no counter-punch.
+- Dodges: jump over the fist (its body passes under him and he lands behind it), or get up on a side tier. Running away no longer works.
+- Windup 0.8 / 0.7 / 0.6 s (was 0.7 / 0.6 / 0.5). The fist box is 32 to 46 px above the floor (was 36 to 50), to match the drawn fist and leave room to clear it.
+- Jump timing: from four floor spots, a full jump pressed anywhere in a window of about 20 steps (a third of a second) late in the windup clears the fist and leads to a kick.
+- Hint: "Jump over its rocket punch. When it hits the wall it is stunned: walk into it to kick."

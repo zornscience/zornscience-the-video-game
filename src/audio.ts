@@ -43,6 +43,7 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   cartCue: { file: 'cart.mp3', vol: 0.18 },
   jetActive: { file: 'paper.mp3', vol: 0.81 },
   kick: { file: 'crash.mp3', vol: 0.4 },
+  brassCrash: { file: 'crash.mp3', vol: 0.3 },
   kickBlocked: { file: 'stomp.mp3', vol: 0.2 },
   brassPunch: { file: 'whoosh.mp3', vol: 0.3 },
   // Landing on a Staticling (Nick, Dec 11: a new sound, on every stomp). A quick, sped-up crackle of
@@ -335,6 +336,11 @@ export class Sfx {
         // His heel into brass.
         this.tone('sawtooth', 140, 40, 0.25, 0.09);
         this.burst(0.12, 0.06);
+        break;
+      case 'brassCrash':
+        // Brass into stone.
+        this.tone('sawtooth', 120, 40, 0.25, 0.08);
+        this.burst(0.12, 0.05);
         break;
       case 'kickBlocked':
         this.tone('square', 520, 380, 0.06, 0.05);

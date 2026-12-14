@@ -5561,10 +5561,10 @@ async function bsDesktop(browser) {
   await page.keyboard.up('Space');
   await sleep(150);
   await page.keyboard.up('ArrowLeft');
-  s = await waitFor(page, (x) => x.brass.phase === 'punch' && x.brass.t >= 12, 3000, 'the punch');
+  s = await waitFor(page, (x) => x.brass.phase === 'punch' && x.brass.t >= 6, 3000, 'the punch');
   await shot(page, 'bs-desktop-punch');
   s = await waitFor(page, (x) => x.brass.phase === 'recover', 3000, 'the recovery');
-  check('the rocket punch stops short of the tier, under him, and never touches him', s.hp === B.hp && s.brass.x === D.track.min, `hp ${s.hp}, brass ${s.brass.x - room}`);
+  check('the rocket punch runs into the stone under him, stuns it there, and never touches him', s.hp === B.hp && s.brass.x === D.track.min, `hp ${s.hp}, brass ${s.brass.x - room}`);
   await shot(page, 'bs-desktop-recover');
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.brass.hits === 1, 3000, 'the kick');
@@ -5574,8 +5574,26 @@ async function bsDesktop(browser) {
   await shot(page, 'bs-desktop-reel');
   s = await snap(page);
   const said = await capStop(page);
-  check('he kicks on his own while it steams: the kick lands, it reels back, and he was never touched', s.brass.hits === 1 && (s.brass.phase === 'reel' || s.brass.phase === 'idle') && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, hp ${s.hp}`);
+  check('he kicks on his own while it is stunned: the kick lands, it reels back, and he was never touched', s.brass.hits === 1 && (s.brass.phase === 'reel' || s.brass.phase === 'idle') && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, hp ${s.hp}`);
   check('the caption lane says what the kick did', said.includes(B.en.hintBrass2), said.join(' | '));
+
+  // Nick, Dec 14 playtest: jump over the rocket punch, it slams into the far wall and is stunned; walk up behind it and kick.
+  await bsPut(page, room + 200, B.floorY, { ...FIGHT_ON, phase: 'idle', t: 60, x: room + 330, prevX: room + 330, hits: 0 });
+  s = await waitFor(page, (x) => x.brass.phase === 'windup' && x.brass.t >= 42, 3000, 'late in the windup');
+  await page.keyboard.down('Space');
+  s = await waitFor(page, (x) => x.brass.phase === 'punch' && x.brass.t >= 10, 2000, 'the punch under him');
+  await shot(page, 'bs-desktop-jump-over');
+  await page.keyboard.up('Space');
+  s = await waitFor(page, (x) => x.brass.phase !== 'punch' && x.brass.phase !== 'windup', 3000, 'the wall');
+  if (s.brass.phase === 'recover') {
+    await sleep(300);
+    await shot(page, 'bs-desktop-stunned');
+  }
+  check('jumping over the rocket punch: it runs on into the far wall and is stunned there; he is untouched', s.hp === B.hp && s.brass.x === D.track.min && (s.brass.phase === 'recover' || s.brass.hits === 1), `hp ${s.hp}, brass ${s.brass.x - room} ${s.brass.phase}`);
+  await page.keyboard.down('ArrowLeft');
+  s = await waitFor(page, (x) => x.brass.hits === 1, 3000, 'the kick from behind');
+  await page.keyboard.up('ArrowLeft');
+  check('while it is stunned he walks up behind it and the kick lands, untouched', s.brass.hits === 1 && s.hp === B.hp, `hits ${s.brass.hits}, hp ${s.hp}`);
 
   // Standing still in its reach, the punch lands: a life bar segment.
   await bsPut(page, room + 200, B.floorY, { ...FIGHT_ON, phase: 'idle', t: 60, x: room + 290, prevX: room + 290 });
