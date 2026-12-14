@@ -22,7 +22,9 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
     case 'table': {
       // The open-leg lab table, 92 x 32 in the pack. Width changes come out of the plain middle of the top.
       const src = pack('lab-table');
-      return refit(src, fitLines(src.width, w, [40]), fitLines(src.height, h, [20]));
+      const g = refit(src, fitLines(src.width, w, [40]), fitLines(src.height, h, [20]));
+      px(g, C.lip, 2, 1, w - 4, 1);
+      return g;
     }
     case 'stool': {
       // The metal stool, widened into a bench the width of its collision box and shortened in the legs.
@@ -33,7 +35,9 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
     case 'counter': {
       // The lower cabinet without its kick-board. Width changes come out of the two plain doors.
       const src = pack('cabinet-lower');
-      return refit(src, fitLines(src.width, w, [36, 62]), fitLines(48, h, [30]));
+      const g = refit(src, fitLines(src.width, w, [36, 62]), fitLines(48, h, [30]));
+      px(g, C.lip, 2, 1, w - 4, 1);
+      return g;
     }
     case 'ledge': {
       // A wall shelf: the lab table's black worktop on two metal brackets.
@@ -140,7 +144,20 @@ export function atom(kind: AtomKind): Sprite {
 }
 
 export function goggles(): Sprite {
-  return pack('goggles');
+  return sprite('pickup:goggles', () => {
+    const g = blank(22, 12);
+    px(g, C.outline, 0, 4, 22, 4); // strap and bridge
+    for (const x of [1, 12]) {
+      px(g, C.outline, x + 1, 1, 7, 10);
+      px(g, C.outline, x, 2, 9, 8);
+      px(g, C.steelHi, x + 1, 2, 7, 7);
+      px(g, C.steel, x + 2, 9, 5, 1);
+      px(g, C.cyanLo, x + 2, 4, 5, 4);
+      px(g, C.cyanHi, x + 2, 3, 5, 2);
+      px(g, C.white, x + 2, 3, 2, 1);
+    }
+    return g;
+  });
 }
 
 export function mug(): Sprite {

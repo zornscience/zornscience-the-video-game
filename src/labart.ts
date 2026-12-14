@@ -89,10 +89,10 @@ function counterBay(): Sprite {
   return sprite('back:counter', () => {
     const src = pack('cabinet-lower');
     const g = refit(src, Array.from({ length: COUNTER_BAY }, (_, i) => i + 4), COUNTER_ROWS);
-    wash(g, C.wall, 0.38);
     px(g, '#777a8a', 0, 0, COUNTER_BAY, 1);
     px(g, '#41434e', 0, 1, COUNTER_BAY, 4);
     px(g, '#33343e', 0, 5, COUNTER_BAY, 1);
+    wash(g, C.wall, 0.55);
     return g;
   });
 }

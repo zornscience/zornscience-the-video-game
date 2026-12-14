@@ -544,9 +544,17 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   if (x > VIEW.width + 16 || x + e.w < -16) return;
   if (look.exit) look.exit(ctx, x + e.w / 2, level, open, locked, tick);
   else put(ctx, door(), x - 6, e.y + e.h - 71);
-  // Lit sign with a moving arrow.
-  edged(ctx, C.exitSign, x - 1, e.y - 21, e.w + 2, 11);
-  rect(ctx, C.white, x - 1, e.y - 21, e.w + 2, H);
+  const signY = e.y - 21;
+  edged(ctx, locked ? C.steelDark : C.exitSign, x - 1, signY, e.w + 2, 11);
+  rect(ctx, locked ? C.steelLo : C.white, x - 1, signY, e.w + 2, H);
+  if (locked) {
+    const cx = Math.round(x + e.w / 2);
+    rect(ctx, C.steelHi, cx - 2, signY + 2, 4, 4);
+    rect(ctx, C.steelDark, cx - 1, signY + 3, 2, 2);
+    rect(ctx, C.goldHi, cx - 3, signY + 5, 6, 4);
+    rect(ctx, C.steelDark, cx, signY + 6, 1, 2);
+    return;
+  }
   const slide = Math.floor(tick / 10) % 3;
   ctx.fillStyle = C.white;
   for (let i = 0; i < 2; i++) {
@@ -599,7 +607,9 @@ export function render(
   const chase = chaseView(gags.chase);
   const leaving = chase !== null && chase.leaving && chase.alpha > 0;
   drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level) && !chase?.sinking, look);
-  drawChase(ctx, gags.chase, camX);
+  // At the Field House hatch, the Brassman runs along the near side of the decks.
+  const hatchChase = gags.chase?.hatch;
+  if (!hatchChase) drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {
@@ -607,6 +617,7 @@ export function render(
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
   });
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
+  if (hatchChase) drawChase(ctx, gags.chase, camX);
   for (let i = 0; i < level.doors.length; i++) {
     if (look.door) look.door(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
     else drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
