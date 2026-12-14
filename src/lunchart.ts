@@ -1,20 +1,13 @@
-// The cafeteria after lunch (Level 4): a stone wall of tall windows over a
-// tiled dado, a plank floor, the closed serving line, tables, benches, stacks
-// of chairs and the tray return. The windows, piers, lights, mural, doors,
-// shutters, tables, benches, cabinets, belts, counters and trays are the
-// Level 4 sprite pack's frames, cut for the game at art density (two sprite
-// pixels to a logical pixel, so they are stamped with put). What the pack has
-// no art for is drawn in code here, in the pack's colours: the stone between
-// the windows, the tiled dado, the moving slats, the hatch a tray comes out
-// of, and the signs. All of it is original art for the
-// fictional Fair Verona High School.
+// Level 4 uses art-density sprites for the tall glazed bays, strip lights,
+// seating and serving line. The ceiling, low wall and tiled floor tie the
+// dining room together across gameplay and the close-up cutscenes.
 
 import { drawTextCentred, textWidth } from './font';
 import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderDown, trayRiderRect, type BeltDef, type Level, type Rect, type Solid } from './level';
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { ART, blank, poly, put, put1, px, sprite, wash, type Sprite } from './pix';
 import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
 import { drawStaticArt, staticWalk } from './staticart';
 import { groundMark } from './props';
@@ -24,17 +17,17 @@ const W = VIEW.width;
 
 /** The pack's colours, for the pieces drawn in code. */
 export const K = {
-  stone: '#f1d9ad',
-  stoneHi: '#f8e6c2',
-  mortar: '#d6bf96',
+  stone: '#ccba9d',
+  stoneHi: '#d7c6a9',
+  mortar: '#b8a58a',
   ink: '#061633',
-  tile: '#8aa69f', // the dado: sage tile, darker than the table tops and the steel so both stand off it
-  tileHi: '#9bb5ae',
-  grout: '#78948d',
-  rail: '#f3dcb0',
-  railLo: '#a8926c',
-  soffit: '#e7dcca',
-  soffitLo: '#c8b89e',
+  tile: '#a8a699',
+  tileHi: '#b1afa2',
+  grout: '#9c9b8f',
+  rail: '#d2bea0',
+  railLo: '#9c8a73',
+  soffit: '#dedbd0',
+  soffitLo: '#aaa18f',
   steel: '#a6adb6',
   steelHi: '#f0f0f0',
   steelLo: '#3f4557',
@@ -42,19 +35,19 @@ export const K = {
   lampOff: '#5a3b2a',
   lampOn: '#ffb637',
   lampGlow: '#fff0b0',
-  far: '#93aaa5', // what the far side of the room is washed toward
+  far: '#aba79a',
   shade: 'rgba(40, 30, 24, 0.24)',
 } as const;
 
 /** How the room is set out, in px. Heights are above the floor unless they say otherwise. */
 export const ROOM = {
-  dado: 66, // the tiled dado's height
-  ceiling: 12, // the soffit along the top of the view
+  dado: 58, // from the aisle floor to the base of the windows
+  diningDepth: 13, // the visible strip of floor behind the playable aisle
+  ceiling: 35, // the suspended ceiling along the top of the view
   bay: 216, // a window and the pier after it
   windowW: 160,
-  windowTop: 22, // from the top of the view
+  windowTop: 36, // from the top of the view
   pierW: 56,
-  lightEvery: 216,
   mural: 150, // top of a mural
   shutter: 90, // a shutter's height: it stands on the floor
   menu: 196, // top of the menu board
@@ -72,21 +65,31 @@ function wrap(x: number, period: number): number {
 
 // ---- Pieces drawn in code -----------------------------------------------------------
 
-/** The stone between the windows: coursed blocks, in running bond. 64 x 32, repeating. */
-function stone(): Sprite {
+/** One repeating strip of the stone wall, laid in the same courses as the piers. */
+function stoneWall(): Sprite {
   return sprite('lunch:stone', () => {
-    const g = blank(64, 32);
-    px(g, K.stone, 0, 0, 64, 32);
-    for (const y of [0, 16]) {
-      px(g, K.mortar, 0, y + 15, 64, 1);
-      px(g, K.stoneHi, 0, y, 64, 1);
-      for (const x of y === 0 ? [0, 32] : [16, 48]) px(g, K.mortar, x, y, 1, 15);
+    const h = (VIEW.height - ROOM.ceiling) * ART;
+    const g = blank(88, h);
+    px(g, K.stone, 0, 0, 88, h);
+    for (let y = 0; y < h; y += 20) {
+      px(g, K.mortar, 0, y + 19, 88, 1);
+      px(g, K.stoneHi, 0, y, 88, 1);
+      for (const x of y % 40 === 0 ? [0, 44] : [22, 66]) px(g, K.mortar, x, y, 1, 19);
     }
     return g;
   });
 }
 
-/** The dado: square sage tiles under a pale rail. 32 wide, repeating. */
+function drawStoneWall(ctx: Ctx, offset: number, bottom: number): void {
+  const wall = stoneWall();
+  const w = wall.width / ART;
+  const h = bottom - ROOM.ceiling;
+  for (let x = -wrap(offset, w); x < W; x += w) {
+    ctx.drawImage(wall, 0, 0, wall.width, h * ART, x, ROOM.ceiling, w, h);
+  }
+}
+
+/** The dado: greige masonry under a limestone sill. 32 wide, repeating. */
 function dado(): Sprite {
   return sprite('lunch:dado', () => {
     const h = ROOM.dado;
@@ -103,14 +106,44 @@ function dado(): Sprite {
 }
 
 /** A pack frame pushed back into the room: paler, so it is never taken for something in the aisle. */
-function far(id: PackId): Sprite {
+function far(id: 'far-tables' | 'chair-stack' | 'chair-wood'): Sprite {
   return sprite(`lunch:far:${id}`, () => {
     const src = pack(id);
     const g = blank(src.width, src.height);
     g.drawImage(src, 0, 0);
-    wash(g, id === 'far-tables' ? K.far : '#54769d', id === 'far-tables' ? 0.58 : 0.72);
+    wash(g, K.far, id === 'far-tables' ? 0.45 : 0.48);
     return g;
   });
+}
+
+/** Warm ceiling beams and pale acoustic panels, repeating above each window bay. */
+function ceiling(): Sprite {
+  return sprite('lunch:ceiling', () => {
+    const w = ROOM.bay * ART;
+    const h = ROOM.ceiling * ART;
+    const g = blank(w, h);
+    px(g, K.soffit, 0, 0, w, h);
+    for (let x = -72; x < w; x += 72) {
+      poly(g, '#c6c2b6', [[x, 0], [x + 2, 0], [x + 43, h], [x + 41, h]]);
+    }
+    px(g, '#cbc7ba', 0, 16, w, 1);
+    px(g, '#c4c0b3', 0, 39, w, 1);
+    poly(g, '#bcad94', [[250, 0], [310, 0], [375, h], [322, h]]);
+    poly(g, '#a2947e', [[298, 0], [310, 0], [375, h], [366, h]]);
+    px(g, K.soffitLo, 0, h - 8, w, 8);
+    px(g, '#d4c3a8', 0, h - 8, w, 2);
+    px(g, K.railLo, 0, h - 2, w, 2);
+    return g;
+  });
+}
+
+function drawCeiling(ctx: Ctx, offset: number): void {
+  const strip = ceiling();
+  const light = pack('caf-light');
+  for (let x = -wrap(offset, ROOM.bay) - ROOM.bay; x < W; x += ROOM.bay) {
+    put(ctx, strip, x, 0);
+    put(ctx, light, x + 52, 5);
+  }
 }
 
 /**
@@ -238,10 +271,7 @@ export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: num
   const dadoY = floorY - ROOM.dado;
 
   // Stone from the soffit to the dado.
-  const block = stone();
-  for (let y = 0; y < dadoY; y += block.height) {
-    for (let x = -wrap(camX, block.width); x < W; x += block.width) put1(ctx, block, x, y);
-  }
+  drawStoneWall(ctx, camX, dadoY);
   // Windows and piers, bay after bay, wherever nothing else is on the wall.
   const win = pack('caf-window');
   const pier = pack('caf-pier');
@@ -251,17 +281,10 @@ export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: num
     const px0 = wx + ROOM.windowW;
     if (clearOf(level, px0, ROOM.pierW) && on(px0 - camX, ROOM.pierW)) put(ctx, pier, px0 - camX, ROOM.windowTop + 2);
   }
-  // The dado, and the soffit with its lights.
+  // The lower wall, and the beams and suspended lighting above.
   const tiles = dado();
   for (let x = -wrap(camX, tiles.width); x < W; x += tiles.width) put1(ctx, tiles, x, dadoY);
-  rect(ctx, K.soffit, 0, 0, W, ROOM.ceiling);
-  rect(ctx, K.soffitLo, 0, ROOM.ceiling - 2, W, 2);
-  rect(ctx, K.ink, 0, ROOM.ceiling, W, 1);
-  const light = pack('caf-light');
-  for (let k = Math.floor(camX / ROOM.lightEvery) - 1; k * ROOM.lightEvery < camX + W; k++) {
-    const x = k * ROOM.lightEvery + 28 + ROOM.windowW + ROOM.pierW / 2 - light.width / 4 - camX;
-    if (on(x, light.width / 2)) put(ctx, light, x, ROOM.ceiling - 4);
-  }
+  drawCeiling(ctx, camX);
 
   // The mural, the speakers.
   const mural = pack('caf-mural');
@@ -270,8 +293,15 @@ export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: num
   for (const at of d.speakers) {
     const sx = Math.round(at / ROOM.bay) * ROOM.bay;
     if (!on(sx - camX - 12, 24) || !clearOf(level, sx - ROOM.pierW / 2, ROOM.pierW)) continue;
-    put(ctx, pack('caf-speaker'), sx - camX - 9, floorY - ROOM.speaker);
+    put(ctx, pack('caf-speaker'), sx - camX + 7, floorY - ROOM.speaker);
     if (openFloor(level, sx - 12, 24)) put(ctx, pack('caf-grille'), sx - camX - 12, dadoY + 26);
+  }
+
+  // The back of the floor gives the smaller tables and chairs somewhere to stand.
+  rect(ctx, K.railLo, 0, floorY - ROOM.diningDepth - 1, W, 1);
+  rect(ctx, '#b8ae99', 0, floorY - ROOM.diningDepth, W, ROOM.diningDepth);
+  for (let x = -wrap(camX, 28); x < W; x += 28) {
+    rect(ctx, '#a99f8c', x, floorY - ROOM.diningDepth, 1, ROOM.diningDepth);
   }
 
   // The serving line: shutters down, and the menu over them.
@@ -288,13 +318,18 @@ export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: num
 
   // The far side of the room: tables and chairs, pushed back so none reads as an obstacle.
   const tables = far('far-tables');
-  for (let k = Math.floor(camX / 384) - 1; k * 384 < camX + W; k++) {
-    const x = k * 384 + 150;
-    if (clearOf(level, x, 96) && openFloor(level, x, 96) && on(x - camX, 96)) put(ctx, tables, x - camX, floorY - 50);
+  for (let k = Math.floor(camX / 256) - 1; k * 256 < camX + W; k++) {
+    const x = k * 256 + 150;
+    const w = tables.width / ART;
+    if (on(x - camX, w) && clearOf(level, x, w) && openFloor(level, x, w)) {
+      rect(ctx, K.shade, x - camX + 12, floorY - 5, w - 24, 1);
+      put(ctx, tables, x - camX, floorY - tables.height / ART - 6, k % 2 !== 0);
+    }
   }
   for (const c of d.chairs) {
     const s = far(c.kind === 'stack' ? 'chair-stack' : 'chair-wood');
-    if (on(c.x - camX, 32)) put(ctx, s, c.x - camX, floorY - s.height / 2 - 4);
+    const w = s.width / ART;
+    if (on(c.x - camX, w)) put(ctx, s, c.x - camX, floorY - s.height / ART - 5);
   }
 
   // A TRAY RETURN sign over each line of belts.
@@ -318,28 +353,31 @@ export function drawMenu(ctx: Ctx, cx: number, y: number, scale: number): void {
   }
 }
 
-/** The plank floor: the pack's boards the length of the room. */
+/** The tiled floor, with terracotta bands spanning the room. */
 export function drawLunchFloor(ctx: Ctx, level: Level, camX: number): void {
-  // The frame's outer columns are ragged, so each length of boards laps the last by a pixel.
-  const boards = pack('caf-floor');
-  const w = boards.width / 2 - 1;
-  // No markings on the floor (Dec 7): the belts' own arrows show the way they run.
-  for (let x = -wrap(camX, w) - w; x < W; x += w) put(ctx, boards, x, level.floorY);
+  const tiles = pack('caf-floor');
+  const w = tiles.width / ART;
+  for (let x = -wrap(camX, w); x < W; x += w) put(ctx, tiles, x, level.floorY);
 }
 
 /** The still end of the cafeteria, as a cutscene backdrop with its floor line at `floorY`. */
 export function drawLunchBackdrop(ctx: Ctx, floorY: number): void {
-  const block = stone();
-  for (let y = floorY - ROOM.dado - 4 * block.height; y < floorY; y += block.height) {
-    for (let x = 0; x < W; x += block.width) put1(ctx, block, x, y);
-  }
+  drawStoneWall(ctx, 0, floorY - 34);
+  const win = pack('caf-window');
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, ROOM.ceiling, W, floorY - 34 - ROOM.ceiling);
+  ctx.clip();
+  put(ctx, win, -86, ROOM.windowTop);
+  put(ctx, win, 397, ROOM.windowTop);
+  ctx.restore();
   const tiles = dado();
-  for (let x = 0; x < W; x += tiles.width) put1(ctx, tiles, x, floorY - ROOM.dado);
-  rect(ctx, K.soffit, 0, 0, W, ROOM.ceiling);
-  rect(ctx, K.ink, 0, ROOM.ceiling, W, 1);
-  const boards = pack('caf-floor');
-  for (let x = -1; x < W; x += boards.width / 2 - 1) put(ctx, boards, x, floorY);
-  rect(ctx, 'rgba(20, 16, 24, 0.5)', 0, floorY + boards.height / 2, W, VIEW.height);
+  for (let x = 0; x < W; x += tiles.width) put1(ctx, tiles, x, floorY - 34);
+  drawCeiling(ctx, 0);
+  const floor = pack('caf-floor');
+  const w = floor.width / ART;
+  for (let x = 0; x < W; x += w) put(ctx, floor, x, floorY);
+  rect(ctx, 'rgba(20, 16, 24, 0.5)', 0, floorY + floor.height / ART, W, VIEW.height);
 }
 
 // ---- Furniture -----------------------------------------------------------------------
@@ -348,10 +386,6 @@ export function drawLunchBackdrop(ctx: Ctx, floorY: number): void {
 function drawBeltBody(ctx: Ctx, x: number, y: number, w: number): void {
   const top = y - BELT.rail;
   const mids = Math.round((w - BELT.left - BELT.right) / BELT.mid);
-  // The frames have a clear column at their joins, so a second run of middles lies behind each seam.
-  for (let i = 0; i < mids; i++) {
-    for (const lap of [-8, 8]) put(ctx, pack('belt-mid'), x + BELT.left + i * BELT.mid + lap, top);
-  }
   put(ctx, pack('belt-left'), x, top);
   for (let i = 0; i < mids; i++) put(ctx, pack('belt-mid'), x + BELT.left + i * BELT.mid, top);
   put(ctx, pack('belt-right'), x + w - BELT.right, top);

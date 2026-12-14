@@ -276,6 +276,8 @@ const FRAMES = {
   'tray-tip': ['lunchPlay', 656, 98, 60, 18],
   'arrow-right': ['lunchPlay', 0, 164, 60, 28],
   'arrow-left': ['lunchPlay', 62, 164, 60, 28],
+  'lunch-cart-0': ['lunchPlay', 0, 194, 64, 64],
+  'lunch-cart-1': ['lunchPlay', 66, 194, 64, 64],
   'caf-window': ['lunchRoom', 0, 0, 320, 260],
   'caf-pier': ['lunchRoom', 322, 0, 112, 256],
   'caf-light': ['lunchRoom', 436, 0, 192, 104],
@@ -345,7 +347,7 @@ const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
-    (set === 'hall' || !HALL_ONLY.has(id) || (set === 'lunch' && id === 'hallHazards')) &&
+    (set === 'hall' || !HALL_ONLY.has(id)) &&
     (set === 'galleria' || !GALLERIA_ONLY.has(id)) &&
     (set === 'lunch' || !LUNCH_ONLY.has(id)) &&
     (set === 'office' || !OFFICE_ONLY.has(id)) &&

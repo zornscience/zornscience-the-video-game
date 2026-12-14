@@ -4066,12 +4066,12 @@ async function lunchArtFails(browser) {
   c = await cardText(page);
   const F = await lunchFacts(page);
   check('once the sheet loads, Try again starts the cafeteria, drawn', s.levelId === F.id && s.phase === 'play' && !c.blank && !c.open);
-  // The plank floor is from the sheet that failed at first: its warm boards are on the playfield.
+  // The terracotta band is visible only once the room atlas has loaded.
   await settle(page);
-  const boards = (await blockAt(page, 40, F.floorY + 14, 60, 16)).map((p) => p.split(',').map(Number));
-  const warm = boards.filter(([r, g, b]) => r > 150 && r > b + 50 && g > b + 20).length;
+  const tiles = (await blockAt(page, 40, F.floorY + 14, 60, 14)).map((p) => p.split(',').map(Number));
+  const terracotta = tiles.filter(([r, g, b]) => r > 145 && r < 190 && r - g > 27 && g - b > 12).length;
   await shot(page, 'lunch-art-recovered');
-  check('the sheet that failed at first is drawn after the retry: the plank floor is on the playfield', warm > boards.length * 0.8, `${warm} of ${boards.length} floor pixels are warm wood`);
+  check('the recovered cafeteria atlas draws the terracotta floor band', terracotta > tiles.length * 0.8, `${terracotta} of ${tiles.length} pixels are terracotta`);
   check('the only console errors are the blocked requests', log.console.length >= 2 && log.console.every((m) => /Failed to load resource|net::ERR_FAILED/.test(m)), log.console.join(' | '));
   await ctx.close();
 

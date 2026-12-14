@@ -362,8 +362,13 @@ function drawBookCart(ctx: Ctx, cs: BookCartState, level: Level, tune: Tunables,
   if (x > VIEW.width + 40 || x + tune.bookCartWidth < -40) return;
   const r = bookCartRect(level, tune, wx);
   rect(ctx, SHADE, x - 1, level.floorY - 1, r.w + 2, 3);
-  // The frame's anchor is the middle of the cart on the floor. As painted it rolls right, pushed from its handle.
-  put1(ctx, pack(cartFrame(tick, rush)), x + r.w / 2 - 1 - ANCHOR.cart.x, level.floorY - ANCHOR.cart.y, cs.dir === -1);
+  if (level.lunch) {
+    const frame = Math.floor(tick / 7) % 2 === 0 ? 'lunch-cart-0' : 'lunch-cart-1';
+    put(ctx, pack(frame), x, r.y, cs.dir === -1);
+  } else {
+    // The hall cart is anchored at the middle of its wheels, and faces right.
+    put1(ctx, pack(cartFrame(tick, rush)), x + r.w / 2 - 1 - ANCHOR.cart.x, level.floorY - ANCHOR.cart.y, cs.dir === -1);
+  }
   drawCartRim(ctx, x, r.y, r.w);
   if (cs.rider === 'none') return;
   const rr = riderRect(level, tune, wx);
