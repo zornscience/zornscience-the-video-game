@@ -108,8 +108,8 @@ describe('the fight', () => {
     expect(fight).toBe(b.fightAt);
     expect(i).toBe(b.introLen);
     expect(s.dobok).toBe(true);
-    // He is held still through it (he may still settle from his last step).
-    expect(Math.abs(s.player.x - x)).toBeLessThan(3);
+    // He is held exactly still through it.
+    expect(s.player.x).toBe(x);
     // Now he moves.
     for (let k = 0; k < 10; k++) step(s, RIGHT, L, TUNE);
     expect(s.player.x).toBeGreaterThan(x + 5);
@@ -128,6 +128,23 @@ describe('the fight', () => {
     expect(events).toContain('fightStart');
     expect(events).not.toContain('fightChange');
     expect(s.brass!.introLen).toBe(frames(BRASS_TIME.fight));
+  });
+
+  it('a jump in from the sill freezes in mid-air through the opening: neither coordinate moves until FIGHT! is gone', () => {
+    const s = createState(L, TUNE);
+    placePlayer(s, L, TUNE, ROOM - 30, TL.y);
+    let i = 0;
+    for (; i < SIM_HZ * 2 && s.brass!.intro < 0; i++) step(s, { dir: 1, jumpHeld: true, jumpPressed: i === 0 }, L, TUNE);
+    expect(s.brass!.intro).toBe(0);
+    expect(s.player.grounded).toBe(false);
+    const at = { x: s.player.x, y: s.player.y };
+    for (let k = 0; k < s.brass!.introLen; k++) {
+      step(s, { dir: 1, jumpHeld: false, jumpPressed: false }, L, TUNE);
+      expect({ x: s.player.x, y: s.player.y }, `step ${k}`).toEqual(at);
+    }
+    expect(fightOn(s.brass!)).toBe(true);
+    step(s, RIGHT, L, TUNE);
+    expect(s.player.y).not.toBe(at.y);
   });
 
   it('its body never hurts him; only the rocket fist does, and only mid-punch', () => {

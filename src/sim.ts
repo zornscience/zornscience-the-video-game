@@ -1342,14 +1342,20 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepLedges(state, level, tune);
   stepFlats(state, level, tune);
   stepBooms(state, level, tune);
+  const held = fightIntro(state.brass); // read before the Brassman steps: the opening's last step still holds him
   stepBrass(state, level, tune);
   stepRoamer(state, level, tune);
-  // The fight's opening (the dobok change, then FIGHT!) holds him where he stands.
-  if (fightIntro(state.brass)) input = NO_INPUT;
 
   if (state.mode === 'hit') {
     state.hitTimer -= 1;
     if (state.hitTimer <= 0) respawn(state, level, tune);
+    stepCamera(state, level, tune);
+    return;
+  }
+
+  // The fight's opening (the dobok change, then FIGHT!) holds him exactly where he is, even in mid-air: no input,
+  // momentum or gravity until FIGHT! is gone. He picks up again with the speed he had.
+  if (held) {
     stepCamera(state, level, tune);
     return;
   }
