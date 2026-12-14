@@ -122,17 +122,47 @@ function roofBay(): Sprite {
   });
 }
 
-function drawRoof(ctx: Ctx, camX: number): void {
+/** Bare corrugated roof deck, one bay wide: what shows above the joists when the view climbs. Seamless both ways. */
+const DECK_ART = 106;
+function roofDeck(): Sprite {
+  return sprite('fh:roof-deck', () => {
+    const g = blank(ROOF_BAY * ART, DECK_ART);
+    const w = g.canvas.width;
+    rect(g, '#bbb9af', 0, 0, w, DECK_ART);
+    // Each rib runs 40 art px across over the tile's height (a multiple of the 8 px spacing), so tiles meet without a step
+    // and its foot lands where the roof bay's ribs start.
+    for (let x = -43; x < w + 8; x += 8) {
+      poly(g, '#a7a79e', [[x, 0], [x + 2, 0], [x + 42, DECK_ART], [x + 40, DECK_ART]]);
+      poly(g, '#cfcdc1', [[x + 2, 0], [x + 3, 0], [x + 43, DECK_ART], [x + 42, DECK_ART]]);
+    }
+    return g;
+  });
+}
+
+/**
+ * The roof moves with the wall it hangs from (Nick, Dec 14: a slower roof slid against the wall's pilasters).
+ * In this tall room the view climbs above y 0, so the deck carries on up to the room's top: every row the view
+ * can show is painted each frame, and nothing from an earlier frame (his sprite, an atom) is left behind up there.
+ */
+function drawRoof(ctx: Ctx, camX: number, top: number): void {
   const roof = roofBay();
-  for (let x = -wrap(Math.round(camX * 0.65), ROOF_BAY); x < W; x += ROOF_BAY) put(ctx, roof, x, 0);
+  const deck = roofDeck();
+  const deckH = DECK_ART / ART;
+  const x0 = -wrap(camX, ROOF_BAY);
+  for (let y = -deckH; y + deckH > top; y -= deckH) {
+    for (let x = x0; x < W; x += ROOF_BAY) put(ctx, deck, x, y);
+  }
+  for (let x = x0; x < W; x += ROOF_BAY) put(ctx, roof, x, 0);
 }
 
 /** Cream walls, lower masonry, and a glimpse of the courts beyond the near lane. */
-function drawRoom(ctx: Ctx, camX: number, floorY: number): void {
+function drawRoom(ctx: Ctx, camX: number, floorY: number, top = 0): void {
   const wallTop = ROOF_DEPTH - 7;
   const masonry = floorY - 67;
   const court = floorY - 29;
-  rect(ctx, '#ddd8c7', 0, wallTop, W, floorY - wallTop);
+  // The wall runs up behind the divider net's swags to the roof deck, so no row between them is left unpainted.
+  const behindNet = DECK_ART / ART;
+  rect(ctx, '#ddd8c7', 0, behindNet, W, floorY - behindNet);
   rect(ctx, '#c7bda7', 0, masonry, W, court - masonry);
   rect(ctx, '#b2aa97', 0, masonry, W, 1);
   for (let y = masonry + 7; y < court; y += 8) {
@@ -154,7 +184,7 @@ function drawRoom(ctx: Ctx, camX: number, floorY: number): void {
     rect(ctx, '#d9c29e', x + 16, court + 12, 52, 1);
     rect(ctx, '#d4bb94', x + 114, court + 7, 78, 1);
   }
-  drawRoof(ctx, camX);
+  drawRoof(ctx, camX, top);
 }
 
 /** A low run of blue seats with yellow aisle steps, behind the playable lane. */
@@ -183,7 +213,7 @@ export function drawFhWall(ctx: Ctx, level: Level, camX: number): void {
   const d = level.fieldhouse;
   if (!d) return;
   const floorY = level.floorY;
-  drawRoom(ctx, camX, floorY);
+  drawRoom(ctx, camX, floorY, level.top);
   const win = pack('fh-window');
   for (const wx of d.windows) {
     const x = wx - camX;

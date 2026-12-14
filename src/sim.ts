@@ -114,6 +114,8 @@ export interface StaticlingShot extends Rect {
   prevY: number;
   vy: number;
   ticks: number;
+  /** A paper plane thrown high over a player who rushed in during the windup: it is seen to fly, and hurts nobody. */
+  lofted?: boolean;
 }
 
 /** A ceiling Staticling: still up there, rattling its tile, falling, or down and walking (as every other Staticling is: 'none'). */
@@ -994,6 +996,8 @@ const STATIC_THROW_COOLDOWN = 2.25;
 const STATIC_THROW_TAUNT = 0.28;
 /** A player this close (centre to centre) when the windup ends has rushed in: the throw is dropped. */
 const STATIC_THROW_CANCEL = 64;
+/** A rushed paper plane's climb, px/s: over 0.9 s it rises well clear of his head. */
+const STATIC_THROW_LOFT = -150;
 const STATIC_THROW = {
   stopper: { w: 10, h: 8, vx: 152, vy: -86, gravity: 250 },
   'paper-plane': { w: 16, h: 8, vx: 164, vy: -18, gravity: 88 },
@@ -1053,11 +1057,18 @@ function stepStaticlings(state: SimState, level: Level, tune: Tunables): void {
           const { w, h, vy } = STATIC_THROW[def.throws];
           const x = st.dir === 1 ? st.x + tune.staticWidth : st.x - w;
           const y = def.y - tune.staticHeight - 2;
-          const shot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(def.throws === 'meatball' || def.throws === 'jello' ? 1.3 : 0.9) };
+          const shot: StaticlingShot = { x, y, prevX: x, prevY: y, w, h, kind: def.throws, dir: st.dir, vy, ticks: frames(def.throws === 'meatball' || def.throws === 'jello' ? 1.3 : 0.9) };
           // A player who rushes in during the windup interrupts the throw: at
           // full speed from the edge of the range he is always inside this
           // distance when it ends. Crossing behind it interrupts it too.
-          if (dx * st.dir >= STATIC_THROW_CANCEL && !level.solids.some((solid) => overlaps(shot, solid))) st.shot = shot;
+          // A paper plane still flies (Nick, Dec 14: every windup in the hall should end in a plane),
+          // but high over his head and harmless, so the rush stays safe.
+          const rushed = dx * st.dir < STATIC_THROW_CANCEL;
+          if (rushed && def.throws === 'paper-plane') {
+            shot.vy = STATIC_THROW_LOFT;
+            shot.lofted = true;
+          }
+          if ((!rushed || shot.lofted) && !level.solids.some((solid) => overlaps(shot, solid))) st.shot = shot;
           st.cooldown = frames(STATIC_THROW_COOLDOWN);
         }
         continue;
@@ -1855,7 +1866,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     const st = state.staticlings[i]!;
     const r = staticlingRect(level.staticlings[i]!, tune, st.x, st.feet);
     if (!st.grounded && staticlingPresent(st) && overlaps(body, r)) return r;
-    if (st.shot && overlaps(body, st.shot)) return st.shot;
+    if (st.shot && !st.shot.lofted && overlaps(body, st.shot)) return st.shot;
   }
   for (const spill of level.spills) {
     const r = spillRect(level, tune, spill);

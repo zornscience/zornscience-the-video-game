@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flameRect, plumeRect, spillRect, type BurnerDef, type SpillDef, type StaticlingDef } from '../src/level';
-import { burnerFrames, createState, placePlayer, staticlingRect, type SimState } from '../src/sim';
+import { burnerFrames, createState, placePlayer, staticlingRect, step, type SimState } from '../src/sim';
+import { ROUTES, botStep, newBotMemory } from '../src/bot';
 import { LEVELS } from '../src/levels';
 import { TUNE, frames } from '../src/tunables';
 import { FLOOR, atBody, feet, record, rig, run, tuned, vent } from './helpers';
@@ -331,7 +332,8 @@ describe('Staticling throws', () => {
     expect(state.hp).toBe(tune.health);
   });
 
-  it.each(['stopper', 'paper-plane'] as const)('a full-speed rush from the edge of its range always drops the %s', (kind) => {
+  it('a full-speed rush from the edge of its range always drops the stopper', () => {
+    const kind = 'stopper' as const;
     const walking = TUNE; // the real patrol, so the gap at the windup varies
     for (let start = 0; start < 160; start += 4) {
       const level = rig();
@@ -344,6 +346,52 @@ describe('Staticling throws', () => {
         return s.events.includes('hurt');
       });
       expect(shot, `start ${100 + start}`).toBe(false);
+    }
+  });
+
+  it('a full-speed rush still sees the paper plane fly, high over his head, and it never hurts him', () => {
+    const walking = tune; // standing still, so only the plane could reach him
+    for (let start = 0; start < 160; start += 4) {
+      const level = rig();
+      level.staticlings = [{ id: 'z', y: FLOOR, xMin: 380, xMax: 480, startX: 420, dir: -1 as const, throws: 'paper-plane' }];
+      const state = createState(level, walking);
+      placePlayer(state, level, walking, 100 + start, FLOOR);
+      let lofted = false;
+      let wound = false;
+      // He runs at it and stops just short of its body (walking into a Staticling hurts, as ever).
+      const hurt = run(state, level, walking, 240, (_, s) => ({ dir: s.player.x + walking.playerWidth < s.staticlings[0]!.x - 24 ? 1 : 0 }), (s) => {
+        const st = s.staticlings[0]!;
+        wound ||= st.windup > 0;
+        lofted ||= st.shot?.lofted === true;
+        return s.events.includes('hurt');
+      });
+      expect(wound, `start ${100 + start}`).toBe(true);
+      expect(lofted, `start ${100 + start}`).toBe(true);
+      expect(hurt, `start ${100 + start}`).toBe(-1);
+    }
+  });
+
+  it('in the hall, every windup a scripted run sees ends in a paper plane', () => {
+    const level = LEVELS[1]!.level;
+    for (const name of ['zero', 'main', 'all'] as const) {
+      const route = ROUTES[level.id as keyof typeof ROUTES][name];
+      const s = createState(level, TUNE);
+      const mem = newBotMemory();
+      const was = s.staticlings.map(() => 0);
+      let windups = 0;
+      let planes = 0;
+      for (let t = 0; t < 60 * 180 && s.mode !== 'cleared' && s.mode !== 'gameover'; t++) {
+        step(s, botStep(s, mem, level, TUNE, route), level, TUNE);
+        s.staticlings.forEach((st, i) => {
+          if (level.staticlings[i]!.throws !== 'paper-plane') return;
+          if (st.windup > 0 && was[i] === 0) windups++;
+          if (st.windup === 0 && was[i] === 1 && st.shot) planes++;
+          was[i] = st.windup;
+        });
+      }
+      expect(s.mode, name).toBe('cleared');
+      expect(windups, name).toBeGreaterThanOrEqual(3);
+      expect(planes, name).toBe(windups);
     }
   });
 
