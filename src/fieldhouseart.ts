@@ -124,7 +124,15 @@ const BANNER_Y = 64;
 
 /** The track floor: the pack's strip, repeated, its top edge on the line he walks on. */
 export function drawFhFloor(ctx: Ctx, level: Level, camX: number): void {
-  const floor = pack('fh-floor');
+  const floor = sprite('fh:track-floor', () => {
+    const src = pack('fh-floor');
+    const g = blank(src.width, src.height);
+    const tread = 72; // Rows before the steel structure under the lane.
+    const inset = 8; // Crop the vertical end caps from the tread only.
+    g.drawImage(src, 0, 0);
+    g.drawImage(src, inset, 0, src.width - 2 * inset, tread, 0, 0, src.width, tread);
+    return g;
+  });
   const step = floor.width / ART;
   rect(ctx, K.ink, 0, level.floorY, W, VIEW.height - level.floorY);
   for (let x = -wrap(camX, step); x < W; x += step) put(ctx, floor, x, level.floorY - FLOOR_EDGE);

@@ -1193,8 +1193,17 @@ const BRASS_AWAKE: PanelArt[] = [
 // is shown by things drifting and being dragged toward it at a steady pace.
 
 const PORTAL = { x: 340, y: 80 } as const;
-/** Where the Staticlings are when the ending starts: the spots they hopped to in the opening. */
-const LEFT_BEHIND = [404, 252, 204, 372, 168, 292, 332, 228] as const;
+/** Some Staticlings have hopped onto the bench while the rest crowd the near side of the aisle. */
+const LEFT_BEHIND = [
+  { x: 406, feet: FLOOR + 22 },
+  { x: 252, feet: BENCH_TOP },
+  { x: 203, feet: BENCH_TOP },
+  { x: 371, feet: FLOOR + 35 },
+  { x: 159, feet: FLOOR + 30 },
+  { x: 289, feet: FLOOR + 32 },
+  { x: 329, feet: FLOOR + 19 },
+  { x: 224, feet: FLOOR + 37 },
+] as const;
 
 /** The portal breathing, at full size. */
 const portalNow = (tick: number): number => 0.95 + Math.sin(tick / 9) * 0.05;
@@ -1232,19 +1241,19 @@ function pull(ctx: Ctx, tick: number, strength: number): void {
  * stands, leaning toward the portal; from 0 to 1 it is pulled off its feet
  * along a curve and shrinks into the portal's mouth.
  */
-function dragged(ctx: Ctx, fromX: number, u: number, tick: number, i: number): void {
+function dragged(ctx: Ctx, fromX: number, fromFeet: number, u: number, tick: number, i: number): void {
   if (u >= 1) return;
   if (u <= 0) {
     // Digging in: it leans away, feet planted, and wobbles slowly (no shaking).
     const lean = Math.sin(tick / 11 + i) * 1.5;
-    blob(ctx, Math.floor(tick / 10 + i) % 2 ? 'walk-a' : 'walk-b', fromX + lean, FLOOR, fromX > PORTAL.x);
+    blob(ctx, Math.floor(tick / 10 + i) % 2 ? 'walk-a' : 'walk-b', fromX + lean, fromFeet, fromX > PORTAL.x, 1.25);
     return;
   }
   const t = ease(u);
   const x = fromX + (PORTAL.x - fromX) * t;
-  const feet = FLOOR + (PORTAL.y + 14 - FLOOR) * t - Math.sin(t * Math.PI) * 24;
+  const feet = fromFeet + (PORTAL.y + 14 - fromFeet) * t - Math.sin(t * Math.PI) * 24;
   ctx.globalAlpha = 1 - span(u, 0.75, 1);
-  blob(ctx, i % 2 ? 'fall-a' : 'fall-b', x, feet, fromX > PORTAL.x, 1.5 * (1 - 0.7 * t));
+  blob(ctx, i % 2 ? 'fall-a' : 'fall-b', x, feet, fromX > PORTAL.x, 1.25 * (1 - 0.7 * t));
   ctx.globalAlpha = 1;
 }
 
@@ -1296,8 +1305,8 @@ const ENDING: PanelArt[] = [
     const home = k > 0.68;
     endingRoom(ctx, home, portalNow(tick));
     deviceGlow(ctx, span(k, 0.68, 0.95));
-    LEFT_BEHIND.forEach((x, i) => {
-      blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, FLOOR - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0);
+    LEFT_BEHIND.forEach(({ x, feet }, i) => {
+      blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, feet - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0, 1.25);
     });
     const stop = 178;
     const x = walker(ctx, k, 0, 0.42, 470, stop, FLOOR, tick);
@@ -1316,9 +1325,9 @@ const ENDING: PanelArt[] = [
     endingRoom(ctx, true, portalNow(tick));
     deviceGlow(ctx, 1);
     pull(ctx, tick, span(k, 0, 0.15));
-    LEFT_BEHIND.forEach((x, i) => {
+    LEFT_BEHIND.forEach(({ x, feet }, i) => {
       const start = 0.12 + i * 0.09;
-      dragged(ctx, x, (k - start) / 0.16, tick, i);
+      dragged(ctx, x, feet, (k - start) / 0.16, tick, i);
     });
     // He holds on to the bench, leaning away from it all.
     openingSprite(ctx, 'opening-zorn-startled', 56, FLOOR);
@@ -1333,7 +1342,7 @@ const ENDING: PanelArt[] = [
     // Clinging to the doorframe, stretched toward the portal, until its grip goes.
     const letGo = (k - 0.22) / 0.18;
     if (letGo <= 0) blob(ctx, 'fall-b', 432, FLOOR - 46 + Math.sin(tick / 12) * 1.5, true);
-    else dragged(ctx, 418, letGo, tick, 1);
+    else dragged(ctx, 432, FLOOR - 46, letGo, tick, 1);
     // Then he walks to the wall and pulls the plug.
     if (k < 0.68) openingSprite(ctx, 'opening-zorn-startled', 56, FLOOR);
     else if (k < 0.8) walker(ctx, k, 0.68, 0.8, 56, 113, FLOOR, tick);
@@ -1388,7 +1397,20 @@ export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void
   const panel = SCENES[scene.id][scene.panel]!;
   const k = Math.min(1, scene.panelT / frames(panel.seconds));
   rect(ctx, X.dark, 0, 0, W, VIEW.height);
+  ctx.save();
+  // Close in on the bench and portal for these panels. The wider views leave room for the doorway.
+  if (scene.id === 'intro' && (scene.panel === 6 || scene.panel === 7)) {
+    ctx.scale(1.25, 1.25);
+    ctx.translate(-24, 0);
+  } else if ((scene.id === 'intro' && scene.panel === 8) || (scene.id === 'ending' && scene.panel === 2)) {
+    ctx.scale(1.125, 1.125);
+    ctx.translate(-24, 0);
+  } else if (scene.id === 'ending' && scene.panel < 2) {
+    ctx.scale(1.25, 1.25);
+    ctx.translate(scene.panel === 0 ? -Math.round(74 - 32 * span(k, 0, 0.42)) : -28, 0);
+  }
   PANELS[scene.id][scene.panel]!(ctx, k, scene.t, words);
+  ctx.restore();
   // Panel dots, top left: which panel this is.
   const count = SCENES[scene.id].length;
   for (let i = 0; i < count; i++) {

@@ -5965,6 +5965,8 @@ async function betweenScenesOff(browser) {
   check('the opening turns its first page by itself, once the caption has had its reading time', s.scene.t >= hold && s.scene.t <= hold + 30, `turned at step ${s.scene.t - s.scene.panelT} of ${hold}`);
   // No rapid flashing: through the plug-in beat (panel 7) and the Brassman waking (panel 10), a wall pixel
   // may darken or brighten once, slowly, but never pulse (WCAG 2.3.1: at most three flashes in any second).
+  // Panel 7 is drawn closed in (1.25x, shifted 24 px left), so its wall pixel, art (400, 100), sits at (470, 125) on
+  // screen; sampling (400, 100) on screen would land in the portal's swirl instead.
   for (const panel of [6, 9]) {
     while ((await snap(page)).scene.panel < panel) await turnPage(page);
     const lum = [];
@@ -5980,7 +5982,7 @@ async function betweenScenesOff(browser) {
         const k = c.width / 480;
         const d = g.getImageData(Math.floor(lx * k), Math.floor(ly * k), 1, 1).data;
         return 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2];
-      }, panel === 6 ? [400, 100] : [203, 28]));
+      }, panel === 6 ? [470, 125] : [203, 28]));
       await sleep(30);
     }
     // Count reversals of a swing bigger than 10% of full brightness.
