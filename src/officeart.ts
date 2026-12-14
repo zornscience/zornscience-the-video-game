@@ -5,8 +5,7 @@
 // cut for the game at art density (two sprite pixels to a logical pixel, so
 // they are stamped with put) by scripts/cut-level5.py. What the pack has no
 // art for is drawn in code here, in the pack's colours: the wall, the mail
-// slots, the windows, the signs, the wall counters, the jam lamps, the lamps and
-// chevrons that warn of a burst or a cart about to roll, the paper critters'
+// slots, the windows, the signs, the wall counters, the jam lamps, the tray lamps, the paper critters'
 // eyes, and the lock on the door. All of it is original art for the fictional
 // Fair Verona High School.
 
@@ -16,8 +15,8 @@ import { BIG, COPIER, DESK, OFFICE_WORDS, PLATFORM } from './office';
 import { OFFICE_ANCHORS } from './officepack';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put, put1, refit, sprite, type Sprite } from './pix';
-import { cartCueing, exitLocked, jamCleared, jetFrames, roamerJet, type BookCartState, type JetState, type SimState } from './sim';
+import { blank, put, put1, refit, sprite, trimmed, type Sprite } from './pix';
+import { exitLocked, jamCleared, roamerJet, type BookCartState, type JetState, type SimState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
 
 const W = VIEW.width;
@@ -339,11 +338,21 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
   if (on(ex, door.width / 2)) put(ctx, door, ex, floorY - door.height / 2);
 }
 
-/** The office carpet, length after length, lapped a pixel so no seam shows. */
+/**
+ * The office carpet without the see-through fringe round the pack's frame (art pixels in from left, top, right, bottom).
+ * Its top row of dark edging is then exactly at floorY, where his feet are: drawn as it came, the fringe let the wall
+ * show through a 2 px strip along the top of the carpet, flecked with dark dots that slid along as he walked.
+ */
+export function officeCarpet(): Sprite {
+  return trimmed(pack('office-carpet'), 4, 4, 4, 4);
+}
+
+/** The office carpet, length after length, lapped a pixel so no seam shows, its edge at floorY. */
 export function drawOfficeFloor(ctx: Ctx, level: Level, camX: number): void {
-  const carpet = pack('office-carpet');
+  const carpet = officeCarpet();
   const step = carpet.width / 2 - 1;
   for (let x = -wrap(camX, step) - step; x < W; x += step) put(ctx, carpet, x, level.floorY);
+  rect(ctx, '#10151c', 0, level.floorY + carpet.height / 2, W, VIEW.height);
 }
 
 /** The room behind a scene: wall, dado and carpet, with the floor at floorY. */
@@ -354,7 +363,7 @@ export function drawOfficeBackdrop(ctx: Ctx, floorY: number): void {
   rect(ctx, K.dado, 0, dadoY, W, ROOM.dado);
   rect(ctx, K.railLo, 0, dadoY - 1, W, 5);
   rect(ctx, K.rail, 0, dadoY - 1, W, 3);
-  const carpet = pack('office-carpet');
+  const carpet = officeCarpet();
   for (let x = 0; x < W; x += carpet.width / 2 - 1) put(ctx, carpet, x, floorY);
   rect(ctx, '#10151c', 0, floorY + carpet.height / 2, W, VIEW.height);
 }
@@ -379,8 +388,10 @@ export function copierPose(level: Level, state: SimState, id: string): CopierPos
 export function drawCopier(ctx: Ctx, x: number, floorY: number, big: boolean, pose: CopierPose, tick: number, shudder = false): void {
   const a = big ? OFFICE_ANCHORS['big-copier'] : OFFICE_ANCHORS.copier;
   const w = big ? BIG.w : COPIER.w;
-  const art = pack(`${big ? 'big-copier' : 'copier'}-${pose}`);
-  const shiver = pose === 'warning' || shudder ? (Math.floor(tick / (shudder ? 2 : 4)) % 2 === 0 ? -1 : 1) * (big ? (shudder ? 2 : 1) : 0.5) : 0;
+  // No hazard gives a warning (Nick, Dec 6 and Dec 14): before a burst a copier looks and stands exactly as it does
+  // at rest. The pack's warning frame, with its amber triangle on the screen, is not shown.
+  const art = pack(`${big ? 'big-copier' : 'copier'}-${pose === 'firing' ? 'firing' : 'idle'}`);
+  const shiver = shudder ? (Math.floor(tick / 2) % 2 === 0 ? -1 : 1) * (big ? 2 : 0.5) : 0;
   rect(ctx, K.shade, x - 3, floorY - 1, w + 6, 3);
   put(ctx, art, x + w / 2 - (a.left + a.w / 2) + shiver, floorY - art.height / 2);
 }
@@ -534,38 +545,26 @@ export function drawJammedCopierBurst(ctx: Ctx, level: Level, state: SimState, t
   if (!def || !r) return;
   const band = roamerJet(def, level.floorY, roamerX(state, alpha), r.dir);
   const jet: PaperJetDef = { id: def.id, copier: def.id, dir: r.dir, offset: 0, ...band };
+  if (r.phase === 'warn' && !jamCleared(state, level)) {
+    // It picks its side at random, so before it fires a sheet pokes out of the tray on that side: steady, no symbol and
+    // no shaking, and readable with the sound off. It is inside the copier's own outline and hurts nothing.
+    const mouth = r.dir < 0 ? band.x + band.w - camX : band.x - camX;
+    trayPaper(ctx, mouth, band.y + band.h / 2, r.dir);
+  }
   drawJet(ctx, jet, { phase: r.phase, t: r.t, fired: r.fired }, tune, camX, tick, level.floorY);
 }
 
 // ---- Paper bursts -----------------------------------------------------------------------
 
-/** Cue, burst, spent sheets: what a burst looks like at each moment. The burst is drawn inside the band that hurts, and only while it hurts. */
+/** Burst and spent sheets: what a burst looks like at each moment (its cue looks like rest). The burst is drawn inside the band that hurts, and only while it hurts. */
 export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables, camX: number, tick: number, _floorY: number): void {
   const x = def.x - camX;
   if (x > W + 20 || x + def.w < -20) return;
-  const len = jetFrames(tune);
   const mid = def.y + def.h / 2;
   const mouth = def.dir < 0 ? x + def.w : x; // the tray it comes out of
   if (js.phase === 'warn') {
-    // The tray's lamp is amber, and the sheets stick out and shiver.
-    const cue = pack('paper-warning');
-    const shiver = Math.floor(tick / 4) % 2;
-    const cx = def.dir < 0 ? x + def.w - cue.width / 2 : x;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, def.y - 6, def.w, def.h + 12);
-    ctx.clip();
-    put(ctx, cue, cx + shiver, mid - cue.height / 4);
-    ctx.restore();
-    lamp(ctx, mouth, def.y - 8, K.amber);
-    // Chevrons stack up along the band, pointing the way it will fire, until they reach its far end:
-    // how long is left, and exactly how far it will reach.
-    const count = 4;
-    const shown = Math.min(count, 1 + Math.floor((js.t / len.warn) * count));
-    for (let i = 0; i < shown; i++) {
-      const cx2 = def.dir < 0 ? x + def.w - 18 - i * 24 : x + 8 + i * 24;
-      chevron(ctx, cx2, mid - 6, def.dir);
-    }
+    // Nothing gives the burst away: no warning sheets or triangles, no chevrons, and the tray's lamp stays as it is at rest.
+    lamp(ctx, mouth, def.y - 8, K.spent);
   } else if (js.phase === 'active') {
     const art = pack(def.dir < 0 ? 'paper-burst-left' : 'paper-burst-right');
     // The volley scrolls outward, 2 px a step, wrapping inside the band.
@@ -636,28 +635,26 @@ const BURST_FADE: readonly (readonly [number, number, number])[] = [
   [-8, 0, 0.2],
 ];
 
+/** Two sheets of paper poking `dir`-ward out of a tray whose slot is at mouthX, just above y: 18 px out. */
+function trayPaper(ctx: Ctx, mouthX: number, y: number, dir: -1 | 1): void {
+  const out = 18;
+  const x = Math.round(dir < 0 ? mouthX - out : mouthX - 2);
+  for (const [dy, lift] of [[0, 0], [-5, 3]] as const) {
+    const top = Math.round(y - 9 + dy);
+    const sx = x + (dir < 0 ? -lift : lift);
+    rect(ctx, K.ink, sx - 1, top - 1, out + 4, 9);
+    rect(ctx, C.white, sx, top, out + 2, 7);
+    rect(ctx, '#d9ceb2', sx, top + 5, out + 2, 2);
+    for (let k = 0; k < 2; k++) rect(ctx, '#9a8f78', sx + 3, top + 2 + k * 2, out - 5, 1);
+  }
+}
+
 /** A small lamp on a copier's tray, 6 px across. */
 function lamp(ctx: Ctx, mouthX: number, y: number, color: string): void {
   const x = Math.round(mouthX - 3);
   rect(ctx, K.ink, x - 1, y - 1, 8, 8);
   rect(ctx, color, x, y, 6, 6);
   if (color === K.amber) rect(ctx, K.amberHi, x + 1, y + 1, 2, 2);
-}
-
-/** An amber chevron 10 px wide and 12 high, pointing `dir`. */
-function chevron(ctx: Ctx, x: number, y: number, dir: -1 | 1): void {
-  for (let k = 0; k < 6; k++) {
-    const dx = dir > 0 ? k : 5 - k;
-    const rows = [y + k, y + 11 - k];
-    for (const ry of rows) {
-      rect(ctx, K.ink, x + dx - 1, ry - 1, 6, 3);
-    }
-  }
-  for (let k = 0; k < 6; k++) {
-    const dx = dir > 0 ? k : 5 - k;
-    rect(ctx, K.amber, x + dx, y + k, 4, 1);
-    rect(ctx, K.amber, x + dx, y + 11 - k, 4, 1);
-  }
 }
 
 // ---- File carts ----------------------------------------------------------------------------
@@ -669,30 +666,22 @@ function rim(ctx: Ctx, x: number, top: number, w: number): void {
   rect(ctx, C.white, x, top, w, 1);
 }
 
-export function drawFileCart(ctx: Ctx, cs: BookCartState, _def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, tick: number): void {
+export function drawFileCart(ctx: Ctx, cs: BookCartState, _def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, _tick: number): void {
   const wx = Math.round(cs.prevX + (cs.x - cs.prevX) * alpha);
   const x = wx - camX;
   if (x > W + 40 || x + tune.bookCartWidth < -40) return;
   const r = bookCartRect(level, tune, wx);
   rect(ctx, K.shade, x - 2, level.floorY - 1, r.w + 4, 3);
-  const cue = cartCueing(cs, tune);
   const art = pack(cs.stopped ? 'file-cart-stopped' : cs.dir < 0 ? 'file-cart-left' : 'file-cart-right');
-  // Its wheels rattle through the cue.
-  const rattle = cue ? (Math.floor(tick / 3) % 2 === 0 ? -1 : 1) : 0;
-  put(ctx, art, x + r.w / 2 - OFFICE_ANCHORS.cart.mid + rattle, level.floorY - art.height / 2);
+  // No cue before it rolls (Nick, Dec 14): no amber arrow plate and no rattle. A stopped cart looks the same until it goes.
+  put(ctx, art, x + r.w / 2 - OFFICE_ANCHORS.cart.mid, level.floorY - art.height / 2);
   rim(ctx, x, r.y, r.w);
-  if (cue || (cs.stopped && cs.parked)) {
-    // A lamp plate over the end it will lead with, with an arrow the way it will go: amber, or blue-grey once it is parked.
+  if (cs.stopped && cs.parked) {
+    // Parked for good: a plain blue-grey plate over its lead end.
     const lx = Math.round(cs.dir > 0 ? x + r.w - 13 : x + 1);
     const ly = r.y - 17;
     rect(ctx, K.ink, lx - 1, ly - 1, 14, 14);
-    rect(ctx, cue ? K.amber : K.spent, lx, ly, 12, 12);
-    if (cue) {
-      for (let k = 0; k < 4; k++) {
-        const dx = cs.dir > 0 ? 3 + k : 8 - k;
-        rect(ctx, K.ink, lx + dx, ly + 2 + k, 1, 8 - 2 * k);
-      }
-    }
+    rect(ctx, K.spent, lx, ly, 12, 12);
   }
 }
 

@@ -892,7 +892,7 @@ describe('Level 4 captions and words', () => {
     expect(STRINGS.en.toastBelt).toMatch(/only while you stand/);
     expect(STRINGS.en.hintDishSteam).toMatch(/no warning/i);
     expect(STRINGS.en.hintTrayPast).toMatch(/do not move/);
-    expect(STRINGS.en.hintLunchCheckpoint2).not.toMatch(/is full|refilled/i); // the stamp announces the refill
+    expect(STRINGS.en.hintLunchCheckpoint2).not.toMatch(/is full|refill/i); // a check-in does not touch the life bar
     expect(STRINGS.en.resultsGoldHintLunch).toContain(String(LUNCH.atoms.length));
     expect(STRINGS.es.resultsGoldHintLunch).toContain(String(LUNCH.atoms.length));
   });

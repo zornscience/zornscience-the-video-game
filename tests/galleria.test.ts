@@ -694,15 +694,18 @@ describe('Level 3 captions and words', () => {
     }
   });
 
-  it('the second check-in’s hint promises the refill and does not announce it: the stamp does that', () => {
+  it('the second check-in’s hint is read before the stamp, and no check-in line promises a refill (Nick, Dec 14)', () => {
     const stop = GALLERIA.checkpoints[1]!;
     const hint = captionAt(GALLERIA, stop.x - 24, G)!;
     expect(hint.keys).toBe('hintGalCheckpoint2');
     expect(hint.from).toBeLessThan(stop.x); // it is read before the stamp, with the bar as it was
     expect(STRINGS.en.hintGalCheckpoint2).not.toMatch(/is full|refilled/i);
     expect(STRINGS.es.hintGalCheckpoint2).not.toMatch(/está llena|rellenada/i);
-    expect(STRINGS.en.toastCheckpoint2).toMatch(/refilled/i);
-    expect(STRINGS.es.toastCheckpoint2).toMatch(/rellenada/i);
+    for (const lang of ['en', 'es'] as const) {
+      for (const [key, text] of Object.entries(STRINGS[lang])) {
+        if (/Checkpoint2?$/.test(key)) expect(text, key).not.toMatch(/refill|rellen/i);
+      }
+    }
   });
 
   it('down in a well the hint is how to get back up, not the gallery’s hint overhead', () => {

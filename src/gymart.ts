@@ -17,7 +17,6 @@ import { GYM_ANCHORS } from './gympack';
 import {
   ballRect,
   ballSpan,
-  launcherWarning,
   ledgeRect,
   type BallLauncherDef,
   type Level,
@@ -25,7 +24,7 @@ import {
 } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, put, put1, sprite, wash, type Sprite } from './pix';
+import { ART, blank, put, put1, sprite, trimmed, wash, type Sprite } from './pix';
 import type { LedgeState } from './sim';
 import { VIEW, type Tunables } from './tunables';
 
@@ -236,11 +235,21 @@ function pennant(text: string, fill: string): Sprite {
   });
 }
 
-/** The hardwood court, length after length, lapped a pixel so no seam shows. */
+/**
+ * The hardwood court without the see-through fringe round the pack's frame (art pixels in from left, top, right, bottom).
+ * Its top row of dark edging is then exactly at floorY, where his feet are: drawn as it came, the fringe let the wall
+ * show through a 2 px strip along the top of the court, flecked with dark dots that slid along as he walked.
+ */
+export function hardwood(): Sprite {
+  return trimmed(pack('hardwood-floor'), 4, 4, 4, 4);
+}
+
+/** The hardwood court, length after length, lapped a pixel so no seam shows, its edge at floorY. */
 export function drawGymFloor(ctx: Ctx, level: Level, camX: number): void {
-  const floor = pack('hardwood-floor');
+  const floor = hardwood();
   const step = floor.width / 2 - 1;
   for (let x = -wrap(camX, step) - step; x < W; x += step) put(ctx, floor, x, level.floorY);
+  rect(ctx, '#10151c', 0, level.floorY + floor.height / 2, W, VIEW.height);
 }
 
 /** The room behind a scene, with the floor at floorY. */
@@ -249,7 +258,7 @@ export function drawGymBackdrop(ctx: Ctx, floorY: number): void {
   for (let y = 12; y < floorY; y += 12) rect(ctx, K.mortar, 0, y, W, 1);
   const pad = bluePadding();
   for (let x = 0; x < W; x += pad.width / 2 - 1) put(ctx, pad, x, floorY - ROOM.padding);
-  const floor = pack('hardwood-floor');
+  const floor = hardwood();
   for (let x = 0; x < W; x += floor.width / 2 - 1) put(ctx, floor, x, floorY);
   rect(ctx, '#10151c', 0, floorY + floor.height / 2, W, VIEW.height);
 }
@@ -342,8 +351,8 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
     else rect(ctx, K.ink, x - SEAT_STAND / 2 - 2, def.y + 14, 4, 12);
     rect(ctx, K.ink, x - SEAT_STAND - 1, def.y - 3, SEAT_STAND + 2, 18);
     rect(ctx, K.teal, x - SEAT_STAND, def.y - 2, SEAT_STAND, 16);
-    // Its lamp: steady amber in the cue (no flashing), green while the seat is out, dark while it is in.
-    const lamp = ls.phase === 1 ? K.amber : ls.phase >= 2 ? K.lit : '#3a3f48';
+    // Its lamp: green while the seat is out, dark while it is in. It gives no cue before the seat slides out.
+    const lamp = ls.phase >= 2 ? K.lit : '#3a3f48';
     rect(ctx, K.ink, x - SEAT_STAND, def.y - 10, SEAT_STAND, 7);
     rect(ctx, lamp, x - SEAT_STAND + 1, def.y - 9, SEAT_STAND - 2, 5);
     const r = ledgeRect(def, ls.phase);
@@ -376,7 +385,7 @@ export function drawNets(ctx: Ctx, level: Level, tune: Tunables, camX: number): 
 }
 
 /** The launchers on their stands. */
-export function drawLaunchers(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
+export function drawLaunchers(ctx: Ctx, level: Level, _tune: Tunables, camX: number, _tick: number): void {
   const floorY = level.floorY;
   const A = GYM_ANCHORS.launcher;
   const seen = new Set<number>();
@@ -385,7 +394,8 @@ export function drawLaunchers(ctx: Ctx, level: Level, tune: Tunables, camX: numb
     seen.add(def.x);
     const x = def.x - camX;
     if (!on(x, A.w + 20)) continue;
-    const frame = pack(launcherWarning(def, tune, tick) ? 'launcher-warning' : 'launcher-idle');
+    // No warning before a shot (Nick, Dec 14): the pack's warning frame, with its amber triangle, is not shown.
+    const frame = pack('launcher-idle');
     const top = floorY - BARREL_UP - A.mouthY;
     // A twin sits behind and above its partner on the same stand.
     const dx = twin ? 14 : 0;

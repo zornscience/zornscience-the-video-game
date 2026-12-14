@@ -2933,7 +2933,7 @@ async function galleriaDesktop(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 0, 3000, 'the gallery check-in');
   await page.keyboard.up('ArrowRight');
-  check('keys: walking past the check-in up on the gallery stamps it and refills the life bar', s.checkpoint && s.hp === F.hp, `life ${s.hp}`);
+  check('keys: walking past the check-in up on the gallery stamps it and leaves the life bar as it was', s.checkpoint && s.hp === 1, `life ${s.hp}`);
   await settle(page);
   await shot(page, 'galleria-desktop-checkin');
   const grille = F.vents.find((v) => v.baseY === F.gallery && v.x > cp.x);
@@ -2986,7 +2986,7 @@ async function galleriaDesktop(browser) {
   s = await waitFor(page, (x) => x.ledges[X].phase < 2 && x.grounded && x.ledge === -1, 6000, 'the bleacher to slide back under him');
   check('when it slides back he drops to the gallery, unhurt', Math.abs(feet(s) - F.gallery) < 0.01 && s.hp === F.hp && s.wipeouts === calm, `feet ${feet(s)}, life ${s.hp}`);
 
-  // The second check-in. Its hint is read before the stamp, with the bar as it is; the stamp's own line announces the refill.
+  // The second check-in. Its hint is read before the stamp; the stamp leaves the bar as it is.
   const cp2 = F.checkpoints[1];
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
   await stand(page, cp2.x - 24, F.floorY); // on the well floor under it, as after a missed hop between the lifts
@@ -3006,7 +3006,7 @@ async function galleriaDesktop(browser) {
   await sleep(300);
   const stamped = await capStop(page);
   s = await snap(page);
-  check('keys: walking past it stamps it and the bar refills, with no caption', s.hp === F.hp && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
+  check('keys: walking past it stamps it, the bar stays as it was, with no caption', s.hp === 2 && stamped.length === 0, `life ${s.hp}; ${stamped.join(' | ')}`);
 
   // The construction zone. The gallery runs on to the pit, where the beam hangs out of reach; the hoist's switch is down
   // in the work yard under the gallery's last stretch; from the switch he sees the beam swing down; a lift takes him back up.
@@ -3616,7 +3616,7 @@ async function lunchDesktop(browser) {
   await page.keyboard.up('ArrowRight');
   await sleep(300);
   const stamped1 = await capStop(page);
-  check('keys: walking past the first check-in stamps it and refills the life bar, with no caption', s.hp === F.hp && stamped1.length === 0, `life ${s.hp}; ${stamped1.join(' | ')}`);
+  check('keys: walking past the first check-in stamps it and leaves the life bar as it was, with no caption', s.hp === 1 && stamped1.length === 0, `life ${s.hp}; ${stamped1.join(' | ')}`);
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
 
   // The first belt runs with him.
@@ -3675,7 +3675,7 @@ async function lunchDesktop(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second check-in');
   await page.keyboard.up('ArrowRight');
-  check('keys: walking past the second check-in stamps it and refills the life bar', s.hp === F.hp, `life ${s.hp}`);
+  check('keys: walking past the second check-in stamps it and leaves the life bar as it was', s.hp === 1, `life ${s.hp}`);
   await settle(page);
   await shot(page, 'lunch-desktop-checkin');
 
@@ -4389,7 +4389,7 @@ async function lifeAndThreats(browser) {
   await place(page, (sp.x + sp.w / 2) / 16 - 3, F.floorY);
   await settle(page);
   await shot(page, 'threat-spill');
-  const dry = (await snap(page)).hp; // placing him past a station stamps it, which refills the bar
+  const dry = (await snap(page)).hp; // the bar as it is now
   await place(page, (sp.x + sp.w / 2) / 16, F.floorY);
   s = await waitFor(page, (x) => x.hp === dry - 1, 1500, 'the spill');
   check('standing in a spill costs a segment', s.hp === dry - 1 && s.lives === 3, `hp ${dry} -> ${s.hp}`);
@@ -4415,7 +4415,7 @@ async function lifeAndThreats(browser) {
   s = await waitFor(page, (x) => x.hp === 2, 3000, 'the flame');
   check('the lit flame costs a segment', s.hp === 2 && s.burners[0].phase === 'active', s.burners[0].phase);
 
-  // Second attendance station: its own caption, a refill, and the respawn point.
+  // Second attendance station: its own caption, no refill (Nick, Dec 14), and the respawn point.
   const c1 = L.checkpoints[0];
   const c2 = L.checkpoints[1];
   await restartFromPause(page, 'click');
@@ -4431,7 +4431,7 @@ async function lifeAndThreats(browser) {
   await page.keyboard.down('ArrowRight');
   s = await waitFor(page, (x) => x.checkpointAt === 1, 3000, 'the second station');
   await page.keyboard.up('ArrowRight');
-  check('keys: the second station stamps and refills the bar', s.checkpointAt === 1 && s.hp === 3, `hp ${s.hp}`);
+  check('keys: the second station stamps and leaves the bar as it was', s.checkpointAt === 1 && s.hp === 1, `hp ${s.hp}`);
   await sleep(1200);
   const said = await capStop(page);
   check('the second station is not captioned', said.length === 0, JSON.stringify(said));
@@ -4572,6 +4572,50 @@ async function officeDesktop(browser) {
   check('in the jammed copier’s room the HUD counts the landings', chip1 === F.en.hudJam.replace('{n}', '0').replace('{of}', String(F.jam.hits)), chip1);
   const lidGoal = await page.evaluate(() => { const Z = window.__zorn; const r = Z.game.sim.roamer; return { goals: Z.goals(), x: r.x, y: Z.level.floorY - Z.level.roamer.h }; });
   check('the goal pointer is over the copier’s lid, wherever it is', lidGoal.goals.length === 1 && Math.abs(lidGoal.goals[0].x - lidGoal.x) < 4 && lidGoal.goals[0].y === lidGoal.y, JSON.stringify(lidGoal.goals));
+  // Its side is random, so before it fires, sheets poke out of that side's tray: no symbol, and seen with the sound off.
+  // He waits on the floor a little left of it, shielded, so both of its sides are in view.
+  await page.evaluate(() => {
+    const Z = window.__zorn;
+    const g = Z.game;
+    Z.teleport(g.sim.roamer.x - 90, g.level.floorY);
+    g.sim.shieldTimer = 1800;
+  });
+  await sleep(800);
+  for (const dir of [-1, 1]) {
+    const look = async (phase) => page.evaluate(async ([phase, dir]) => {
+      const Z = window.__zorn;
+      const r = Z.game.sim.roamer;
+      r.phase = phase;
+      r.t = 0;
+      r.dir = dir;
+      r.fired = false;
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const c = document.getElementById('game');
+      const copy = document.createElement('canvas');
+      copy.width = c.width;
+      copy.height = c.height;
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(c, 0, 0);
+      const k = c.width / 480;
+      const def = Z.level.roamer;
+      const x = Math.round(r.x) - Math.round(Z.game.sim.camera.x);
+      const mouth = dir < 0 ? x : x + def.w;
+      const y = Z.level.floorY - def.band.high + (def.band.high - def.band.low) / 2;
+      const out = [];
+      for (let ly = Math.round(y - 16); ly < Math.round(y); ly++) {
+        for (let i = 0; i < 20; i++) {
+          const lx = mouth + dir * (i + 1);
+          out.push(Array.from(g.getImageData(Math.floor((lx + 0.5) * k), Math.floor((ly + 0.5) * k), 1, 1).data.slice(0, 3)).join());
+        }
+      }
+      return { out, muted: Z.snapshot().muted, hp: Z.game.sim.hp, phase: r.phase };
+    }, [phase, dir]);
+    const rest = await look('safe');
+    const warn = await look('warn');
+    const changed = rest.out.filter((v, i) => v !== warn.out[i]).length;
+    check(`muted, the jammed copier shows paper at its ${dir < 0 ? 'left' : 'right'} tray before it fires there`, warn.muted && warn.phase === 'warn' && changed > 80, `${changed} of ${rest.out.length} px changed; muted ${warn.muted}`);
+  }
+  await page.evaluate(() => { const r = window.__zorn.game.sim.roamer; r.phase = 'safe'; r.t = 0; });
   await capStart(page);
   for (let i = 0; i < F.jam.hits; i++) {
     await page.evaluate(() => {
