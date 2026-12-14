@@ -5500,8 +5500,8 @@ async function bsDesktop(browser) {
   const top = (id) => B.tops.find((t) => t.id === id);
   const TL = top('TL');
   const TR = top('TR');
-  const CW = top('CW');
   let s = await snap(page);
+  check('no middle platform in the arena: only the two side tiers stand above its floor (Nick, Dec 14)', B.tops.filter((t) => t.x >= room).map((t) => t.id).join() === 'TL,TR', B.tops.filter((t) => t.x >= room).map((t) => t.id).join());
   check('?level=9 opens the basement, in play, with its own page title', s.levelId === B.id && s.levelIndex === 8 && s.phase === 'play' && s.title === B.en.titleBasement, `${s.levelId}, ${s.title}`);
   check('play opens with no caption', s.caption === '', s.caption);
   check('the basement is the last level: no Next level beyond it', !s.hasNext);
@@ -5646,7 +5646,7 @@ async function bsDesktop(browser) {
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
-  // Without nointro: the arrival scene, then the awakening at the chamber door, which stops play while it is up.
+  // Without nointro: the arrival scene, then nothing at the chamber door (Nick, Dec 14: no cutscene before the fight).
   const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=9' });
   s = await snap(arrive.page);
   check('without nointro the basement opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'basementIntro' && s.caption.includes(B.en.basementIntro1), `${s.phase}; ${s.caption}`);
@@ -5664,25 +5664,11 @@ async function bsDesktop(browser) {
   }
   await bsPut(arrive.page, room - 40, B.floorY - 52);
   await arrive.page.keyboard.down('ArrowRight');
-  s = await waitFor(arrive.page, (x) => x.phase === 'intro' && x.scene && x.scene.id === 'brassAwake', 3000, 'the awakening');
+  s = await waitFor(arrive.page, (x) => x.brass.intro >= 0, 3000, 'the chamber door');
+  await sleep(600);
+  s = await snap(arrive.page);
   await arrive.page.keyboard.up('ArrowRight');
-  check('at the chamber door the awakening scene plays', s.caption.includes(B.en.brassAwake1), s.caption);
-  for (const k of [1, 2]) {
-    if (k > 1) {
-      await turnPage(arrive.page);
-      await waitFor(arrive.page, (x) => x.caption.includes(B.en[`brassAwake${k}`]), 8000, `panel ${k}`);
-    }
-    await sleep(800);
-    await shot(arrive.page, `bs-desktop-awake-${k}`);
-  }
-  const x0 = (await snap(arrive.page)).x;
-  // Click Skip and read the state in the same task, before any frame can step the game: play resumes where he
-  // stood. (Read a frame later, a busy runner may already have stepped him on with the speed he had going in.)
-  s = await arrive.page.evaluate(() => {
-    document.getElementById('btn-skip').click();
-    return window.__zorn.snapshot();
-  });
-  check('Skip goes back to play where he stood, without a stage card', s.phase === 'play' && s.x === x0 && s.scene === null, `${s.phase}, x ${s.x} vs ${x0}`);
+  check('at the chamber door no scene plays: he walks straight in to the change and FIGHT! (Nick, Dec 14)', s.phase === 'play' && s.scene === null && s.brassWoke === true, `${s.phase}, scene ${JSON.stringify(s.scene)}`);
   check('no console errors or warnings in the scenes', arrive.log.console.length === 0, arrive.log.console.join(' | '));
   await arrive.ctx.close();
 }
@@ -6100,7 +6086,7 @@ async function betweenScenesOff(browser) {
   await page.keyboard.press('Enter');
   s = await waitFor(page, (x) => x.levelId !== 'lab' && x.phase !== 'results', 3000, 'Level 2');
   check('Next level starts the hall with no scene in between', s.levelId === 'hall' && s.scene === null && s.phase === 'play', `${s.levelId} ${s.phase}`);
-  // The last level keeps its awakening and its ending.
+  // The last level keeps its ending.
   await page.goto(`${PAGE}?debug=1&nostagecard&autostart&level=9`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn?.snapshot().phase === 'play');
   s = await snap(page);

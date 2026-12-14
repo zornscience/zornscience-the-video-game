@@ -84,3 +84,13 @@ The fix, as Nick asked:
 - Windup 0.8 / 0.7 / 0.6 s (was 0.7 / 0.6 / 0.5). The fist box is 32 to 46 px above the floor (was 36 to 50), to match the drawn fist and leave room to clear it.
 - Jump timing: from four floor spots, a full jump pressed anywhere in a window of about 20 steps (a third of a second) late in the windup clears the fist and leads to a kick.
 - Hint: "Jump over its rocket punch. When it hits the wall it is stunned: walk into it to kick."
+
+## December 14, evening: no middle platform
+
+Nick asked to remove the arena's middle platform (the catwalk), so the fight is about jumping from the side over the punch and kicking it from behind.
+
+- The catwalk is gone. Only the two side tiers stand above the arena floor. The Brassman still waits while he is up on a tier.
+- The Coffee that floated over the catwalk now floats over the left tier, where he comes in (a hop from the tier takes it).
+- The bot takes the Coffee from the left tier and fights as before.
+- The catwalk art (`bs-catwalk`) stays in the atlas, unused.
+- Same day, Nick: no cutscene before the fight. The two-panel awakening at the chamber door (`brassAwake`) is gone: its scene, panel art and captions are removed. Walking through the door still lights the arch (`brassWoke`), and the dobok change and FIGHT! still open the fight. The basement's arrival scene (`basementIntro`) is unchanged.

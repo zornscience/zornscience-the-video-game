@@ -24,7 +24,6 @@ const FLOOR = L.floorY;
 const tops = L.tops!;
 const TL = tops.find((t) => t.id === 'TL')!;
 const TR = tops.find((t) => t.id === 'TR')!;
-const CW = tops.find((t) => t.id === 'CW')!;
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const body = (x: number, surfaceY: number): Rect => ({ x, y: surfaceY - H, w: W, h: H });
 const centreOf = (s: SimState): number => s.player.x + W / 2;
@@ -63,7 +62,7 @@ describe('the basement arena (Nick, Dec 14: a kick battle)', () => {
   it('sits in the last thirty tiles, all of it inside one view', () => {
     expect(D.room.to).toBe(L.width);
     expect(D.room.to - D.room.from).toBe(VIEW.width);
-    for (const r of [TL, TR, CW]) {
+    for (const r of [TL, TR]) {
       expect(r.x).toBeGreaterThanOrEqual(ROOM);
       expect(r.x + r.w).toBeLessThanOrEqual(D.room.to);
       expect(r.y).toBeGreaterThan(FLOOR - VIEW.height + 40);
@@ -73,7 +72,9 @@ describe('the basement arena (Nick, Dec 14: a kick battle)', () => {
   it('keeps its numbers', () => {
     expect([TL.x - ROOM, TL.x + TL.w - ROOM, FLOOR - TL.y]).toEqual([16, 84, 52]);
     expect([TR.x - ROOM, TR.x + TR.w - ROOM, FLOOR - TR.y]).toEqual([396, 464, 52]);
-    expect([CW.x - ROOM, CW.x + CW.w - ROOM, FLOOR - CW.y]).toEqual([148, 332, 104]);
+    // No middle platform (Nick, Dec 14): only the two side tiers stand above the arena floor.
+    expect(tops.filter((t) => t.x >= ROOM).map((t) => t.id)).toEqual(['TL', 'TR']);
+    expect([L.coffee!.x - ROOM, FLOOR - L.coffee!.y]).toEqual([50, 52 + 74]);
     // The tiers are stone from the floor up: a punch stops short of their faces.
     const base = (id: string) => L.solids.find((s) => s.id === id)!;
     expect([base('TLB').x - ROOM, base('TLB').x + base('TLB').w - ROOM, base('TLB').y, base('TLB').y + base('TLB').h]).toEqual([16, 84, TL.y, FLOOR]);
@@ -164,11 +165,10 @@ describe('the fight', () => {
     expect(touchingHazard(s, L, TUNE, body(fist.x, FLOOR))).toBe(true);
   });
 
-  it('on a tier or anywhere on the catwalk, the fist never reaches him', () => {
+  it('on a side tier, the fist never reaches him', () => {
     const spots: Rect[] = [];
     for (let x = TL.x; x <= TL.x + TL.w - 1; x++) spots.push(body(x, TL.y));
     for (let x = TR.x + 1 - W; x <= TR.x + TR.w - W; x++) spots.push(body(x, TR.y));
-    for (let x = CW.x + 1 - W; x <= CW.x + CW.w - 1; x++) spots.push(body(x, CW.y));
     const b = brassStart(D);
     b.phase = 'punch';
     for (const bx of TRACK) {
@@ -238,7 +238,7 @@ describe('the fight', () => {
       const s = inChamber(zx, FLOOR, bx);
       expect(until(s, 'brassWindup', 3)).toBeGreaterThan(0);
       expect(until(s, 'brassPunch', 3)).toBeGreaterThan(0);
-      placePlayer(s, L, TUNE, CW.x + 20, CW.y); // out of the way, up on the catwalk
+      placePlayer(s, L, TUNE, zx < bx ? TR.x + 20 : TL.x + 20, TR.y); // out of the way, up on the far tier
       expect(until(s, 'brassCrash', 3)).toBeGreaterThan(0);
       expect(s.brass).toMatchObject({ phase: 'recover', x: wall });
       let stunned = 0;
@@ -279,14 +279,12 @@ describe('the fight', () => {
     }
   });
 
-  it('it waits while he is up on a tier or the catwalk', () => {
+  it('it waits while he is up on a tier', () => {
     const spots = [
       [TL.x + 2, TL.y],
       [TL.x + TL.w - 2, TL.y],
       [TR.x - W + 2, TR.y],
       [TR.x + TR.w - W, TR.y],
-      [CW.x + 4, CW.y],
-      [CW.x + CW.w / 2, CW.y],
     ] as const;
     for (const [x, y] of spots) {
       const s = inChamber(x, y, ROOM + 220); // out of his kick's reach
@@ -344,7 +342,7 @@ describe('the fight', () => {
   });
 
   it('no capsule before the third kick, nothing ends the level without it, and taking it once it lands ends the level', () => {
-    const s = inChamber(CW.x + 20, CW.y, D.track.max);
+    const s = inChamber(TL.x + 20, TL.y, D.track.max);
     for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
     expect(s.brass!.capsule).toBe('chest');
     expect(exitLocked(s, L)).toBe(true);
@@ -521,13 +519,13 @@ describe('the basement’s words, scenes and art', () => {
     for (const lang of ['en', 'es'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
   });
 
-  it('scenes: two to arrive, two when it wakes (no device down here), long enough to read', () => {
+  it('scenes: two to arrive and none at the chamber door (Nick, Dec 14), long enough to read', () => {
     expect(SCENES.basementIntro).toHaveLength(2);
-    expect(SCENES.brassAwake).toHaveLength(2);
-    for (const p of [...SCENES.basementIntro, ...SCENES.brassAwake]) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
+    expect(Object.keys(SCENES)).not.toContain('brassAwake');
+    for (const p of SCENES.basementIntro) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
     // The device stays in the classroom (Nick, Dec 12): nothing in the basement's words mentions it.
     for (const lang of ['en', 'es'] as const) {
-      for (const k of ['basementIntro1', 'basementIntro2', 'brassAwake1', 'brassAwake2', 'goalBrass', 'hintCapsule', 'canvasLabelBasement'] as const) {
+      for (const k of ['basementIntro1', 'basementIntro2', 'goalBrass', 'hintCapsule', 'canvasLabelBasement'] as const) {
         expect(STRINGS[lang][k], `${lang} ${k}`).not.toMatch(/device|aparato|box|caja|station|estaci/i);
       }
     }
@@ -584,16 +582,16 @@ describe('the campaign into the basement', () => {
     expect(game.level).toBe(L);
     expect(game.scene).toBeNull(); // no basement arrival scene
     const mem2 = newBotMemory();
-    let woke = false;
+    let scenes = 0;
     for (let i = 0; i < 60 * 240 && game.phase !== 'outro'; i++) {
       if (game.phase === 'intro') {
-        woke ||= game.scene?.id === 'brassAwake';
+        scenes += 1;
         game.skipScene();
         continue;
       }
       game.step(botStep(game.sim, mem2, game.level, TUNE, ROUTES.basement.main));
     }
-    expect(woke).toBe(true);
+    expect(scenes).toBe(0); // no scene at the chamber door
     expect(game.scene?.id).toBe('ending'); // the last level's exit scene still plays
   });
 
@@ -602,20 +600,20 @@ describe('the campaign into the basement', () => {
     expect(game.scene).toMatchObject({ id: 'intro', panel: 0 });
   });
 
-  it('with scenes on, the awakening stops play at the chamber door and play picks up where it was', () => {
+  it('with scenes on, nothing stops play at the chamber door: he walks straight in to the fight (Nick, Dec 14)', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 8 });
     expect(game.scene).toMatchObject({ id: 'basementIntro', panel: 0 });
     game.skipScene();
     for (let i = 0; i < 600 && game.phase !== 'play'; i++) game.step(NO_INPUT);
     expect(game.phase).toBe('play');
     placePlayer(game.sim, L, TUNE, ROOM - 30, TL.y);
-    let i = 0;
-    for (; i < 120 && game.phase === 'play'; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
-    expect(game.scene).toMatchObject({ id: 'brassAwake', panel: 0 });
-    const x = game.sim.player.x;
-    for (let k = 0; k < 60; k++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
-    expect(game.sim.player.x).toBe(x);
-    game.skipScene();
-    expect(game.phase).toBe('play');
+    let woke = false;
+    for (let i = 0; i < 120; i++) {
+      game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
+      woke ||= game.sim.brassWoke;
+      expect(game.phase).toBe('play');
+    }
+    expect(woke).toBe(true);
+    expect(game.scene).toBeNull();
   });
 });

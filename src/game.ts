@@ -102,11 +102,6 @@ export const SCENES: Record<SceneId, Panel[]> = {
     { caption: 'basementIntro1', seconds: 4.4 },
     { caption: 'basementIntro2', seconds: 4.4 },
   ],
-  // At the chamber door (Nick, Dec 12: no device in the basement; he goes straight in to the fight).
-  brassAwake: [
-    { caption: 'brassAwake1', seconds: 4.2 },
-    { caption: 'brassAwake2', seconds: 4.0 },
-  ],
   // The ending, after he takes the capsule (Nick, Dec 12): back in the classroom
   // the plutonium goes into the device, the portal pulls every Staticling home,
   // then he is back to teaching, tells a joke, the class laughs. The End, and the title screen.
@@ -302,7 +297,6 @@ export class Game {
       stepSim(this.sim, input, this.level, this.tune);
       this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
       if (this.sim.mode === 'cleared') this.onClear();
-      else if (this.events.includes('brassWake') && this.intros) this.startScene('brassAwake', true);
       else if (this.sim.mode === 'gameover') this.phase = 'gameover';
       else if (this.sim.mode === 'tardy') this.phase = 'tardy';
     }

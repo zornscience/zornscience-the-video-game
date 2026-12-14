@@ -1163,25 +1163,6 @@ const BS_INTRO: PanelArt[] = [
   },
 ];
 
-const BRASS_AWAKE: PanelArt[] = [
-  // The Brassman plants its feet before the arch, the capsule in its chest.
-  (ctx, k) => {
-    drawBsBackdrop(ctx, FLOOR, true);
-    big(ctx, k > 0.3 ? 'bs-arch-lit' : 'bs-arch-dark', 240 - 83, FLOOR - 144, 1.1);
-    const planted = k > 0.25;
-    brassPose(ctx, planted ? 'stand' : 'turn', 240, FLOOR, -1, true, 1.7);
-    zorn(ctx, 60, FLOOR, 3, 1);
-  },
-  // A Staticling peeks out from behind a pipe: it wants a good seat for the fight.
-  (ctx, k) => {
-    drawBsBackdrop(ctx, FLOOR, true);
-    const peek = Math.min(1, k * 2.5);
-    big(ctx, 'bs-pointer', 330 - peek * 40, 46, 2.2);
-    big(ctx, 'bs-pipe', 260, 40, 2);
-    zorn(ctx, 70, FLOOR, 3, 1);
-  },
-];
-
 // ---- The ending ----------------------------------------------------------------
 // After Level 9 (Nick, Dec 12). Back in the classroom of the opening: the
 // plutonium goes back into the device, the portal pulls every Staticling home,
@@ -1387,7 +1368,6 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   fieldIntro: FH_INTRO,
   fieldOutro: FH_OUTRO,
   basementIntro: BS_INTRO,
-  brassAwake: BRASS_AWAKE,
   ending: ENDING,
 };
 

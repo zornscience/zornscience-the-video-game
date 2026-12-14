@@ -1135,14 +1135,13 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
   const STAND = 16; // his centre this far out from a tier's face: his back to the stone
   const onFloor = up < 1;
   const onTier = Math.abs(up - 52) < 1;
-  const onCat = Math.abs(up - 104) < 1;
   const left = rel < 240; // the side he fights from: the tier nearest him
   const spot = left ? TL.to + STAND : TR.from - STAND;
   const bx = b.x + def.w / 2 - room;
 
-  // The Coffee floats over the catwalk, just over his head: a hop takes it in passing.
+  // The Coffee floats over the left tier, just over his head: a hop takes it in passing.
   const cup = level.coffee;
-  if (wantCoffee && cup && state.coffee.available && onCat && p.grounded && !mem.prevJump && Math.abs(rel - (cup.x - room)) < 12) {
+  if (wantCoffee && cup && state.coffee.available && onTier && p.grounded && !mem.prevJump && Math.abs(rel - (cup.x - room)) < 12) {
     mem.hold = HOP_HOLD - 1;
     mem.aim = cup.x + (p.vx >= 0 ? 24 : -24); // on the way he was going
     return { dir: p.vx >= 0 ? 1 : -1, jump: true };
@@ -1152,20 +1151,14 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
     // Out cold: down onto the floor and over to the capsule once it has landed.
     if (!capsuleLanded(b)) return { dir: 0, jump: false };
     const at = b.capX - room;
-    if (onFloor || onCat) return go(at);
+    if (onFloor) return go(at);
     return go(left ? TL.to + 12 : TR.from - 12);
   }
   if (b.intro < 0) return go(60); // on in over the sill, onto the left tier: the fight opens
   if (!fightOn(b)) return { dir: 0, jump: false }; // the change and FIGHT!: he cannot move anyway
 
-  // The Coffee first, on a route that wants it: up from the left tier onto the catwalk (it waits while he is up
-  // there), along to the mug, then back down to the tier.
-  const CW = { from: 148, to: 332 };
-  if (wantCoffee && cup && state.coffee.available && b.phase === 'idle' && (onTier || onCat) && left) {
-    if (onCat) return go(cup.x - room + 8);
-    return rel < TL.to - 6 ? go(TL.to - 4) : leap(1, CW.from + 16);
-  }
-  if (onCat) return rel > CW.from + 6 ? go(CW.from + 4) : leap(-1, 40);
+  // The Coffee first, on a route that wants it: along the left tier to under the mug (it waits while he is up there).
+  if (wantCoffee && cup && state.coffee.available && b.phase === 'idle' && onTier && left) return go(cup.x - room + 8);
 
   if (b.phase === 'recover') {
     // The opening: off the tier and into it. The kick is his own.
