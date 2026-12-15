@@ -48,7 +48,8 @@ export const S = {
   darkHi: '#565c6c',
   shade: 'rgba(30, 24, 32, 0.22)',
   ground: 'rgba(40, 24, 16, 0.28)',
-  lift: 'rgba(255, 240, 214, 0.2)', // a wash that lifts solid stone off the wall behind it
+  solidStone: '#5b4636', // solid stone is washed toward this, so it reads darker than the pale wall behind it
+  solidEdge: 'rgba(255, 228, 190, 0.28)', // a thin lit edge on its left side
 } as const;
 
 /**
@@ -189,6 +190,17 @@ function litLimestone(): Sprite {
     const g = blank(stone.width, stone.height);
     g.drawImage(stone, 0, 0);
     wash(g, '#e4dfd0', 0.48);
+    return g;
+  });
+}
+
+/** Solid stone in front: the same blocks, a good deal darker than the lit wall behind. */
+function solidLimestone(): Sprite {
+  return sprite('gal:solid-limestone', () => {
+    const stone = pack('limestone-wall');
+    const g = blank(stone.width, stone.height);
+    g.drawImage(stone, 0, 0);
+    wash(g, S.solidStone, 0.5);
     return g;
   });
 }
@@ -548,11 +560,12 @@ export function drawGalleriaSolid(ctx: Ctx, s: Solid, level: Level, camX: number
       return;
     }
     case 'barrier': {
-      // Solid stone: the wall's own blocks, washed lighter and edged so it stands off the wall behind.
-      rect(ctx, S.ink, x - 1, s.y, s.w + 2, s.h);
-      tile(ctx, pack('limestone-wall'), x, s.y, s.w, s.h, x, s.y, camY);
-      rect(ctx, S.lift, x, s.y, s.w, s.h);
-      rect(ctx, S.shade, x + s.w - 3, s.y, 3, s.h);
+      // Solid stone: the wall's own blocks, washed much darker and outlined in ink so what he can
+      // stand on and bump into never reads as the pale wall behind it.
+      rect(ctx, S.ink, x - 2, s.y - 1, s.w + 4, s.h + 1);
+      tile(ctx, solidLimestone(), x, s.y, s.w, s.h, x, s.y, camY);
+      rect(ctx, S.solidEdge, x, s.y, 1, s.h);
+      rect(ctx, S.shade, x + s.w - 4, s.y, 4, s.h);
       if (s.w <= 2 * VIEW.tile) {
         // A pier: a capital under the gallery and a base on the floor.
         rect(ctx, S.ink, x - 4, s.y + 12, s.w + 8, 9);
