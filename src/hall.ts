@@ -1,4 +1,4 @@
-// Level 2, "Three-Minute Passing Period": the blue-locker hall from the lab to
+// Level 2, "One-Minute Passing Period": the blue-locker hall from the lab to
 // the galleria doors, laid out on the 16 px tile grid like the lab in level.ts.
 // Edit the numbers in HALL_PLAN to move or resize things. Horizontal positions
 // and sizes are in tiles; "high" and "above" are tiles above the floor.
@@ -51,7 +51,7 @@ export const HALL_WORDS = {
 } as const;
 
 const HALL_PLAN = {
-  name: 'Three-Minute Passing Period',
+  name: 'One-Minute Passing Period',
   widthTiles: 446,
   floorRow: 14,
   spawnTile: 3,

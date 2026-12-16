@@ -548,7 +548,7 @@ async function titleMenu(browser) {
   await shot(page, 'title-desktop');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
-  check('About opens from the keyboard with the placeholder visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));
+  check('About opens from the keyboard with the credits visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));
   await page.keyboard.press('Escape');
   check('Escape returns from About and restores focus', await page.isVisible('#title-start') && await page.evaluate(() => document.activeElement?.id === 'title-about'));
   await page.click('#title-options');
@@ -782,12 +782,34 @@ async function desktopRules(browser) {
   const F = await levelFacts(page);
   let s = await snap(page);
   check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === '0' && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
-  const logo = await page.evaluate(() => {
-    const l = document.getElementById('logo').getBoundingClientRect();
-    const c = document.getElementById('game').getBoundingClientRect();
-    return { shown: l.width > 0 && getComputedStyle(document.getElementById('logo')).display !== 'none', bottom: l.bottom, top: c.top, mid: l.x + l.width / 2, canvasMid: c.x + c.width / 2 };
+  // Nick, Dec 16: at 1280 and 1440 wide the Goggles and challenge chips slid under a centred logo.
+  // Below 1760 px the logo takes its own column beside the buttons; the status and its chips stop short of it.
+  const logoBox = () => page.evaluate(() => {
+    const box = (id) => document.getElementById(id).getBoundingClientRect();
+    for (const id of ['chip-goggles', 'chip-latch']) {
+      const c = document.getElementById(id);
+      c.hidden = false;
+      c.textContent = id === 'chip-goggles' ? 'Gafas de seguridad' : 'Interruptores HDMI 1/3';
+    }
+    const l = box('logo');
+    const c = box('game');
+    const chips = ['chip-goggles', 'chip-latch'].map((id) => box(id).right);
+    const out = { shown: l.width > 0 && getComputedStyle(document.getElementById('logo')).display !== 'none', bottom: l.bottom, top: c.top, left: l.left, chipsRight: Math.max(...chips), statusRight: box('status').right, mid: l.x + l.width / 2, canvasMid: c.x + c.width / 2 };
+    for (const id of ['chip-goggles', 'chip-latch']) document.getElementById(id).hidden = true;
+    return out;
   });
-  check('the ZornScience logo sits above the playfield, centred over it', logo.shown && logo.bottom <= logo.top + 0.5 && Math.abs(logo.mid - logo.canvasMid) < 2, JSON.stringify(logo));
+  let logo = await logoBox();
+  check('1280 wide: the ZornScience logo sits above the playfield, clear of the status and two long chips', logo.shown && logo.bottom <= logo.top + 0.5 && logo.chipsRight <= logo.left && logo.statusRight <= logo.left + 0.5, JSON.stringify(logo));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sleep(150);
+  logo = await logoBox();
+  check('1440 wide: the logo is still clear of the chips', logo.shown && logo.chipsRight <= logo.left && logo.statusRight <= logo.left + 0.5, JSON.stringify(logo));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(150);
+  logo = await logoBox();
+  check('1920 wide: the logo is centred over the playfield, clear of the chips', logo.shown && Math.abs(logo.mid - logo.canvasMid) < 2 && logo.chipsRight <= logo.left, JSON.stringify(logo));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sleep(150);
   check('a mouse-and-keyboard screen shows no touch pads', !(await page.isVisible('#pad-jump')) && !(await page.isVisible('#pad-left')));
   check('play opens with nothing in the caption banner: no hints during play', s.caption === '' && !(await page.isVisible('#caption')), s.caption);
 
@@ -1783,7 +1805,7 @@ async function phoneLandscape(browser) {
   await ctx.close();
 }
 
-// ---- Level 2: Three-Minute Passing Period -----------------------------------------
+// ---- Level 2: One-Minute Passing Period -------------------------------------------
 // The hall is opened directly with ?level=2, as a tester would. The situations
 // are set up with the ?debug=1 hook (placing the player, moving the run clock);
 // the presses that follow are synthesized keys or emulated touch points.
@@ -2836,6 +2858,37 @@ const blockAt = (page, wx, wy, w, h) =>
     return out;
   }, [wx, wy, w, h]);
 
+/** Like blockAt, but read in the page on the first drawn frame whose tick (mod `period`) is in [lo, hi), so a slow
+ *  runner can't let the moment pass between noticing it and reading the canvas (CI read 5 of 80 pixels this way). */
+const blockAtTick = (page, period, lo, hi, wx, wy, w, h) =>
+  page.evaluate(([per, a, b, x, y, bw, bh]) => new Promise((resolve, reject) => {
+    const start = performance.now();
+    const look = () => {
+      const z = window.__zorn.snapshot();
+      if (z.tick % per < a || z.tick % per >= b) {
+        if (performance.now() - start > 8000) reject(new Error(`no frame at tick ${a}-${b} of ${per}`));
+        else requestAnimationFrame(look);
+        return;
+      }
+      const cv = document.getElementById('game');
+      const copy = document.createElement('canvas');
+      copy.width = cv.width;
+      copy.height = cv.height;
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(cv, 0, 0);
+      const k = cv.width / 480;
+      const out = [];
+      for (let j = 0; j < bh; j++) {
+        for (let i = 0; i < bw; i++) {
+          const p = g.getImageData(Math.floor((x + i - Math.round(z.cameraX) + 0.5) * k), Math.floor((y + j - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+          out.push(`${p[0]},${p[1]},${p[2]}`);
+        }
+      }
+      resolve(out);
+    };
+    requestAnimationFrame(look);
+  }), [period, lo, hi, wx, wy, w, h]);
+
 /** The playfield as it is drawn now: one colour per logical pixel, row by row. */
 const frameColours = (page) =>
   page.evaluate(() => {
@@ -3072,11 +3125,9 @@ async function galleriaDesktop(browser) {
   await stand(page, F.exit.x - 120, F.gallery);
   await settle(page);
   const opening = [F.tear.x - 8, F.tear.y - 5, 8, 10]; // the left half of the opening, at its middle
-  await waitFor(page, (x) => x.tick % 150 >= 72 && x.tick % 150 < 80, 6000, 'the top of a try at the tear');
-  const pressedOn = await blockAt(page, ...opening);
+  const pressedOn = await blockAtTick(page, 150, 72, 80, ...opening);
   await shot(page, 'galleria-desktop-tear-pressed');
-  await waitFor(page, (x) => x.tick % 150 >= 128 && x.tick % 150 < 140, 6000, 'the rest after the try');
-  const atRest = await blockAt(page, ...opening);
+  const atRest = await blockAtTick(page, 150, 128, 140, ...opening);
   const touched = pressedOn.filter((c, i) => c !== atRest[i]).length;
   check('the small Staticling reaches the tear: at the top of a try it is drawn inside the opening, and at rest it is not', touched >= 8, `${touched} of ${pressedOn.length} pixels of the opening change`);
   s = await reachCafeteria(page, F, keys.hold, keys.release);
@@ -6317,6 +6368,57 @@ async function chaseRuns(browser) {
   await ctx.close();
 }
 
+// ---- A phone held upright: the rotate hint (Nick, Dec 16) -------------------------
+async function rotateHint(browser) {
+  const check = checker('rotate hint');
+  const box = (page) => page.evaluate(() => {
+    const h = document.getElementById('rotate-hint');
+    const r = h.getBoundingClientRect();
+    const c = document.getElementById('game').getBoundingClientRect();
+    const pads = ['pad-left', 'pad-right', 'pad-jump'].map((id) => document.getElementById(id).getBoundingClientRect());
+    const shown = getComputedStyle(h).display !== 'none' && getComputedStyle(h).visibility === 'visible' && r.height > 0;
+    return { shown, text: h.textContent, top: r.top, bottom: r.bottom, canvasBottom: c.bottom, padsTop: Math.min(...pads.map((p) => p.top)), events: getComputedStyle(h).pointerEvents };
+  });
+  for (const [w, h, lang] of [[360, 740, 'en'], [412, 915, 'es']]) {
+    const { ctx, page, log } = await openPage(browser, { width: w, height: h, touch: true, query: `&nointro&lang=${lang}` });
+    await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
+    const b = await box(page);
+    const words = lang === 'es' ? 'Gira el teléfono' : 'Turn your phone sideways';
+    check(`${w}x${h} ${lang}: upright, the hint shows between the picture and the pads`, b.shown && b.text.startsWith(words) && b.top >= b.canvasBottom && b.bottom <= b.padsTop, JSON.stringify(b));
+    check(`${w}x${h} ${lang}: the hint lets touches through to the zones`, b.events === 'none', b.events);
+    if (w === 412) await shot(page, 'rotate-hint-412');
+    await page.setViewportSize({ width: h, height: w });
+    await sleep(200);
+    const side = await box(page);
+    check(`${w}x${h} ${lang}: turned sideways, the hint is gone`, !side.shown, JSON.stringify(side));
+    check(`${w}x${h} ${lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
+  // A squarer upright screen (Nick's review, Dec 16): at 615 x 640 the hint covered the top of Jump. It stays away there,
+  // and at the narrowest shape that still shows it, the hall's bell clock and the pads stay clear of it.
+  {
+    const { ctx, page, log } = await openPage(browser, { width: 615, height: 640, touch: true, query: '&nointro&level=2&lang=es' });
+    await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
+    const b = await box(page);
+    check('615x640 es, the hall: no rotate hint on a squarer upright screen, so nothing covers Jump', !b.shown, JSON.stringify(b));
+    check('615x640 es: no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, log } = await openPage(browser, { width: 360, height: 640, touch: true, query: '&nointro&level=2&lang=es' });
+    await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
+    const b = await box(page);
+    const clock = await page.evaluate(() => document.getElementById('bell-clock').getBoundingClientRect().bottom);
+    check('360x640 es, the hall (the squarest shape that shows it): the hint shows below the bell clock and above the pads', b.shown && b.top >= clock && b.bottom <= b.padsTop, `${JSON.stringify(b)}, clock ends ${clock}`);
+    check('360x640 es: no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
+  const { ctx, page } = await openPage(browser, { width: 412, height: 915, query: '&nointro' });
+  await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
+  check('a mouse-and-keyboard window shaped like a phone shows no rotate hint', !(await box(page)).shown);
+  await ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -6334,7 +6436,7 @@ async function chaseRuns(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
