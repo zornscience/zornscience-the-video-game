@@ -146,13 +146,26 @@ function zornAt(ctx: Ctx, cx: number, feetY: number, facing: -1 | 1, pose: ZornP
   zorn(ctx, cx - 14, feetY, 2, facing, pose, frame);
 }
 
-/** He walks from x0 to x1 over k in [a, b] and stands still either side of it. */
-function walker(ctx: Ctx, k: number, a: number, b: number, x0: number, x1: number, feetY: number, tick: number): number {
+/**
+ * Ground covered by one frame of each gait, px. The frame follows distance, as in play, so his feet do not slide.
+ * The walk (art 38) is a calm indoor pace; the capsule run matches the gameplay run's stride.
+ */
+const WALK_STRIDE = 12;
+const RUN_STRIDE = 16;
+type Gait = 'walk' | 'capsule';
+
+/** He walks (or, with the capsule, runs) from x0 to x1 over k in [a, b] and stands still either side of it. */
+function walker(ctx: Ctx, k: number, a: number, b: number, x0: number, x1: number, feetY: number, tick: number, gait: Gait = 'walk'): number {
   const t = Math.max(0, Math.min(1, (k - a) / (b - a)));
   const x = x0 + (x1 - x0) * t;
   const moving = t > 0 && t < 1;
-  // As in play, the stride follows the ground covered (one frame per 16 px), so his feet do not slide.
-  zornAt(ctx, x, feetY, x1 >= x0 ? 1 : -1, moving ? 'run' : 'idle', moving ? Math.floor(Math.abs(x - x0) / 16) : Math.floor(tick / 40));
+  const facing = x1 >= x0 ? 1 : -1;
+  if (!moving) zornAt(ctx, x, feetY, facing, 'idle', Math.floor(tick / 40));
+  else {
+    const stride = gait === 'walk' ? WALK_STRIDE : RUN_STRIDE;
+    const frame = (Math.floor(Math.abs(x - x0) / stride) % 4) as 0 | 1 | 2 | 3;
+    openingSprite(ctx, gait === 'walk' ? `opening-zorn-walk-${frame}` : `opening-zorn-capsule-run-${frame}`, x, feetY, facing === -1);
+  }
   return x;
 }
 
@@ -475,6 +488,8 @@ const INTRO: PanelArt[] = [
     if (lifted === 1) carrying(ctx, 0, 252, false);
     else {
       if (lifted > 0) openingSprite(ctx, 'opening-zorn-lunge', 252 - lifted * 5, FLOOR);
+      // He bends and reaches for the sheet, and stays bent over the crate until he lifts the box.
+      else if (k > 0.38) openingSprite(ctx, 'opening-zorn-reach', 252, FLOOR);
       else walker(ctx, k, 0, 0.36, 60, 252, FLOOR, tick);
       // Lifted off the crate into his arms, the same size all the way.
       const held = 252 + CARRY_AHEAD[0];
@@ -512,10 +527,13 @@ const INTRO: PanelArt[] = [
       zornAt(ctx, setDown, FLOOR, -1, 'idle');
       const from = setDown - CARRY_AHEAD[0];
       boxAt(ctx, from + (DEMO_CX - from) * place, FLOOR - CARRY_BOTTOM + (BENCH_TOP - FLOOR + CARRY_BOTTOM) * place, DEMO_SCALE);
-    } else if (k < 0.41) {
-      walker(ctx, k, 0.30, 0.41, setDown, 119, FLOOR, tick);
-    } else if (k < 0.55) {
-      openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
+    } else if (k < 0.40) {
+      walker(ctx, k, 0.30, 0.40, setDown, STARTLED_AT, FLOOR, tick);
+    } else if (k < 0.43 || (k >= 0.52 && k < 0.55)) {
+      // Down to the outlet and back up again: the in-between kneel (art 38).
+      openingSprite(ctx, 'opening-zorn-kneel', STARTLED_AT, FLOOR, true);
+    } else if (k < 0.52) {
+      openingSprite(ctx, 'opening-zorn-plug', STARTLED_AT, FLOOR, true);
     } else if (k < 0.63) zornAt(ctx, STARTLED_AT, FLOOR, 1);
     else openingSprite(ctx, 'opening-zorn-startled', STARTLED_AT, FLOOR);
     // Sparks off the box once it has power.
@@ -1189,6 +1207,8 @@ const BS_INTRO: PanelArt[] = [
 // is shown by things drifting and being dragged toward it at a steady pace.
 
 const PORTAL = { x: 340, y: 80 } as const;
+/** Where the capsule sits in his raised hand in the capsule-run frames: ahead of his middle, and above his feet. */
+const CAPSULE_HAND = { x: 17, up: 40 } as const;
 /** Where he stops at the bench to slot the capsule home, and holds on through the pull (ending 1 to 3). */
 const AT_BENCH = 178;
 /** The last Staticling, clinging to the doorframe from the start of the pull until its grip goes in panel 3. */
@@ -1312,12 +1332,15 @@ const ENDING: PanelArt[] = [
       blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, feet - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0, 1.25);
     });
     clinger(ctx, tick); // already hanging on to the doorframe as he runs in
-    const x = walker(ctx, k, 0, 0.42, 470, AT_BENCH, FLOOR, tick);
-    // The capsule: in his hand while he runs, then a short toss into the bay.
-    const bay = bayAt(DEMO_CX, BENCH_TOP);
-    const held = { x: x - 12, y: FLOOR - 30 };
+    // He runs in with the capsule held up in his hand (art 38), stops, and still holds it until he tosses it.
     const toss = span(k, 0.5, 0.68);
-    if (toss < 1) {
+    if (k < 0.42) walker(ctx, k, 0, 0.42, 470, AT_BENCH, FLOOR, tick, 'capsule');
+    else if (toss === 0) openingSprite(ctx, 'opening-zorn-capsule-run-3', AT_BENCH, FLOOR, true);
+    else zornAt(ctx, AT_BENCH, FLOOR, -1, 'idle', Math.floor(tick / 40));
+    // The capsule: painted in his hand until the toss, then a short arc into the bay from where his hand held it.
+    const bay = bayAt(DEMO_CX, BENCH_TOP);
+    const held = { x: AT_BENCH - CAPSULE_HAND.x, y: FLOOR - CAPSULE_HAND.up };
+    if (toss > 0 && toss < 1) {
       const cx = held.x + (bay.x - held.x) * toss;
       const cy = held.y + (bay.y - held.y) * toss - Math.sin(toss * Math.PI) * 26;
       capsuleAt(ctx, cx, cy, 0.24);
@@ -1351,7 +1374,8 @@ const ENDING: PanelArt[] = [
     // Then he walks to the wall and pulls the plug.
     if (k < 0.68) openingSprite(ctx, 'opening-zorn-startled', AT_BENCH, FLOOR);
     else if (k < 0.8) walker(ctx, k, 0.68, 0.8, AT_BENCH, 113, FLOOR, tick);
-    else if (k < 0.92) openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
+    else if (k < 0.83 || (k >= 0.9 && k < 0.93)) openingSprite(ctx, 'opening-zorn-kneel', 113, FLOOR, true);
+    else if (k < 0.9) openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
     else zornAt(ctx, 113, FLOOR, 1, 'thumb');
   },
   // 4. The next day: back to teaching. The question, in a bubble over his head.
