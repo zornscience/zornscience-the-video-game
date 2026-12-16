@@ -14,7 +14,7 @@ import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
 import { openingSprite } from './openingart';
-import { blank, poly, put, put1, sprite } from './pix';
+import { ART, blank, poly, put, put1, sprite } from './pix';
 import { furniture, groundMark } from './props';
 import { drawSchoolExterior } from './schoolart';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -122,8 +122,10 @@ function demonstrator(ctx: Ctx, x: number, y: number, scale: number, carrying: b
 /** The portal grows in place with a slow change in size and steady light. */
 function introPortal(ctx: Ctx, x: number, y: number, progress: number, creature = false): void {
   const art = pack(creature ? 'intro-portal-creature' : 'intro-portal');
-  const scale = 0.88 * progress;
-  put1(ctx, art, x - art.width * scale / 2, y - art.height * scale / 2, false, scale);
+  // Whole, even sizes about a fixed middle: as it grows or breathes it swells evenly instead of drifting a pixel side to side.
+  const w = 2 * Math.round((art.width * 0.88 * progress) / 2);
+  const h = 2 * Math.round((art.height * 0.88 * progress) / 2);
+  if (w > 0 && h > 0) ctx.drawImage(art, Math.round(x) - w / 2, Math.round(y) - h / 2, w, h);
 }
 
 // ---- Panels -------------------------------------------------------------------
@@ -149,7 +151,8 @@ function walker(ctx: Ctx, k: number, a: number, b: number, x0: number, x1: numbe
   const t = Math.max(0, Math.min(1, (k - a) / (b - a)));
   const x = x0 + (x1 - x0) * t;
   const moving = t > 0 && t < 1;
-  zornAt(ctx, x, feetY, x1 >= x0 ? 1 : -1, moving ? 'run' : 'idle', moving ? Math.floor(tick / 7) : Math.floor(tick / 40));
+  // As in play, the stride follows the ground covered (one frame per 16 px), so his feet do not slide.
+  zornAt(ctx, x, feetY, x1 >= x0 ? 1 : -1, moving ? 'run' : 'idle', moving ? Math.floor(Math.abs(x - x0) / 16) : Math.floor(tick / 40));
   return x;
 }
 
@@ -274,9 +277,23 @@ function classroom(ctx: Ctx): void {
  * Where the k-th Staticling out of the portal is at time u (0..1 of its own
  * trip): a hop out of the portal's mouth, landing at its spot in the room.
  */
+/** Where the Staticlings out of the portal land in the classroom, in the order they come out. */
+const LANDING = [300, 250, 210, 350, 180, 270, 330, 230] as const;
+/** In panel 9, the one that hops onto the device and the one that steals the capsule, by landing spot. */
+const BOUNCER = 4;
+const THIEF = 3;
+/** Where he stands startled after plugging it in (opening 7), and where he has backed off to (end of 8, all of 9). */
+const STARTLED_AT = 113;
+const BACKED_OFF = 40;
+
+/** A Staticling that has landed, hopping in place at its spot: the same in panels 8 and 9, so the cut between them does not move it. */
+function crowdBlob(ctx: Ctx, i: number, tick: number): void {
+  const x = LANDING[i]!;
+  blob(ctx, staticWalk(tick + i * 8), x, FLOOR - Math.abs(Math.sin(tick / 9 + i)) * 4, x < 340);
+}
+
 function pourOut(i: number, u: number, mouthX: number): { x: number; y: number; frame: Parameters<typeof drawStaticArt>[1]; flip: boolean } {
-  const spots = [300, 250, 210, 350, 180, 270, 330, 230];
-  const to = spots[i % spots.length]!;
+  const to = LANDING[i % LANDING.length]!;
   const t = Math.max(0, Math.min(1, u));
   const x = mouthX + (to - mouthX) * t;
   const mouthFeet = 96;
@@ -423,7 +440,7 @@ const INTRO: PanelArt[] = [
     const step = Math.min(steps, Math.floor(pos));
     const x = left + 8 + pos * tread;
     const feet = step >= steps ? floor : top + (step + ease((pos - step - 0.55) / 0.45)) * drop;
-    zornAt(ctx, x, feet, 1, t < 1 ? 'run' : 'idle', Math.floor(tick / 9));
+    zornAt(ctx, x, feet, 1, t < 1 ? 'run' : 'idle', t < 1 ? Math.floor((x - left) / 16) : Math.floor(tick / 40));
     // Darkness everywhere the bulb does not reach.
     const g = ctx.createRadialGradient(bx, 40, 30, bx, 40, 260);
     g.addColorStop(0, 'rgba(5, 4, 8, 0)');
@@ -499,8 +516,8 @@ const INTRO: PanelArt[] = [
       walker(ctx, k, 0.30, 0.41, setDown, 119, FLOOR, tick);
     } else if (k < 0.55) {
       openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
-    } else if (k < 0.63) zornAt(ctx, 113, FLOOR, 1);
-    else openingSprite(ctx, 'opening-zorn-startled', 113, FLOOR);
+    } else if (k < 0.63) zornAt(ctx, STARTLED_AT, FLOOR, 1);
+    else openingSprite(ctx, 'opening-zorn-startled', STARTLED_AT, FLOOR);
     // Sparks off the box once it has power.
     if (plugged && k < 0.62) {
       for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', DEMO_X - 6 + ((i * 29 + tick * 3) % 40), DEMO_TOP - 16 + ((i * 17 + tick) % 14), 2, 2);
@@ -521,14 +538,11 @@ const INTRO: PanelArt[] = [
       if (k < start) continue;
       const u = (k - start) / 0.22;
       const p = pourOut(i, u, 340);
-      const landed = u >= 1;
-      const hop = landed ? Math.abs(Math.sin(tick / 9 + i)) * 4 : 0;
-      const frame = u < 1 ? p.frame : u < 1.13 ? 'land' : staticWalk(tick + i * 8);
-      blob(ctx, frame, p.x, p.y - hop, p.flip);
+      if (u >= 1.13) crowdBlob(ctx, i, tick);
+      else blob(ctx, u < 1 ? p.frame : 'land', p.x, p.y, p.flip);
     }
-    // He backs away from it all.
-    if (k < 0.2) zornAt(ctx, 60, FLOOR, 1);
-    else openingSprite(ctx, 'opening-zorn-startled', 60 - span(k, 0.2, 0.6) * 20, FLOOR);
+    // He backs away from it all: from the outlet, where panel 7 left him, to where panel 9 finds him.
+    openingSprite(ctx, 'opening-zorn-startled', STARTLED_AT - span(k, 0.1, 0.6) * (STARTLED_AT - BACKED_OFF), FLOOR);
   },
   // 9. One lands on the box: the capsule pops out, another catches it and runs out the door.
   (ctx, k, tick) => {
@@ -537,19 +551,20 @@ const INTRO: PanelArt[] = [
     const popped = k > 0.3;
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, !popped);
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
-    // The crowd keeps hopping in place.
-    for (const [i, x] of [[0, 232], [1, 392], [2, 318], [3, 196]] as const) {
-      blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, FLOOR - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0);
-    }
-    // The first Staticling hits the case, then drops into the aisle.
+    // The crowd keeps hopping in place, each where it landed in panel 8.
+    for (let i = 0; i < LANDING.length; i++) if (i !== BOUNCER && i !== THIEF) crowdBlob(ctx, i, tick);
+    // The Staticling nearest the bench hops from its spot onto the case, then drops into the aisle.
     const boxTop = DEMO_TOP + 2;
     const impact = 0.30;
     const rebound = span(k, impact, 0.52);
-    const drop = Math.min(1, k / impact);
-    const bounceX = DEMO_CX - 5 + drop * 8 - rebound * 70;
-    const bounceY = k < impact ? -8 + drop * drop * (boxTop + 8)
+    const hopOn = span(k, 0.08, impact);
+    const from = LANDING[BOUNCER];
+    const landX = DEMO_CX + 3;
+    const bounceX = k < impact ? from + (landX - from) * hopOn : landX - rebound * 70;
+    const bounceY = k < impact ? FLOOR + (boxTop - FLOOR) * hopOn - Math.sin(hopOn * Math.PI) * 40
       : boxTop + rebound * (FLOOR - boxTop) - Math.sin(rebound * Math.PI) * 52;
-    if (k < impact) blob(ctx, 'fall-a', bounceX, bounceY, true);
+    if (hopOn === 0) crowdBlob(ctx, BOUNCER, tick);
+    else if (k < impact) blob(ctx, 'fall-a', bounceX, bounceY, true);
     else if (rebound < 1) openingSprite(ctx, k < 0.33 ? 'opening-blob-squash' : 'opening-blob-spring', bounceX, bounceY, true);
     else blob(ctx, 'smug', bounceX, bounceY, true);
 
@@ -561,17 +576,19 @@ const INTRO: PanelArt[] = [
       const { x: bayX, y: bayY } = bayAt(DEMO_CX, BENCH_TOP);
       capsuleAt(ctx, bayX + (catchX - bayX) * arc, bayY + (FLOOR - 27 - bayY) * arc - Math.sin(arc * Math.PI) * 47, 0.24);
     }
-    if (k > 0.36 && k < 0.98) {
+    if (k <= 0.36) crowdBlob(ctx, THIEF, tick);
+    else if (k < 0.98) {
       const toward = span(k, 0.36, catchAt);
       const away = span(k, catchAt + 0.06, 0.97);
-      const x = catchX + (1 - toward) * 108 + away * 237;
+      const x = catchX + (1 - toward) * (LANDING[THIEF] - catchX) + away * 237;
       if (toward < 1) blob(ctx, staticWalk(tick), x, FLOOR, true);
       else openingSprite(ctx, Math.floor(tick / 6) % 2 ? 'opening-blob-carry-a' : 'opening-blob-carry-b', x, FLOOR);
     }
     // He lunges a moment too late.
     const lunge = span(k, 0.62, 0.86);
-    if (lunge > 0 && lunge < 1) openingSprite(ctx, 'opening-zorn-lunge', 40 + lunge * 150, FLOOR - Math.sin(lunge * Math.PI) * 13);
-    else zornAt(ctx, 40 + lunge * 150, FLOOR, 1, lunge === 1 ? 'hit' : 'idle');
+    if (lunge > 0 && lunge < 1) openingSprite(ctx, 'opening-zorn-lunge', BACKED_OFF + lunge * 150, FLOOR - Math.sin(lunge * Math.PI) * 13);
+    else if (lunge === 0) openingSprite(ctx, 'opening-zorn-startled', BACKED_OFF, FLOOR);
+    else zornAt(ctx, BACKED_OFF + 150, FLOOR, 1, 'hit');
   },
   // 10. In the galleria the thief climbs the statue and slots the capsule into its chest. The Brassman wakes and stomps off.
   (ctx, k, tick) => {
@@ -1172,6 +1189,13 @@ const BS_INTRO: PanelArt[] = [
 // is shown by things drifting and being dragged toward it at a steady pace.
 
 const PORTAL = { x: 340, y: 80 } as const;
+/** Where he stops at the bench to slot the capsule home, and holds on through the pull (ending 1 to 3). */
+const AT_BENCH = 178;
+/** The last Staticling, clinging to the doorframe from the start of the pull until its grip goes in panel 3. */
+const CLING = { x: 432, feet: FLOOR - 46 } as const;
+function clinger(ctx: Ctx, tick: number): void {
+  blob(ctx, 'fall-b', CLING.x, CLING.feet + Math.sin(tick / 12) * 1.5, true);
+}
 /** Some Staticlings have hopped onto the bench while the rest crowd the near side of the aisle. */
 const LEFT_BEHIND = [
   { x: 406, feet: FLOOR + 22 },
@@ -1220,19 +1244,19 @@ function pull(ctx: Ctx, tick: number, strength: number): void {
  * stands, leaning toward the portal; from 0 to 1 it is pulled off its feet
  * along a curve and shrinks into the portal's mouth.
  */
-function dragged(ctx: Ctx, fromX: number, fromFeet: number, u: number, tick: number, i: number): void {
+function dragged(ctx: Ctx, fromX: number, fromFeet: number, u: number, tick: number, i: number, size = 1.25): void {
   if (u >= 1) return;
   if (u <= 0) {
     // Digging in: it leans away, feet planted, and wobbles slowly (no shaking).
     const lean = Math.sin(tick / 11 + i) * 1.5;
-    blob(ctx, Math.floor(tick / 10 + i) % 2 ? 'walk-a' : 'walk-b', fromX + lean, fromFeet, fromX > PORTAL.x, 1.25);
+    blob(ctx, Math.floor(tick / 10 + i) % 2 ? 'walk-a' : 'walk-b', fromX + lean, fromFeet, fromX > PORTAL.x, size);
     return;
   }
   const t = ease(u);
   const x = fromX + (PORTAL.x - fromX) * t;
   const feet = fromFeet + (PORTAL.y + 14 - fromFeet) * t - Math.sin(t * Math.PI) * 24;
   ctx.globalAlpha = 1 - span(u, 0.75, 1);
-  blob(ctx, i % 2 ? 'fall-a' : 'fall-b', x, feet, fromX > PORTAL.x, 1.25 * (1 - 0.7 * t));
+  blob(ctx, i % 2 ? 'fall-a' : 'fall-b', x, feet, fromX > PORTAL.x, size * (1 - 0.7 * t));
   ctx.globalAlpha = 1;
 }
 
@@ -1287,8 +1311,8 @@ const ENDING: PanelArt[] = [
     LEFT_BEHIND.forEach(({ x, feet }, i) => {
       blob(ctx, Math.floor(tick / 8 + i) % 2 ? 'walk-a' : 'walk-b', x, feet - Math.abs(Math.sin(tick / 9 + i)) * 4, i % 2 === 0, 1.25);
     });
-    const stop = 178;
-    const x = walker(ctx, k, 0, 0.42, 470, stop, FLOOR, tick);
+    clinger(ctx, tick); // already hanging on to the doorframe as he runs in
+    const x = walker(ctx, k, 0, 0.42, 470, AT_BENCH, FLOOR, tick);
     // The capsule: in his hand while he runs, then a short toss into the bay.
     const bay = bayAt(DEMO_CX, BENCH_TOP);
     const held = { x: x - 12, y: FLOOR - 30 };
@@ -1308,8 +1332,10 @@ const ENDING: PanelArt[] = [
       const start = 0.12 + i * 0.09;
       dragged(ctx, x, feet, (k - start) / 0.16, tick, i);
     });
-    // He holds on to the bench, leaning away from it all.
-    openingSprite(ctx, 'opening-zorn-startled', 56, FLOOR);
+    // One got as far as the door and hangs on to the frame.
+    clinger(ctx, tick);
+    // He holds on to the bench where he stopped, leaning away from it all.
+    openingSprite(ctx, 'opening-zorn-startled', AT_BENCH, FLOOR);
   },
   // 3. The last one clings to the doorframe, lets go, and is gone. The portal shrinks shut; he unplugs the device.
   (ctx, k, tick) => {
@@ -1320,11 +1346,11 @@ const ENDING: PanelArt[] = [
     pull(ctx, tick, 1 - span(k, 0.3, 0.5));
     // Clinging to the doorframe, stretched toward the portal, until its grip goes.
     const letGo = (k - 0.22) / 0.18;
-    if (letGo <= 0) blob(ctx, 'fall-b', 432, FLOOR - 46 + Math.sin(tick / 12) * 1.5, true);
-    else dragged(ctx, 432, FLOOR - 46, letGo, tick, 1);
+    if (letGo <= 0) clinger(ctx, tick);
+    else dragged(ctx, CLING.x, CLING.feet, letGo, tick, 1, 1.5);
     // Then he walks to the wall and pulls the plug.
-    if (k < 0.68) openingSprite(ctx, 'opening-zorn-startled', 56, FLOOR);
-    else if (k < 0.8) walker(ctx, k, 0.68, 0.8, 56, 113, FLOOR, tick);
+    if (k < 0.68) openingSprite(ctx, 'opening-zorn-startled', AT_BENCH, FLOOR);
+    else if (k < 0.8) walker(ctx, k, 0.68, 0.8, AT_BENCH, 113, FLOOR, tick);
     else if (k < 0.92) openingSprite(ctx, 'opening-zorn-plug', 113, FLOOR, true);
     else zornAt(ctx, 113, FLOOR, 1, 'thumb');
   },
@@ -1339,7 +1365,9 @@ const ENDING: PanelArt[] = [
     const laugh = span(k, 0.15, 0.4);
     lesson(ctx, tick, laugh, words.ending.ha);
     if (k < 0.15) bubble(ctx, 352, 70, '!');
-    zornAt(ctx, 365, FLOOR, -1, k < 0.15 ? 'idle' : 'thumb', Math.floor(tick / 40));
+    // He holds the pose panel 4 ended on through the punchline, then gives the thumbs-up.
+    if (k < 0.15) openingSprite(ctx, 'opening-zorn-teach', 365, FLOOR, true);
+    else zornAt(ctx, 365, FLOOR, -1, 'thumb', Math.floor(tick / 40));
   },
   // 6. The End.
   (ctx, k, tick, words) => {
@@ -1371,21 +1399,26 @@ const PANELS: Record<SceneId, PanelArt[]> = {
   ending: ENDING,
 };
 
+/** The portal-room camera: zoom and the room's left edge on screen, and how far right the ending's pan starts. */
+const ROOM_ZOOM = 1.125;
+const ROOM_LEFT = 24;
+const ROOM_PAN = 32;
+
 export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void {
   const panel = SCENES[scene.id][scene.panel]!;
   const k = Math.min(1, scene.panelT / frames(panel.seconds));
   rect(ctx, X.dark, 0, 0, W, VIEW.height);
   ctx.save();
-  // Close in on the bench and portal for these panels. The wider views leave room for the doorway.
-  if (scene.id === 'intro' && (scene.panel === 6 || scene.panel === 7)) {
-    ctx.scale(1.25, 1.25);
-    ctx.translate(-24, 0);
-  } else if ((scene.id === 'intro' && scene.panel === 8) || (scene.id === 'ending' && scene.panel === 2)) {
-    ctx.scale(1.125, 1.125);
-    ctx.translate(-24, 0);
-  } else if (scene.id === 'ending' && scene.panel < 2) {
-    ctx.scale(1.25, 1.25);
-    ctx.translate(scene.panel === 0 ? -Math.round(74 - 32 * span(k, 0, 0.42)) : -28, 0);
+  // The classroom panels with the portal (opening 7 to 9, ending 1 to 3) share one camera, closer in than the
+  // other panels, so a cut from one of them to the next never jumps the room. Only the ending's first panel moves
+  // it: a pan in from the doorway that comes to rest on that same framing.
+  const portalRoom = (scene.id === 'intro' && scene.panel >= 6 && scene.panel <= 8) || (scene.id === 'ending' && scene.panel <= 2);
+  if (portalRoom) {
+    const pan = scene.id === 'ending' && scene.panel === 0 ? 1 - span(k, 0, 0.42) : 0;
+    ctx.scale(ROOM_ZOOM, ROOM_ZOOM);
+    // Whole screen pixels only, so the pan glides instead of stepping a logical pixel at a time.
+    const px = ROOM_ZOOM * ART;
+    ctx.translate(-Math.round((ROOM_LEFT + ROOM_PAN * pan) * px) / px, 0);
   }
   PANELS[scene.id][scene.panel]!(ctx, k, scene.t, words);
   ctx.restore();
