@@ -55,7 +55,7 @@ export const FIELDHOUSE_WORDS = {
 type DeckPlan = { id: string; x: number; to: number; on: number };
 
 export const FIELDHOUSE_PLAN = {
-  name: 'Field House',
+  name: 'Keys to the Field House',
   widthTiles: 368,
   floorRow: 14,
   spawnTile: 3,

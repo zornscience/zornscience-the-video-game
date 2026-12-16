@@ -11,7 +11,8 @@ const en = {
   menuContinue: 'Continue: Stage {n}',
   menuOptions: 'Options',
   menuAbout: 'About',
-  menuAboutCopy: 'Credits are still in the copier. It’s jammed.',
+  menuAboutCopy:
+    'Created by Nick Zorn for ZornScience.org.\nMusic: Gemini. Art: ChatGPT. Code: Claude. Sounds: Pixabay creators.\nFair Verona High School is fictional.\n© 2026 Nick Zorn · CC BY-NC-SA 4.0',
   menuBack: 'Back to Main Menu',
   menuSound: 'Sound',
   menuMusic: '♪ Sound',
@@ -38,6 +39,7 @@ const en = {
   padLeft: 'LEFT',
   padRight: 'RIGHT',
   padJump: 'JUMP',
+  rotateHint: 'Turn your phone sideways for a bigger view.',
 
   hudScore: 'Score',
   hudAtoms: 'Atoms',
@@ -175,9 +177,9 @@ const en = {
   loadRetry: 'Try again',
   loadBusy: 'Loading…',
 
-  // ---- Level 2: Three-Minute Passing Period ----
-  titleHall: 'ZornScience: Three-Minute Passing Period',
-  canvasLabelHall: 'Three-Minute Passing Period. Run and jump down the locker hall to the galleria doors before the tardy bell.',
+  // ---- Level 2: One-Minute Passing Period ----
+  titleHall: 'ZornScience: One-Minute Passing Period',
+  canvasLabelHall: 'One-Minute Passing Period. Run and jump down the locker hall to the galleria doors before the tardy bell.',
   hudBellIn: 'Bell in',
   hudLate: 'Late',
 
@@ -469,7 +471,7 @@ const en = {
   gameOverTextAuditorium: 'No extra lives left. Retry starts at the backstage door with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Level 8: Field House (the indoor track) ----
-  titleFieldhouse: 'ZornScience: Field House',
+  titleFieldhouse: 'ZornScience: Keys to the Field House',
   canvasLabelFieldhouse: 'Field House, the indoor track. Jump the fast equipment carts, wait out the vents, cross the volleyball gaps on the mezzanines, find three keys, and reach the maintenance hatch.',
   goalKeys: 'Take 3 keys: first mezzanine, infield balcony, low mezzanine.',
   hintFhStart: 'The Field House. The survey says the way down is at the far end of the track.',
@@ -605,7 +607,8 @@ const es: Strings = {
   menuContinue: 'Continuar: Nivel {n}',
   menuOptions: 'Opciones',
   menuAbout: 'Acerca del juego',
-  menuAboutCopy: 'Los créditos siguen en la copiadora. Se atascó.',
+  menuAboutCopy:
+    'Creado por Nick Zorn para ZornScience.org.\nMúsica: Gemini. Arte: ChatGPT. Código: Claude. Sonidos: creadores de Pixabay.\nFair Verona High School es ficticia.\n© 2026 Nick Zorn · CC BY-NC-SA 4.0',
   menuBack: 'Volver al menú principal',
   menuSound: 'Sonido',
   menuMusic: '♪ Sonido',
@@ -632,6 +635,7 @@ const es: Strings = {
   padLeft: 'IZQ.',
   padRight: 'DER.',
   padJump: 'SALTAR',
+  rotateHint: 'Gira el teléfono de lado para ver el juego más grande.',
 
   hudScore: 'Puntos',
   hudAtoms: 'Átomos',
@@ -769,8 +773,8 @@ const es: Strings = {
   loadBusy: 'Cargando…',
 
   // ---- Nivel 2 ----
-  titleHall: 'ZornScience: Tres minutos entre clases',
-  canvasLabelHall: 'Tres minutos entre clases. Corre y salta por el pasillo de casilleros hasta las puertas de la galería antes del timbre.',
+  titleHall: 'ZornScience: Un minuto entre clases',
+  canvasLabelHall: 'Un minuto entre clases. Corre y salta por el pasillo de casilleros hasta las puertas de la galería antes del timbre.',
   hudBellIn: 'Timbre en',
   hudLate: 'Tarde',
 
@@ -1056,7 +1060,7 @@ const es: Strings = {
   gameOverTextAuditorium: 'No quedan vidas extra. Reintentar empieza en la puerta del escenario con 3 vidas extra, y los átomos y puntos de este nivel empiezan de cero.',
 
   // ---- Nivel 8: el pabellón ----
-  titleFieldhouse: 'ZornScience: El pabellón',
+  titleFieldhouse: 'ZornScience: Las llaves del pabellón',
   canvasLabelFieldhouse: 'El pabellón, la pista cubierta. Salta los carritos rápidos, espera a los respiraderos, cruza los huecos con balones en los entresuelos, halla tres llaves y llega a la trampilla.',
   goalKeys: 'Toma 3 llaves: primer entresuelo, balcón del campo, entresuelo bajo.',
   hintFhStart: 'El pabellón. El plano dice que la bajada está al fondo de la pista.',

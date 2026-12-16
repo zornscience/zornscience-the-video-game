@@ -1181,6 +1181,43 @@ button[aria-pressed='true'] {
   border-left: 2px solid var(--line);
 }
 
+/* A touch phone held upright: the picture is small, so suggest turning it.
+   The hint sits in the middle of the empty space above the pads, under the
+   hall's bell clock, and lets every touch through to the zones below it. */
+#rotate-hint {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (min-height: 640px) {
+  #rotate-hint {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    align-self: center;
+    justify-self: center;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    max-width: 82%;
+    margin: 0 0 72px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #0f161e;
+    color: var(--dim);
+    font-size: 15px;
+    line-height: 1.35;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  body.scene #rotate-hint,
+  .stage-card-showing #rotate-hint {
+    visibility: hidden;
+  }
+}
+
 .pads {
   display: flex;
   gap: 10px;
@@ -1329,19 +1366,38 @@ button[aria-pressed='true'] {
   }
 }
 
-/* A wide screen: the logo sits in the middle of the top bar, centred over the playfield, between the status and the buttons. */
+/* A wide screen: the logo joins the top bar between the status and the buttons.
+   It has a column of its own, so the Goggles and challenge chips can never slide
+   under it (they did at 1280 and 1440 wide, in Spanish worst of all). */
 @media (orientation: landscape) and (min-width: 1220px) {
   #app {
-    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'status logo buttons'
+      'play play play';
   }
 
   #logo {
     display: flex;
+    width: 330px;
+    height: 52px;
+  }
+}
+
+/* Wide enough that the status and its chips clear the middle: the logo sits centred over the playfield. */
+@media (orientation: landscape) and (min-width: 1760px) {
+  #app {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'status buttons'
+      'play play';
+  }
+
+  #logo {
     position: absolute;
     top: var(--safe-top);
     left: 50%;
-    width: 330px;
-    height: 52px;
     transform: translateX(-50%);
   }
 }

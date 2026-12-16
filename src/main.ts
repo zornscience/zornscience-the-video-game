@@ -194,6 +194,7 @@ function applyLang(): void {
   padLeft.textContent = t('padLeft');
   padRight.textContent = t('padRight');
   padJump.textContent = t('padJump');
+  el('rotate-hint-text').textContent = t('rotateHint');
   el('lbl-score').textContent = t('hudScore');
   el('lbl-atoms').textContent = t('hudAtoms');
   el('lbl-lives').textContent = t('hudLives');

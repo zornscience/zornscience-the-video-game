@@ -3,11 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="ZornScience: The Video Game. Help Mr. Zorn chase the Brassman through Fair Verona High School in a free browser platformer for keyboard and touch, in English and Spanish." />
+    <meta property="og:title" content="ZornScience: The Video Game" />
+    <meta property="og:description" content="Help Mr. Zorn chase the Brassman through Fair Verona High School. A free browser platformer in English and Spanish." />
+    <meta property="og:type" content="website" />
     <meta name="theme-color" content="#121a23" />
-    <title>ZornScience: The Demo Went Fine</title>
-    <!-- Inline empty icon: stops the browser asking the site root for /favicon.ico. -->
-    <link rel="icon" href="data:," />
+    <title>ZornScience: The Video Game</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
@@ -137,6 +139,8 @@
             <div id="pad-jump" class="pad">JUMP</div>
           </div>
         </div>
+        <!-- A phone held upright: a suggestion, in the empty space between the picture and the pads, to turn it. -->
+        <p id="rotate-hint" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="7" y="2.5" width="10" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20.5 13a8.5 8.5 0 0 1-6 8.1M14.5 21.1l1.9-2.6M14.5 21.1l2.9 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="rotate-hint-text"></span></p>
       </main>
 
       <div id="overlay" hidden>

@@ -101,7 +101,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 [LEVEL-1-NOTES.md](LEVEL-1-NOTES.md) has the choices made in this build, the measured jumps, what was verified and how, and the device checklist.
 
-## Level 2: Three-Minute Passing Period
+## Level 2: One-Minute Passing Period
 
 The blue-locker hall, from the lab door to the galleria: eight beats, 35 atoms, 13 lockers, four book carts, eight wet floors, eight Staticlings (three of them drop from the ceiling), one Coffee, two pairs of goggles, one protein bar, one check-in, and a sixty-second countdown to the tardy bell (the lab demo ate most of the three-minute passing period). Mr. Zorn, the atoms and the pickups are Level 1's. The lockers, carts, jar, wall fittings, check-in stand and galleria doors come from the Level 2 sprite pack; the hall itself (ceiling, plaster, granite wainscot, wall lockers, doors, windows, terrazzo floor) is drawn in code.
 

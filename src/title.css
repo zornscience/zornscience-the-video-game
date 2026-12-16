@@ -85,6 +85,20 @@
   color: #efd1e5;
 }
 
+/* The credits: one line per credit. */
+#title-about-copy {
+  white-space: pre-line;
+}
+
+/* A short screen: the credits in smaller type, so Back stays on screen. */
+@media (max-height: 420px) {
+  #title-screen #title-about-copy {
+    margin-bottom: 6px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+}
+
 .title-actions {
   display: grid;
   gap: 9px;
