@@ -2858,6 +2858,37 @@ const blockAt = (page, wx, wy, w, h) =>
     return out;
   }, [wx, wy, w, h]);
 
+/** Like blockAt, but read in the page on the first drawn frame whose tick (mod `period`) is in [lo, hi), so a slow
+ *  runner can't let the moment pass between noticing it and reading the canvas (CI read 5 of 80 pixels this way). */
+const blockAtTick = (page, period, lo, hi, wx, wy, w, h) =>
+  page.evaluate(([per, a, b, x, y, bw, bh]) => new Promise((resolve, reject) => {
+    const start = performance.now();
+    const look = () => {
+      const z = window.__zorn.snapshot();
+      if (z.tick % per < a || z.tick % per >= b) {
+        if (performance.now() - start > 8000) reject(new Error(`no frame at tick ${a}-${b} of ${per}`));
+        else requestAnimationFrame(look);
+        return;
+      }
+      const cv = document.getElementById('game');
+      const copy = document.createElement('canvas');
+      copy.width = cv.width;
+      copy.height = cv.height;
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(cv, 0, 0);
+      const k = cv.width / 480;
+      const out = [];
+      for (let j = 0; j < bh; j++) {
+        for (let i = 0; i < bw; i++) {
+          const p = g.getImageData(Math.floor((x + i - Math.round(z.cameraX) + 0.5) * k), Math.floor((y + j - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+          out.push(`${p[0]},${p[1]},${p[2]}`);
+        }
+      }
+      resolve(out);
+    };
+    requestAnimationFrame(look);
+  }), [period, lo, hi, wx, wy, w, h]);
+
 /** The playfield as it is drawn now: one colour per logical pixel, row by row. */
 const frameColours = (page) =>
   page.evaluate(() => {
@@ -3094,11 +3125,9 @@ async function galleriaDesktop(browser) {
   await stand(page, F.exit.x - 120, F.gallery);
   await settle(page);
   const opening = [F.tear.x - 8, F.tear.y - 5, 8, 10]; // the left half of the opening, at its middle
-  await waitFor(page, (x) => x.tick % 150 >= 72 && x.tick % 150 < 80, 6000, 'the top of a try at the tear');
-  const pressedOn = await blockAt(page, ...opening);
+  const pressedOn = await blockAtTick(page, 150, 72, 80, ...opening);
   await shot(page, 'galleria-desktop-tear-pressed');
-  await waitFor(page, (x) => x.tick % 150 >= 128 && x.tick % 150 < 140, 6000, 'the rest after the try');
-  const atRest = await blockAt(page, ...opening);
+  const atRest = await blockAtTick(page, 150, 128, 140, ...opening);
   const touched = pressedOn.filter((c, i) => c !== atRest[i]).length;
   check('the small Staticling reaches the tear: at the top of a try it is drawn inside the opening, and at rest it is not', touched >= 8, `${touched} of ${pressedOn.length} pixels of the opening change`);
   s = await reachCafeteria(page, F, keys.hold, keys.release);
