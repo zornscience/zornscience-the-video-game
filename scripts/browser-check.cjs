@@ -6365,6 +6365,25 @@ async function rotateHint(browser) {
     check(`${w}x${h} ${lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
     await ctx.close();
   }
+  // A squarer upright screen (Nick's review, Dec 16): at 615 x 640 the hint covered the top of Jump. It stays away there,
+  // and at the narrowest shape that still shows it, the hall's bell clock and the pads stay clear of it.
+  {
+    const { ctx, page, log } = await openPage(browser, { width: 615, height: 640, touch: true, query: '&nointro&level=2&lang=es' });
+    await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
+    const b = await box(page);
+    check('615x640 es, the hall: no rotate hint on a squarer upright screen, so nothing covers Jump', !b.shown, JSON.stringify(b));
+    check('615x640 es: no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, log } = await openPage(browser, { width: 360, height: 640, touch: true, query: '&nointro&level=2&lang=es' });
+    await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
+    const b = await box(page);
+    const clock = await page.evaluate(() => document.getElementById('bell-clock').getBoundingClientRect().bottom);
+    check('360x640 es, the hall (the squarest shape that shows it): the hint shows below the bell clock and above the pads', b.shown && b.top >= clock && b.bottom <= b.padsTop, `${JSON.stringify(b)}, clock ends ${clock}`);
+    check('360x640 es: no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+    await ctx.close();
+  }
   const { ctx, page } = await openPage(browser, { width: 412, height: 915, query: '&nointro' });
   await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
   check('a mouse-and-keyboard window shaped like a phone shows no rotate hint', !(await box(page)).shown);

@@ -1183,12 +1183,14 @@ button[aria-pressed='true'] {
 
 /* A touch phone held upright: the picture is small, so suggest turning it.
    The hint sits in the middle of the empty space above the pads, under the
-   hall's bell clock, and lets every touch through to the zones below it. */
+   hall's bell clock, and lets every touch through to the zones below it. Only
+   on a tall, narrow screen: on a squarer one (615 x 640, or 426 x 640) the picture is
+   already big and the space above the pads too short for it. */
 #rotate-hint {
   display: none;
 }
 
-@media (orientation: portrait) and (pointer: coarse) and (min-height: 640px) {
+@media (orientation: portrait) and (pointer: coarse) and (min-height: 640px) and (max-aspect-ratio: 9/16) {
   #rotate-hint {
     grid-row: 2;
     grid-column: 1 / -1;
@@ -1200,8 +1202,8 @@ button[aria-pressed='true'] {
     align-items: center;
     gap: 6px;
     max-width: 82%;
-    margin: 0 0 72px;
-    padding: 10px 16px;
+    margin: 0 0 40px;
+    padding: 8px 14px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: #0f161e;
