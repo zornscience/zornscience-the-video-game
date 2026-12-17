@@ -540,6 +540,10 @@ const INTRO: PanelArt[] = [
     if (plugged && k < 0.62) {
       for (let i = 0; i < 4; i++) rect(ctx, '#c9a6ff', DEMO_X - 6 + ((i * 29 + tick * 3) % 40), DEMO_TOP - 16 + ((i * 17 + tick) % 14), 2, 2);
     }
+    // Once it has power the case glows (one slow swell), and a bolt crawls from it across the room. Where it
+    // strikes, the portal tears open; the bolt fades as the portal grows. Steady light, no flashing.
+    deviceGlow(ctx, span(k, 0.45, 0.52));
+    discharge(ctx, span(k, 0.48, 0.55), 1 - span(k, 0.6, 0.7), tick);
     const open = span(k, 0.55, 0.95);
     if (open > 0) introPortal(ctx, 340, 80, 0.2 + open * 0.8);
     brownout(ctx, k, 0.42, 0.7);
@@ -549,6 +553,7 @@ const INTRO: PanelArt[] = [
     classroom(ctx);
     wallPower(ctx, 84, 105, 'plugged', CORD_X, CORD_Y);
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, true);
+    deviceGlow(ctx, 1);
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
     const count = 8;
     for (let i = 0; i < count; i++) {
@@ -568,6 +573,7 @@ const INTRO: PanelArt[] = [
     wallPower(ctx, 84, 105, 'plugged', CORD_X, CORD_Y);
     const popped = k > 0.3;
     demonstrator(ctx, DEMO_X, DEMO_TOP, DEMO_SCALE, !popped);
+    deviceGlow(ctx, 1 - span(k, 0.3, 0.45)); // it dims once the capsule is knocked out
     introPortal(ctx, 340, 80, 0.95 + Math.sin(tick / 9) * 0.05);
     // The crowd keeps hopping in place, each where it landed in panel 8.
     for (let i = 0; i < LANDING.length; i++) if (i !== BOUNCER && i !== THIEF) crowdBlob(ctx, i, tick);
@@ -1231,16 +1237,61 @@ const LEFT_BEHIND = [
 /** The portal breathing, at full size. */
 const portalNow = (tick: number): number => 0.95 + Math.sin(tick / 9) * 0.05;
 
+/**
+ * The bolt from the device to where the portal opens: a jagged line that crawls out to its full length as
+ * `reach` goes 0 to 1, at `fade` strength. Its kinks change shape slowly (every 10 steps), never blink.
+ */
+function discharge(ctx: Ctx, reach: number, fade: number, tick: number): void {
+  if (reach <= 0 || fade <= 0) return;
+  const x0 = DEMO_CX + 4;
+  const y0 = DEMO_TOP + 2;
+  const x1 = 340;
+  const y1 = 80;
+  const n = 12;
+  const shape = Math.floor(tick / 10);
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    if (u > reach) break;
+    // A small fixed hash per kink and shape: up to 7 px off the straight line, none at the two ends.
+    const h = Math.sin((i + 1) * 12.9898 + shape * 78.233) * 43758.5453;
+    const off = i === 0 || i === n ? 0 : ((h - Math.floor(h)) * 2 - 1) * 7;
+    pts.push([x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 18 + off]);
+  }
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  // A soft glow where it strikes.
+  const [tx, ty] = pts[pts.length - 1]!;
+  const g = ctx.createRadialGradient(tx, ty, 1, tx, ty, 16);
+  g.addColorStop(0, `rgba(220, 190, 255, ${(0.8 * fade).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(176, 108, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(tx - 16, ty - 16, 32, 32);
+  ctx.globalAlpha = 0.6 * fade;
+  ctx.strokeStyle = '#a45cff';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.globalAlpha = fade;
+  ctx.strokeStyle = '#fbf6ff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** A slow glow round the device once the capsule is home: one swell up, then it holds. */
 function deviceGlow(ctx: Ctx, amount: number): void {
   if (amount <= 0) return;
   const cx = DEMO_CX;
   const cy = DEMO_TOP + DEMO_H / 2;
-  const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 44);
-  g.addColorStop(0, `rgba(176, 150, 255, ${(0.45 * amount).toFixed(3)})`);
+  const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 50);
+  g.addColorStop(0, `rgba(190, 160, 255, ${(0.7 * amount).toFixed(3)})`);
+  g.addColorStop(0.45, `rgba(176, 150, 255, ${(0.3 * amount).toFixed(3)})`);
   g.addColorStop(1, 'rgba(176, 150, 255, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(cx - 44, cy - 44, 88, 88);
+  ctx.fillRect(cx - 50, cy - 50, 100, 100);
 }
 
 /** Loose paper and dust drifting toward the portal at a steady pace: the pull. */
