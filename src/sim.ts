@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
-import { boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
+import { boomHurtRects, boomRiderRect, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
@@ -160,6 +160,7 @@ export interface BookCartState {
   stopped: boolean; // a stop-start cart standing at one end of its patrol
   t: number; // frames into the stop or the roll
   parked: boolean; // the jam is cleared: it stopped for good
+  crewDown: number[]; // the step each of an equipment cart's riders was stomped flat, -1 while it is up; same order as crewRects
 }
 
 /** A paper burst's cycle, and whether it has fired since the attempt started (the spent sheets are drawn only after a real burst). */
@@ -210,7 +211,11 @@ export interface BoomState {
   x: number; // left edge
   prevX: number;
   dir: -1 | 1;
+  downAt: number; // the step its Staticling was stomped flat, -1 while it rides; it stays flat until the next respawn
 }
+
+/** For this long after its rider is stomped, the boom's other parts do not hurt him: he bounces clear of the mast. */
+export const BOOM_STOMP_GRACE = 0.25;
 
 export interface SimState {
   tick: number;
@@ -520,7 +525,8 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   // A tray's rider stomped flat is back on its tray after a respawn, like every other Staticling.
   state.trayStomps = (level.trays ?? []).map(() => -1);
   state.flats = (level.flats ?? []).map((d) => flatStart(d, tune));
-  state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir }));
+  // A boom's rider stomped flat is back aboard after a respawn, like every other Staticling.
+  state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir, downAt: -1 }));
   state.brass = level.brass ? brassStart(level.brass) : null;
   state.roamer = level.roamer ? roamerStart(level.roamer, tune, state.wipeouts) : null;
 }
@@ -617,7 +623,7 @@ function liftStart(def: LiftDef): LiftState {
 }
 
 function cartStart(def: BookCartDef, rush: boolean, tune: Tunables, state: SimState, level: Level): BookCartState {
-  const c: BookCartState = { x: def.startX, prevX: def.startX, dir: def.dir, rider: rush && def.rider ? 'live' : 'none', riderT: 0, stopped: !!def.stops, t: 0, parked: false };
+  const c: BookCartState = { x: def.startX, prevX: def.startX, dir: def.dir, rider: rush && def.rider ? 'live' : 'none', riderT: 0, stopped: !!def.stops, t: 0, parked: false, crewDown: Array.from({ length: def.crew ?? 0 }, () => -1) };
   if (!def.stops) return c;
   // Where its loop has got to after `offset` seconds, played out step by step so it is exactly where the stepping would put it.
   const parked = jamCleared(state, level) && !!level.jam?.carts.includes(def.id);
@@ -1704,6 +1710,8 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     stompStaticlings(state, level, tune, body);
     stompRiders(state, level, tune, body);
     stompTrayRiders(state, level, tune, body);
+    stompCrews(state, level, tune, body);
+    stompBoomRiders(state, level, tune, body);
     kickBrass(state, level, tune, body);
     const hazard = hazardTouched(state, level, tune, body);
     if (!hazard || state.shieldTimer > 0) {
@@ -1845,6 +1853,45 @@ function stompTrayRiders(state: SimState, level: Level, tune: Tunables, body: Re
   }
 }
 
+/** The same for the Staticlings riding an equipment cart (Level 8). Each lies flat in the cart until the next respawn. */
+function stompCrews(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const p = state.player;
+  if (p.vy <= 0) return;
+  const prevFeet = p.prevY + tune.playerHeight;
+  let stomped = false;
+  for (let ci = 0; ci < state.carts.length; ci++) {
+    const c = state.carts[ci]!;
+    const crew = crewRects(level, tune, c.x, level.bookCarts[ci]!);
+    for (let k = 0; k < crew.length; k++) {
+      const r = crew[k]!;
+      if ((c.crewDown[k] ?? -1) >= 0 || !overlaps(body, r) || prevFeet > r.y + 4) continue;
+      c.crewDown[k] = state.tick;
+      stomped = true;
+    }
+  }
+  if (!stomped) return;
+  p.vy = -tune.stompBounce;
+  p.jumping = false;
+  state.events.push('stomp');
+}
+
+/** The same for the Staticling riding a lighting boom (Level 7). It lies flat on the base until the next respawn. */
+function stompBoomRiders(state: SimState, level: Level, tune: Tunables, body: Rect): void {
+  const p = state.player;
+  if (p.vy <= 0) return;
+  const prevFeet = p.prevY + tune.playerHeight;
+  for (let i = 0; i < state.booms.length; i++) {
+    const b = state.booms[i]!;
+    if (b.downAt >= 0) continue;
+    const r = boomRiderRect(level.booms![i]!, tune, b.x, b.dir);
+    if (!overlaps(body, r) || prevFeet > r.y + 4) continue;
+    b.downAt = state.tick;
+    p.vy = -tune.stompBounce;
+    p.jumping = false;
+    state.events.push('stomp');
+  }
+}
+
 /** The body of a tray's rider while it can hurt: out over the belt and not stomped flat this trip. */
 export function trayRiderLive(state: SimState, level: Level, tune: Tunables, i: number): Rect | null {
   const def = level.trays![i]!;
@@ -1914,7 +1961,9 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (r && overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.booms.length; i++) {
-    for (const r of boomHurtRects(level.booms![i]!, tune, state.booms[i]!.x, state.booms[i]!.dir)) if (overlaps(body, r)) return r;
+    const b = state.booms[i]!;
+    if (b.downAt >= 0 && state.tick - b.downAt < frames(BOOM_STOMP_GRACE)) continue;
+    for (const r of boomHurtRects(level.booms![i]!, tune, b.x, b.dir, b.downAt >= 0)) if (overlaps(body, r)) return r;
   }
   for (let i = 0; i < (level.trays ?? []).length; i++) {
     const def = level.trays![i]!;
@@ -1934,7 +1983,8 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     if (c.parked) continue;
     const r = bookCartRect(level, tune, c.x, level.bookCarts[ci]);
     if (overlaps(body, r)) return r;
-    for (const cr of crewRects(level, tune, c.x, level.bookCarts[ci]!)) if (overlaps(body, cr)) return cr;
+    const crew = crewRects(level, tune, c.x, level.bookCarts[ci]!);
+    for (let k = 0; k < crew.length; k++) if ((c.crewDown[k] ?? -1) < 0 && overlaps(body, crew[k]!)) return crew[k]!;
   }
   return null;
 }

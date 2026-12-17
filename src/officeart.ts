@@ -5,7 +5,7 @@
 // cut for the game at art density (two sprite pixels to a logical pixel, so
 // they are stamped with put) by scripts/cut-level5.py. What the pack has no
 // art for is drawn in code here, in the pack's colours: the wall, the mail
-// slots, the windows, the signs, the wall counters, the jam lamps, the tray lamps, the paper critters'
+// slots, the windows, the signs, the wall counters, the jam lamps, the paper critters'
 // eyes, and the lock on the door. All of it is original art for the fictional
 // Fair Verona High School.
 
@@ -562,10 +562,8 @@ export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables
   if (x > W + 20 || x + def.w < -20) return;
   const mid = def.y + def.h / 2;
   const mouth = def.dir < 0 ? x + def.w : x; // the tray it comes out of
-  if (js.phase === 'warn') {
-    // Nothing gives the burst away: no warning sheets or triangles, no chevrons, and the tray's lamp stays as it is at rest.
-    lamp(ctx, mouth, def.y - 8, K.spent);
-  } else if (js.phase === 'active') {
+  // Nothing gives the burst away, and no lamp on either tray shows which way it fires (Nick, Dec 14 and Dec 17).
+  if (js.phase === 'active') {
     const art = pack(def.dir < 0 ? 'paper-burst-left' : 'paper-burst-right');
     // The volley scrolls outward, 2 px a step, wrapping inside the band.
     const travel = (Math.floor(tick / 2) * 4) % 24;
@@ -611,9 +609,7 @@ export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables
       volley();
       ctx.restore();
     }
-    lamp(ctx, mouth, def.y - 8, K.amber);
-  } else {
-    lamp(ctx, mouth, def.y - 8, K.spent);
+  } else if (js.phase !== 'warn') {
     if (js.fired && js.t < frames(tune.jetRecover)) {
       // The spent sheets drift down and fade. They hurt nothing.
       const k = js.t / frames(tune.jetRecover);
@@ -647,14 +643,6 @@ function trayPaper(ctx: Ctx, mouthX: number, y: number, dir: -1 | 1): void {
     rect(ctx, '#d9ceb2', sx, top + 5, out + 2, 2);
     for (let k = 0; k < 2; k++) rect(ctx, '#9a8f78', sx + 3, top + 2 + k * 2, out - 5, 1);
   }
-}
-
-/** A small lamp on a copier's tray, 6 px across. */
-function lamp(ctx: Ctx, mouthX: number, y: number, color: string): void {
-  const x = Math.round(mouthX - 3);
-  rect(ctx, K.ink, x - 1, y - 1, 8, 8);
-  rect(ctx, color, x, y, 6, 6);
-  if (color === K.amber) rect(ctx, K.amberHi, x + 1, y + 1, 2, 2);
 }
 
 // ---- File carts ----------------------------------------------------------------------------

@@ -9,6 +9,7 @@
 
 import { chaseView, drawChase } from './chase';
 import { drawCool } from './tint';
+import { drawText } from './font';
 import {
   bookCartRect,
   coffeeRect,
@@ -107,6 +108,8 @@ export interface Frame {
  * look is in looks.ts; a part left out falls back to the lab's.
  */
 export interface LevelLook {
+  /** false: no EXIT sign over the way out (the basement's chamber, where the way out is the fight). */
+  exitSign?: boolean;
   /** Wall, floor and wall decor, behind everything. */
   backdrop(f: Frame): void;
   /** The furniture and the room's own fixtures. Absent: every solid as lab furniture. */
@@ -545,27 +548,26 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   if (x > VIEW.width + 16 || x + e.w < -16) return;
   if (look.exit) look.exit(ctx, x + e.w / 2, level, open, locked, tick);
   else put(ctx, door(), x - 6, e.y + e.h - 71);
-  const signY = e.y - 21;
-  edged(ctx, locked ? C.steelDark : C.exitSign, x - 1, signY, e.w + 2, 11);
-  rect(ctx, locked ? C.steelLo : C.white, x - 1, signY, e.w + 2, H);
-  if (locked) {
-    const cx = Math.round(x + e.w / 2);
-    rect(ctx, C.steelHi, cx - 2, signY + 2, 4, 4);
-    rect(ctx, C.steelDark, cx - 1, signY + 3, 2, 2);
-    rect(ctx, C.goldHi, cx - 3, signY + 5, 6, 4);
-    rect(ctx, C.steelDark, cx, signY + 6, 1, 2);
-    return;
-  }
-  const slide = Math.floor(tick / 10) % 3;
-  ctx.fillStyle = C.white;
-  for (let i = 0; i < 2; i++) {
-    const ax = x + 5 + i * 11 + slide * 2;
-    for (let k = 0; k < 4; k++) {
-      ctx.fillRect(ax + k, e.y - 19 + k, 2, 1);
-      ctx.fillRect(ax + k, e.y - 12 - k, 2, 1);
-    }
-  }
+  if (look.exitSign !== false) exitSign(ctx, Math.round(x + e.w / 2), e.y - 21);
 }
+
+/**
+ * A school EXIT sign centred on cx, its top at y: red letters on a pale lit panel in a dark case, 27 x 11.
+ * It is the only thing over a door (Nick, Dec 17): no bar, arrows or lock icon. Whether the way out is locked
+ * shows on the door itself and in the caption.
+ */
+export function exitSign(ctx: Ctx, cx: number, y: number): void {
+  const w = 27;
+  const left = cx - Math.floor(w / 2);
+  rect(ctx, C.outline, left - 1, y - 1, w + 2, 13);
+  rect(ctx, EXIT_SIGN.case, left, y, w, 11);
+  rect(ctx, EXIT_SIGN.panel, left + 1, y + 1, w - 2, 9);
+  rect(ctx, EXIT_SIGN.glow, left + 1, y + 9, w - 2, 1);
+  drawText(ctx, 'EXIT', left + 3, y + 2, EXIT_SIGN.letters);
+}
+
+/** The EXIT sign's colours. */
+const EXIT_SIGN = { case: '#3b3f46', panel: '#f4efe4', glow: '#e3d8c4', letters: '#d4202a' } as const;
 
 /** A four-point glint, growing then shrinking. k runs 0 to 1. */
 function sparkle(ctx: Ctx, cx: number, cy: number, k: number): void {
@@ -798,10 +800,10 @@ export function render(
       ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
       ...state.carts.map((c, i) => bookCartRect(level, tune, c.x, level.bookCarts[i])),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
-      ...state.carts.flatMap((c, i) => crewRects(level, tune, c.x, level.bookCarts[i]!)),
+      ...state.carts.flatMap((c, i) => crewRects(level, tune, c.x, level.bookCarts[i]!).filter((_, k) => (c.crewDown[k] ?? -1) < 0)),
       ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),
-      ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir)),
+      ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir, state.booms[i]!.downAt >= 0)),
       ...(level.trays ?? []).flatMap((def, i) => {
         const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
         const rider = trayRiderLive(state, level, tune, i);

@@ -413,7 +413,7 @@ export const CREW_SCALE = 0.8;
  * An equipment cart, facing the way it is rolling, with speed lines behind it while it moves and its Staticlings
  * riding on top. The pack's cart is drawn at its hurt box's size (1.5x its cut size).
  */
-export function drawFhCart(ctx: Ctx, cs: BookCartState, def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number): void {
+export function drawFhCart(ctx: Ctx, cs: BookCartState, def: BookCartDef, level: Level, tune: Tunables, alpha: number, camX: number, simTick = 0): void {
   const wx = cs.prevX + (cs.x - cs.prevX) * alpha;
   const r = bookCartRect(level, tune, wx, def);
   const x = r.x - camX;
@@ -429,15 +429,24 @@ export function drawFhCart(ctx: Ctx, cs: BookCartState, def: BookCartDef, level:
     }
   }
   const tick = Math.floor(wx / 4); // the riders bob with the wheels, so a stopped cart's riders stand still
-  drawCrew(ctx, crewRects(level, tune, wx, def), camX, right, moving, tick, r.y);
+  drawCrew(ctx, crewRects(level, tune, wx, def), cs.crewDown, camX, right, moving, tick, r.y, simTick);
   const art = pack(right ? 'fh-cart-right' : 'fh-cart-left');
   ctx.drawImage(art, Math.round(x * ART) / ART, Math.round(r.y * ART) / ART, r.w, r.h);
 }
 
-/** The riders, drawn behind the cart's front so they sit in it: walking frames as it rolls, smug while it stops. */
-function drawCrew(ctx: Ctx, crew: Rect[], camX: number, right: boolean, moving: boolean, tick: number, top: number): void {
+/**
+ * The riders, drawn behind the cart's front so they sit in it: walking frames as it rolls, smug while it stops.
+ * One stomped flat lies in the cart, sparking for a moment like any discharged Staticling.
+ */
+function drawCrew(ctx: Ctx, crew: Rect[], down: number[], camX: number, right: boolean, moving: boolean, tick: number, top: number, simTick: number): void {
   for (let i = 0; i < crew.length; i++) {
     const c = crew[i]!;
+    const at = down[i] ?? -1;
+    if (at >= 0) {
+      const t = simTick - at;
+      drawStaticArt(ctx, t < 40 && Math.floor(t / 6) % 2 === 0 ? 'out-sparks' : 'out', c.x + c.w / 2 - camX, top + CREW.sink + 2, !right, CREW_SCALE);
+      continue;
+    }
     const hop = moving ? Math.floor((tick + i * 3) / 2) % 2 : 0;
     const feet = top + CREW.sink + 2 - hop;
     drawStaticArt(ctx, moving ? staticWalk(tick * 2 + i * 5) : 'smug', c.x + c.w / 2 - camX, feet, !right, CREW_SCALE);

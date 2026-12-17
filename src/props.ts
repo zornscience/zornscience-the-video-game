@@ -143,19 +143,41 @@ export function atom(kind: AtomKind): Sprite {
   });
 }
 
+/**
+ * Chemistry splash goggles, front on: one wide visor (not two round lenses) in a soft vinyl frame with vent
+ * buttons along the top, the elastic strap out to each side and a notch for the nose. 24 x 13 logical px.
+ * Code stand-in until ChatGPT art for prompt #50 (art-prompts/dec17-goggles-prompt.md) arrives.
+ */
 export function goggles(): Sprite {
   return sprite('pickup:goggles', () => {
-    const g = blank(22, 12);
-    px(g, C.outline, 0, 4, 22, 4); // strap and bridge
-    for (const x of [1, 12]) {
-      px(g, C.outline, x + 1, 1, 7, 10);
-      px(g, C.outline, x, 2, 9, 8);
-      px(g, C.steelHi, x + 1, 2, 7, 7);
-      px(g, C.steel, x + 2, 9, 5, 1);
-      px(g, C.cyanLo, x + 2, 4, 5, 4);
-      px(g, C.cyanHi, x + 2, 3, 5, 2);
-      px(g, C.white, x + 2, 3, 2, 1);
+    const g = blank(24, 13);
+    const frame = '#3d6fb0';
+    const frameHi = '#7fa6dc';
+    // The strap, out to each side of the frame.
+    px(g, C.outline, 0, 4, 24, 5);
+    px(g, C.strap, 0, 5, 24, 3);
+    px(g, '#5c84ee', 0, 5, 24, 1);
+    // The frame: a rounded box, its corners cut.
+    px(g, C.outline, 3, 0, 18, 13);
+    px(g, C.outline, 2, 1, 20, 11);
+    px(g, frame, 3, 1, 18, 11);
+    px(g, frameHi, 4, 1, 16, 1);
+    // Vent buttons along the top of the frame.
+    for (const vx of [5, 9, 13, 17]) {
+      px(g, frameHi, vx, 2, 2, 1);
+      px(g, C.outline, vx, 1, 2, 1);
     }
+    // The visor: one clear shield across both eyes.
+    px(g, C.cyanLo, 4, 3, 16, 7);
+    px(g, C.cyan, 5, 3, 14, 5);
+    px(g, C.cyanHi, 5, 3, 6, 1);
+    px(g, C.white, 5, 3, 2, 1);
+    px(g, C.cyanHi, 16, 6, 2, 1);
+    // The notch for the nose, cut up through the bottom of the frame.
+    g.clearRect(10, 11, 4, 2);
+    px(g, C.outline, 10, 10, 4, 1);
+    px(g, C.outline, 9, 11, 1, 2);
+    px(g, C.outline, 14, 11, 1, 2);
     return g;
   });
 }

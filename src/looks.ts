@@ -158,7 +158,7 @@ const FIELDHOUSE: LevelLook = {
   },
   furniture: ({ ctx, level, camX }) => drawFhFurniture(ctx, level, camX),
   vent: (ctx, v, vs, level, camX, _tick, tune) => drawFhVent(ctx, v, vs, level, camX, tune),
-  cart: (ctx, cs, def, level, tune, alpha, camX) => drawFhCart(ctx, cs, def, level, tune, alpha, camX),
+  cart: (ctx, cs, def, level, tune, alpha, camX, tick) => drawFhCart(ctx, cs, def, level, tune, alpha, camX, tick),
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawFhCheckpoint(ctx, x, floorY, stamped),
   exit: (ctx, x, level, _open, locked) => drawFhHatch(ctx, x, level.floorY, locked),
 };
@@ -173,6 +173,7 @@ const BASEMENT: LevelLook = {
   steam: true,
   door: drawBsHatch,
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawBsCheckpoint(ctx, x, floorY, stamped),
+  exitSign: false, // no sign (or lock) on the chamber's far wall: the fight is the way on
   exit: () => {}, // the station is drawn with the chamber's furniture: it shows the capsule's state
   front: drawBsFront,
   over: drawBsOver,

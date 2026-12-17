@@ -143,8 +143,8 @@ export const BASEMENT_PLAN = {
     { kind: 'bonus', beat: 5, x: 213, on: ON.floor, height: HIGH_ATOM },
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
 
-  // Safety Goggles in the stairwell, a protein bar at the chamber door. The Coffee is in the chamber (CHAMBER.coffee).
-  goggles: [{ x: 17, on: ON.floor }] as { x: number; on: number }[],
+  // No Safety Goggles anywhere in the basement (Nick, Dec 17). A protein bar at the chamber door; the Coffee is in the chamber (CHAMBER.coffee).
+  goggles: [] as { x: number; on: number }[],
   proteins: [{ x: 216.5, on: ON.floor }],
 
   // Scenery. Nothing here is collision.

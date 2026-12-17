@@ -7,7 +7,7 @@ import { Game, SCENES } from '../src/game';
 import { bookCartRect, cartSize, cartSpeed, crewRects, plumeRect, volleyBallRect, type Level, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
-import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
+import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, hazardTouched, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
 import { FIELDHOUSE_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
@@ -132,14 +132,44 @@ describe('the equipment cart (outline 4.1)', () => {
     s.carts[0]!.x = c.xMin;
     s.carts[0]!.stopped = true;
     const rider = crewRects(L, TUNE, c.xMin, c)[0]!;
-    // His feet just inside the rider's head, over the cart's top: only the rider touches him.
-    placePlayer(s, L, TUNE, rider.x + rider.w / 2 - W / 2, rider.y + 2);
+    // Walking into it from the side, his feet over the cart's top: only the rider touches him.
+    placePlayer(s, L, TUNE, rider.x - W + 2, rider.y + 8);
     s.player.vy = 0;
     s.shieldTimer = 0;
     s.goggles.worn = false;
     const hp = s.hp;
     step(s, NO_INPUT, L, TUNE);
     expect(s.hp).toBeLessThan(hp);
+  });
+
+  it('landing on a rider of a cart from above stomps it flat: he bounces, takes no hit, and it hurts no more', () => {
+    const s = createState(L, TUNE);
+    const c = carts[0]!;
+    s.carts[0]!.x = c.xMin;
+    s.carts[0]!.stopped = true;
+    const crew = crewRects(L, TUNE, c.xMin, c);
+    const rider = crew[0]!;
+    // Coming down onto its head, his feet just inside it.
+    placePlayer(s, L, TUNE, rider.x + rider.w / 2 - W / 2, rider.y + 1);
+    s.player.prevY = s.player.y - 3;
+    s.player.vy = 180;
+    s.shieldTimer = 0;
+    s.goggles.worn = false;
+    const hp = s.hp;
+    step(s, NO_INPUT, L, TUNE);
+    expect(s.events).toContain('stomp');
+    expect(s.hp).toBe(hp);
+    expect(s.player.vy).toBeLessThan(0);
+    expect(s.carts[0]!.crewDown[0]).toBeGreaterThanOrEqual(0);
+    // Flat in the cart, it no longer hurts from the side either.
+    expect(hazardTouched(s, L, TUNE, { x: rider.x - 2, y: rider.y, w: 4, h: 6 })).toBeNull();
+    // Back aboard after a respawn.
+    s.hp = 1;
+    for (let i = 0; i < 600 && s.carts[0]!.crewDown[0]! >= 0; i++) {
+      if (s.mode === 'play') placePlayer(s, L, TUNE, s.carts[0]!.x + 6, FLOOR);
+      step(s, NO_INPUT, L, TUNE);
+    }
+    expect(s.carts[0]!.crewDown[0]).toBe(-1);
   });
 
   it('it gives no warning before it sets off: no cue event, ever', () => {

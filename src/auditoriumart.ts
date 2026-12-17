@@ -432,10 +432,17 @@ export function drawBooms(ctx: Ctx, level: Level, state: SimState, tune: Tunable
     // Drawn from the same box that hurts, grown back by the outline it leaves out.
     const r = boomRect(def, tune, bx);
     put(ctx, art, r.x - 3 - camX, r.y - 2, b.dir < 0);
-    // A Staticling rides the base behind the mast, facing the way it rolls, bobbing as it goes.
+    // A Staticling rides the base behind the mast, facing the way it rolls, bobbing as it goes. Stomped, it lies
+    // flat on the base, sparking for a moment like any discharged Staticling.
     const rx = b.dir < 0 ? tune.boomWidth - BOOM_RIDER.x : BOOM_RIDER.x;
+    const feet = def.y - tune.boomHeight + BOOM_RIDER.feet;
+    if (b.downAt >= 0) {
+      const t = tick - b.downAt;
+      drawStaticArt(ctx, t < 40 && Math.floor(t / 6) % 2 === 0 ? 'out-sparks' : 'out', Math.round(x + rx), feet, b.dir < 0, BOOM_RIDER.scale);
+      continue;
+    }
     const hop = Math.floor((tick + i * 5) / 8) % 2;
-    drawStaticArt(ctx, staticWalk(tick + i * 5), Math.round(x + rx), def.y - tune.boomHeight + BOOM_RIDER.feet - hop, b.dir < 0, BOOM_RIDER.scale);
+    drawStaticArt(ctx, staticWalk(tick + i * 5), Math.round(x + rx), feet - hop, b.dir < 0, BOOM_RIDER.scale);
   }
 }
 

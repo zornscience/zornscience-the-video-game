@@ -174,7 +174,7 @@ export interface BookCartDef {
   equipment?: boolean;
   /**
    * Staticlings riding on top of an equipment cart (Level 8), side by side. They
-   * hurt like the cart does; they never get off. See crewRects.
+   * hurt like the cart does; they never get off, but landing on one from above stomps it flat. See crewRects.
    */
   crew?: number;
   /**
@@ -444,16 +444,28 @@ export const BOOM_PARTS: readonly Rect[] = [
   { x: 14, y: 4, w: 5, h: 15 }, // mast
   { x: 19, y: 2, w: 23, h: 4 }, // arm
   { x: 41, y: 1, w: 12, h: 14 }, // lamp
-  { x: 1, y: 5, w: 13, h: 14 }, // the Staticling riding the base, behind the mast (BOOM_RIDER): it hurts like the rest
+  { x: 1, y: 5, w: 13, h: 14 }, // the Staticling riding the base, behind the mast (BOOM_RIDER): it hurts until stomped flat
 ];
+
+/** Which of BOOM_PARTS is the Staticling riding the base: landing on it from above stomps it flat, like any Staticling. */
+export const BOOM_RIDER_PART = BOOM_PARTS.length - 1;
 
 /** The Staticling that rides each boom: its feet on the base behind the mast, in the boom's frame, drawn this much smaller than a walking one. */
 export const BOOM_RIDER = { x: 7.5, feet: 19, scale: 0.55 } as const;
 
-/** What hurts on a boom with its left edge at x: its drawn parts, mirrored when it rolls left (the art flips to lead with the lamp). */
-export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number, dir: number): Rect[] {
+/**
+ * What hurts on a boom with its left edge at x: its drawn parts, mirrored when it rolls left (the art flips to lead
+ * with the lamp). With riderDown its Staticling has been stomped flat and is left out.
+ */
+export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number, dir: number, riderDown = false): Rect[] {
   const top = def.y - tune.boomHeight;
-  return BOOM_PARTS.map((p) => ({ x: x + (dir < 0 ? tune.boomWidth - p.x - p.w : p.x), y: top + p.y, w: p.w, h: p.h }));
+  const parts = riderDown ? BOOM_PARTS.slice(0, BOOM_RIDER_PART) : BOOM_PARTS;
+  return parts.map((p) => ({ x: x + (dir < 0 ? tune.boomWidth - p.x - p.w : p.x), y: top + p.y, w: p.w, h: p.h }));
+}
+
+/** The body of the Staticling riding a boom with its left edge at x: the box a stomp has to come down on. */
+export function boomRiderRect(def: BoomDef, tune: { boomWidth: number; boomHeight: number }, x: number, dir: number): Rect {
+  return boomHurtRects(def, tune, x, dir)[BOOM_RIDER_PART]!;
 }
 
 /** The Field House's scenery (Level 8). Nothing here is collision; x values are px. */
