@@ -38,7 +38,7 @@ def cut() -> None:
             r, g, b, a = px[x, y]
             px[x, y] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
     small = with_variants(small)
-    small.save(OUT)
+    save(small)
     print(f'cut {SRC.name} -> {OUT.relative_to(ROOT)}: {small.height // CH} students')
 
 
@@ -110,6 +110,14 @@ def with_variants(sheet: Image.Image) -> Image.Image:
                 cell = sheet.crop((f * CW, row * CH, (f + 1) * CW, (row + 1) * CH))
                 out.paste(recolour(cell, row, hood, turn), (f * CW, ((k + 1) * STUDENTS + row) * CH))
     return out
+
+
+def save(sheet: Image.Image) -> None:
+    """Write the atlas src/phonestudentspack.ts reads: every row it names, whichever command made it."""
+    want = (CW * FRAMES, CH * STUDENTS * (1 + len(VARIANTS)))
+    if sheet.size != want:
+        sys.exit(f'atlas is {sheet.size}, the frame table needs {want}')
+    sheet.save(OUT)
 
 
 # ---- The stand-in ------------------------------------------------------------------------------
@@ -247,7 +255,8 @@ def stand_in() -> None:
             cell = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
             draw_student(cell, look, f)
             sheet.paste(cell, (f * CW, s * CH))
-    sheet.save(OUT)
+    sheet = with_variants(sheet)
+    save(sheet)
     print(f'stand-in -> {OUT.relative_to(ROOT)}')
 
 
