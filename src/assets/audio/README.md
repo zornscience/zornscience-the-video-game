@@ -56,13 +56,24 @@ The lead-in is long (20.7 s) and the last 10.6 s are dropped. 555 KB.
 
 ## boss-theme.mp3 (Level 9 and the Brassman)
 
-"March of the Clockwork Statue", from Nick via Gemini (Dec 10 2026). The original
-is 65.5 s, with a hard stop at 63.8 s and peaks at +0.3 dBFS. 17.399 s repeats at
-52.296 s (similarity 0.64, p99 0.42, envelope correlation 0.82). Both points sit
-in a short quiet gap just before a hit. The gap is deeper on the loop-start side
-(-40 dB against -25 dB for about 100 ms), so the join may sound like a brief breath
-before the downbeat. 398 KB. `BOSS_THEME`: loop 17.313673 to 52.21068 s
-(34.897 s), onset 697 samples.
+"Turning the Main Gear", from Nick via Gemini (Dec 17 2026). It replaced
+"March of the Clockwork Statue", which Nick found too slow for the final battle.
+The original is 71.4 s, 192 kbps stereo, -11 LUFS with true peaks at +0.3 dBFS:
+a build from near silence over about 25 s, full intensity from about 33 s to
+56 s, a lighter passage from 56.5 to 61 s, more full sections, and a fade from
+67 s. Tempo measured at about 86 BPM (172 counted in eighth notes).
+
+The track repeats itself a lot, so many pairs score high (p99 0.66). The loop
+start was kept past the quiet part of the build. 27.351 s repeats at 60.840 s,
+exactly 48 beats later (onset-strength correlation 0.70 over 4 s, 50 ms loudness
+envelopes around the two points correlate at 0.65). Both cuts sit 50 ms before a
+note onset; the lag was refined to the sample by waveform cross-correlation. The
+lighter passage at 56.5-61 s comes just before the jump, so the loop takes a
+short breath before it restarts. Same treatment as the others: 80 ms
+equal-power crossfade, 0.5 s kept after the cut, 5565 samples of lead-in
+silence trimmed, mono (left/right correlate at 0.80), -3 dB (-17.6 LUFS, peaks
+-2.2 dBFS), LAME -V6. 476 KB. The last 10.7 s after the loop end are dropped.
+`BOSS_THEME`: loop 27.175011 to 60.663583 s (33.489 s), onset 758 samples.
 
 ## ending-theme.mp3 (after the last level is won)
 

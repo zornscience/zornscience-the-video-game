@@ -46,12 +46,12 @@ export const DASH_THEME: LoopTrack = {
   volume: 0.35,
 };
 
-/** "March of the Clockwork Statue", Level 9 and the Brassman: a 17.3 s lead-in, then a 34.9 s loop. */
+/** "Turning the Main Gear", Level 9 and the Brassman: a 27.2 s build, then a 33.5 s loop (48 beats at about 86 BPM). */
 export const BOSS_THEME: LoopTrack = {
   url: bossThemeUrl,
-  loopStart: 17.313673,
-  loopEnd: 52.21068,
-  onset: 697 / 44100,
+  loopStart: 27.175011,
+  loopEnd: 60.663583,
+  onset: 758 / 44100,
   volume: 0.35,
 };
 
