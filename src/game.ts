@@ -10,7 +10,7 @@ import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
 import { OBJECTIVES } from './objectives';
 import { atomCounter, bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import { BestStore, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
+import { BestStore, CAMPAIGN_ORDER, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
 import { STRINGS, type StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
@@ -209,6 +209,8 @@ export class Game {
   campaign: { banked: number; carry: number; atoms: number };
   /** A voluntary replay of a cleared level: a stand-alone run that adds nothing to the campaign. */
   standalone = false;
+  /** Ids of later levels this campaign has already cleared (only after a save moved across a reorder): skipped going on. */
+  private cleared: ReadonlySet<string> = new Set();
   /** Extra lives this level was entered with. Restart goes back to these; Retry after Game Over gives the starting three. */
   entryLives: number;
   /** The campaign score when this level was entered. */
@@ -243,6 +245,7 @@ export class Game {
     this.saves = options.saveCampaign ?? false;
     const resume = options.resume;
     this.levelIndex = Math.max(0, Math.min(levels.length - 1, resume ? resume.level : (options.start ?? 0)));
+    this.cleared = new Set(resume?.cleared ?? []);
     const carry = resume ? Math.min(resume.carry, tune.maxLives) : tune.startLives;
     this.campaign = { banked: resume ? resume.banked : 0, carry, atoms: resume?.atoms ?? 0 };
     this.entryLives = carry;
@@ -269,9 +272,16 @@ export class Game {
     return this.stores[this.levelIndex]!;
   }
 
+  /** The index of the level Next level goes on to: the one after this, past any this campaign already cleared. */
+  get nextIndex(): number {
+    let i = this.levelIndex + 1;
+    while (i < this.levels.length && this.cleared.has(this.levels[i]!.level.id)) i += 1;
+    return i;
+  }
+
   /** True when there is a level after this one. */
   get hasNext(): boolean {
-    return this.levelIndex + 1 < this.levels.length;
+    return this.nextIndex < this.levels.length;
   }
 
   /** The score to show while playing: the campaign's, or this run's alone on a replay. */
@@ -360,7 +370,7 @@ export class Game {
    */
   nextLevel(): boolean {
     if (this.phase !== 'results' || !this.hasNext) return false;
-    this.levelIndex += 1;
+    this.levelIndex = this.nextIndex;
     this.standalone = false;
     this.entryLives = this.campaign.carry;
     this.bankedAtEntry = this.campaign.banked;
@@ -372,6 +382,7 @@ export class Game {
   /** Start over from the first level: a new campaign with nothing banked. The opening scene is not replayed. */
   restartCampaign(): void {
     this.saveRev = null; // a new campaign, chosen by the player
+    this.cleared = new Set();
     this.levelIndex = 0;
     this.standalone = false;
     this.campaign = { banked: 0, carry: this.tune.startLives, atoms: 0 };
@@ -387,6 +398,7 @@ export class Game {
    */
   resetForTitle(): void {
     this.saveRev = null;
+    this.cleared = new Set();
     this.levelIndex = 0;
     this.standalone = false;
     this.campaign = { banked: 0, carry: this.tune.startLives, atoms: 0 };
@@ -422,6 +434,7 @@ export class Game {
   resumeCampaign(save: CampaignSave): void {
     this.saveRev = save.rev ?? 0;
     this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
+    this.cleared = new Set(save.cleared ?? []);
     this.standalone = false;
     this.campaign = { banked: save.banked, carry: Math.min(save.carry, this.tune.maxLives), atoms: save.atoms ?? 0 };
     this.entryLives = this.campaign.carry;
@@ -494,7 +507,12 @@ export class Game {
       this.campaign.carry = s.lives;
       this.campaign.atoms = atomCounter(s, this.tune);
       // Continue picks up at the next level. Past the last one there is nothing to continue.
-      if (this.saves) this.saveProgress(this.hasNext ? { level: this.levelIndex + 1, ...this.campaign } : null);
+      if (this.saves) {
+        const next = this.nextIndex;
+        // Still to skip: what was cleared out of order and lies past the next level.
+        const cleared = this.levels.slice(next + 1).map((e) => e.level.id).filter((id) => this.cleared.has(id));
+        this.saveProgress(this.hasNext ? { level: next, order: CAMPAIGN_ORDER, ...(cleared.length ? { cleared } : {}), ...this.campaign } : null);
+      }
     }
     this.result = {
       score: s.score,
