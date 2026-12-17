@@ -673,10 +673,8 @@ export function render(
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
-    // The stopped screen keeps clear of the furniture beside the cart.
-    const word = pr.phase !== 'recover' ? null : i === 0 ? options.words.noSignal : null;
-    const screenLeft = word ? cartOsdRect(level.solids, pr.x, tune.projectorWidth, level.floorY - tune.projectorHeight, word).x - pr.x + x : null;
-    drawProjector(ctx, x, level.floorY, tune, pr, state.tick, word, screenLeft);
+    // No NO SIGNAL box over a stopped cart (Nick, Dec 17): every cart shows only its arrow and countdown pips.
+    drawProjector(ctx, x, level.floorY, tune, pr, state.tick, null, null);
   }
   for (let i = 0; i < state.carts.length; i++) {
     const cs = state.carts[i]!;

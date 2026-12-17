@@ -79,6 +79,24 @@ export function busySpans(level: Level): [number, number][] {
   return out;
 }
 
+/** How close the same face may come again: a drawn student (any colourway) skips this many neighbours, a colourway this many more. */
+export const STUDENT_REPEATS = { face: 2, look: 8 } as const;
+
+/**
+ * The student to stand next, from `start` on round the sheet: not the same drawn student as either of the last
+ * two (whatever its colours), and not the same colourway as any of the last eight.
+ */
+function nextStudent(start: number, before: readonly PhoneStudent[]): number {
+  const n = PHONE_STUDENTS.count;
+  const faces = before.slice(-STUDENT_REPEATS.face).map((s) => s.who % PHONE_STUDENTS.drawn);
+  const looks = before.slice(-STUDENT_REPEATS.look).map((s) => s.who);
+  for (let i = 0; i < n; i++) {
+    const who = (start + i * 7) % n; // 7 and 18 share no factor, so this visits every student
+    if (!faces.includes(who % PHONE_STUDENTS.drawn) && !looks.includes(who)) return who;
+  }
+  return start % n;
+}
+
 const cache = new Map<Level, PhoneStudent[]>();
 
 /** Where this level's students stand, left to right. The same every time for the same level. */
@@ -99,7 +117,7 @@ export function phoneStudents(level: Level): PhoneStudent[] {
         continue;
       }
       const r = hash(seed + k * 13);
-      const who = Math.floor(hash(seed + k * 17 + 3) * PHONE_STUDENTS.count);
+      const who = nextStudent(Math.floor(hash(seed + k * 17 + 3) * PHONE_STUDENTS.count), out);
       // Most face the way he runs, so their phones are what you see; some face back.
       const flip = hash(seed + k * 19 + 5) < 0.3;
       out.push({ x, who, flip, phase: Math.floor(hash(seed + k * 23 + 1) * 600) });
@@ -108,7 +126,7 @@ export function phoneStudents(level: Level): PhoneStudent[] {
       const pair = x + STUDENT_SPACING.pairGap;
       if (r < STUDENT_SPACING.pairChance && free(pair)) {
         out[out.length - 1]!.flip = false;
-        out.push({ x: pair, who: (who + 1 + Math.floor(r * 10)) % PHONE_STUDENTS.count, flip: true, phase: Math.floor(hash(seed + k * 29) * 600) });
+        out.push({ x: pair, who: nextStudent(Math.floor(hash(seed + k * 37 + 11) * PHONE_STUDENTS.count), out), flip: true, phase: Math.floor(hash(seed + k * 29) * 600) });
         k++;
         x = pair;
       }
@@ -125,7 +143,7 @@ export function phoneStudents(level: Level): PhoneStudent[] {
  */
 export function studentFrame(s: PhoneStudent, tick: number): number {
   const t = (tick + s.phase) % 600;
-  if (t >= 420 && t < 510) return s.who % 2 === 0 ? 2 : 3;
+  if (t >= 420 && t < 510) return (s.who % PHONE_STUDENTS.drawn) % 2 === 0 ? 2 : 3;
   return Math.floor(t / 40) % 3 === 2 ? 1 : 0;
 }
 

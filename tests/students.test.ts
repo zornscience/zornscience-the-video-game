@@ -1,7 +1,7 @@
 // The students on their phones are scenery: on open floor, clear of everything in play, most in pajamas.
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { busySpans, phoneStudents, studentFrame, STUDENT_SPACING } from '../src/students';
+import { busySpans, phoneStudents, studentFrame, STUDENT_REPEATS, STUDENT_SPACING } from '../src/students';
 import { PHONE_STUDENTS, PHONE_STUDENT_FRAMES } from '../src/phonestudentspack';
 
 describe('students staring at their phones', () => {
@@ -39,10 +39,24 @@ describe('students staring at their phones', () => {
     let all = 0;
     for (const level of levels) for (const s of phoneStudents(level)) {
       all++;
-      if (s.who === PHONE_STUDENTS.dressed) dressed++;
+      if (s.who % PHONE_STUDENTS.drawn === PHONE_STUDENTS.dressed) dressed++;
     }
     expect(dressed / all).toBeLessThan(0.35);
     expect(Object.keys(PHONE_STUDENT_FRAMES)).toHaveLength(PHONE_STUDENTS.count * 4);
+  });
+
+  it('never stand next to the same face, or near the same colourway (Nick, Dec 17: too many clones)', () => {
+    const used = new Set<number>();
+    for (const level of levels) {
+      const list = phoneStudents(level);
+      list.forEach((s, i) => {
+        used.add(s.who);
+        for (let j = Math.max(0, i - STUDENT_REPEATS.face); j < i; j++) expect(list[j]!.who % PHONE_STUDENTS.drawn, `${level.id} #${i}`).not.toBe(s.who % PHONE_STUDENTS.drawn);
+        for (let j = Math.max(0, i - STUDENT_REPEATS.look); j < i; j++) expect(list[j]!.who, `${level.id} #${i}`).not.toBe(s.who);
+      });
+    }
+    // Most of the colourways show up somewhere.
+    expect(used.size).toBeGreaterThanOrEqual(PHONE_STUDENTS.count - 3);
   });
 
   it('mostly scroll, and sometimes doze or shift their weight', () => {

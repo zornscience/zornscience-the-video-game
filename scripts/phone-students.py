@@ -37,8 +37,87 @@ def cut() -> None:
         for x in range(small.width):
             r, g, b, a = px[x, y]
             px[x, y] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
-    small.save(OUT)
-    print(f'cut {SRC.name} -> {OUT.relative_to(ROOT)}')
+    small = with_variants(small)
+    save(small)
+    print(f'cut {SRC.name} -> {OUT.relative_to(ROOT)}: {small.height // CH} students')
+
+
+# ---- Recoloured variants -------------------------------------------------------------------------
+# Six students looked like a handful of clones (Nick, Dec 17). Each drawn student also comes in more
+# colourways: the hoodie takes a new colour with its own shading, and the pajama pattern's colours turn
+# round the colour wheel. Rows 6-11 are the first set of variants, rows 12-17 the second, and so on;
+# row % 6 is still the drawn student (5, in jeans, is the one who got dressed).
+
+import colorsys
+
+# Each student's hoodie, as hue (0-1), saturation and value, and how far a pixel may stray and still count.
+HOODIES = [
+    (None, 0.06, 0.57),  # grey
+    (0.64, 0.30, 0.40),  # navy
+    (0.97, 0.45, 0.50),  # maroon
+    (0.37, 0.19, 0.41),  # forest green
+    (None, 0.09, 0.28),  # black
+    (0.10, 0.67, 0.87),  # mustard
+]
+# New hoodie colours (r, g, b) and how far the pants' colours turn (0-1 of the wheel), per variant set.
+VARIANTS = [
+    [((196, 64, 58), 0.33), ((60, 150, 160), 0.55), ((122, 82, 168), 0.20), ((226, 132, 48), 0.70), ((222, 216, 204), 0.45), ((92, 156, 214), 0.15)],
+    [((232, 150, 176), 0.60), ((46, 52, 64), 0.25), ((214, 196, 66), 0.80), ((150, 40, 110), 0.40), ((92, 128, 60), 0.10), ((52, 60, 128), 0.50)],
+]
+
+
+def hoodie_pixel(row: int, r: int, g: int, b: int) -> bool:
+    h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    kh, ks, kv = HOODIES[row]
+    if v < 0.16:
+        return False  # outline
+    if kh is None:  # grey or black: low saturation, near the hoodie's brightness
+        return sat < 0.16 and abs(v - kv) < 0.2
+    dh = min(abs(h - kh), 1 - abs(h - kh))
+    return dh < 0.06 and abs(sat - ks) < 0.22 and abs(v - kv) < 0.3
+
+
+def recolour(cell: Image.Image, row: int, hood, turn: float) -> Image.Image:
+    out = cell.copy()
+    px = out.load()
+    kv = HOODIES[row][2]
+    th, ts, tv = colorsys.rgb_to_hsv(*(c / 255 for c in hood))
+    for y in range(CH):
+        for x in range(CW):
+            r, g, b, a = px[x, y]
+            if not a:
+                continue
+            if y < 42 and hoodie_pixel(row, r, g, b):
+                # Keep the shading: this pixel's brightness against the hoodie's own.
+                v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[2]
+                nr, ng, nb = colorsys.hsv_to_rgb(th, ts, max(0.0, min(1.0, tv * v / kv)))
+                px[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), 255)
+            elif 42 <= y < FEET - 3:
+                h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+                if sat > 0.2 and v > 0.18:
+                    nr, ng, nb = colorsys.hsv_to_rgb((h + turn) % 1, sat, v)
+                    px[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), 255)
+    return out
+
+
+def with_variants(sheet: Image.Image) -> Image.Image:
+    rows = STUDENTS * (1 + len(VARIANTS))
+    out = Image.new('RGBA', (CW * FRAMES, CH * rows), (0, 0, 0, 0))
+    out.paste(sheet.crop((0, 0, CW * FRAMES, CH * STUDENTS)), (0, 0))
+    for k, variant in enumerate(VARIANTS):
+        for row, (hood, turn) in enumerate(variant):
+            for f in range(FRAMES):
+                cell = sheet.crop((f * CW, row * CH, (f + 1) * CW, (row + 1) * CH))
+                out.paste(recolour(cell, row, hood, turn), (f * CW, ((k + 1) * STUDENTS + row) * CH))
+    return out
+
+
+def save(sheet: Image.Image) -> None:
+    """Write the atlas src/phonestudentspack.ts reads: every row it names, whichever command made it."""
+    want = (CW * FRAMES, CH * STUDENTS * (1 + len(VARIANTS)))
+    if sheet.size != want:
+        sys.exit(f'atlas is {sheet.size}, the frame table needs {want}')
+    sheet.save(OUT)
 
 
 # ---- The stand-in ------------------------------------------------------------------------------
@@ -176,7 +255,8 @@ def stand_in() -> None:
             cell = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
             draw_student(cell, look, f)
             sheet.paste(cell, (f * CW, s * CH))
-    sheet.save(OUT)
+    sheet = with_variants(sheet)
+    save(sheet)
     print(f'stand-in -> {OUT.relative_to(ROOT)}')
 
 

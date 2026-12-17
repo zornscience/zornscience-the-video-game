@@ -3,7 +3,6 @@ import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
 import { GAG, JOKE_COUNT, createGags, eyesRolling, jokeHeld, stepGags, thumbsUp, type GagEvent } from '../src/gags';
 import { Game } from '../src/game';
-import { cartOsdRect } from '../src/labart';
 import { LEVEL, plumeRect, type Rect } from '../src/level';
 import { NO_INPUT, createState, step, type SimInput, type SimState } from '../src/sim';
 import { LEVELS } from '../src/levels';
@@ -263,14 +262,10 @@ describe('wall art placement', () => {
 
   it('the marks drawn over a stopped cart (arrow, pips, screen) clear every table, counter, ledge and plume', () => {
     const top = LEVEL.floorY - TUNE.projectorHeight;
-    LEVEL.projectors.forEach((p, i) => {
+    LEVEL.projectors.forEach((p) => {
       for (const stopX of [p.xMin, p.xMax - TUNE.projectorWidth]) {
         const marks: [string, Rect][] = [['arrow', { x: stopX + 1, y: top - 35, w: TUNE.projectorWidth - 2, h: 35 }]];
-        // Only the first cart shows a screen (NO SIGNAL); the later carts show just the arrow and pips.
-        for (const lang of ['en', 'es'] as const) {
-          if (i !== 0) break;
-          marks.push([`${lang} screen`, cartOsdRect(LEVEL.solids, stopX, TUNE.projectorWidth, top, STRINGS[lang].osdNoSignal)]);
-        }
+        // No cart shows a screen any more (Nick, Dec 17): just the arrow and pips.
         for (const [name, r] of marks) {
           for (const s of LEVEL.solids) {
             // A ledge's brackets hang 7 px under it; every other piece is solid to the floor.
