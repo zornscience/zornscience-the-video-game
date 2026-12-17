@@ -1,4 +1,4 @@
-// Level 8, "Field House": the indoor track past the auditorium's loading dock,
+// Level 7, "Field House": the indoor track past the gymnasium's far doors,
 // laid out on the 16 px tile grid like the other levels. Edit the numbers in
 // PLAN to move or resize things. Horizontal positions are in tiles; "on" is
 // how far a surface is above the track, in px.
@@ -11,10 +11,11 @@
 // vent's 3.0 s cycle over a mezzanine gap: while it is active, a ball machine
 // at the gap's left lip lobs a volleyball across, and only the ball hurts.
 //
-// The challenge: the maintenance hatch has three padlocks. The custodian's
-// three keys hang on hooks up on the mezzanines, one past each volleyball gap
-// or up a stair. He takes one by walking into it. With all three, the hatch
-// opens. A fall through a gap lands on plain floor or a hurdle island.
+// The challenge: the far door (the way on to the auditorium) has three
+// padlocks. The custodian's three keys hang on hooks up on the mezzanines, one
+// past each volleyball gap or up a stair. He takes one by walking into it. With
+// all three, the door opens. (Until Dec 17 this was a floor hatch down to the
+// basement; Nick moved the Field House before the auditorium.) A fall through a gap lands on plain floor or a hurdle island.
 
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BookCartDef, type Caption, type Level, type Solid, type TopDef, type VentDef } from './level';
@@ -49,14 +50,14 @@ export const ON = { floor: 0, stair: STAIR.on, island: ISLAND.h, deck: DECK.on, 
 export const FIELDHOUSE_WORDS = {
   house: ['FIELD HOUSE', 'PABELLÓN'],
   track: ['TRACK IN USE', 'PISTA EN USO'],
-  hatch: ['MAINTENANCE', 'MANTENIMIENTO'],
+  stage: ['AUDITORIUM', 'AUDITORIO'],
 } as const;
 
 type DeckPlan = { id: string; x: number; to: number; on: number };
 
 export const FIELDHOUSE_PLAN = {
   name: 'Keys to the Field House',
-  widthTiles: 368,
+  widthTiles: 372,
   floorRow: 14,
   spawnTile: 3,
   beatStarts: [0, 35, 90, 145, 190, 265, 300],
@@ -178,9 +179,8 @@ export const FIELDHOUSE_PLAN = {
   ] as { x: number; on: number; hover?: number }[],
   proteins: [{ x: 142, on: ON.floor }],
 
-  // The maintenance hatch, set into the track at the far end.
-  exit: { x: 364, wide: 2, high: 2 },
-  hatch: 363, // the hatch art's left edge, tiles: 4 tiles wide
+  // The far door, on to the auditorium: the loading-dock double door, standing on the track past the low mezzanine.
+  exit: { x: 366, wide: 4, high: 6 },
 
   // Scenery. Nothing here is collision.
   decor: {
@@ -192,8 +192,10 @@ export const FIELDHOUSE_PLAN = {
     banners: [
       { x: 25, words: 'house' },
       { x: 73, words: 'track' },
-      { x: 357.5, words: 'hatch' },
-    ] as { x: number; words: 'house' | 'track' | 'hatch' }[],
+      { x: 368, words: 'stage' },
+    ] as { x: number; words: 'house' | 'track' | 'stage' }[],
+    // "No food or drink is permitted in the Field House" notices (Nick, Dec 17), centres in tiles, in the player's language.
+    notices: [50, 176, 330],
   },
 };
 
@@ -231,7 +233,7 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     plain(290, 300, 'hintFhCheckpoint2'),
     plain(300, 344, 'hintLastLap'),
     { ...plain(344, 362, 'hintLowDeck'), locked: 'hintKeyHere', lockedFor: 2 },
-    { ...plain(362, 368, 'hintFhExit'), to: Infinity, locked: 'hintKeysLocked', missing: true },
+    { ...plain(362, 372, 'hintFhExit'), to: Infinity, locked: 'hintKeysLocked', missing: true },
   ];
 
   const solids: Solid[] = [...roomSolids(width, floorY)];
@@ -316,7 +318,7 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
       windows: d.windows.map(px),
       racks: d.racks.map(px),
       banners: d.banners.map((b) => ({ x: px(b.x), words: b.words })),
-      hatch: px(plan.hatch),
+      notices: d.notices.map(px),
     },
   };
 }

@@ -1,15 +1,15 @@
-// The Field House (Level 8): an indoor track around blue-trimmed courts, with
+// The Field House (Level 7): an indoor track around blue-trimmed courts, with
 // clerestory windows, open steel joists, rolled divider nets and blue bleachers.
 // The mezzanine decks and hurdle islands stand in front of the room, alongside
 // the equipment carts with their Staticling riders, the ball machines and
 // their volleyballs over the mezzanine gaps, the custodian's keys, the lap-timer posts (the
-// check-ins) and the maintenance hatch. The cart, grate, plume, volleyball,
-// island, deck and its end caps, track floor, timer post, hatch, windows and
+// check-ins) and the far door. The cart, grate, plume, volleyball,
+// island, deck and its end caps, track floor, timer post, windows and
 // racks are the Level 8 sprite pack's frames, cut at art density by
 // scripts/cut-level8.py (stamp them with put). What the pack has no art for is
 // drawn in code here, in the pack's colours: the wall, the roof trusses, the
-// stairs, the ball machines, the keys and their hooks, the padlocks, the cart's
-// speed lines and the signs. The riders are the shared Staticling frames. All of it is original art for the fictional Fair Verona High School.
+// stairs, the ball machines, the keys and their hooks, the far door and its
+// padlocks, the cart's speed lines, the signs and the no-food notices. The riders are the shared Staticling frames. All of it is original art for the fictional Fair Verona High School.
 //
 // No hazard gives a warning: a volleyball is drawn only while it is in the air
 // (and only the ball hurts), and a cart does not rattle before it goes. There
@@ -19,9 +19,9 @@ import { DECK, FIELDHOUSE_WORDS, STAIR } from './fieldhouse';
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { drawTextCentred, textWidth } from './font';
 import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type Rect, type TaskDef, type TopDef, type VentDef } from './level';
-import { pack } from './pack';
+import { frameReady, pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, ell, limb, poly, put, refit, sprite, type Sprite } from './pix';
+import { ART, blank, ell, limb, poly, put, put1, refit, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { ventFrames, type BookCartState, type VentState } from './sim';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -209,7 +209,7 @@ function bleachers(): Sprite {
 }
 
 /** The background architecture, racked equipment and bilingual signs. */
-export function drawFhWall(ctx: Ctx, level: Level, camX: number): void {
+export function drawFhWall(ctx: Ctx, level: Level, camX: number, notice?: readonly string[]): void {
   const d = level.fieldhouse;
   if (!d) return;
   const floorY = level.floorY;
@@ -223,6 +223,8 @@ export function drawFhWall(ctx: Ctx, level: Level, camX: number): void {
       const half = board(FIELDHOUSE_WORDS[s.words]).width / 2;
       return wx < s.x + half + 8 && wx + w > s.x - half - 8;
     })) continue;
+    // A notice hangs where a window would be.
+    if (d.notices.some((nx) => wx < nx + NOTICE_SPAN / 2 && wx + w > nx - NOTICE_SPAN / 2)) continue;
     put(ctx, win, x, WINDOW_TOP);
   }
   const seats = bleachers();
@@ -242,6 +244,14 @@ export function drawFhWall(ctx: Ctx, level: Level, camX: number): void {
     const b = board(FIELDHOUSE_WORDS[s.words]);
     const x = s.x - camX - b.width / 2;
     if (on(x, b.width)) ctx.drawImage(b, Math.round(x), BANNER_Y);
+  }
+  // "No food or drink is permitted in the Field House", in the player's language (Nick, Dec 17).
+  if (notice) {
+    const n = fhNotice(notice);
+    for (const nx of d.notices) {
+      const x = Math.round(nx - camX - n.width / 2);
+      if (on(x, n.width)) put1(ctx, n, x, WINDOW_TOP + 2);
+    }
   }
 }
 
@@ -470,7 +480,7 @@ export function drawKeys({ ctx, state, camX }: Frame, task: TaskDef): void {
   }
 }
 
-// ---- Check-ins and the hatch ---------------------------------------------------------------
+// ---- Check-ins and the door ----------------------------------------------------------------
 
 /** A check-in: the lap-timer post on the track, its lamp green once he has checked in. */
 export function drawFhCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: boolean): void {
@@ -482,18 +492,119 @@ export function drawFhCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: b
   rect(ctx, stamped ? K.green : '#3a3f48', x - 5, floorY - h - 5, 10, 4);
 }
 
-/** The maintenance hatch, set into the track and centred on cx. While locked, three padlocks hold its lid down. */
-export function drawFhHatch(ctx: Ctx, cx: number, floorY: number, locked: boolean): void {
-  const hatch = pack('fh-hatch');
-  const w = hatch.width / ART;
-  const h = hatch.height / ART;
-  put(ctx, hatch, cx - w / 2, floorY - h + 6);
-  if (!locked) return;
-  // The lid (art 36), shut over the opening, as wide as the hatch, and three padlocks along its front edge.
-  put(ctx, pack('fh-kit-closed-hatch'), cx - w / 2, floorY - 6);
-  const lock = pack('fh-kit-padlock-closed');
-  for (let i = 0; i < 3; i++) put(ctx, lock, Math.round(cx - 18 + i * 18) - 3, floorY - 4);
+/** The far door's size, logical px: a pair of steel doors in a blue-painted frame. */
+const FH_DOOR = { w: 72, h: 100 } as const;
+
+/**
+ * The far door, on to the auditorium, centred on cx and standing on the track: drawn from Nick's art (prompt #49);
+ * the code drawing below stands in until its sheet is in. While locked, a chain through its push bars holds three padlocks and its lamp is red.
+ */
+function fhDoor(locked: boolean): Sprite {
+  return sprite(`fh:door:${locked}`, () => {
+    const { w, h } = FH_DOOR;
+    const g = blank(w, h);
+    // The frame, in the Field House's blue trim, and the dark gap between the leaves.
+    rect(g, K.ink, 0, 4, w, h - 4);
+    rect(g, K.steel, 1, 5, w - 2, h - 5);
+    rect(g, K.steelHi, 1, 5, w - 2, 1);
+    // The lamp box over the frame.
+    rect(g, K.ink, w / 2 - 9, 0, 18, 7);
+    rect(g, locked ? K.red : K.green, w / 2 - 8, 1, 16, 5);
+    for (const [x0, dir] of [[5, 1], [w / 2 + 1, -1]] as const) {
+      const lw = w / 2 - 6;
+      rect(g, K.ink, x0 - 1, 9, lw + 1, h - 9);
+      rect(g, '#7d8794', x0, 10, lw - 1, h - 10);
+      rect(g, '#9aa4b0', x0, 10, lw - 1, 1);
+      rect(g, '#5f6874', x0 + (dir > 0 ? lw - 2 : 0), 10, 1, h - 10);
+      // A wired-glass window high in each leaf.
+      const wx = x0 + Math.round(lw / 2) - 6;
+      rect(g, K.ink, wx - 1, 17, 13, 19);
+      rect(g, '#2b3d55', wx, 18, 11, 17);
+      for (let y = 18; y < 35; y += 4) rect(g, '#4a6585', wx, y, 11, 1);
+      for (let x = wx; x < wx + 11; x += 4) rect(g, '#4a6585', x, 18, 1, 17);
+      // The kick plate along the bottom.
+      rect(g, '#5b636e', x0, h - 14, lw - 1, 14);
+      rect(g, '#a7b0ba', x0, h - 14, lw - 1, 1);
+    }
+    // The push bars across both leaves.
+    rect(g, K.ink, 7, 53, w - 14, 6);
+    rect(g, '#c9ced6', 8, 54, w - 16, 4);
+    rect(g, '#eef1f5', 8, 54, w - 16, 1);
+    if (locked) {
+      // A chain wound through the bars, and the custodian's three padlocks hanging off it.
+      for (let x = 10; x < w - 10; x += 4) {
+        rect(g, '#9b8a5c', x, 59 + ((x / 4) % 2), 3, 2);
+        rect(g, '#5d5131', x, 61 + ((x / 4) % 2), 3, 1);
+      }
+      for (let i = 0; i < 3; i++) {
+        const lx = w / 2 - 17 + i * 14;
+        rect(g, K.ink, lx, 61, 8, 10);
+        rect(g, K.brassLo, lx + 1, 65, 6, 5);
+        rect(g, K.brass, lx + 1, 65, 6, 2);
+        rect(g, '#c9ced6', lx + 2, 62, 4, 3);
+        rect(g, K.ink, lx + 3, 67, 2, 2);
+      }
+    }
+    return g;
+  });
 }
+
+export function drawFhDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean): void {
+  // Nick's art (prompt 49) once its sheet is in; the code drawing before that.
+  if (frameReady('fh-door')) {
+    const art = pack(locked ? 'fh-door-locked' : 'fh-door');
+    const w = art.width / ART;
+    const h = art.height / ART;
+    const left = Math.round(cx - w / 2);
+    put(ctx, art, left, floorY - h);
+    // The lamp box over the frame (its dark window is about x 29-43, y 3-8, logical): red while locked, green once open.
+    rect(ctx, locked ? K.red : K.green, left + 29, floorY - h + 4, 14, 4);
+    return;
+  }
+  const door = fhDoor(locked);
+  put1(ctx, door, Math.round(cx - door.width / 2), floorY - door.height);
+}
+
+/** A "no food or drink" notice: white, a red header, a crossed-out cup and snack, and three lines in the player's language. */
+export function fhNotice(lines: readonly string[]): Sprite {
+  return sprite(`fh:notice:${lines.join('|')}`, () => {
+    const [title = '', ...rest] = lines;
+    const w = Math.max(58, ...lines.map((l) => textWidth(l) + 10));
+    const h = 24 + 10 + rest.length * 9 + 4;
+    const g = blank(w, h + 2);
+    rect(g, K.ink, 0, 0, w, h);
+    rect(g, '#f5f2e8', 1, 1, w - 2, h - 2);
+    rect(g, K.red, 1, 1, w - 2, 10);
+    drawTextCentred(g, title, w / 2, 3, '#ffffff');
+    // The icon: a soda cup and a burger behind a red no-entry ring with its slash.
+    const cx = Math.round(w / 2);
+    const cy = 22;
+    rect(g, '#2f7fbf', cx - 7, cy - 4, 6, 9); // cup
+    rect(g, '#ffffff', cx - 6, cy - 1, 4, 2);
+    rect(g, K.ink, cx - 5, cy - 8, 1, 4); // straw
+    rect(g, '#c8873a', cx + 1, cy - 1, 8, 3); // bun
+    rect(g, '#5a3a22', cx + 1, cy + 2, 8, 2); // patty
+    rect(g, '#c8873a', cx + 1, cy + 4, 8, 2);
+    g.save();
+    g.strokeStyle = K.red;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(cx + 0.5, cy + 0.5, 10, 0, Math.PI * 2);
+    g.moveTo(cx - 6.5, cy - 6.5);
+    g.lineTo(cx + 7.5, cy + 7.5);
+    g.stroke();
+    g.restore();
+    rest.forEach((l, i) => drawTextCentred(g, l, w / 2, 35 + i * 9, K.ink));
+    // Tape at the top corners, and its shadow on the wall.
+    rect(g, 'rgba(255, 250, 220, 0.75)', 2, 0, 7, 3);
+    rect(g, 'rgba(255, 250, 220, 0.75)', w - 9, 0, 7, 3);
+    rect(g, 'rgba(20, 30, 50, 0.25)', 2, h, w - 2, 2);
+    return g;
+  });
+}
+
+/** How wide a notice is, for keeping windows out from behind it. */
+const NOTICE_SPAN = 92;
 
 /** The track behind a scene, with the floor at floorY. */
 export function drawFhBackdrop(ctx: Ctx, floorY: number): void {

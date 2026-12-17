@@ -460,8 +460,8 @@ export function boomHurtRects(def: BoomDef, tune: { boomWidth: number; boomHeigh
 export interface FieldhouseDecor {
   windows: number[]; // left edge of each atrium window panel
   racks: number[]; // left edge of each equipment rack against the wall
-  banners: { x: number; words: 'house' | 'track' | 'hatch' }[]; // centre of each sign
-  hatch: number; // the maintenance hatch's left edge
+  banners: { x: number; words: 'house' | 'track' | 'stage' }[]; // centre of each sign
+  notices: number[]; // centre of each "no food or drink" notice
 }
 
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */

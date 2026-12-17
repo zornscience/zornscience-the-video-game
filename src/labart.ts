@@ -25,9 +25,9 @@ export interface ScreenWords {
   champion: readonly [string, string]; // under the Cardboard Champion poster in the hall
   lunch: { special: string; bread: string; tag: string; please: string; archive: string }; // in the cafeteria's scenes
   office: { staffOnly: string; jam: string; card: string; capsule: string; station: string; posters?: Partial<Record<PosterKind, readonly string[]>> }; // in the staff office's scenes, and its wall posters' lines in the player's language
-  gym: { backstage: string; launchers: string }; // in the gymnasium's scenes
-  auditorium: { rehearsal: string; seeScreen: string; survey: string; fieldHouse: string; basement: string }; // in the auditorium's scenes
-  fieldhouse: { lapTimer: string; hatch: string; down: string }; // in the Field House's scenes
+  gym: { fieldHouse: string; launchers: string }; // in the gymnasium's scenes
+  auditorium: { rehearsal: string; seeScreen: string; survey: string; stage: string; basement: string }; // in the auditorium's scenes
+  fieldhouse: { lapTimer: string; stage: string; noFood: readonly string[] }; // in the Field House's scenes, and its no-food notices' lines in the player's language
   ending: { theEnd: string; ha: string }; // in the ending scene
   fight: { fight: string; zorn: string; brass: string }; // the Brassman fight's title and life bars
   opening: { school: string; later: string }; // in the opening scene

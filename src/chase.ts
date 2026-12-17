@@ -29,7 +29,6 @@ export const CHASE = {
   bolt: 64, // px: if he is already this close when it is set off (a locked exit just opened), it skips the turn
   speed: 3, // px per step: a little faster than his top speed, so he never quite catches it
   fade: 18, // px before the door's centre over which it slips out of sight
-  sink: 18, // steps to drop down through a floor hatch (the Field House); half that when it bolts, less if he is nearly there
   stride: 7, // steps per dash frame
 } as const;
 
@@ -37,21 +36,14 @@ export interface ChaseRun {
   from: number; // centre x where it stands waiting
   to: number; // the door's centre
   feetY: number; // the floor or deck the door stands on
-  hatch: boolean; // the way out is a floor hatch: it drops through instead of walking through
   t: number; // steps since it was set off, -1 while it is still waiting
   startle: number; // steps of the turn before the dash, fixed when it is set off
   speed: number; // px per step of the dash, fixed when it is set off
-  sink: number; // steps to drop through a hatch, fixed when it is set off
 }
 
 /** True for the levels the Brassman runs out of: every one but the last, where it waits in its chamber. */
 export function chaseLevel(level: Level): boolean {
   return !level.brass;
-}
-
-/** The way out is a hatch in the floor rather than a door (the Field House). */
-function isHatch(level: Level): boolean {
-  return level.exit.h < 48;
 }
 
 /** Something it can stand on at x, at the door's height: the floor, or the top of a solid or deck there. */
@@ -92,7 +84,7 @@ export function chaseWaiting(level: Level): ChaseRun | null {
   const e = level.exit;
   const to = e.x + e.w / 2;
   const feetY = e.y + e.h;
-  return { from: waitSpot(level, to, feetY), to, feetY, hatch: isHatch(level), t: -1, startle: CHASE.startle, speed: CHASE.speed, sink: CHASE.sink };
+  return { from: waitSpot(level, to, feetY), to, feetY, t: -1, startle: CHASE.startle, speed: CHASE.speed };
 }
 
 /**
@@ -106,15 +98,13 @@ export function chaseTrigger(run: ChaseRun, state: SimState, level: Level, tune:
   if (gap > CHASE.near) return false;
   run.startle = gap < CHASE.bolt ? 0 : CHASE.startle;
   run.speed = CHASE.speed;
-  run.sink = run.startle === 0 ? CHASE.sink / 2 : CHASE.sink;
-  // A lock that opens late (the Field House's last key, picked up on the deck past it) can leave him only a
+  // A lock that opens late (the Field House's last key, picked up on the deck near the door) can leave him only a
   // few steps from the door: the whole escape then fits in the steps he needs to get there at his fastest.
   const fastest = Math.max(tune.maxSpeed, tune.coffeeSpeed) / 60;
   const budget = Math.floor(Math.max(0, run.to - (state.player.x + tune.playerWidth / 2)) / fastest);
   if (chaseLength(run) > budget) {
     run.startle = 0;
-    run.sink = run.hatch ? Math.max(2, Math.min(CHASE.sink / 2, Math.floor(budget / 3))) : 0;
-    run.speed = Math.max(CHASE.speed, (run.to - run.from) / Math.max(1, budget - run.sink));
+    run.speed = Math.max(CHASE.speed, (run.to - run.from) / Math.max(1, budget));
   }
   run.t = 0;
   return true;
@@ -127,7 +117,7 @@ function dashSteps(run: ChaseRun): number {
 
 /** Steps from being set off to gone. */
 export function chaseLength(run: ChaseRun): number {
-  return run.startle + dashSteps(run) + (run.hatch ? run.sink : 0);
+  return run.startle + dashSteps(run);
 }
 
 export function chaseOver(run: ChaseRun): boolean {
@@ -140,37 +130,27 @@ export interface ChaseView {
   pose: BrassPose;
   alpha: number;
   leaving: boolean; // set off: the exit shows open
-  sinking: boolean; // dropping through the hatch: the hatch shows open
 }
 
 /** Where to draw it this frame, or null once it is gone. */
 export function chaseView(run: ChaseRun | null): ChaseView | null {
   if (!run || chaseOver(run)) return null;
-  if (run.t < 0) return { x: run.from, feetY: run.feetY, pose: 'stand', alpha: 1, leaving: false, sinking: false };
-  if (run.t < run.startle) return { x: run.from, feetY: run.feetY, pose: 'turn', alpha: 1, leaving: true, sinking: false };
+  if (run.t < 0) return { x: run.from, feetY: run.feetY, pose: 'stand', alpha: 1, leaving: false };
+  if (run.t < run.startle) return { x: run.from, feetY: run.feetY, pose: 'turn', alpha: 1, leaving: true };
   const d = run.t - run.startle;
   const x = Math.min(run.to, run.from + d * run.speed);
   const pose: BrassPose = Math.floor(d / CHASE.stride) % 2 === 0 ? 'dash0' : 'dash1';
-  if (run.hatch) {
-    const down = Math.min(1, Math.max(0, d - dashSteps(run)) / run.sink);
-    return { x, feetY: run.feetY + down * 80, pose: down > 0 ? 'dash1' : pose, alpha: 1, leaving: true, sinking: down > 0 || run.to - x < 24 };
-  }
   const alpha = Math.max(0, Math.min(1, (run.to - x) / CHASE.fade));
-  return { x, feetY: run.feetY, pose, alpha, leaving: true, sinking: false };
+  return { x, feetY: run.feetY, pose, alpha, leaving: true };
 }
 
-/** Draw the run, if it is showing and its art is in. Through a hatch, only what is still above the floor shows. */
+/** Draw the run, if it is showing and its art is in. */
 export function drawChase(ctx: Ctx, run: ChaseRun | null, camX: number): void {
   const v = chaseView(run);
   if (!v || v.alpha <= 0 || !sheetReady('bsPlay')) return;
   if (v.x - camX < -60 || v.x - camX > VIEW.width + 60) return; // off screen while it waits
   ctx.save();
   ctx.globalAlpha = v.alpha;
-  if (run!.hatch) {
-    ctx.beginPath();
-    ctx.rect(-8, run!.feetY - 200, VIEW.width + 16, 200);
-    ctx.clip();
-  }
   brassPose(ctx, v.pose, v.x - camX, v.feetY, 1, true);
   ctx.restore();
 }

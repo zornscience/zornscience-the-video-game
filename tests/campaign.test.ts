@@ -57,7 +57,7 @@ describe('the campaign save', () => {
     const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
     expect(storage.data.has(CAMPAIGN_KEY)).toBe(false);
     botClear(game, 'main');
-    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry, atoms: 25, rev: 1 });
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 1, banked: game.campaign.banked, carry: game.campaign.carry, atoms: 25, rev: 1, order: 2 });
   });
 
   it('the running atom count is saved, and Continue picks it up; an older save without it starts at 0', () => {
@@ -68,7 +68,7 @@ describe('the campaign save', () => {
     expect(game.sim.atomBase).toBe(67);
     expect(game.campaign.atoms).toBe(67);
     storage.setItem(CAMPAIGN_KEY, JSON.stringify({ level: 2, banked: 6700, carry: 3, rev: 4 }));
-    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 2, banked: 6700, carry: 3, atoms: 0, rev: 4 });
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: 2, banked: 6700, carry: 3, atoms: 0, rev: 4, order: 2 });
   });
 
   it('Continue starts the saved level with the saved score and lives, and its arrival scene', () => {
@@ -222,5 +222,60 @@ describe('the level registry', () => {
     }
     expect(new Set(LEVELS.map((e) => e.level.id)).size).toBe(LEVELS.length);
     expect(new Set(LEVELS.map((e) => e.bestKey)).size).toBe(LEVELS.length);
+  });
+});
+
+// Review of PR 83 (Dec 17): the Field House moved before the auditorium. A save from the old order, written after the
+// auditorium was cleared, pointed at the Field House (old index 7). It must not replay the auditorium, bank its
+// points twice, or skip the Field House.
+describe('a campaign saved before the Field House and auditorium swapped places', () => {
+  const at = (id: string): number => LEVELS.findIndex((e) => e.level.id === id);
+
+  it('an old save past the auditorium resumes at the Field House, then skips the auditorium for the basement', () => {
+    const storage = memoryStorage();
+    storage.setItem(CAMPAIGN_KEY, JSON.stringify({ level: 7, banked: 50000, carry: 4, atoms: 12, rev: 9 }));
+    const save = readCampaign(storage, LEVELS.length)!;
+    expect(save).toMatchObject({ level: at('fieldhouse'), banked: 50000, carry: 4, order: 2, cleared: ['auditorium'] });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(save);
+    expect(game.level.id).toBe('fieldhouse');
+    expect(game.shownScore).toBe(50000);
+    botClear(game, 'main');
+    const fieldScore = game.result!.score;
+    expect(game.campaign.banked).toBe(50000 + fieldScore); // the auditorium's points are not banked again
+    expect(game.hasNext).toBe(true);
+    // Saved on: the basement next, nothing left to skip.
+    expect(readCampaign(storage, LEVELS.length)).toEqual({ level: at('basement'), banked: 50000 + fieldScore, carry: game.campaign.carry, atoms: game.campaign.atoms, rev: 10, order: 2 });
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level.id).toBe('basement');
+    expect(game.shownScore).toBe(50000 + fieldScore);
+  });
+
+  it('a Continue of that migrated save in a later visit still skips the auditorium', () => {
+    const storage = memoryStorage();
+    storage.setItem(CAMPAIGN_KEY, JSON.stringify({ level: 7, banked: 50000, carry: 4, rev: 9 }));
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true, betweenScenes: false });
+    game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    expect(game.level.id).toBe('fieldhouse');
+    expect(LEVELS[game.nextIndex]!.level.id).toBe('basement');
+  });
+
+  it('an old save at the old auditorium (gym just cleared) goes on to the Field House, then the auditorium', () => {
+    const storage = memoryStorage();
+    storage.setItem(CAMPAIGN_KEY, JSON.stringify({ level: 6, banked: 40000, carry: 3, rev: 2 }));
+    const save = readCampaign(storage, LEVELS.length)!;
+    expect(save.level).toBe(at('fieldhouse'));
+    expect(save.cleared).toBeUndefined();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(save);
+    expect(LEVELS[game.nextIndex]!.level.id).toBe('auditorium');
+  });
+
+  it('a save in the new order is read as written', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 7, banked: 1, carry: 3, order: 2 });
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 7, order: 2 });
+    expect(readCampaign(storage, LEVELS.length)!.cleared).toBeUndefined();
+    expect(LEVELS[7]!.level.id).toBe('auditorium');
   });
 });
