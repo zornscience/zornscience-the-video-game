@@ -8,7 +8,7 @@ import { ANCHOR, drawBank, drawBrassPoster, drawHallBackdrop } from './hallart';
 import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } from './labart';
 import { K as GYM_K, drawGymBackdrop } from './gymart';
 import { drawAudBackdrop, drawAudSeat } from './auditoriumart';
-import { drawFhBackdrop } from './fieldhouseart';
+import { drawFhBackdrop, drawFhDoor } from './fieldhouseart';
 import { drawBsBackdrop } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { drawCopier, drawOfficeBackdrop } from './officeart';
@@ -973,40 +973,18 @@ const GYM_INTRO: PanelArt[] = [
 ];
 
 const GYM_OUTRO: PanelArt[] = [
-  // The backstage door. The boot prints lead through it.
+  // The Field House doors. The boot prints lead through them.
   (ctx, k, _tick, words) => {
     drawGymBackdrop(ctx, FLOOR);
     big(ctx, 'auditorium-exit', 290, FLOOR - 96 * 1.3, 1.3);
-    card(ctx, words.gym.backstage, 336, 16, 9);
+    card(ctx, words.gym.fieldHouse, 336, 16, 9);
     bootPrints(ctx, 40, 300, Math.min(1, 0.4 + k));
     zorn(ctx, 70, FLOOR, 3, 1);
   },
-  // Beyond it, stage lights. He steps through.
+  // Beyond them, the long indoor track. He steps through.
   (ctx, k) => {
-    rect(ctx, '#140f18', 0, 0, W, VIEW.height);
-    // The stage: a pale apron and the curtain's edge.
-    rect(ctx, '#5a1d2a', 0, 0, 60, FLOOR);
-    rect(ctx, '#5a1d2a', W - 60, 0, 60, FLOOR);
-    rect(ctx, '#3a2a20', 0, FLOOR, W, 16);
-    rect(ctx, '#7a5a3a', 0, FLOOR, W, 2);
-    // Lights come up one by one along the batten.
-    for (let i = 0; i < 6; i++) {
-      const on = k >= 0.1 + i * 0.12;
-      const x = 90 + i * 60;
-      rect(ctx, C.outline, x - 6, 14, 12, 10);
-      if (!on) continue;
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = X.brassLight;
-      ctx.beginPath();
-      ctx.moveTo(x - 4, 24);
-      ctx.lineTo(x + 4, 24);
-      ctx.lineTo(x + 30, FLOOR);
-      ctx.lineTo(x - 30, FLOOR);
-      ctx.closePath();
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      rect(ctx, X.brassLight, x - 4, 22, 8, 3);
-    }
+    drawFhBackdrop(ctx, FLOOR);
+    bootPrints(ctx, 120, 470, 1);
     zorn(ctx, 30 + k * 160, FLOOR, 3, 1, 'run', Math.floor(k * 24) % 4);
   },
 ];
@@ -1040,14 +1018,14 @@ function sceneSpot(ctx: Ctx, x: number, y: number, lit: boolean): void {
 }
 
 const AUD_INTRO: PanelArt[] = [
-  // Through the backstage door: the stage, its scenery going up and down by itself.
+  // Through the Field House's far door: the stage, its scenery going up and down by itself.
   (ctx, k, tick, words) => {
     drawAudBackdrop(ctx, FLOOR);
     const t = (tick % 216) / 216; // one 3.6 s cycle
     const up = t < 0.61 ? 110 : t < 0.68 ? 110 * (1 - ((t - 0.61) / 0.07) ** 2) : t < 0.875 ? 0 : 110 * ((t - 0.875) / 0.125);
     sceneFlat(ctx, 250, up);
     card(ctx, words.auditorium.rehearsal, 360, 12, 9);
-    // The gym's backstage door, open at the left edge; he looks in from it.
+    // The Field House's far door, open at the left edge; he looks in from it.
     rect(ctx, C.outline, 0, 30, 34, FLOOR - 30);
     rect(ctx, '#2f4552', 0, 32, 32, FLOOR - 32);
     zorn(ctx, 70 + Math.min(1, k * 2) * 20, FLOOR, 3, 1);
@@ -1084,7 +1062,7 @@ const AUD_OUTRO: PanelArt[] = [
     }
     zorn(ctx, 400, FLOOR, 3, -1);
   },
-  // The archived building survey: two basement levels, the way in under the Field House. The dock door lights.
+  // The archived building survey: two basement levels, the way in under the stage. The basement door lights.
   (ctx, k, _tick, words) => {
     rect(ctx, '#10151c', 0, 0, W, VIEW.height);
     const sx = 40;
@@ -1095,19 +1073,19 @@ const AUD_OUTRO: PanelArt[] = [
     // Ground level, then two floors below it.
     rect(ctx, '#5a567a', sx + 20, sy + 30, 120, 26);
     rect(ctx, '#5a567a', sx + 170, sy + 36, 120, 20);
-    label(ctx, words.auditorium.fieldHouse, sx + 230, sy + 46, 7, '#e9e6f0');
+    label(ctx, words.auditorium.stage, sx + 230, sy + 46, 7, '#e9e6f0');
     rect(ctx, '#8a86a0', sx + 10, sy + 58, 300, 2);
     for (let i = 0; i < 2; i++) {
       const y = sy + 72 + i * 26;
       rect(ctx, '#b4b0c8', sx + 30, y, 260, 18);
       label(ctx, `${words.auditorium.basement} ${i + 1}`, sx + 90, y + 9, 7, C.outline);
     }
-    // The way in, marked in red under the Field House.
+    // The way in, marked in red under the stage.
     if (k > 0.3) {
       rect(ctx, '#d8433a', sx + 228, sy + 56, 4, 44);
       rect(ctx, '#d8433a', sx + 222, sy + 96, 16, 4);
     }
-    // The dock door's lamp turns green.
+    // The basement door's lamp turns green.
     rect(ctx, C.outline, 392, 40, 70, 110);
     rect(ctx, '#2f4552', 394, 42, 66, 108);
     rect(ctx, k > 0.6 ? '#5fe08a' : '#d8433a', 414, 30, 26, 8);
@@ -1115,7 +1093,7 @@ const AUD_OUTRO: PanelArt[] = [
 ];
 
 const FH_INTRO: PanelArt[] = [
-  // Past the loading dock: the long track, a cart doing a lap by itself, the lap timer counting.
+  // Through the gym's far doors: the long track, a cart doing a lap by itself, the lap timer counting.
   (ctx, k, tick, words) => {
     drawFhBackdrop(ctx, FLOOR);
     big(ctx, 'fh-timer', 330, FLOOR - 64 * 1.4, 1.4);
@@ -1125,7 +1103,7 @@ const FH_INTRO: PanelArt[] = [
     const u = t < 0.1 ? 0 : t < 0.5 ? (t - 0.1) / 0.4 : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
     const right = t < 0.55;
     big(ctx, right ? 'fh-cart-right' : 'fh-cart-left', 140 + u * 120, FLOOR - 24 * 1.5, 1.5);
-    // The dock door, open at the left edge; he looks in from it.
+    // The gym door, open at the left edge; he looks in from it.
     rect(ctx, C.outline, 0, 30, 34, FLOOR - 30);
     rect(ctx, '#2f4552', 0, 32, 32, FLOOR - 32);
     zorn(ctx, 70 + Math.min(1, k * 2) * 20, FLOOR, 3, 1);
@@ -1139,29 +1117,41 @@ const FH_INTRO: PanelArt[] = [
 ];
 
 const FH_OUTRO: PanelArt[] = [
-  // The maintenance hatch, open. The survey's arrow points straight down.
+  // The far door, unlocked. The boot prints lead through it.
   (ctx, k, _tick, words) => {
     drawFhBackdrop(ctx, FLOOR);
-    big(ctx, 'fh-hatch', 250, FLOOR - 20 * 1.8 + 10, 1.8);
-    card(ctx, words.fieldhouse.hatch, 308, 16, 9);
-    // The arrow.
-    const ay = 70 + Math.round(Math.min(1, k * 2) * 20);
-    rect(ctx, '#d8433a', 304, ay - 30, 6, 30);
-    for (let i = 0; i < 8; i++) rect(ctx, '#d8433a', 299 + i, ay + i - 2, 16 - 2 * i, 1);
-    bootPrints(ctx, 40, 260, Math.min(1, 0.4 + k));
+    drawFhDoor(ctx, 330, FLOOR, false);
+    card(ctx, words.fieldhouse.stage, 330, 16, 9);
+    bootPrints(ctx, 40, 320, Math.min(1, 0.4 + k));
     zorn(ctx, 150, FLOOR, 3, 1);
   },
-  // "There's a basement under the basement?" The boot prints go down the ladder.
-  (ctx, k, _tick, words) => {
-    rect(ctx, '#0b0d16', 0, 0, W, VIEW.height);
-    // The shaft: a ladder going down into the purple dark.
-    rect(ctx, '#1d1830', 160, 0, 160, VIEW.height);
-    rect(ctx, '#2d2546', 170, 0, 4, VIEW.height);
-    rect(ctx, '#2d2546', 306, 0, 4, VIEW.height);
-    for (let y = (Math.floor(k * 40) % 24) - 24; y < VIEW.height; y += 24) rect(ctx, '#5a4f80', 196, y, 88, 4);
-    rect(ctx, '#7a5ad8', 180, 230, 120, 40);
-    card(ctx, words.fieldhouse.down, 360, 120, 9);
-    zorn(ctx, 240, 150 + k * 40, 3, 1);
+  // Beyond it, stage lights. He steps through.
+  (ctx, k) => {
+    rect(ctx, '#140f18', 0, 0, W, VIEW.height);
+    // The stage: a pale apron and the curtain's edge.
+    rect(ctx, '#5a1d2a', 0, 0, 60, FLOOR);
+    rect(ctx, '#5a1d2a', W - 60, 0, 60, FLOOR);
+    rect(ctx, '#3a2a20', 0, FLOOR, W, 16);
+    rect(ctx, '#7a5a3a', 0, FLOOR, W, 2);
+    // Lights come up one by one along the batten.
+    for (let i = 0; i < 6; i++) {
+      const on = k >= 0.1 + i * 0.12;
+      const x = 90 + i * 60;
+      rect(ctx, C.outline, x - 6, 14, 12, 10);
+      if (!on) continue;
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = X.brassLight;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, 24);
+      ctx.lineTo(x + 4, 24);
+      ctx.lineTo(x + 30, FLOOR);
+      ctx.lineTo(x - 30, FLOOR);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      rect(ctx, X.brassLight, x - 4, 22, 8, 3);
+    }
+    zorn(ctx, 30 + k * 160, FLOOR, 3, 1, 'run', Math.floor(k * 24) % 4);
   },
 ];
 
@@ -1172,7 +1162,7 @@ function cellarLamp(ctx: Ctx, x: number, y: number): void {
 }
 
 const BS_INTRO: PanelArt[] = [
-  // Down the ladder from the Field House hatch. Warm light at the bottom.
+  // Down the steep old steps behind the auditorium's basement door. Warm light at the bottom.
   (ctx, k) => {
     rect(ctx, '#0b0806', 0, 0, W, VIEW.height);
     rect(ctx, '#1d140d', 160, 0, 160, VIEW.height);

@@ -1,13 +1,13 @@
-// The auditorium (Level 7): a plaster proscenium, coffered ceiling, brass
+// The auditorium (Level 8): a plaster proscenium, coffered ceiling, brass
 // pendants and navy curtains, with wing steps, risers, catwalks hung
 // on cables, the drop flats, the lighting booms, the three spotlights of the
-// challenge, the stage manager's booth (the check-in) and the loading dock.
-// The flats, boom, catwalk, riser, steps, spotlight, booth, dock door, stage
+// challenge, the stage manager's booth (the check-in) and the creepy basement
+// door. The flats, boom, catwalk, riser, steps, spotlight, booth, stage
 // floor and curtain are the Level 7 sprite pack's frames, cut for the game at
 // art density by scripts/cut-level7.py (stamp them with put). What the pack has
 // no art for is drawn in code here, in the pack's colours: the walls and loft,
-// the cables, the battens and their dark lamps, the fly rail, the signs and the
-// light beams. The curtain hangs the full height of the wall: its plain drape is
+// the cables, the battens and their dark lamps, the fly rail, the signs, the
+// light beams and the basement door (a stand-in for art prompt #43). The curtain hangs the full height of the wall: its plain drape is
 // stretched between the pack's swags and hem. All of it is original art for the
 // fictional Fair Verona High School.
 //
@@ -20,7 +20,7 @@ import { drawTextCentred, textWidth } from './font';
 import { BOOM_RIDER, boomRect, type Level, type TaskDef, type TopDef } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, ell, limb, poly, put, sprite, type Sprite } from './pix';
+import { ART, blank, ell, limb, poly, put, put1, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
 import { flatNow, type SimState } from './sim';
 import { drawStaticArt, staticWalk } from './staticart';
@@ -491,14 +491,172 @@ export function drawAudCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: 
   rect(ctx, stamped ? K.green : '#3a3f48', x - 5, floorY - h - 5, 10, 4);
 }
 
-/** The loading dock door, centred on cx, standing on the stage. Its lamp is red while the stage is dark. */
-export function drawAudDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean): void {
-  const door = pack('dock');
-  const w = door.width / 2;
-  const h = door.height / 2;
-  put(ctx, door, cx - w / 2, floorY - h);
-  rect(ctx, K.ink, cx - 8, floorY - h - 8, 16, 7);
-  rect(ctx, locked ? K.red : K.green, cx - 7, floorY - h - 7, 14, 5);
+/** The basement door's picture, logical px: a stone arch round an old plank door. */
+const CREEPY = { w: 78, h: 106, doorW: 56, doorH: 92 } as const;
+
+/**
+ * The creepy old door down to the basement (Nick, Dec 17): a code stand-in (art prompt #43) until a drawn frame comes
+ * in. Rough stone arch, warped dark planks on rusted iron straps, cobwebs, a barred peephole with eyes behind it, a
+ * crooked BASEMENT tag, and a sickly glow under it. Chained and padlocked while the spotlights are out; standing open on the dark steps down once he is near.
+ */
+function creepyDoor(locked: boolean, open: boolean): Sprite {
+  return sprite(`aud:creepy:${locked}:${open}`, () => {
+    const { w, h, doorW, doorH } = CREEPY;
+    const g = blank(w, h);
+    const dx = (w - doorW) / 2;
+    const dy = h - doorH;
+    // The stone arch: rough blocks round the opening, darker towards the floor.
+    rect(g, K.ink, 0, 6, w, h - 6);
+    for (let y = 7, row = 0; y < h; y += 8, row++) {
+      for (let x = 1 - (row % 2) * 6; x < w - 1; x += 12) {
+        const shade = ['#5e5850', '#544e47', '#4a453f', '#615a51'][(x * 3 + row * 5) & 3]!;
+        rect(g, shade, Math.max(1, x), y, Math.min(11, w - 1 - Math.max(1, x)), 7);
+        rect(g, '#6f685e', Math.max(1, x), y, Math.min(11, w - 1 - Math.max(1, x)), 1);
+      }
+    }
+    // The arch's top, rounded off: the corners are wall again.
+    for (let i = 0; i < 10; i++) {
+      const cut = Math.round(10 - Math.sqrt(100 - (10 - i) ** 2));
+      g.clearRect(0, 6 + i, cut, 1);
+      g.clearRect(w - cut, 6 + i, cut, 1);
+    }
+    // A keystone with a crack through it.
+    rect(g, K.ink, w / 2 - 6, 4, 12, 10);
+    rect(g, '#6c655b', w / 2 - 5, 5, 10, 8);
+    rect(g, K.ink, w / 2, 6, 1, 3);
+    rect(g, K.ink, w / 2 + 1, 9, 1, 3);
+    // The opening itself.
+    rect(g, '#050307', dx - 1, dy - 1, doorW + 2, doorH + 1);
+    if (open) {
+      // The steps down into the dark, lit faintly green from below.
+      for (let i = 0; i < 7; i++) {
+        const y = dy + 34 + i * 8;
+        rect(g, `rgba(120, 210, 140, ${0.05 + i * 0.03})`, dx + 4 + i * 2, y, doorW - 8 - i * 4, 2);
+      }
+      rect(g, 'rgba(120, 210, 140, 0.22)', dx + 8, h - 6, doorW - 16, 5);
+      // The door swung in against the left jamb, seen nearly edge on.
+      rect(g, K.ink, dx - 1, dy, 9, doorH);
+      rect(g, '#3a2a20', dx, dy + 1, 7, doorH - 1);
+      rect(g, '#4d3829', dx, dy + 1, 2, doorH - 1);
+    } else {
+      // Warped planks, each a slightly different dark brown, with gaps between.
+      const planks = 6;
+      const pw = doorW / planks;
+      for (let i = 0; i < planks; i++) {
+        const px0 = Math.round(dx + i * pw);
+        const sag = i === 2 ? 2 : i === 4 ? 1 : 0; // two of them have dropped a little
+        rect(g, ['#2b1f17', '#241a13', '#30221a', '#1f1610', '#2b1e15', '#261b13'][i]!, px0, dy + sag, Math.ceil(pw) - 1, doorH - sag);
+        rect(g, '#3d2c20', px0, dy + sag, 1, doorH - sag);
+        // Damp creeping up from the floor.
+        rect(g, 'rgba(70, 90, 60, 0.35)', px0, dy + doorH - 22 + (i % 3) * 3, Math.ceil(pw) - 1, 22 - (i % 3) * 3);
+        // Knots and scratch marks.
+        rect(g, '#22180f', px0 + 3, dy + 20 + i * 9, 2, 2);
+        if (i === 1 || i === 3) for (let k = 0; k < 3; k++) rect(g, '#5d4636', px0 + 1 + k * 2, dy + 46 + k, 1, 8);
+      }
+      // Rusted iron straps, riveted.
+      for (const sy of [dy + 19, dy + doorH - 18]) {
+        rect(g, K.ink, dx, sy, doorW, 6);
+        rect(g, '#5a3a2a', dx, sy + 1, doorW, 4);
+        rect(g, '#7a4a30', dx, sy + 1, doorW, 1);
+        for (let x = dx + 4; x < dx + doorW; x += 9) rect(g, '#9a7a5a', x, sy + 2, 2, 2);
+      }
+      // A ring pull.
+      g.save();
+      g.strokeStyle = '#6a6460';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(dx + doorW - 10, dy + 54, 4, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+      // The glow under the door: something down there is lit.
+      rect(g, 'rgba(120, 210, 140, 0.55)', dx + 2, h - 2, doorW - 4, 2);
+      // A barred peephole, and two eyes in the dark behind it.
+      const gx = Math.round(w / 2 - 9);
+      rect(g, K.ink, gx - 1, dy + 4, 20, 12);
+      rect(g, '#07050a', gx, dy + 5, 18, 10);
+      rect(g, '#d8e86a', gx + 4, dy + 9, 3, 2);
+      rect(g, '#d8e86a', gx + 11, dy + 9, 3, 2);
+      rect(g, '#101008', gx + 5, dy + 9, 1, 2);
+      rect(g, '#101008', gx + 12, dy + 9, 1, 2);
+      for (let x = gx + 2; x < gx + 18; x += 5) rect(g, '#6a6460', x, dy + 5, 2, 10);
+      // A crooked cardboard tag on a nail, in both languages.
+      const [en, es] = AUDITORIUM_WORDS.basement;
+      const tw = Math.max(textWidth(en), textWidth(es)) + 6;
+      const tag = blank(tw, 20);
+      rect(tag, '#1a120c', 0, 0, tw, 20);
+      rect(tag, '#c9b48a', 1, 1, tw - 2, 18);
+      drawTextCentred(tag, en, tw / 2, 2, '#5a1712');
+      drawTextCentred(tag, es, tw / 2, 11, '#5a1712');
+      // Hung a pixel lower on its right end: crooked, but the words stay crisp.
+      const tx = Math.round(w / 2 - tw / 2);
+      g.drawImage(tag.canvas, 0, 0, tw / 2, 20, tx, dy + 28, tw / 2, 20);
+      g.drawImage(tag.canvas, tw / 2, 0, tw / 2, 20, tx + tw / 2, dy + 29, tw / 2, 20);
+      rect(g, '#9a9a9a', w / 2 - 1, dy + 27, 2, 2);
+      if (locked) {
+        // A heavy chain across, and a padlock.
+        for (let x = dx - 2; x < dx + doorW + 2; x += 4) {
+          const y = dy + 60 + Math.round(Math.sin((x - dx) / doorW * Math.PI) * 4);
+          rect(g, '#2a2a2e', x, y, 4, 3);
+          rect(g, '#8a8a90', x + 1, y, 2, 1);
+        }
+        rect(g, K.ink, w / 2 - 5, dy + 64, 10, 11);
+        rect(g, '#8a7440', w / 2 - 4, dy + 68, 8, 6);
+        rect(g, '#b49a5a', w / 2 - 4, dy + 68, 8, 1);
+        rect(g, '#9a9a9a', w / 2 - 3, dy + 65, 6, 3);
+      }
+    }
+    // Cobwebs in the arch's upper corners.
+    g.save();
+    g.strokeStyle = 'rgba(225, 225, 230, 0.55)';
+    g.lineWidth = 0.6;
+    for (const [cx, sx] of [[dx, 1], [dx + doorW, -1]] as const) {
+      for (let r = 4; r <= 12; r += 4) {
+        g.beginPath();
+        g.moveTo(cx, dy + r);
+        g.quadraticCurveTo(cx + sx * r * 0.45, dy + r * 0.45, cx + sx * r, dy);
+        g.stroke();
+      }
+      for (const a of [0.2, 0.75, 1.3]) {
+        g.beginPath();
+        g.moveTo(cx, dy);
+        g.lineTo(cx + sx * Math.cos(a) * 13, dy + Math.sin(a) * 13);
+        g.stroke();
+      }
+    }
+    g.restore();
+    return g;
+  });
+}
+
+/** The caged bulb on the wall beside the basement door, logical px. */
+function cageBulb(lit: number): Sprite {
+  return sprite(`aud:bulb:${lit}`, () => {
+    const g = blank(9, 12);
+    rect(g, K.ink, 2, 0, 5, 3);
+    rect(g, lit > 0 ? (lit > 1 ? '#f4e8a0' : '#b4ad78') : '#5a5848', 2, 3, 5, 6);
+    rect(g, K.ink, 1, 3, 1, 7);
+    rect(g, K.ink, 7, 3, 1, 7);
+    rect(g, K.ink, 1, 9, 7, 1);
+    rect(g, K.ink, 4, 3, 1, 6);
+    return g;
+  });
+}
+
+/** The basement door, centred on cx, standing on the stage, with a bare caged bulb beside it (steady: no flicker, no flashes). */
+export function drawAudDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean, open = false, tick = 0): void {
+  const door = creepyDoor(locked, open && !locked);
+  const left = Math.round(cx - door.width / 2);
+  put1(ctx, door, left, floorY - door.height);
+  // The bulb's warm pool on the stones, and the bulb itself, beside the arch.
+  void tick;
+  const lit = 2;
+  const bx = left - 6;
+  const by = floorY - CREEPY.h + 18;
+  ctx.fillStyle = lit > 1 ? 'rgba(240, 225, 150, 0.14)' : 'rgba(240, 225, 150, 0.07)';
+  ctx.beginPath();
+  ctx.arc(bx + 4.5, by + 6, 16, 0, Math.PI * 2);
+  ctx.fill();
+  put1(ctx, cageBulb(lit), bx, by);
 }
 
 /** The stage behind a scene, with the floor at floorY. */

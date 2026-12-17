@@ -502,7 +502,7 @@ describe('scripted clears of the basement (rule 11)', () => {
 // ---- Words, scenes, art --------------------------------------------------------------
 
 describe('the basement’s words, scenes and art', () => {
-  it('is Level 9, after the Field House, with its own key and lines', () => {
+  it('is Level 9, after the auditorium, with its own key and lines', () => {
     expect(LEVELS).toHaveLength(9);
     const entry = LEVELS[8]!;
     expect(entry.level).toBe(L);
@@ -510,7 +510,7 @@ describe('the basement’s words, scenes and art', () => {
     expect(BASEMENT_BEST_KEY).toBe('zornscience.level9.best.v1');
     for (const other of LEVELS.slice(0, 8)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
     expect(OBJECTIVES.basement).toBe('goalBrass');
-    expect(STRINGS.en.resultsNextFieldhouse).toMatch(/basement/i);
+    expect(STRINGS.en.resultsNextAuditorium).toMatch(/basement/i);
   });
 
   it('its captions fit, in both languages', () => {
@@ -541,7 +541,7 @@ describe('the basement’s words, scenes and art', () => {
 });
 
 describe('the campaign into the basement', () => {
-  it('Next level carries lives and score from the Field House into the basement, the last level, and its awakening plays mid-level', () => {
+  it('Next level carries lives and score from the auditorium into the basement, the last level, and its awakening plays mid-level', () => {
     const storage = memoryStorage();
     const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 7 });
     const clear = (pick: 'zero' | 'main' | 'all'): void => {
@@ -554,7 +554,7 @@ describe('the campaign into the basement', () => {
       // The last level has no results card: its ending goes back to the title.
       expect(game.phase).toBe(game.hasNext ? 'results' : 'ended');
     };
-    expect(game.level.id).toBe('fieldhouse');
+    expect(game.level.id).toBe('auditorium');
     clear('main');
     expect(game.hasNext).toBe(true);
     const carry = game.campaign.carry;
@@ -570,12 +570,12 @@ describe('the campaign into the basement', () => {
 
   it('with between-level scenes off: no exit or arrival scenes mid-campaign, but the awakening and the ending still play', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 7, betweenScenes: false });
-    expect(game.level.id).toBe('fieldhouse');
-    expect(game.scene).toBeNull(); // no Field House arrival scene
+    expect(game.level.id).toBe('auditorium');
+    expect(game.scene).toBeNull(); // no auditorium arrival scene
     const mem = newBotMemory();
     for (let i = 0; i < 60 * 240 && game.phase !== 'results'; i++) {
       if (game.phase === 'stage') game.dismissStageCard();
-      game.step(botStep(game.sim, mem, game.level, TUNE, ROUTES.fieldhouse.main));
+      game.step(botStep(game.sim, mem, game.level, TUNE, ROUTES.auditorium.main));
     }
     expect(game.phase).toBe('results'); // straight from the exit to the results card
     expect(game.nextLevel()).toBe(true);

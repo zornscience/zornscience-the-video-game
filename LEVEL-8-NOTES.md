@@ -2,6 +2,11 @@
 
 Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-OUTLINE.md` and the Level 8 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
 
+
+## December 17: moved to Level 7, and a door instead of the hatch
+
+Nick changed the order: the Field House now comes right after the gym (Level 7), and the auditorium is the last stage before the basement (Level 8). The maintenance hatch is gone. The way out is a pair of steel doors on the track past the low mezzanine (the room is 4 tiles longer, 372, to fit them), chained with the custodian's three padlocks until all three keys are taken; the Brassman now runs out through it like every other door. Three "No food or drink is permitted in the Field House" notices (Spanish: "Prohibido comer y beber dentro del pabellón") hang in place of a window each, at tiles 50, 176 and 330, in the player's language. The door and the notices are code stand-ins; prompt #44 in the project's art-prompts folder asks for the door. Records stay under the old `zornscience.level8.best.v1` key.
+
 ## December 11 changes (Nick's playtest notes)
 
 - **Bigger carts, with riders.** The equipment cart is drawn at 1.5x its cut art: 48 × 36, nearer Zorn's 58 px. Two Staticlings ride on top of each cart and hurt like the cart (riders and cart together stay 16 px under a full jump). The run is 224 px so the cart still covers the same 272 px of track; the lap is now about 5.7 s.

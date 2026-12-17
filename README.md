@@ -75,7 +75,7 @@ npm run preview:lan
 | `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=9` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the auditorium, Level 8, the Field House, or Level 9, the basement, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
+| `?level=2` to `?level=9` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the Field House, Level 8, the auditorium, or Level 9, the basement, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. It exists only in the check's own build (`npm run build:check`), never in `npm run build` |
 
@@ -84,7 +84,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 ### Tune it
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles, Coffee and ceiling-drop times, lives, and points.
-- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 7: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins. `src/fieldhouse.ts` holds Level 8: stairs, mezzanine decks, hurdle islands, equipment carts, floor vents, volley zones, keys, Staticlings, both check-ins. `src/basement.ts` holds Level 9: shelves, service lifts, the stone landing, the pipe run, hatches, vents, Staticlings, both check-ins and the Brassman's chamber; `src/brassfight.ts` runs the Brassman.
+- `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 8: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins. `src/fieldhouse.ts` holds Level 7: stairs, mezzanine decks, hurdle islands, equipment carts, floor vents, volley zones, keys, Staticlings, both check-ins. `src/basement.ts` holds Level 9: shelves, service lifts, the stone landing, the pipe run, hatches, vents, Staticlings, both check-ins and the Brassman's chamber; `src/brassfight.ts` runs the Brassman.
 - `src/strings.ts` holds every line of text in both languages, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
@@ -182,42 +182,42 @@ The gymnasium past the office, to the backstage door: seven beats, 44 atoms, 5 b
 - The painted boxes between the rings are safe: the ball is always over his head there. Wait in one while the ball passes, and go as it lands behind you.
 - Tiers hold him from above. He walks past in front of them and jumps up through them. The top tiers are over the highest a ball goes, so they are a high road over a span.
 - 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Court Stamp.
-- Its results card offers Next level into the auditorium.
+- Its results card offers Next level into the Field House.
 
 [LEVEL-6-NOTES.md](LEVEL-6-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and the device checklist.
 
-## Level 7: Cue the Chaos (the auditorium)
+## Level 7: Field House
 
-The stage past the gym's backstage door, to the loading dock: seven beats, 44 atoms, 7 drop flats, 2 lighting booms, wing steps, risers, 3 catwalks, 7 Staticlings, two check-ins, one Coffee. Flats, booms, catwalks, risers, steps, spotlights, booths, curtains, the stage and the dock come from the Level 7 sprite pack (cut by `python3 -I scripts/cut-level7.py`); the wall, battens, ropes, screen and signs are drawn in code.
-
-### Rules that are new here
-
-- A drop flat hangs over the stage and comes down on a fixed 3.6 s beat. It hurts while it is down and while it winches back up. Wait in the bay beside it, and go as it lifts.
-- A lighting boom rolls back and forth along a catwalk. Jump it as it comes at you.
-- Challenge: three spotlights, one over each catwalk. Jump up into each one, any order. The loading dock is locked until all three are on.
-- 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Curtain Call.
-- Its results card offers Next level into the Field House.
-
-[LEVEL-7-NOTES.md](LEVEL-7-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
-
-## Level 8: Field House
-
-The indoor track past the auditorium's loading dock, to the maintenance hatch: seven beats, 44 atoms, 3 equipment carts, 7 floor vents, 2 volleyball gaps, 3 stairs, 6 mezzanine decks, 2 hurdle islands, 6 Staticlings (two drop from the roof), two check-ins, one Coffee. Carts, vents, the volleyball, the track floor, islands, decks, lap-timer posts, the hatch, windows and racks come from the Level 8 sprite pack (cut by `python3 -I scripts/cut-level8.py`); the roof, wall, stairs, keys and signs are drawn in code.
+The indoor track past the gym's far doors, to the door on to the auditorium: seven beats, 44 atoms, 3 equipment carts, 7 floor vents, 2 volleyball gaps, 3 stairs, 6 mezzanine decks, 2 hurdle islands, 6 Staticlings (two drop from the roof), two check-ins, one Coffee. Carts, vents, the volleyball, the track floor, islands, decks, lap-timer posts, windows and racks come from the Level 8 sprite pack (cut by `python3 -I scripts/cut-level8.py`); the roof, wall, stairs, keys, signs, the "no food or drink" notices and the far door (a stand-in until its art comes) are drawn in code. It was Level 8 until Dec 17, when it moved before the auditorium.
 
 ### Rules that are new here
 
 - An equipment cart is quicker than a book cart (100 px/s). It stops 0.6 s at each end of its run and comes straight back, with no warning. It hurts on touch, top included: jump it, never ride it.
 - A hurdle island is always safe. A cart turns back just short of it.
 - A volleyball flies through a mezzanine gap on the vents' 3.0 s beat. Jump the gap when the air is clear. A fall lands on the track, with a stair back up.
-- Challenge: the hatch has three padlocks. The custodian's three keys hang on hooks on the first mezzanine, the infield balcony and the low mezzanine. Walk into each one, any order.
+- Challenge: the far door has three padlocks. The custodian's three keys hang on hooks on the first mezzanine, the infield balcony and the low mezzanine. Walk into each one, any order.
 - 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Lap Stamp.
-- Its results card offers Next level into the basement.
+- Its results card offers Next level into the auditorium.
 
 [LEVEL-8-NOTES.md](LEVEL-8-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
 
+## Level 8: Cue the Chaos (the auditorium)
+
+The stage past the Field House's far door, to a creepy old door down to the basement: seven beats, 44 atoms, 7 drop flats, 2 lighting booms, wing steps, risers, 3 catwalks, 7 Staticlings, two check-ins, one Coffee. Flats, booms, catwalks, risers, steps, spotlights, booths, curtains, and the stage come from the Level 7 sprite pack (cut by `python3 -I scripts/cut-level7.py`); the wall, battens, ropes, screen, signs and the basement door (a stand-in until its art comes) are drawn in code. It was Level 7 until Dec 17, when it moved after the Field House.
+
+### Rules that are new here
+
+- A drop flat hangs over the stage and comes down on a fixed 3.6 s beat. It hurts while it is down and while it winches back up. Wait in the bay beside it, and go as it lifts.
+- A lighting boom rolls back and forth along a catwalk. Jump it as it comes at you.
+- Challenge: three spotlights, one over each catwalk. Jump up into each one, any order. The basement door is chained shut until all three are on.
+- 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Curtain Call.
+- Its results card offers Next level into the basement.
+
+[LEVEL-7-NOTES.md](LEVEL-7-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
+
 ## Level 9: The Basement Below
 
-Down the ladder from the Field House hatch, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
+Down the steps behind the auditorium's basement door, to the Brassman's chamber: five beats and the chamber, 30 atoms, utility shelves, two service lifts, a stone landing, a pipe run, two hatches, three vents, 4 Staticlings (two drop from the pipes), two check-ins (fuse boxes), one Coffee. The Brassman, the station, the capsule, the arch, shelves, pipes, lamps and hatches come from the Level 9 sprite pack (cut by `python3 -I scripts/cut-level9.py`); the stone wall, floor, lifts, landing, tiers and signs are drawn in code.
 
 ### Rules that are new here
 

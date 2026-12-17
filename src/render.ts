@@ -608,13 +608,11 @@ export function render(
   // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   const centreX = p.x + tune.playerWidth / 2;
-  // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open; a hatch stands open while it drops through.
+  // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);
   const leaving = chase !== null && chase.leaving && chase.alpha > 0;
-  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level) && !chase?.sinking, look);
-  // At the Field House hatch, the Brassman runs along the near side of the decks.
-  const hatchChase = gags.chase?.hatch;
-  if (!hatchChase) drawChase(ctx, gags.chase, camX);
+  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level), look);
+  drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {
@@ -622,7 +620,6 @@ export function render(
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
   });
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
-  if (hatchChase) drawChase(ctx, gags.chase, camX);
   for (let i = 0; i < level.doors.length; i++) {
     if (look.door) look.door(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
     else drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);

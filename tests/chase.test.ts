@@ -98,16 +98,16 @@ describe('the Brassman waits at each exit and dashes out ahead of him', () => {
   });
 
   // Review of PR 63: the Field House's last key picked up on the deck past the waiting Brassman cleared the
-  // level mid-drop. However late the exit opens, the whole escape now ends by the time he can reach the door.
+  // level mid-escape. However late the exit opens, the whole escape now ends by the time he can reach the door.
   for (const [label, past, coffee] of [
     ['just past it', 8, false],
     ['well past it, on coffee', 40, true],
   ] as const) {
-    it(`Field House: a lock that opens with him ${label} still lets it finish through the hatch before the clear`, () => {
-      const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false, start: last - 1 });
+    it(`Field House: a lock that opens with him ${label} still lets it finish through the door before the clear`, () => {
+      const start = LEVELS.findIndex((e) => e.level.id === 'fieldhouse');
+      const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false, start });
       const level = game.level;
       const run = game.gags.chase!;
-      expect(run.hatch).toBe(true);
       const p = game.sim.player;
       p.x = run.from + past - TUNE.playerWidth / 2;
       p.prevX = p.x;
