@@ -262,8 +262,8 @@ const PLAN = {
       { from: 252, to: 296 }, // copy alley
     ],
     tvs: [126],
-    fridges: [18],
-    cabinets: [{ x: 223, w: 8 }],
+    fridges: [22.5], // clear of the floor atoms either side
+    cabinets: [{ x: 316, w: 7 }], // behind the last cart's lane, clear of every atom (Nick's review: one by the filing cabinets read as a top to stand on)
     trees: [289],
     notes: [
       { x: 9, note: 'subs' },

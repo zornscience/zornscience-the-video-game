@@ -477,7 +477,7 @@ export function cabinets(w: number): Sprite {
     // The case.
     box(g, '#3b2414', 0, top, aw, ah - top);
     box(g, R.oak, 2, top + 2, aw - 4, ah - top - 12);
-    box(g, R.oakHi, 2, top + 2, aw - 4, 3);
+    box(g, R.oakLo, 2, top + 2, aw - 4, 3); // no bright top edge: nothing to stand on
     box(g, R.oakDark, 2, ah - 10, aw - 4, 10); // the plinth
     const doors = Math.max(2, Math.round(w / 32));
     const dw = (aw - 4) / doors;

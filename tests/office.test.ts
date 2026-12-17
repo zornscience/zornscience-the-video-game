@@ -631,6 +631,12 @@ describe('Level 5 captions and words', () => {
     }
   });
 
+  it('no atom floats in front of scenery that stands on the floor, so nothing there reads as a top to stand on', () => {
+    const d = OFFICE.office!;
+    const spans = [...d.fridges.map((x) => [x, x + 34]), ...d.cabinets.map((c) => [c.x, c.x + c.w]), ...d.trees.map((x) => [x - 14, x + 14])];
+    for (const a of OFFICE.atoms) for (const [from, to] of spans) expect(a.x + 8 < from! || a.x - 8 > to!, `${a.id} at ${a.x / 16}`).toBe(true);
+  });
+
   it('a desk over a cart lane is a counter fixed to the wall, with no legs for the cart to roll through; the rest are desks', () => {
     const tables = desks.filter((t) => overCartLane(OFFICE, t)).map((t) => t.id);
     expect(tables).toEqual(['D6', 'D7', 'D8', 'D16']);
