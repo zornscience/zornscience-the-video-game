@@ -78,6 +78,7 @@ import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
 import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
+import { drawPhoneStudents } from './students';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -607,6 +608,8 @@ export function render(
   const f: Frame = { ctx, state, level, tune, camX, camY, alpha, gags, words: options.words };
   // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
+  // Students on their phones, oblivious to all of it: part of the room, behind everything in play.
+  drawPhoneStudents(ctx, level, camX, state.tick);
   const centreX = p.x + tune.playerWidth / 2;
   // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open; a hatch stands open while it drops through.
   const chase = chaseView(gags.chase);

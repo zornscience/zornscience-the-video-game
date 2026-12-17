@@ -58,6 +58,8 @@ import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
 import hallStudentsUrl from './assets/hall-students-sheet.png';
 import { HALL_STUDENT_FRAMES } from './hallstudentspack';
+import phoneStudentsUrl from './assets/phone-students-sheet.png';
+import { PHONE_STUDENT_FRAMES } from './phonestudentspack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingZorn2Url from './assets/opening-zorn-poses-2.png';
@@ -109,6 +111,8 @@ const SHEETS = {
   lunchFight: lunchFightUrl,
   // The hallway's running students, made by scripts/cut-hall-students.py at Mr. Zorn's density.
   hallStudents: hallStudentsUrl,
+  // Students in hoodies and pajamas staring at their phones, in every level but the basement (scripts/phone-students.py).
+  phoneStudents: phoneStudentsUrl,
   openingStudents: openingStudentsUrl,
   openingZorn: openingZornUrl,
   openingZorn2: openingZorn2Url,
@@ -317,6 +321,7 @@ const FRAMES = {
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
   ...HALL_STUDENT_FRAMES,
+  ...PHONE_STUDENT_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
   ...KIT_FRAMES,
@@ -343,6 +348,8 @@ const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoo
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
+// The phone students stand in every level but the basement, so the basement never waits for their sheet.
+const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
@@ -362,6 +369,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
     (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
+    (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
     !OPENING_ONLY.has(id),
   );

@@ -117,7 +117,7 @@ export function posterWidth(lines: readonly string[]): number {
 
 const HR_HEADER: Partial<Record<PosterKind, string>> = {
   wash: '#2f7fbf',
-  rights: '#b33a3a',
+  bcn: '#b33a3a',
   jam: '#2e8b57',
   lift: '#d08a18',
   lunch: '#6a5acd',
@@ -237,8 +237,16 @@ function hrIcon(g: Ctx, kind: PosterKind, w: number, two: string): void {
     rect(g, '#f0c9a0', cx + 1, y + 13, 8, 5);
     rect(g, '#ffffff', cx - 4, y + 11, 3, 3); // bubbles
     rect(g, '#ffffff', cx + 3, y + 10, 2, 2);
-  } else if (kind === 'rights') {
-    for (let r = 0; r < 6; r++) rect(g, '#7d786c', 6, y + r * 3, w - 12 - ((r * 5) % 7), 1);
+  } else if (kind === 'bcn') {
+    // A laptop running the training, its progress bar stuck just short of the end.
+    rect(g, K.ink, cx - 12, y, 24, 15);
+    rect(g, '#dfe8f2', cx - 11, y + 1, 22, 13);
+    rect(g, '#2f7fbf', cx - 11, y + 1, 22, 3);
+    rect(g, K.ink, cx - 9, y + 8, 18, 4);
+    rect(g, '#ffffff', cx - 8, y + 9, 16, 2);
+    rect(g, '#2e8b57', cx - 8, y + 9, 15, 2);
+    rect(g, '#8a98a8', cx - 14, y + 15, 28, 2); // the keyboard deck
+    rect(g, K.ink, cx - 14, y + 17, 28, 1);
   } else if (kind === 'jam') {
     rect(g, K.ink, cx - 10, y - 1, 20, 21);
     rect(g, '#c0392b', cx - 9, y, 18, 19);
