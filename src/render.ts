@@ -110,6 +110,8 @@ export interface Frame {
 export interface LevelLook {
   /** false: no EXIT sign over the way out (the basement's chamber, where the way out is the fight). */
   exitSign?: boolean;
+  /** true: the level's own door art shows when it is locked, so no padlock is hung on it. */
+  doorShowsLock?: boolean;
   /** Wall, floor and wall decor, behind everything. */
   backdrop(f: Frame): void;
   /** The furniture and the room's own fixtures. Absent: every solid as lab furniture. */
@@ -549,6 +551,19 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   if (look.exit) look.exit(ctx, x + e.w / 2, level, open, locked, tick);
   else put(ctx, door(), x - 6, e.y + e.h - 71);
   if (look.exitSign !== false) exitSign(ctx, Math.round(x + e.w / 2), e.y - 21);
+  if (locked && !look.doorShowsLock && look.exitSign !== false) doorPadlock(ctx, Math.round(x + e.w / 2), e.y + e.h - 42);
+}
+
+/** A padlock hung on a locked door, centred on cx with its top at y: a steel shackle over a brass body, 12 x 16. */
+function doorPadlock(ctx: Ctx, cx: number, y: number): void {
+  const x = cx - 6;
+  rect(ctx, C.outline, x + 2, y, 8, 8);
+  rect(ctx, C.steelHi, x + 3, y + 1, 6, 7);
+  rect(ctx, C.outline, x + 4, y + 2, 4, 6);
+  rect(ctx, C.outline, x - 1, y + 6, 14, 11);
+  rect(ctx, C.goldHi, x, y + 7, 12, 9);
+  rect(ctx, C.goldLo, x, y + 14, 12, 2);
+  rect(ctx, C.outline, x + 5, y + 9, 2, 4);
 }
 
 /**
