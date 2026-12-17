@@ -1249,14 +1249,23 @@ function discharge(ctx: Ctx, reach: number, fade: number, tick: number): void {
   const y1 = 80;
   const n = 12;
   const shape = Math.floor(tick / 10);
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= n; i++) {
+  const kink = (i: number): [number, number] => {
     const u = i / n;
-    if (u > reach) break;
     // A small fixed hash per kink and shape: up to 7 px off the straight line, none at the two ends.
     const h = Math.sin((i + 1) * 12.9898 + shape * 78.233) * 43758.5453;
     const off = i === 0 || i === n ? 0 : ((h - Math.floor(h)) * 2 - 1) * 7;
-    pts.push([x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 18 + off]);
+    return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 18 + off];
+  };
+  // Every whole segment up to `reach`, then the part of the next one it has reached, so the tip travels smoothly.
+  const along = Math.min(1, reach) * n;
+  const whole = Math.floor(along);
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= whole; i++) pts.push(kink(i));
+  if (whole < n && along > whole) {
+    const [ax, ay] = kink(whole);
+    const [bx, by] = kink(whole + 1);
+    const f = along - whole;
+    pts.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
   }
   if (pts.length < 2) return;
   ctx.save();
