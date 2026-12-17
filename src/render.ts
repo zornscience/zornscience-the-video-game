@@ -426,8 +426,8 @@ export function drawAtom(ctx: Ctx, cx: number, cy: number, kind: 'main' | 'bonus
 }
 
 export function drawGoggles(ctx: Ctx, cx: number, cy: number): void {
-  const s = gogglesSprite();
-  put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
+  const s = gogglesSprite(); // twice logical density
+  put(ctx, s, cx - s.width / ART / 2, cy - s.height / ART / 2);
 }
 
 /** The steaming mug, centred on cx, cy. */
