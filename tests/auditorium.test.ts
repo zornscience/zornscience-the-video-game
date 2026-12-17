@@ -379,6 +379,50 @@ describe('the lighting boom (rule 5)', () => {
     }
   });
 
+  it('landing on the rider of a boom from above stomps it flat: he bounces, takes no hit, and it hurts no more', () => {
+    const b = booms[0]!;
+    for (const dir of [1, -1] as const) {
+      const s = createState(L, TUNE);
+      s.booms[0]!.x = b.xMin + 20;
+      s.booms[0]!.dir = dir;
+      const r = boomHurtRects(b, TUNE, s.booms[0]!.x, dir)[BOOM_PARTS.length - 1]!;
+      // Coming down onto its head, centred on it (his body overlaps the mast beside it too).
+      placePlayer(s, L, TUNE, r.x + r.w / 2 - W / 2, r.y + 1);
+      s.player.prevY = s.player.y - 3;
+      s.player.vy = 180;
+      s.shieldTimer = 0;
+      s.goggles.worn = false;
+      const hp = s.hp;
+      step(s, NO_INPUT, L, TUNE);
+      expect(s.events, `dir ${dir}`).toContain('stomp');
+      expect(s.booms[0]!.downAt).toBeGreaterThanOrEqual(0);
+      expect(s.player.vy).toBeLessThan(0);
+      for (let i = 0; i < 10; i++) step(s, NO_INPUT, L, TUNE);
+      expect(s.hp, `dir ${dir}`).toBe(hp);
+      // Flat on the base: its box is no longer one of the boom's hurt boxes.
+      const now = boomHurtRects(b, TUNE, s.booms[0]!.x, s.booms[0]!.dir, true);
+      expect(now).toHaveLength(BOOM_PARTS.length - 1);
+      s.tick += frames(1);
+      const flat = boomHurtRects(b, TUNE, s.booms[0]!.x, s.booms[0]!.dir)[BOOM_PARTS.length - 1]!;
+      expect(hazardTouched(s, L, TUNE, { x: flat.x + 2, y: flat.y + 1 - H, w: 4, h: H })).toBeNull();
+    }
+  });
+
+  it('the rider of a boom stomped flat is back aboard after a respawn', () => {
+    const s = createState(L, TUNE);
+    s.booms[0]!.downAt = 5;
+    s.hp = 1;
+    s.shieldTimer = 0;
+    s.goggles.worn = false;
+    const b = booms[0]!;
+    for (let i = 0; i < 600 && s.booms[0]!.downAt >= 0; i++) {
+      const r = boomHurtRects(b, TUNE, s.booms[0]!.x, s.booms[0]!.dir)[0]!;
+      if (s.mode === 'play') placePlayer(s, L, TUNE, r.x, r.y + r.h);
+      step(s, NO_INPUT, L, TUNE);
+    }
+    expect(s.booms[0]!.downAt).toBe(-1);
+  });
+
   it('a full jump up through the catwalk into the open space under the lamp arm is not hit', () => {
     // From the stage under the catwalk, his head comes up through the deck about 22 px. Under the arm,
     // between the base and the lamp's column, nothing is drawn, so nothing hurts.

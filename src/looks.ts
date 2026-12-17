@@ -115,6 +115,7 @@ const OFFICE: LevelLook = {
   // The jammed copier's paper flies in front of the carts and furniture, like every burst.
   front: ({ ctx, level, state, tune, alpha, camX }) => drawJammedCopierBurst(ctx, level, state, tune, alpha, camX, state.tick),
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawOfficeCheckpoint(ctx, x, floorY, stamped),
+  doorShowsLock: true,
   exit: (ctx, x, level, _open, locked, tick) => drawOfficeDoor(ctx, x, level.floorY, locked, tick),
 };
 
@@ -147,6 +148,7 @@ const AUDITORIUM: LevelLook = {
     drawBooms(ctx, level, state, tune, camX, alpha);
   },
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawAudCheckpoint(ctx, x, floorY, stamped),
+  doorShowsLock: true,
   exit: (ctx, x, level, open, locked, tick) => drawAudDoor(ctx, x, level.floorY, locked, open, tick),
 };
 
@@ -158,8 +160,9 @@ const FIELDHOUSE: LevelLook = {
   },
   furniture: ({ ctx, level, camX }) => drawFhFurniture(ctx, level, camX),
   vent: (ctx, v, vs, level, camX, _tick, tune) => drawFhVent(ctx, v, vs, level, camX, tune),
-  cart: (ctx, cs, def, level, tune, alpha, camX) => drawFhCart(ctx, cs, def, level, tune, alpha, camX),
+  cart: (ctx, cs, def, level, tune, alpha, camX, tick) => drawFhCart(ctx, cs, def, level, tune, alpha, camX, tick),
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawFhCheckpoint(ctx, x, floorY, stamped),
+  doorShowsLock: true,
   exit: (ctx, x, level, _open, locked) => drawFhDoor(ctx, x, level.floorY, locked),
 };
 
@@ -173,6 +176,7 @@ const BASEMENT: LevelLook = {
   steam: true,
   door: drawBsHatch,
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawBsCheckpoint(ctx, x, floorY, stamped),
+  exitSign: false, // no sign (or lock) on the chamber's far wall: the fight is the way on
   exit: () => {}, // the station is drawn with the chamber's furniture: it shows the capsule's state
   front: drawBsFront,
   over: drawBsOver,

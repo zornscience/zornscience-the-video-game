@@ -428,32 +428,34 @@ const INTRO: PanelArt[] = [
       label(ctx, '?', x + 1, 67 - bob, 12, '#c8463c');
     }
   },
-  // 5. Down the old stairs, under one swinging bulb, onto the basement floor.
+  // 5. Down the old stairs, under one swinging bulb, onto the basement floor, and on out of the picture to the right.
   (ctx, k, tick) => {
-    // The stair, top left to bottom right. Its foot is the basement floor, one drop below the last tread.
+    // The stair, top left to bottom right, coming in from past the left edge of the picture (no gap of wall beside
+    // its top). Its foot is the basement floor, one drop below the last tread.
     const steps = 12;
-    const left = 30;
+    const left = 0;
+    const above = 2; // treads drawn up past the left edge, so the stair runs on out of the picture
     const top = 56;
     const tread = 27;
     const drop = 10;
     const end = left + steps * tread;
     const floor = top + steps * drop;
     drawBsBackdrop(ctx, floor, true);
-    poly(ctx, '#352e2b', [[left, top + 5], [end, top + steps * drop - 3], [end, floor], [left + 12, floor], [left, top + 30]]);
-    for (let i = 0; i < steps; i++) {
+    poly(ctx, '#352e2b', [[left - above * tread, top - above * drop + 5], [end, top + steps * drop - 3], [end, floor], [left - above * tread, floor]]);
+    for (let i = -above; i < steps; i++) {
       const sx = left + i * tread;
       const sy = top + i * drop;
       openingSprite(ctx, 'opening-rail', sx + tread / 2, sy + 1);
       openingSprite(ctx, 'opening-step', sx + tread / 2, sy + 11);
     }
     const bx = bulb(ctx, 250, 22, tick, 150);
-    // He walks down, one step at a time, steps off onto the floor and takes a few strides into the dark.
-    const t = ease(Math.min(1, k * 1.15));
-    const pos = t * (steps + 1.5);
-    const step = Math.min(steps, Math.floor(pos));
-    const x = left + 8 + pos * tread;
-    const feet = step >= steps ? floor : top + (step + ease((pos - step - 0.55) / 0.45)) * drop;
-    zornAt(ctx, x, feet, 1, t < 1 ? 'run' : 'idle', t < 1 ? Math.floor((x - left) / 16) : Math.floor(tick / 40));
+    // He comes down from off the top left, one step at a time, steps off onto the floor and walks on out of the
+    // picture to the right without stopping: the next panel picks him up coming in from the left.
+    const x = -16 + (W + 48) * Math.min(1, k / 0.94);
+    const pos = (x - left - 8) / tread;
+    const step = Math.floor(pos);
+    const feet = pos >= steps ? floor : top + (step + ease((pos - step - 0.55) / 0.45)) * drop;
+    if (x < W + 30) zornAt(ctx, x, feet, 1, 'run', Math.floor((x + 32) / 16));
     // Darkness everywhere the bulb does not reach.
     const g = ctx.createRadialGradient(bx, 40, 30, bx, 40, 260);
     g.addColorStop(0, 'rgba(5, 4, 8, 0)');
@@ -490,7 +492,7 @@ const INTRO: PanelArt[] = [
       if (lifted > 0) openingSprite(ctx, 'opening-zorn-lunge', 252 - lifted * 5, FLOOR);
       // He bends and reaches for the sheet, and stays bent over the crate until he lifts the box.
       else if (k > 0.38) openingSprite(ctx, 'opening-zorn-reach', 252, FLOOR);
-      else walker(ctx, k, 0, 0.36, 60, 252, FLOOR, tick);
+      else walker(ctx, k, 0, 0.36, -20, 252, FLOOR, tick); // in from the left, where the stairs panel let him go
       // Lifted off the crate into his arms, the same size all the way.
       const held = 252 + CARRY_AHEAD[0];
       if (pulled) boxAt(ctx, 308 + (held - 308) * lifted, crateTop + (FLOOR - CARRY_BOTTOM - crateTop) * lifted, DEMO_SCALE);
@@ -1496,10 +1498,5 @@ export function drawScene(ctx: Ctx, scene: SceneState, words: ScreenWords): void
   }
   PANELS[scene.id][scene.panel]!(ctx, k, scene.t, words);
   ctx.restore();
-  // Panel dots, top left: which panel this is.
-  const count = SCENES[scene.id].length;
-  for (let i = 0; i < count; i++) {
-    rect(ctx, C.outline, 7 + i * 12, 7, 8, 8);
-    rect(ctx, i === scene.panel ? C.white : C.steelDark, 8 + i * 12, 8, 6, 6);
-  }
+  // No panel dots: nothing on screen counts the panels (Nick, Dec 17).
 }

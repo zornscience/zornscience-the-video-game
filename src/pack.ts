@@ -83,6 +83,7 @@ import galKitUrl from './assets/galleria-kit-sheet.png';
 import officeKitUrl from './assets/office-kit-sheet.png';
 import fhKitUrl from './assets/fieldhouse-kit-sheet.png';
 import bsKitUrl from './assets/basement-kit-sheet.png';
+import gogglesUrl from './assets/goggles-pickup-sheet.png';
 import { KIT_FRAMES } from './kitpack';
 import { blank, sprite, type Sprite } from './pix';
 
@@ -157,6 +158,8 @@ const SHEETS = {
   officeKit: officeKitUrl,
   fhKit: fhKitUrl,
   bsKit: bsKitUrl,
+  // The Safety Goggles pickup (prompt #50, Nick's art), cut by scripts/cut-goggles.py at twice logical density.
+  goggles: gogglesUrl,
 } as const;
 
 type SheetId = keyof typeof SHEETS;
@@ -197,6 +200,7 @@ const FRAMES = {
   'atom-main': ['props', 0, 0, 14, 14],
   'atom-bonus': ['props', 36, 0, 18, 18],
   goggles: ['props', 72, 0, 18, 10],
+  'goggles-pickup': ['goggles', 0, 0, 51, 21],
   coffee: ['props', 108, 0, 17, 19],
   'projector-roll': ['props', 0, 74, 28, 26],
   'projector-warn': ['props', 36, 74, 31, 28],
