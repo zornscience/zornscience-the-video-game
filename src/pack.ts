@@ -348,6 +348,8 @@ const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoo
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
+// The phone students stand in every level but the basement, so the basement never waits for their sheet.
+const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
@@ -367,6 +369,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
     (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
+    (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
     !OPENING_ONLY.has(id),
   );

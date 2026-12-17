@@ -535,6 +535,31 @@ async function stageCards(browser) {
 
 // ---- Title menu -----------------------------------------------------------------
 
+/** The NOT FERPA APPROVED! stamp sits on the title picture, whatever the layout and language (Nick, Dec 17). */
+async function titleStamp(browser) {
+  const check = checker('title stamp');
+  for (const [width, height, touch] of [[1280, 800, false], [700, 650, false], [915, 350, true], [568, 320, true], [390, 844, true], [320, 568, true]]) {
+    for (const lang of ['en', 'es']) {
+      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      await page.goto(`${PAGE}?lang=${lang}`, { waitUntil: 'load' });
+      await page.waitForSelector('#title-ferpa');
+      const r = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const img = box(document.querySelector('.title-art'));
+        const stamp = document.getElementById('title-ferpa');
+        const s = box(stamp);
+        return { img: [img.left, img.top, img.right, img.bottom], s: [s.left, s.top, s.right, s.bottom], text: stamp.textContent };
+      });
+      const [il, it, ir, ib] = r.img;
+      const [sl, st, sr, sb] = r.s;
+      check(`${width}x${height} ${lang}: the stamp is on the picture`, r.text.length > 0 && sl >= il && sr <= ir && st >= it && sb <= ib, `img ${r.img.map(Math.round)}, stamp ${r.s.map(Math.round)}`);
+      if (lang === 'es' && width === 700) await shot(page, 'title-stamp-700x650-es');
+      await ctx.close();
+    }
+  }
+}
+
 async function titleMenu(browser) {
   const check = checker('title screen');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -5768,6 +5793,17 @@ async function bsPhone(browser) {
 
 async function bsArtFails(browser) {
   const check = checker('basement art fails');
+  // The basement draws no phone students, so it never waits for their sheet.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.route(/\/assets\/phone-students-sheet-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&nointro&autostart&level=9`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the basement to start');
+    check('with the phone students’ sheet blocked, the basement still starts', s.phase === 'play' && s.card === null && s.levelId === 'basement', `phase ${s.phase}, card ${s.card}`);
+    await ctx.close();
+  }
   const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=9', sheet: 'basement-play-sheet' });
   const c = await cardText(direct.page);
   check('?level=9 with the basement sheet blocked: the artwork card opens instead of the basement', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
@@ -6436,7 +6472,7 @@ async function rotateHint(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
