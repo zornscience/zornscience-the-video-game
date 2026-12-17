@@ -18,7 +18,7 @@ import { AUDITORIUM_WORDS, CATWALK, STEPS } from './auditorium';
 import { AUDITORIUM_ANCHORS } from './auditoriumpack';
 import { drawTextCentred, textWidth } from './font';
 import { BOOM_RIDER, boomRect, type Level, type TaskDef, type TopDef } from './level';
-import { pack } from './pack';
+import { frameReady, pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, ell, limb, poly, put, put1, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
@@ -495,8 +495,8 @@ export function drawAudCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: 
 const CREEPY = { w: 78, h: 106, doorW: 56, doorH: 92 } as const;
 
 /**
- * The creepy old door down to the basement (Nick, Dec 17): a code stand-in (art prompt #48) until a drawn frame comes
- * in. Rough stone arch, warped dark planks on rusted iron straps, cobwebs, a barred peephole with eyes behind it, a
+ * The creepy old door down to the basement (Nick, Dec 17), drawn in code: it stands in for Nick's art (prompt #48,
+ * drawAudDoor) until that sheet is in. Rough stone arch, warped dark planks on rusted iron straps, cobwebs, a barred peephole with eyes behind it, a
  * crooked BASEMENT tag, and a sickly glow under it. Chained and padlocked while the spotlights are out; standing open on the dark steps down once he is near.
  */
 function creepyDoor(locked: boolean, open: boolean): Sprite {
@@ -628,6 +628,24 @@ function creepyDoor(locked: boolean, open: boolean): Sprite {
   });
 }
 
+/** Where the art's blank tag hangs on the door, logical px from the frame's top left: its centre x and its top. */
+const TAG_AT = { x: 37, y: 47 } as const;
+
+/** The BASEMENT / SÓTANO card laid over the art's tag, a little larger so both words fit. */
+function basementTag(): Sprite {
+  return sprite('aud:basement-tag', () => {
+    const [en, es] = AUDITORIUM_WORDS.basement;
+    const tw = Math.max(textWidth(en), textWidth(es)) + 6;
+    const g = blank(tw, 20);
+    rect(g, '#3a2414', 0, 0, tw, 20);
+    rect(g, '#d2a46a', 1, 1, tw - 2, 18);
+    rect(g, '#b8864e', 1, 17, tw - 2, 2);
+    drawTextCentred(g, en, tw / 2, 2, '#4a120e');
+    drawTextCentred(g, es, tw / 2, 11, '#4a120e');
+    return g;
+  });
+}
+
 /** The caged bulb on the wall beside the basement door, logical px. */
 function cageBulb(lit: number): Sprite {
   return sprite(`aud:bulb:${lit}`, () => {
@@ -644,9 +662,20 @@ function cageBulb(lit: number): Sprite {
 
 /** The basement door, centred on cx, standing on the stage, with a bare caged bulb beside it (steady: no flicker, no flashes). */
 export function drawAudDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean, open = false, tick = 0): void {
-  const door = creepyDoor(locked, open && !locked);
-  const left = Math.round(cx - door.width / 2);
-  put1(ctx, door, left, floorY - door.height);
+  let left: number;
+  if (frameReady('aud-basement-shut')) {
+    // Nick's art (prompt 48), with the BASEMENT / SÓTANO words drawn over its blank tag, in both languages.
+    const shown = locked ? 'aud-basement-locked' : open ? 'aud-basement-open' : 'aud-basement-shut';
+    const art = pack(shown);
+    const w = art.width / ART;
+    left = Math.round(cx - w / 2);
+    put(ctx, art, left, floorY - art.height / ART);
+    if (shown !== 'aud-basement-open') put1(ctx, basementTag(), left + TAG_AT.x - basementTag().width / 2, floorY - CREEPY.h + TAG_AT.y);
+  } else {
+    const door = creepyDoor(locked, open && !locked);
+    left = Math.round(cx - door.width / 2);
+    put1(ctx, door, left, floorY - door.height);
+  }
   // The bulb's warm pool on the stones, and the bulb itself, beside the arch.
   void tick;
   const lit = 2;

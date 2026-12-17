@@ -19,7 +19,7 @@ import { DECK, FIELDHOUSE_WORDS, STAIR } from './fieldhouse';
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { drawTextCentred, textWidth } from './font';
 import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type Rect, type TaskDef, type TopDef, type VentDef } from './level';
-import { pack } from './pack';
+import { frameReady, pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, ell, limb, poly, put, put1, refit, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
@@ -496,8 +496,8 @@ export function drawFhCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: b
 const FH_DOOR = { w: 72, h: 100 } as const;
 
 /**
- * The far door, on to the auditorium, centred on cx and standing on the track: a code stand-in (art prompt #49)
- * until a drawn frame comes in. While locked, a chain through its push bars holds three padlocks and its lamp is red.
+ * The far door, on to the auditorium, centred on cx and standing on the track: drawn from Nick's art (prompt #49);
+ * the code drawing below stands in until its sheet is in. While locked, a chain through its push bars holds three padlocks and its lamp is red.
  */
 function fhDoor(locked: boolean): Sprite {
   return sprite(`fh:door:${locked}`, () => {
@@ -550,6 +550,17 @@ function fhDoor(locked: boolean): Sprite {
 }
 
 export function drawFhDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean): void {
+  // Nick's art (prompt 49) once its sheet is in; the code drawing before that.
+  if (frameReady('fh-door')) {
+    const art = pack(locked ? 'fh-door-locked' : 'fh-door');
+    const w = art.width / ART;
+    const h = art.height / ART;
+    const left = Math.round(cx - w / 2);
+    put(ctx, art, left, floorY - h);
+    // The lamp box over the frame (its dark window is about x 29-43, y 3-8, logical): red while locked, green once open.
+    rect(ctx, locked ? K.red : K.green, left + 29, floorY - h + 4, 14, 4);
+    return;
+  }
   const door = fhDoor(locked);
   put1(ctx, door, Math.round(cx - door.width / 2), floorY - door.height);
 }

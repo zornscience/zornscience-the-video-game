@@ -188,7 +188,7 @@ The gymnasium past the office, to the backstage door: seven beats, 44 atoms, 5 b
 
 ## Level 7: Field House
 
-The indoor track past the gym's far doors, to the door on to the auditorium: seven beats, 44 atoms, 3 equipment carts, 7 floor vents, 2 volleyball gaps, 3 stairs, 6 mezzanine decks, 2 hurdle islands, 6 Staticlings (two drop from the roof), two check-ins, one Coffee. Carts, vents, the volleyball, the track floor, islands, decks, lap-timer posts, windows and racks come from the Level 8 sprite pack (cut by `python3 -I scripts/cut-level8.py`); the roof, wall, stairs, keys, signs, the "no food or drink" notices and the far door (a stand-in until its art comes) are drawn in code. It was Level 8 until Dec 17, when it moved before the auditorium.
+The indoor track past the gym's far doors, to the door on to the auditorium: seven beats, 44 atoms, 3 equipment carts, 7 floor vents, 2 volleyball gaps, 3 stairs, 6 mezzanine decks, 2 hurdle islands, 6 Staticlings (two drop from the roof), two check-ins, one Coffee. Carts, vents, the volleyball, the track floor, islands, decks, lap-timer posts, windows and racks come from the Level 8 sprite pack (cut by `python3 -I scripts/cut-level8.py`); the roof, wall, stairs, keys, signs, the "no food or drink" notices and the far door (Nick's art, prompt 49) are drawn in code. It was Level 8 until Dec 17, when it moved before the auditorium.
 
 ### Rules that are new here
 
@@ -203,7 +203,7 @@ The indoor track past the gym's far doors, to the door on to the auditorium: sev
 
 ## Level 8: Cue the Chaos (the auditorium)
 
-The stage past the Field House's far door, to a creepy old door down to the basement: seven beats, 44 atoms, 7 drop flats, 2 lighting booms, wing steps, risers, 3 catwalks, 7 Staticlings, two check-ins, one Coffee. Flats, booms, catwalks, risers, steps, spotlights, booths, curtains, and the stage come from the Level 7 sprite pack (cut by `python3 -I scripts/cut-level7.py`); the wall, battens, ropes, screen, signs and the basement door (a stand-in until its art comes) are drawn in code. It was Level 7 until Dec 17, when it moved after the Field House.
+The stage past the Field House's far door, to a creepy old door down to the basement: seven beats, 44 atoms, 7 drop flats, 2 lighting booms, wing steps, risers, 3 catwalks, 7 Staticlings, two check-ins, one Coffee. Flats, booms, catwalks, risers, steps, spotlights, booths, curtains, and the stage come from the Level 7 sprite pack (cut by `python3 -I scripts/cut-level7.py`); the wall, battens, ropes, screen, signs and the basement door (Nick's art, prompt 49) are drawn in code. It was Level 7 until Dec 17, when it moved after the Field House.
 
 ### Rules that are new here
 
