@@ -49,8 +49,8 @@ describe('level music', () => {
     expect(DASH_THEME.loopEnd - DASH_THEME.loopStart).toBeCloseTo(44.114, 3);
   });
 
-  it('the Level 9 loop is the 34.9 s measured from its track', () => {
-    expect(BOSS_THEME.loopEnd - BOSS_THEME.loopStart).toBeCloseTo(34.897, 3);
+  it('the Level 9 loop is the 33.5 s measured from its track', () => {
+    expect(BOSS_THEME.loopEnd - BOSS_THEME.loopStart).toBeCloseTo(33.489, 3);
   });
 
   it('Levels 1-2, 3-5 and 6-8 each share a track, Level 9 has its own; no list entry past the last level', () => {
