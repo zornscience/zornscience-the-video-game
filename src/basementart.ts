@@ -89,16 +89,8 @@ export function drawBsWall(f: Frame): void {
   // Further in, the stone is older and darker.
   const rough = d.roughFrom - camX;
   if (rough < W) rect(ctx, K.rough, Math.max(0, rough), 0, W - Math.max(0, rough), floorY);
-  // The wide stone steps he came down, at the very start.
-  const sx = d.steps - camX;
-  if (on(sx - 40, 120)) {
-    for (let i = 0; i < 6; i++) {
-      const y = floorY - 16 - i * 22;
-      rect(ctx, K.ink, Math.round(sx - 31), y - 1, 97 - i * 14, 23);
-      rect(ctx, K.stoneLo, Math.round(sx - 30), y, 95 - i * 14, 22);
-      rect(ctx, K.stoneHi, Math.round(sx - 30), y, 95 - i * 14, 2);
-    }
-  }
+  // The old stairs he came down, at the very start: the opening's staircase, coming down from past the left edge.
+  drawBsStairs(ctx, d.steps - camX, floorY);
   // Caged lamps, and their warm pool on the wall.
   const lamp = pack('bs-lamp');
   for (const lx of d.lamps) {
@@ -123,6 +115,64 @@ export function drawBsWall(f: Frame): void {
   // The far wall of the chamber, at the level's right edge.
   const end = level.width - camX;
   if (end < W + 20) stoneBlock(ctx, end - 12, 0, 12, floorY);
+}
+
+/** The basement stairs: the opening cutscene's look (stone treads with a pale nosing, a turned-post balustrade). */
+const STAIR = { steps: 11, tread: 18, drop: 12, foot: 116, rail: 15 } as const;
+const STAIR_K = { under: '#2b2421', riser: '#6b5a4d', riserLo: '#52473f', tread: '#95755a', nose: '#c9ac87', post: '#38323a', postHi: '#8b786b', rail: '#6b584d' } as const;
+
+/**
+ * The flight he came down, top left to bottom right like the opening's, its foot on the floor `STAIR.foot` px right
+ * of x. It is scenery: nothing on it can be stood on, so its treads have no bright rim.
+ */
+function drawBsStairs(ctx: Ctx, x: number, floorY: number): void {
+  const { steps, tread, drop, foot, rail } = STAIR;
+  const footX = Math.round(x + foot);
+  const left = footX - steps * tread;
+  if (!on(left - 4, steps * tread + 12)) return;
+  // The dark under the flight, down to the floor.
+  ctx.fillStyle = STAIR_K.under;
+  ctx.beginPath();
+  ctx.moveTo(left - 40, floorY - steps * drop);
+  ctx.lineTo(left, floorY - steps * drop);
+  ctx.lineTo(footX, floorY - drop);
+  ctx.lineTo(footX, floorY);
+  ctx.lineTo(left - 40, floorY);
+  ctx.closePath();
+  ctx.fill();
+  // The treads, top one first. Tread i's top is (steps - i) drops above the floor.
+  for (let i = 0; i < steps; i++) {
+    const tx = left + i * tread;
+    const ty = floorY - (steps - i) * drop;
+    rect(ctx, K.ink, tx - 1, ty - 1, tread + 3, drop + 2);
+    rect(ctx, STAIR_K.riser, tx, ty, tread + 1, drop);
+    rect(ctx, STAIR_K.tread, tx, ty, tread + 1, 3);
+    rect(ctx, STAIR_K.nose, tx, ty, tread + 1, 1);
+    // Mortar between the riser's stones.
+    rect(ctx, STAIR_K.riserLo, tx, ty + 7, tread + 1, 1);
+    rect(ctx, STAIR_K.riserLo, tx + ((i * 7) % 11) + 3, ty + 3, 1, 4);
+  }
+  // The balustrade: a baluster on every tread and a handrail `rail` px over the nosings.
+  for (let i = 0; i < steps; i++) {
+    const bx = left + i * tread + tread / 2;
+    const top = floorY - (steps - i) * drop;
+    const railY = top - rail + drop / 2;
+    rect(ctx, STAIR_K.post, Math.round(bx), railY, 2, top - railY);
+    rect(ctx, STAIR_K.postHi, Math.round(bx), railY, 1, top - railY);
+  }
+  for (let px = left - 4; px < footX; px++) {
+    const y = Math.round(floorY - steps * drop - rail + ((px - left) * drop) / tread);
+    rect(ctx, K.ink, px, y - 1, 1, 4);
+    rect(ctx, STAIR_K.rail, px, y, 1, 2);
+    rect(ctx, STAIR_K.postHi, px, y, 1, 1);
+  }
+  // The newel post at the foot, with its cap.
+  const ny = floorY - drop - rail - 4;
+  rect(ctx, K.ink, footX - 3, ny - 1, 7, floorY - drop - ny + 1);
+  rect(ctx, STAIR_K.post, footX - 2, ny, 5, floorY - drop - ny);
+  rect(ctx, STAIR_K.postHi, footX - 2, ny, 1, floorY - drop - ny);
+  rect(ctx, K.ink, footX - 4, ny - 4, 9, 4);
+  rect(ctx, STAIR_K.postHi, footX - 3, ny - 3, 7, 2);
 }
 
 /** The stone floor: the pack's ledge stone along the line he walks on, the dark below. In the arena, the ring mat. */

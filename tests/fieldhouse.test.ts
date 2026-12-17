@@ -7,7 +7,7 @@ import { Game, SCENES } from '../src/game';
 import { bookCartRect, cartSize, cartSpeed, crewRects, plumeRect, volleyBallRect, type Level, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
-import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
+import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, hazardTouched, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
 import { FIELDHOUSE_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
@@ -132,14 +132,44 @@ describe('the equipment cart (outline 4.1)', () => {
     s.carts[0]!.x = c.xMin;
     s.carts[0]!.stopped = true;
     const rider = crewRects(L, TUNE, c.xMin, c)[0]!;
-    // His feet just inside the rider's head, over the cart's top: only the rider touches him.
-    placePlayer(s, L, TUNE, rider.x + rider.w / 2 - W / 2, rider.y + 2);
+    // Walking into it from the side, his feet over the cart's top: only the rider touches him.
+    placePlayer(s, L, TUNE, rider.x - W + 2, rider.y + 8);
     s.player.vy = 0;
     s.shieldTimer = 0;
     s.goggles.worn = false;
     const hp = s.hp;
     step(s, NO_INPUT, L, TUNE);
     expect(s.hp).toBeLessThan(hp);
+  });
+
+  it('landing on a rider of a cart from above stomps it flat: he bounces, takes no hit, and it hurts no more', () => {
+    const s = createState(L, TUNE);
+    const c = carts[0]!;
+    s.carts[0]!.x = c.xMin;
+    s.carts[0]!.stopped = true;
+    const crew = crewRects(L, TUNE, c.xMin, c);
+    const rider = crew[0]!;
+    // Coming down onto its head, his feet just inside it.
+    placePlayer(s, L, TUNE, rider.x + rider.w / 2 - W / 2, rider.y + 1);
+    s.player.prevY = s.player.y - 3;
+    s.player.vy = 180;
+    s.shieldTimer = 0;
+    s.goggles.worn = false;
+    const hp = s.hp;
+    step(s, NO_INPUT, L, TUNE);
+    expect(s.events).toContain('stomp');
+    expect(s.hp).toBe(hp);
+    expect(s.player.vy).toBeLessThan(0);
+    expect(s.carts[0]!.crewDown[0]).toBeGreaterThanOrEqual(0);
+    // Flat in the cart, it no longer hurts from the side either.
+    expect(hazardTouched(s, L, TUNE, { x: rider.x - 2, y: rider.y, w: 4, h: 6 })).toBeNull();
+    // Back aboard after a respawn.
+    s.hp = 1;
+    for (let i = 0; i < 600 && s.carts[0]!.crewDown[0]! >= 0; i++) {
+      if (s.mode === 'play') placePlayer(s, L, TUNE, s.carts[0]!.x + 6, FLOOR);
+      step(s, NO_INPUT, L, TUNE);
+    }
+    expect(s.carts[0]!.crewDown[0]).toBe(-1);
   });
 
   it('it gives no warning before it sets off: no cue event, ever', () => {
@@ -360,6 +390,37 @@ describe('the Field House layout (outline section 6)', () => {
   });
 });
 
+describe('the far door and the no-food notices (Dec 17)', () => {
+  const L = FIELDHOUSE;
+  const T = VIEW.tile;
+
+  it('the way out is a door standing on the track past the last deck, not a hatch in the floor', () => {
+    const e = L.exit;
+    expect(e.y + e.h).toBe(L.floorY);
+    expect(e.h).toBeGreaterThanOrEqual(96);
+    expect(e.x + e.w).toBeLessThanOrEqual(L.width - 16);
+    // The door's picture (72 px) and the Brassman waiting 72 px short of it stay clear of the low decks.
+    const lastDeck = Math.max(...(L.tops ?? []).map((t) => t.x + t.w));
+    expect(e.x + e.w / 2 - 36).toBeGreaterThanOrEqual(lastDeck + 16);
+    expect(e.x + e.w / 2 - 72 - 18).toBeGreaterThanOrEqual(lastDeck);
+    expect(Object.keys(FIELDHOUSE_WORDS)).not.toContain('hatch');
+  });
+
+  it('a few notices hang on the wall, clear of the banners and the racks', () => {
+    const d = L.fieldhouse!;
+    expect(d.notices.length).toBeGreaterThanOrEqual(3);
+    for (const n of d.notices) {
+      for (const b of d.banners) expect(Math.abs(n - b.x), `notice at ${n / T}, banner at ${b.x / T}`).toBeGreaterThan(110);
+      for (const r of d.racks) expect(n < r - 50 || n > r + 130, `notice at ${n / T}, rack at ${r / T}`).toBe(true);
+    }
+  });
+
+  it('say no food or drink is permitted in the Field House, in both languages, inside the pixel font', () => {
+    expect([STRINGS.en.noFood1, STRINGS.en.noFood2, STRINGS.en.noFood3].join(' ')).toBe('NO FOOD OR DRINK IS PERMITTED IN THE FIELD HOUSE');
+    expect([STRINGS.es.noFood1, STRINGS.es.noFood2, STRINGS.es.noFood3].join(' ')).toMatch(/PROHIBIDO COMER Y BEBER/);
+  });
+});
+
 describe('the keys (the unlock challenge)', () => {
   const task = L.task!;
   it('three keys, in any order, one on each of three decks, taken by walking into them', () => {
@@ -434,25 +495,26 @@ describe('the Field House’s words', () => {
 
   it('the words painted in the Field House stay inside the pixel font, in both languages', () => {
     const words: string[] = Object.values(FIELDHOUSE_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordLapTimer', 'wordHatch', 'wordDown'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en', 'es'] as const) for (const k of ['wordLapTimer', 'wordAuditorium', 'noFoodTitle', 'noFood1', 'noFood2', 'noFood3'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 
-  it('its page title, results and Game Over have their own lines, and the auditorium points to it', () => {
-    const entry = LEVELS[7]!;
+  it('its page title, results and Game Over have their own lines, and the gym points to it', () => {
+    const entry = LEVELS[6]!;
     expect(LEVELS).toHaveLength(9);
     expect(entry.level).toBe(L);
     expect(entry).toMatchObject({ art: 'fieldhouse', intro: 'fieldIntro', outro: 'fieldOutro', bestKey: FIELDHOUSE_BEST_KEY });
     expect(FIELDHOUSE_BEST_KEY).toBe('zornscience.level8.best.v1');
-    for (const other of LEVELS.slice(0, 7)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
-    expect(STRINGS.en.resultsNextAuditorium).toMatch(/Field House/);
+    for (const other of LEVELS.slice(0, 6)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
+    expect(STRINGS.en.resultsNextGym).toMatch(/Field House/);
     expect(STRINGS.en.titleFieldhouse).toMatch(/Field House/);
   });
 
-  it('the basement line is said once, as he leaves the Field House', () => {
+  it('the basement line is said once, as he goes down from the auditorium; the Field House has no way down', () => {
     const all = Object.values(STRINGS.en).filter((v) => /basement under the basement/i.test(v));
     expect(all).toHaveLength(1);
-    expect(STRINGS.en.fieldOutro2).toMatch(/basement under the basement/i);
+    expect(STRINGS.en.basementIntro1).toMatch(/basement under the basement/i);
+    for (const lang of ['en', 'es'] as const) for (const k of ['hintFhExit', 'hintKeysLocked', 'toastKeysDone', 'fieldOutro1', 'fieldOutro2'] as const) expect(STRINGS[lang][k]).not.toMatch(/hatch|trampilla|basement|sótano/i);
   });
 
   it('two arrival panels and two exit panels, long enough to read', () => {
@@ -537,9 +599,9 @@ describe('scripted clears of the Field House (rule 9)', () => {
 });
 
 describe('the campaign, through the Field House', () => {
-  it('Next level carries the lives and score from the auditorium into the Field House, and on into the basement', () => {
+  it('Next level carries the lives and score from the gym into the Field House, and on into the auditorium', () => {
     const storage = memoryStorage();
-    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 6 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 5 });
     const clear = (pick: 'zero' | 'main' | 'all'): void => {
       const mem = newBotMemory();
       const route = ROUTES[game.level.id][pick];
@@ -549,7 +611,7 @@ describe('the campaign, through the Field House', () => {
       if (game.phase === 'outro') readScene(game);
       expect(game.phase).toBe('results');
     };
-    expect(game.level.id).toBe('auditorium');
+    expect(game.level.id).toBe('gym');
     clear('main');
     expect(game.hasNext).toBe(true);
     const carry = game.campaign.carry;
@@ -562,10 +624,12 @@ describe('the campaign, through the Field House', () => {
     expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
     expect(JSON.parse(storage.data.get(FIELDHOUSE_BEST_KEY)!)).toMatchObject({ atoms: 44 });
     expect(game.hasNext).toBe(true);
+    expect(game.nextLevel()).toBe(true);
+    expect(game.level.id).toBe('auditorium');
   });
 
-  it('arriving from the auditorium plays the Field House’s scene first, and nothing moves while it is up', () => {
-    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 7 });
+  it('arriving from the gym plays the Field House’s scene first, and nothing moves while it is up', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 6 });
     expect(game.scene).toMatchObject({ id: 'fieldIntro', panel: 0 });
     for (let i = 0; i < 120; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
     expect(game.sim.tick).toBe(0);

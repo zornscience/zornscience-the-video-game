@@ -8,7 +8,7 @@
 // filing cabinets black, as they are in the real office (Nick's photos, Dec 17).
 // The room itself and its fixtures from those photos are officedecor.ts's code
 // stand-ins. What else the pack has no art for is drawn in code here: the mail
-// slots, the signs, the wall counters, the jam lamps, the tray lamps, the paper
+// slots, the signs, the wall counters, the jam lamps, the paper
 // critters' eyes, and the lock on the door. All of it is original art for the
 // fictional Fair Verona High School.
 
@@ -118,7 +118,7 @@ export function posterWidth(lines: readonly string[]): number {
 
 const HR_HEADER: Partial<Record<PosterKind, string>> = {
   wash: '#2f7fbf',
-  rights: '#b33a3a',
+  bcn: '#b33a3a',
   jam: '#2e8b57',
   lift: '#d08a18',
   lunch: '#6a5acd',
@@ -238,8 +238,16 @@ function hrIcon(g: Ctx, kind: PosterKind, w: number, two: string): void {
     rect(g, '#f0c9a0', cx + 1, y + 13, 8, 5);
     rect(g, '#ffffff', cx - 4, y + 11, 3, 3); // bubbles
     rect(g, '#ffffff', cx + 3, y + 10, 2, 2);
-  } else if (kind === 'rights') {
-    for (let r = 0; r < 6; r++) rect(g, '#7d786c', 6, y + r * 3, w - 12 - ((r * 5) % 7), 1);
+  } else if (kind === 'bcn') {
+    // A laptop running the training, its progress bar stuck just short of the end.
+    rect(g, K.ink, cx - 12, y, 24, 15);
+    rect(g, '#dfe8f2', cx - 11, y + 1, 22, 13);
+    rect(g, '#2f7fbf', cx - 11, y + 1, 22, 3);
+    rect(g, K.ink, cx - 9, y + 8, 18, 4);
+    rect(g, '#ffffff', cx - 8, y + 9, 16, 2);
+    rect(g, '#2e8b57', cx - 8, y + 9, 15, 2);
+    rect(g, '#8a98a8', cx - 14, y + 15, 28, 2); // the keyboard deck
+    rect(g, K.ink, cx - 14, y + 17, 28, 1);
   } else if (kind === 'jam') {
     rect(g, K.ink, cx - 10, y - 1, 20, 21);
     rect(g, '#c0392b', cx - 9, y, 18, 19);
@@ -542,10 +550,8 @@ export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables
   if (x > W + 20 || x + def.w < -20) return;
   const mid = def.y + def.h / 2;
   const mouth = def.dir < 0 ? x + def.w : x; // the tray it comes out of
-  if (js.phase === 'warn') {
-    // Nothing gives the burst away: no warning sheets or triangles, no chevrons, and the tray's lamp stays as it is at rest.
-    lamp(ctx, mouth, def.y - 8, K.spent);
-  } else if (js.phase === 'active') {
+  // Nothing gives the burst away, and no lamp on either tray shows which way it fires (Nick, Dec 14 and Dec 17).
+  if (js.phase === 'active') {
     const art = pack(def.dir < 0 ? 'paper-burst-left' : 'paper-burst-right');
     // The volley scrolls outward, 2 px a step, wrapping inside the band.
     const travel = (Math.floor(tick / 2) * 4) % 24;
@@ -591,9 +597,7 @@ export function drawJet(ctx: Ctx, def: PaperJetDef, js: JetState, tune: Tunables
       volley();
       ctx.restore();
     }
-    lamp(ctx, mouth, def.y - 8, K.amber);
-  } else {
-    lamp(ctx, mouth, def.y - 8, K.spent);
+  } else if (js.phase !== 'warn') {
     if (js.fired && js.t < frames(tune.jetRecover)) {
       // The spent sheets drift down and fade. They hurt nothing.
       const k = js.t / frames(tune.jetRecover);
@@ -627,14 +631,6 @@ function trayPaper(ctx: Ctx, mouthX: number, y: number, dir: -1 | 1): void {
     rect(ctx, '#d9ceb2', sx, top + 5, out + 2, 2);
     for (let k = 0; k < 2; k++) rect(ctx, '#9a8f78', sx + 3, top + 2 + k * 2, out - 5, 1);
   }
-}
-
-/** A small lamp on a copier's tray, 6 px across. */
-function lamp(ctx: Ctx, mouthX: number, y: number, color: string): void {
-  const x = Math.round(mouthX - 3);
-  rect(ctx, K.ink, x - 1, y - 1, 8, 8);
-  rect(ctx, color, x, y, 6, 6);
-  if (color === K.amber) rect(ctx, K.amberHi, x + 1, y + 1, 2, 2);
 }
 
 // ---- File carts ----------------------------------------------------------------------------

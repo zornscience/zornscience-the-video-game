@@ -535,6 +535,31 @@ async function stageCards(browser) {
 
 // ---- Title menu -----------------------------------------------------------------
 
+/** The NOT FERPA APPROVED! stamp sits on the title picture, whatever the layout and language (Nick, Dec 17). */
+async function titleStamp(browser) {
+  const check = checker('title stamp');
+  for (const [width, height, touch] of [[1280, 800, false], [700, 650, false], [915, 350, true], [568, 320, true], [390, 844, true], [320, 568, true]]) {
+    for (const lang of ['en', 'es']) {
+      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      await page.goto(`${PAGE}?lang=${lang}`, { waitUntil: 'load' });
+      await page.waitForSelector('#title-ferpa');
+      const r = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const img = box(document.querySelector('.title-art'));
+        const stamp = document.getElementById('title-ferpa');
+        const s = box(stamp);
+        return { img: [img.left, img.top, img.right, img.bottom], s: [s.left, s.top, s.right, s.bottom], text: stamp.textContent };
+      });
+      const [il, it, ir, ib] = r.img;
+      const [sl, st, sr, sb] = r.s;
+      check(`${width}x${height} ${lang}: the stamp is on the picture`, r.text.length > 0 && sl >= il && sr <= ir && st >= it && sb <= ib, `img ${r.img.map(Math.round)}, stamp ${r.s.map(Math.round)}`);
+      if (lang === 'es' && width === 700) await shot(page, 'title-stamp-700x650-es');
+      await ctx.close();
+    }
+  }
+}
+
 async function titleMenu(browser) {
   const check = checker('title screen');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -643,7 +668,7 @@ async function titleMusic(browser) {
 
   // Level music, with the sound saved on: Levels 1-2 play the lab track, Levels 3-5 the chemistry one, from the
   // first press. The Game Over, results and rush fades are unit-tested (levelMusicFor in tests/music.test.ts).
-  for (const [level, want, loopLen] of [[1, 'lab', 46.344], [3, 'chem', 49.641], [6, 'dash', 44.114], [9, 'boss', 34.897]]) {
+  for (const [level, want, loopLen] of [[1, 'lab', 46.344], [3, 'chem', 49.641], [6, 'dash', 44.114], [9, 'boss', 33.489]]) {
     const { ctx: lctx, page: lp, log: ll } = await openPage(browser, { width: 1280, height: 800, query: `&level=${level}&nointro`, init: () => localStorage.setItem('zornscience.sound', 'on') });
     await lp.keyboard.press('ArrowRight');
     await lp.waitForFunction((w) => window.__music().track === w, want, { timeout: 5000 }).catch(() => {});
@@ -2461,7 +2486,7 @@ async function campaign(browser) {
   const Y = await gymFacts(page);
   check('Enter on Next level starts the gymnasium with the extra lives and the score carried over', s.levelId === Y.id && s.lives === carried5 && s.shownScore === banked5 && s.title === Y.en.titleGym && s.phase === 'play', `${s.lives} of ${carried5} extra lives, ${s.title}, ${s.phase}`);
   const gymScene = await reachGymDoor(page, Y, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
-  check('the backstage door has its story over the picture', gymScene.caption.includes(Y.en.gymOutro1), gymScene.caption);
+  check('the Field House doors have their story over the picture', gymScene.caption.includes(Y.en.gymOutro1), gymScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
@@ -2472,35 +2497,35 @@ async function campaign(browser) {
   await shot(page, 'campaign-results-6');
   await sleep(600);
   await page.keyboard.press('Enter');
-  await waitFor(page, (x) => x.levelIndex === 6 && x.card === null, 4000, 'the auditorium');
+  await waitFor(page, (x) => x.levelIndex === 6 && x.card === null, 4000, 'the Field House');
   await sleep(150);
   s = await snap(page);
-  const A = await audFacts(page);
-  check('Enter on Next level starts the auditorium with the extra lives and the score carried over', s.levelId === A.id && s.lives === carried6 && s.shownScore === banked6 && s.title === A.en.titleAuditorium && s.phase === 'play', `${s.lives} of ${carried6} extra lives, ${s.title}, ${s.phase}`);
-  const audScene = await reachAudDoor(page, A, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
-  check('the loading dock has its story over the picture', audScene.caption.includes(A.en.auditoriumOutro1), audScene.caption);
+  const H8 = await fhFacts(page);
+  check('Enter on Next level starts the Field House with the extra lives and the score carried over', s.levelId === H8.id && s.lives === carried6 && s.shownScore === banked6 && s.title === H8.en.titleFieldhouse && s.phase === 'play', `${s.lives} of ${carried6} extra lives, ${s.title}, ${s.phase}`);
+  const fhScene = await reachFhDoor(page, H8, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the Field House far door has its story over the picture', fhScene.caption.includes(H8.en.fieldOutro1), fhScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const body7 = await page.textContent('#card-body');
-  check('Level 7 results add to the campaign score and offer Next level first, focused', body7.includes(A.en.resultsCampaign) && s.result.campaignScore === banked6 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked6} + ${s.result.score} = ${s.result.campaignScore}`);
+  check('Level 7 results add to the campaign score and offer Next level first, focused', body7.includes(H8.en.resultsCampaign) && s.result.campaignScore === banked6 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked6} + ${s.result.score} = ${s.result.campaignScore}`);
   const carried7 = s.result.livesLeft;
   const banked7 = s.result.campaignScore;
   await shot(page, 'campaign-results-7');
   await sleep(600);
   await page.keyboard.press('Enter');
-  await waitFor(page, (x) => x.levelIndex === 7 && x.card === null, 4000, 'the Field House');
+  await waitFor(page, (x) => x.levelIndex === 7 && x.card === null, 4000, 'the auditorium');
   await sleep(150);
   s = await snap(page);
-  const H8 = await fhFacts(page);
-  check('Enter on Next level starts the Field House with the extra lives and the score carried over', s.levelId === H8.id && s.lives === carried7 && s.shownScore === banked7 && s.title === H8.en.titleFieldhouse && s.phase === 'play', `${s.lives} of ${carried7} extra lives, ${s.title}, ${s.phase}`);
-  const fhScene = await reachFhDoor(page, H8, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
-  check('the maintenance hatch has its story over the picture', fhScene.caption.includes(H8.en.fieldOutro1), fhScene.caption);
+  const A = await audFacts(page);
+  check('Enter on Next level starts the auditorium with the extra lives and the score carried over', s.levelId === A.id && s.lives === carried7 && s.shownScore === banked7 && s.title === A.en.titleAuditorium && s.phase === 'play', `${s.lives} of ${carried7} extra lives, ${s.title}, ${s.phase}`);
+  const audScene = await reachAudDoor(page, A, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
+  check('the basement door has its story over the picture', audScene.caption.includes(A.en.auditoriumOutro1), audScene.caption);
   await pastLockout(page);
   await page.click('#btn-skip');
   s = await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   const body8 = await page.textContent('#card-body');
-  check('Level 8 results add to the campaign score and offer Next level first, focused', body8.includes(H8.en.resultsCampaign) && s.result.campaignScore === banked7 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked7} + ${s.result.score} = ${s.result.campaignScore}`);
+  check('Level 8 results add to the campaign score and offer Next level first, focused', body8.includes(A.en.resultsCampaign) && s.result.campaignScore === banked7 + s.result.score && s.hasNext && s.focus === 'card-next' && s.cardButtons.join() === 'card-next,card-button', `${s.cardButtons.join()}; ${banked7} + ${s.result.score} = ${s.result.campaignScore}`);
   const carried8 = s.result.livesLeft;
   const banked8 = s.result.campaignScore;
   await shot(page, 'campaign-results-8');
@@ -5036,11 +5061,11 @@ function audFacts(page) {
   });
 }
 
-/** Right held from just before the loading dock, with the spotlights on. */
+/** Right held from just before the basement door, with the spotlights on. */
 async function reachAudDoor(page, F, hold, release) {
   await stand(page, F.exit.x - 40, F.exit.y + F.exit.h);
   await hold();
-  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the loading dock');
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the basement door');
   await release();
   return s;
 }
@@ -5050,11 +5075,11 @@ const spotDeck = (target) => target.y + target.h + 96;
 
 async function audDesktop(browser) {
   const check = checker('auditorium desktop');
-  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=7' });
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=8' });
   const F = await audFacts(page);
   const flat = (id) => F.flats.find((f) => f.id === id);
   let s = await snap(page);
-  check('?level=7 opens the auditorium, in play, with its own page title', s.levelId === F.id && s.levelIndex === 6 && s.phase === 'play' && s.title === F.en.titleAuditorium, `${s.levelId}, ${s.title}`);
+  check('?level=8 opens the auditorium, in play, with its own page title', s.levelId === F.id && s.levelIndex === 7 && s.phase === 'play' && s.title === F.en.titleAuditorium, `${s.levelId}, ${s.title}`);
   check('play opens with no caption', s.caption === '', s.caption);
   check('the Field House follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
@@ -5116,7 +5141,7 @@ async function audDesktop(browser) {
     await shot(page, `aud-desktop-${name}`);
   }
 
-  // The loading dock with two spotlights still off: it stays shut and names them.
+  // The basement door with two spotlights still off: it stays shut and names them.
   await page.evaluate(([x, y]) => {
     const Z = window.__zorn;
     Z.game.sim.task = { got: [true, false, false], n: 1, t: 0, done: false };
@@ -5129,12 +5154,12 @@ async function audDesktop(browser) {
   await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
   s = await snap(page);
   const list = [F.en.whereSpotScene, F.en.whereSpotCurtain].join('; ');
-  check('the dock stays locked with spotlights off, and the hint names the ones still off', s.mode === 'play' && s.phase === 'play' && s.caption === F.en.hintSpotLocked.replace('{list}', list), `${s.phase}; ${s.caption}`);
+  check('the basement door stays locked with spotlights off, and the hint names the ones still off', s.mode === 'play' && s.phase === 'play' && s.caption === F.en.hintSpotLocked.replace('{list}', list), `${s.phase}; ${s.caption}`);
   await shot(page, 'aud-desktop-dock-locked');
 
   // The door: through it, three panels, and the results.
   s = await reachAudDoor(page, F, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
-  check('the loading dock ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.auditoriumOutro1), s.caption);
+  check('the basement door ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.auditoriumOutro1), s.caption);
   await sleep(600);
   await shot(page, 'aud-desktop-outro-1');
   for (const [n, key] of [[2, 'auditoriumOutro2'], [3, 'auditoriumOutro3']]) {
@@ -5153,12 +5178,12 @@ async function audDesktop(browser) {
   // The scripted player, by keys, all 44 atoms and the three spotlights.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms and three spotlights, out the dock with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms and three spotlights, out the basement door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
   // Without nointro: the arrival scene, two panels, then Skip.
-  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=7' });
+  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=8' });
   s = await snap(arrive.page);
   check('without nointro the auditorium opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'auditoriumIntro' && s.caption.includes(F.en.auditoriumIntro1), `${s.phase}; ${s.caption}`);
   await sleep(800);
@@ -5171,13 +5196,13 @@ async function audDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
   await sleep(150);
   s = await snap(arrive.page);
-  check('Skip starts the level at its door, with no caption', s.levelIndex === 6 && s.scene === null && s.caption === '', s.caption);
+  check('Skip starts the level at its door, with no caption', s.levelIndex === 7 && s.scene === null && s.caption === '', s.caption);
   await arrive.ctx.close();
 }
 
 async function audPhone(browser) {
   const check = checker('auditorium phone 360x740');
-  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7&lang=es' });
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=8&lang=es' });
   const F = await audFacts(page);
   const g = await pageGeometry(page);
   check('the auditorium fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
@@ -5207,9 +5232,9 @@ async function audPhone(browser) {
   await shot(page, 'aud-phone-riser');
 
   // The scripted player by touch, the main route.
-  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7' });
+  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=8' });
   const run = await botToExit(fresh.page, 'main', 'touch');
-  check('bot, touch: the main route to the dock with every main atom and the spotlights on, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
+  check('bot, touch: the main route to the basement door with every main atom and the spotlights on, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
   await shot(fresh.page, 'aud-phone-dock');
   check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
   await fresh.ctx.close();
@@ -5218,15 +5243,15 @@ async function audPhone(browser) {
 
 async function audArtFails(browser) {
   const check = checker('auditorium art fails');
-  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=7', sheet: 'auditorium-play-sheet' });
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=8', sheet: 'auditorium-play-sheet' });
   const c = await cardText(direct.page);
-  check('?level=7 with the auditorium sheet blocked: the artwork card opens instead of the auditorium', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
+  check('?level=8 with the auditorium sheet blocked: the artwork card opens instead of the auditorium', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
   await shot(direct.page, 'aud-art-fails');
   await direct.unblock();
   await direct.page.click('#card-button');
   await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   const s = await snap(direct.page);
-  check('Try again starts the auditorium once the sheet loads', s.card === null && s.levelIndex === 6 && s.phase === 'play');
+  check('Try again starts the auditorium once the sheet loads', s.card === null && s.levelIndex === 7 && s.phase === 'play');
   await direct.ctx.close();
 }
 
@@ -5246,11 +5271,11 @@ function fhFacts(page) {
   });
 }
 
-/** Right held from just before the maintenance hatch, with the keys taken. */
+/** Right held from just before the far door, with the keys taken. */
 async function reachFhDoor(page, F, hold, release) {
   await stand(page, F.exit.x - 40, F.exit.y + F.exit.h);
   await hold();
-  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the maintenance hatch');
+  const s = await waitFor(page, (x) => x.phase === 'outro', 5000, 'the far door');
   await release();
   return s;
 }
@@ -5260,10 +5285,10 @@ const keyDeck = (target) => target.y + target.h + 30;
 
 async function fhDesktop(browser) {
   const check = checker('field house desktop');
-  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=8' });
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro&level=7' });
   const F = await fhFacts(page);
   let s = await snap(page);
-  check('?level=8 opens the Field House, in play, with its own page title', s.levelId === F.id && s.levelIndex === 7 && s.phase === 'play' && s.title === F.en.titleFieldhouse, `${s.levelId}, ${s.title}`);
+  check('?level=7 opens the Field House, in play, with its own page title', s.levelId === F.id && s.levelIndex === 6 && s.phase === 'play' && s.title === F.en.titleFieldhouse, `${s.levelId}, ${s.title}`);
   check('play opens with no caption', s.caption === '', s.caption);
   check('the basement comes after it: Next level is offered', s.hasNext);
   await settle(page);
@@ -5370,7 +5395,7 @@ async function fhDesktop(browser) {
     await shot(page, `fh-desktop-${name}`);
   }
 
-  // The hatch with two keys still out: it stays padlocked and names them.
+  // The far door with two keys still out: it stays padlocked and names them.
   await page.evaluate(([x, y]) => {
     const Z = window.__zorn;
     Z.game.sim.task = { got: [true, false, false], n: 1, t: 0, done: false };
@@ -5383,12 +5408,12 @@ async function fhDesktop(browser) {
   await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
   s = await snap(page);
   const list = [F.en.whereKeyInfield, F.en.whereKeyLow].join('; ');
-  check('the hatch stays padlocked with keys out, and the hint names where they hang', s.mode === 'play' && s.phase === 'play' && s.caption === F.en.hintKeysLocked.replace('{list}', list), `${s.phase}; ${s.caption}`);
-  await shot(page, 'fh-desktop-hatch-locked');
+  check('the far door stays padlocked with keys out, and the hint names where they hang', s.mode === 'play' && s.phase === 'play' && s.caption === F.en.hintKeysLocked.replace('{list}', list), `${s.phase}; ${s.caption}`);
+  await shot(page, 'fh-desktop-door-locked');
 
-  // The hatch: down it, two panels, and the results.
+  // The far door: through it, two panels, and the results.
   s = await reachFhDoor(page, F, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
-  check('the hatch ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.fieldOutro1), s.caption);
+  check('the far door ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.fieldOutro1), s.caption);
   await sleep(600);
   await shot(page, 'fh-desktop-outro-1');
   await turnPage(page);
@@ -5405,12 +5430,12 @@ async function fhDesktop(browser) {
   // The scripted player, by keys, all 44 atoms and the three keys.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms and three keys, down the hatch with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms and three keys, out the far door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
   // Without nointro: the arrival scene, two panels, then Skip.
-  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=8' });
+  const arrive = await openPage(browser, { width: 1280, height: 800, query: '&level=7' });
   s = await snap(arrive.page);
   check('without nointro the Field House opens on its arrival scene', s.phase === 'intro' && s.scene.id === 'fieldIntro' && s.caption.includes(F.en.fieldIntro1), `${s.phase}; ${s.caption}`);
   await sleep(800);
@@ -5423,13 +5448,13 @@ async function fhDesktop(browser) {
   await waitFor(arrive.page, (x) => x.phase === 'play', 3000, 'play');
   await sleep(150);
   s = await snap(arrive.page);
-  check('Skip starts the level at its door, with no caption', s.levelIndex === 7 && s.scene === null && s.caption === '', s.caption);
+  check('Skip starts the level at its door, with no caption', s.levelIndex === 6 && s.scene === null && s.caption === '', s.caption);
   await arrive.ctx.close();
 }
 
 async function fhPhone(browser) {
   const check = checker('field house phone 360x740');
-  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=8&lang=es' });
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7&lang=es' });
   const F = await fhFacts(page);
   const g = await pageGeometry(page);
   check('the Field House fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
@@ -5459,10 +5484,10 @@ async function fhPhone(browser) {
   await shot(page, 'fh-phone-stair');
 
   // The scripted player by touch, the main route.
-  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=8' });
+  const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7' });
   const run = await botToExit(fresh.page, 'main', 'touch');
-  check('bot, touch: the main route to the hatch with every main atom and the keys, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
-  await shot(fresh.page, 'fh-phone-hatch');
+  check('bot, touch: the main route to the far door with every main atom and the keys, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
+  await shot(fresh.page, 'fh-phone-door');
   check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
   await fresh.ctx.close();
   await ctx.close();
@@ -5470,15 +5495,15 @@ async function fhPhone(browser) {
 
 async function fhArtFails(browser) {
   const check = checker('field house art fails');
-  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=8', sheet: 'fieldhouse-play-sheet' });
+  const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=7', sheet: 'fieldhouse-play-sheet' });
   const c = await cardText(direct.page);
-  check('?level=8 with the Field House sheet blocked: the artwork card opens instead of the Field House', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
+  check('?level=7 with the Field House sheet blocked: the artwork card opens instead of the Field House', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
   await shot(direct.page, 'fh-art-fails');
   await direct.unblock();
   await direct.page.click('#card-button');
   await direct.page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   const s = await snap(direct.page);
-  check('Try again starts the Field House once the sheet loads', s.card === null && s.levelIndex === 7 && s.phase === 'play');
+  check('Try again starts the Field House once the sheet loads', s.card === null && s.levelIndex === 6 && s.phase === 'play');
   await direct.ctx.close();
 }
 
@@ -5768,6 +5793,17 @@ async function bsPhone(browser) {
 
 async function bsArtFails(browser) {
   const check = checker('basement art fails');
+  // The basement draws no phone students, so it never waits for their sheet.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.route(/\/assets\/phone-students-sheet-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&nointro&autostart&level=9`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    const s = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the basement to start');
+    check('with the phone students’ sheet blocked, the basement still starts', s.phase === 'play' && s.card === null && s.levelId === 'basement', `phase ${s.phase}, card ${s.card}`);
+    await ctx.close();
+  }
   const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=9', sheet: 'basement-play-sheet' });
   const c = await cardText(direct.page);
   check('?level=9 with the basement sheet blocked: the artwork card opens instead of the basement', c.open && c.hook === 'undefined' && c.blank, `hook ${c.hook}`);
@@ -6362,7 +6398,7 @@ async function chaseRuns(browser) {
     check(`Level ${n}: as he nears, it sets off from ahead of him toward the exit`, run !== null && run.from > run.centre + 40 && run.to > run.from, run ? `from ${run.from.toFixed(0)}, to ${run.to}, him ${run.centre.toFixed(0)}` : 'no run');
     await sleep(350);
     await shot(page, `chase-level-${n}`);
-    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= x.gags.chase.startle + Math.ceil((x.gags.chase.to - x.gags.chase.from) / x.gags.chase.speed) + (x.gags.chase.hatch ? x.gags.chase.sink : 0), 4000, 'the run to finish').catch(() => null);
+    const done = await waitFor(page, (x) => x.gags.chase && x.gags.chase.t >= x.gags.chase.startle + Math.ceil((x.gags.chase.to - x.gags.chase.from) / x.gags.chase.speed), 4000, 'the run to finish').catch(() => null);
     check(`Level ${n}: it goes through the exit and is gone`, done !== null, '');
   }
   await ctx.close();
@@ -6436,7 +6472,7 @@ async function rotateHint(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

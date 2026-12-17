@@ -220,9 +220,9 @@ function applyLang(): void {
       posters: posterLines(lang),
       notes: OFFICE_NOTES[lang],
     },
-    gym: { backstage: t('wordBackstage'), launchers: t('wordLaunchers') },
-    auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), fieldHouse: t('wordFieldHouse'), basement: t('wordBasement') },
-    fieldhouse: { lapTimer: t('wordLapTimer'), hatch: t('wordHatch'), down: t('wordDown') },
+    gym: { fieldHouse: t('wordFieldHouse'), launchers: t('wordLaunchers') },
+    auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), stage: t('wordStage'), basement: t('wordBasement') },
+    fieldhouse: { lapTimer: t('wordLapTimer'), stage: t('wordAuditorium'), noFood: [t('noFoodTitle'), t('noFood1'), t('noFood2'), t('noFood3')] },
     ending: { theEnd: t('wordTheEnd'), ha: t('wordHa') },
     fight: { fight: t('wordFight'), zorn: t('wordFightZorn'), brass: t('wordFightBrass') },
     opening: { school: t('wordSchool'), later: t('wordLater') },
@@ -516,7 +516,7 @@ function newAttempt(): void {
 
 /** From a results card: on to the next level, with the campaign's score and extra lives. */
 function nextLevel(): void {
-  const next = LEVELS[game.levelIndex + 1];
+  const next = LEVELS[game.nextIndex];
   if (!game.hasNext || !next) return;
   if (!packReady(next.art)) {
     // Its pictures are not in. Ask for them; the level starts when they arrive, and a card says so if they do not.
@@ -1342,7 +1342,7 @@ const artReady = new Promise<void>((resolve) => {
 function loadArt(): void {
   const purpose = artFor;
   if (artLoading || (purpose === 'start' && started)) return;
-  const entry = purpose === 'start' ? game.entry : LEVELS[game.levelIndex + 1];
+  const entry = purpose === 'start' ? game.entry : LEVELS[game.nextIndex];
   if (!entry) return;
   artLoading = true;
   const retrying = card === 'loaderror';

@@ -5,7 +5,7 @@
 
 import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoint, drawGalleriaFloor, drawGalleriaSolid, drawGalleriaWall, drawLedges, drawLifts } from './galleriaart';
 import { drawBsCheckpoint, drawBsFloor, drawBsFront, drawBsFurniture, drawBsHatch, drawBsOver, drawBsWall } from './basementart';
-import { drawFhCart, drawFhCheckpoint, drawFhFloor, drawFhFurniture, drawFhHatch, drawFhVent, drawFhWall } from './fieldhouseart';
+import { drawFhCart, drawFhCheckpoint, drawFhDoor, drawFhFloor, drawFhFurniture, drawFhVent, drawFhWall } from './fieldhouseart';
 import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
 import { drawBalls, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallStudents, drawHallWall } from './hallart';
@@ -115,6 +115,7 @@ const OFFICE: LevelLook = {
   // The jammed copier's paper flies in front of the carts and furniture, like every burst.
   front: ({ ctx, level, state, tune, alpha, camX }) => drawJammedCopierBurst(ctx, level, state, tune, alpha, camX, state.tick),
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawOfficeCheckpoint(ctx, x, floorY, stamped),
+  doorShowsLock: true,
   exit: (ctx, x, level, _open, locked, tick) => drawOfficeDoor(ctx, x, level.floorY, locked, tick),
 };
 
@@ -135,7 +136,7 @@ const GYM: LevelLook = {
   front: ({ ctx, level, tune, camX, state }) => drawBalls(ctx, level, tune, camX, state.tick),
 };
 
-/** Level 7, the auditorium. */
+/** Level 8, the auditorium (after the Field House since Dec 17). */
 const AUDITORIUM: LevelLook = {
   backdrop: ({ ctx, level, camX }) => {
     drawAudWall(ctx, level, camX);
@@ -147,20 +148,22 @@ const AUDITORIUM: LevelLook = {
     drawBooms(ctx, level, state, tune, camX, alpha);
   },
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawAudCheckpoint(ctx, x, floorY, stamped),
-  exit: (ctx, x, level, _open, locked) => drawAudDoor(ctx, x, level.floorY, locked),
+  doorShowsLock: true,
+  exit: (ctx, x, level, open, locked, tick) => drawAudDoor(ctx, x, level.floorY, locked, open, tick),
 };
 
-/** Level 8, the Field House. */
+/** Level 7, the Field House (before the auditorium since Dec 17). */
 const FIELDHOUSE: LevelLook = {
-  backdrop: ({ ctx, level, camX }) => {
-    drawFhWall(ctx, level, camX);
+  backdrop: ({ ctx, level, camX, words }) => {
+    drawFhWall(ctx, level, camX, words.fieldhouse.noFood);
     drawFhFloor(ctx, level, camX);
   },
   furniture: ({ ctx, level, camX }) => drawFhFurniture(ctx, level, camX),
   vent: (ctx, v, vs, level, camX, _tick, tune) => drawFhVent(ctx, v, vs, level, camX, tune),
-  cart: (ctx, cs, def, level, tune, alpha, camX) => drawFhCart(ctx, cs, def, level, tune, alpha, camX),
+  cart: (ctx, cs, def, level, tune, alpha, camX, tick) => drawFhCart(ctx, cs, def, level, tune, alpha, camX, tick),
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawFhCheckpoint(ctx, x, floorY, stamped),
-  exit: (ctx, x, level, _open, locked) => drawFhHatch(ctx, x, level.floorY, locked),
+  doorShowsLock: true,
+  exit: (ctx, x, level, _open, locked) => drawFhDoor(ctx, x, level.floorY, locked),
 };
 
 /** Level 9, the basement below and the Brassman's chamber. */
@@ -173,6 +176,7 @@ const BASEMENT: LevelLook = {
   steam: true,
   door: drawBsHatch,
   checkpoint: (ctx, x, _surface, floorY, stamped) => drawBsCheckpoint(ctx, x, floorY, stamped),
+  exitSign: false, // no sign (or lock) on the chamber's far wall: the fight is the way on
   exit: () => {}, // the station is drawn with the chamber's furniture: it shows the capsule's state
   front: drawBsFront,
   over: drawBsOver,

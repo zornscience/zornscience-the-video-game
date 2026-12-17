@@ -32,6 +32,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   const labels = {
     subtitle: 'menuSubtitle',
     joke: 'menuJoke',
+    ferpa: 'menuFerpa',
     options: 'menuOptions',
     about: 'menuAbout',
     'about-heading': 'menuAbout',

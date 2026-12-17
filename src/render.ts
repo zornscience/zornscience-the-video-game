@@ -9,6 +9,7 @@
 
 import { chaseView, drawChase } from './chase';
 import { drawCool } from './tint';
+import { drawText } from './font';
 import {
   bookCartRect,
   coffeeRect,
@@ -78,6 +79,7 @@ import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
 import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
+import { drawPhoneStudents } from './students';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -107,6 +109,10 @@ export interface Frame {
  * look is in looks.ts; a part left out falls back to the lab's.
  */
 export interface LevelLook {
+  /** false: no EXIT sign over the way out (the basement's chamber, where the way out is the fight). */
+  exitSign?: boolean;
+  /** true: the level's own door art shows when it is locked, so no padlock is hung on it. */
+  doorShowsLock?: boolean;
   /** Wall, floor and wall decor, behind everything. */
   backdrop(f: Frame): void;
   /** The furniture and the room's own fixtures. Absent: every solid as lab furniture. */
@@ -421,8 +427,8 @@ export function drawAtom(ctx: Ctx, cx: number, cy: number, kind: 'main' | 'bonus
 }
 
 export function drawGoggles(ctx: Ctx, cx: number, cy: number): void {
-  const s = gogglesSprite();
-  put1(ctx, s, cx - s.width / 2, cy - s.height / 2);
+  const s = gogglesSprite(); // twice logical density
+  put(ctx, s, cx - s.width / ART / 2, cy - s.height / ART / 2);
 }
 
 /** The steaming mug, centred on cx, cy. */
@@ -545,27 +551,39 @@ function drawExit(ctx: Ctx, level: Level, camX: number, tick: number, open: bool
   if (x > VIEW.width + 16 || x + e.w < -16) return;
   if (look.exit) look.exit(ctx, x + e.w / 2, level, open, locked, tick);
   else put(ctx, door(), x - 6, e.y + e.h - 71);
-  const signY = e.y - 21;
-  edged(ctx, locked ? C.steelDark : C.exitSign, x - 1, signY, e.w + 2, 11);
-  rect(ctx, locked ? C.steelLo : C.white, x - 1, signY, e.w + 2, H);
-  if (locked) {
-    const cx = Math.round(x + e.w / 2);
-    rect(ctx, C.steelHi, cx - 2, signY + 2, 4, 4);
-    rect(ctx, C.steelDark, cx - 1, signY + 3, 2, 2);
-    rect(ctx, C.goldHi, cx - 3, signY + 5, 6, 4);
-    rect(ctx, C.steelDark, cx, signY + 6, 1, 2);
-    return;
-  }
-  const slide = Math.floor(tick / 10) % 3;
-  ctx.fillStyle = C.white;
-  for (let i = 0; i < 2; i++) {
-    const ax = x + 5 + i * 11 + slide * 2;
-    for (let k = 0; k < 4; k++) {
-      ctx.fillRect(ax + k, e.y - 19 + k, 2, 1);
-      ctx.fillRect(ax + k, e.y - 12 - k, 2, 1);
-    }
-  }
+  if (look.exitSign !== false) exitSign(ctx, Math.round(x + e.w / 2), e.y - 21);
+  if (locked && !look.doorShowsLock && look.exitSign !== false) doorPadlock(ctx, Math.round(x + e.w / 2), e.y + e.h - 42);
 }
+
+/** A padlock hung on a locked door, centred on cx with its top at y: a steel shackle over a brass body, 12 x 16. */
+function doorPadlock(ctx: Ctx, cx: number, y: number): void {
+  const x = cx - 6;
+  rect(ctx, C.outline, x + 2, y, 8, 8);
+  rect(ctx, C.steelHi, x + 3, y + 1, 6, 7);
+  rect(ctx, C.outline, x + 4, y + 2, 4, 6);
+  rect(ctx, C.outline, x - 1, y + 6, 14, 11);
+  rect(ctx, C.goldHi, x, y + 7, 12, 9);
+  rect(ctx, C.goldLo, x, y + 14, 12, 2);
+  rect(ctx, C.outline, x + 5, y + 9, 2, 4);
+}
+
+/**
+ * A school EXIT sign centred on cx, its top at y: red letters on a pale lit panel in a dark case, 27 x 11.
+ * It is the only thing over a door (Nick, Dec 17): no bar, arrows or lock icon. Whether the way out is locked
+ * shows on the door itself and in the caption.
+ */
+export function exitSign(ctx: Ctx, cx: number, y: number): void {
+  const w = 27;
+  const left = cx - Math.floor(w / 2);
+  rect(ctx, C.outline, left - 1, y - 1, w + 2, 13);
+  rect(ctx, EXIT_SIGN.case, left, y, w, 11);
+  rect(ctx, EXIT_SIGN.panel, left + 1, y + 1, w - 2, 9);
+  rect(ctx, EXIT_SIGN.glow, left + 1, y + 9, w - 2, 1);
+  drawText(ctx, 'EXIT', left + 3, y + 2, EXIT_SIGN.letters);
+}
+
+/** The EXIT sign's colours. */
+const EXIT_SIGN = { case: '#3b3f46', panel: '#f4efe4', glow: '#e3d8c4', letters: '#d4202a' } as const;
 
 /** A four-point glint, growing then shrinking. k runs 0 to 1. */
 function sparkle(ctx: Ctx, cx: number, cy: number, k: number): void {
@@ -607,14 +625,14 @@ export function render(
   const f: Frame = { ctx, state, level, tune, camX, camY, alpha, gags, words: options.words };
   // The dark classroom draws its room in the cool palette (tint.ts); what is in play stays in full colour.
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
+  // Students on their phones, oblivious to all of it: part of the room, behind everything in play.
+  drawPhoneStudents(ctx, level, camX, state.tick);
   const centreX = p.x + tune.playerWidth / 2;
-  // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open; a hatch stands open while it drops through.
+  // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);
   const leaving = chase !== null && chase.leaving && chase.alpha > 0;
-  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level) && !chase?.sinking, look);
-  // At the Field House hatch, the Brassman runs along the near side of the decks.
-  const hatchChase = gags.chase?.hatch;
-  if (!hatchChase) drawChase(ctx, gags.chase, camX);
+  drawExit(ctx, level, camX, state.tick, state.mode === 'cleared' || centreX >= level.exit.x - EXIT_OPENS || leaving, exitLocked(state, level), look);
+  drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
   drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {
@@ -622,7 +640,6 @@ export function render(
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
   });
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
-  if (hatchChase) drawChase(ctx, gags.chase, camX);
   for (let i = 0; i < level.doors.length; i++) {
     if (look.door) look.door(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
     else drawLocker(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
@@ -798,10 +815,10 @@ export function render(
       ...(level.jets ?? []).filter((_, i) => state.jets[i]!.phase === 'active'),
       ...state.carts.map((c, i) => bookCartRect(level, tune, c.x, level.bookCarts[i])),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
-      ...state.carts.flatMap((c, i) => crewRects(level, tune, c.x, level.bookCarts[i]!)),
+      ...state.carts.flatMap((c, i) => crewRects(level, tune, c.x, level.bookCarts[i]!).filter((_, k) => (c.crewDown[k] ?? -1) < 0)),
       ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),
-      ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir)),
+      ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir, state.booms[i]!.downAt >= 0)),
       ...(level.trays ?? []).flatMap((def, i) => {
         const tray = trayRect(level.belts![def.belt]!, tune, def, state.tick);
         const rider = trayRiderLive(state, level, tune, i);

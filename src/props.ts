@@ -143,21 +143,9 @@ export function atom(kind: AtomKind): Sprite {
   });
 }
 
+/** Chemistry splash goggles (Nick's art for prompt #50): one wide visor, vents, strap. At twice logical density: stamp with put. */
 export function goggles(): Sprite {
-  return sprite('pickup:goggles', () => {
-    const g = blank(22, 12);
-    px(g, C.outline, 0, 4, 22, 4); // strap and bridge
-    for (const x of [1, 12]) {
-      px(g, C.outline, x + 1, 1, 7, 10);
-      px(g, C.outline, x, 2, 9, 8);
-      px(g, C.steelHi, x + 1, 2, 7, 7);
-      px(g, C.steel, x + 2, 9, 5, 1);
-      px(g, C.cyanLo, x + 2, 4, 5, 4);
-      px(g, C.cyanHi, x + 2, 3, 5, 2);
-      px(g, C.white, x + 2, 3, 2, 1);
-    }
-    return g;
-  });
+  return pack('goggles-pickup');
 }
 
 export function mug(): Sprite {

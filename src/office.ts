@@ -280,7 +280,7 @@ const PLAN = {
       { x: 113, kind: 'hang' },
       { x: 141, kind: 'synergy' },
       { x: 163, kind: 'persevere' }, // in the first copier room
-      { x: 177, kind: 'rights' },
+      { x: 177, kind: 'bcn' }, // the training nobody has started
       { x: 197, kind: 'lift' }, // over the filing cabinets
       { x: 216, kind: 'believe' },
       { x: 237, kind: 'cuts' },
