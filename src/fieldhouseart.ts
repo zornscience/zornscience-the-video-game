@@ -496,7 +496,7 @@ export function drawFhCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: b
 const FH_DOOR = { w: 72, h: 100 } as const;
 
 /**
- * The far door, on to the auditorium, centred on cx and standing on the track: a code stand-in (art prompt #44)
+ * The far door, on to the auditorium, centred on cx and standing on the track: a code stand-in (art prompt #49)
  * until a drawn frame comes in. While locked, a chain through its push bars holds three padlocks and its lamp is red.
  */
 function fhDoor(locked: boolean): Sprite {

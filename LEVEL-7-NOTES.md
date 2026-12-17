@@ -5,7 +5,7 @@ Built and checked on December 10, 2026, on top of Levels 1 to 6, from `LEVEL-7-O
 
 ## December 17: moved to Level 8, with a creepy basement door
 
-Nick changed the order: the auditorium is now the last stage before the basement (Level 8), after the Field House. The loading dock door is replaced by a creepy old door down to the basement: a stone arch round warped planks on rusted straps, cobwebs, a crooked BASEMENT / SÓTANO tag, a sickly green glow under it and a bare caged bulb beside it (steady, no flicker). It is chained and padlocked until all three spotlights are on, and stands open on dark steps down as he nears it. It is a code stand-in; prompt #43 in the project's art-prompts folder asks for it. Records stay under the old `zornscience.level7.best.v1` key.
+Nick changed the order: the auditorium is now the last stage before the basement (Level 8), after the Field House. The loading dock door is replaced by a creepy old door down to the basement: a stone arch round warped planks on rusted straps, cobwebs, a crooked BASEMENT / SÓTANO tag, a sickly green glow under it and a bare caged bulb beside it (steady, no flicker). It is chained and padlocked until all three spotlights are on, and stands open on dark steps down as he nears it. It is a code stand-in; prompt #48 in the project's art-prompts folder asks for it. Records stay under the old `zornscience.level7.best.v1` key.
 
 ## What is in the build
 

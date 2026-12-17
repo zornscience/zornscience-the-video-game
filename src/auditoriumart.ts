@@ -7,7 +7,7 @@
 // art density by scripts/cut-level7.py (stamp them with put). What the pack has
 // no art for is drawn in code here, in the pack's colours: the walls and loft,
 // the cables, the battens and their dark lamps, the fly rail, the signs, the
-// light beams and the basement door (a stand-in for art prompt #43). The curtain hangs the full height of the wall: its plain drape is
+// light beams and the basement door (a stand-in for art prompt #48). The curtain hangs the full height of the wall: its plain drape is
 // stretched between the pack's swags and hem. All of it is original art for the
 // fictional Fair Verona High School.
 //
@@ -495,7 +495,7 @@ export function drawAudCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: 
 const CREEPY = { w: 78, h: 106, doorW: 56, doorH: 92 } as const;
 
 /**
- * The creepy old door down to the basement (Nick, Dec 17): a code stand-in (art prompt #43) until a drawn frame comes
+ * The creepy old door down to the basement (Nick, Dec 17): a code stand-in (art prompt #48) until a drawn frame comes
  * in. Rough stone arch, warped dark planks on rusted iron straps, cobwebs, a barred peephole with eyes behind it, a
  * crooked BASEMENT tag, and a sickly glow under it. Chained and padlocked while the spotlights are out; standing open on the dark steps down once he is near.
  */
