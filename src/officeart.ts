@@ -1,21 +1,25 @@
-// The staff office (Level 5): a painted wall over a sage dado, office carpet,
-// desks, filing cabinets, copiers, file carts and the jammed shared copier
-// that rolls about the far end. The desks, cabinets, copiers, carts, paper, time clock, door,
-// bulletin boards, key rack and carpet are the Level 5 sprite pack's frames,
-// cut for the game at art density (two sprite pixels to a logical pixel, so
-// they are stamped with put) by scripts/cut-level5.py. What the pack has no
-// art for is drawn in code here, in the pack's colours: the wall, the mail
-// slots, the windows, the signs, the wall counters, the jam lamps, the tray lamps, the paper critters'
-// eyes, and the lock on the door. All of it is original art for the fictional
-// Fair Verona High School.
+// The staff office (Level 5): cream walls and a white brick accent wall, a maple
+// strip floor, folding tables, black filing cabinets, white copiers, file carts
+// and the jammed shared copier that rolls about the far end. The cabinets,
+// copiers, carts, paper, time clock, door, bulletin boards and key rack are the
+// Level 5 sprite pack's frames, cut for the game at art density (two sprite
+// pixels to a logical pixel, so they are stamped with put) by
+// scripts/cut-level5.py; pack.ts re-tints the copiers white and navy and the
+// filing cabinets black, as they are in the real office (Nick's photos, Dec 17).
+// The room itself and its fixtures from those photos are officedecor.ts's code
+// stand-ins. What else the pack has no art for is drawn in code here: the mail
+// slots, the signs, the wall counters, the jam lamps, the tray lamps, the paper
+// critters' eyes, and the lock on the door. All of it is original art for the
+// fictional Fair Verona High School.
 
 import { drawTextCentred, textWidth } from './font';
 import { HR_POSTERS, bookCartRect, type BookCartDef, type Level, type PaperJetDef, type PosterKind, type Solid, type TopDef } from './level';
-import { BIG, COPIER, DESK, OFFICE_WORDS, PLATFORM } from './office';
+import { BIG, COPIER, DESK, OFFICE_NOTES, OFFICE_WORDS, PLATFORM, TV_BANNER, type OfficeNotes } from './office';
 import { OFFICE_ANCHORS } from './officepack';
+import { DECOR, cabinets, christmasTree, copierSign, drawBrickWalls, drawCreamWall, drawDropCeiling, drawMapleFloor, drawWelcome, foldingTable, fridge, note, wallTv } from './officedecor';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put, put1, refit, sprite, trimmed, type Sprite } from './pix';
+import { blank, put, put1, refit, sprite, type Sprite } from './pix';
 import { exitLocked, jamCleared, roamerJet, type BookCartState, type JetState, type SimState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
 
@@ -52,9 +56,6 @@ export const K = {
 /** How the room is set out, in px above the floor unless they say otherwise. */
 export const ROOM = {
   ceiling: 12, // the strip along the top of the view
-  dado: 60,
-  lightEvery: 192,
-  window: { w: 64, h: 54, top: 36 }, // top is from the top of the view
   slotRow: 10,
   slotCol: 14,
   slots: { top: 150, rows: 4 }, // the mail slots' top, above the floor
@@ -270,44 +271,26 @@ function hrIcon(g: Ctx, kind: PosterKind, w: number, two: string): void {
   }
 }
 
-/** A window onto the corridor that runs to the gymnasium (art 35), 64 x 54, at art density. */
-function windowPane(): Sprite {
-  return pack('office-kit-corridor-window');
-}
-
 // ---- The room ------------------------------------------------------------------------
 
-export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>): void {
+export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>, notes: OfficeNotes = OFFICE_NOTES.en): void {
   const d = level.office;
   if (!d) return;
   const floorY = level.floorY;
-  const dadoY = floorY - ROOM.dado;
-  rect(ctx, K.wall, 0, 0, W, dadoY);
-  // Painted panels: a seam every 96 px.
-  for (let x = -wrap(camX, 96); x < W; x += 96) {
-    rect(ctx, K.wallLo, x, ROOM.ceiling, 1, dadoY - ROOM.ceiling);
-    rect(ctx, K.wallHi, x + 1, ROOM.ceiling, 1, dadoY - ROOM.ceiling);
-  }
-  // The dado, with a rail along its top.
-  rect(ctx, K.dado, 0, dadoY, W, ROOM.dado);
-  for (let x = -wrap(camX, 48); x < W; x += 48) rect(ctx, K.dadoLo, x, dadoY + 4, 1, ROOM.dado - 4);
-  rect(ctx, K.dadoHi, 0, dadoY + 4, W, 1);
-  rect(ctx, K.railLo, 0, dadoY - 1, W, 5);
-  rect(ctx, K.rail, 0, dadoY - 1, W, 3);
-  // The ceiling and its strip lights (the lab's fitting).
-  rect(ctx, K.ceiling, 0, 0, W, ROOM.ceiling);
-  rect(ctx, K.ceilingLo, 0, ROOM.ceiling - 2, W, 2);
-  rect(ctx, K.ink, 0, ROOM.ceiling, W, 1);
-  const light = pack('fluorescent-light');
-  for (let k = Math.floor(camX / ROOM.lightEvery) - 1; k * ROOM.lightEvery < camX + W; k++) {
-    const x = k * ROOM.lightEvery + 60 - camX;
-    // No light where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
-    const hole = level.staticlings.some((z) => z.drop && !z.drop.portal && z.startX + 9 - camX > x - 22 && z.startX + 9 - camX < x + light.width + 22);
-    if (on(x, light.width) && !hole) put1(ctx, light, x, ROOM.ceiling - 2);
-  }
+  // Cream walls to a dark wood baseboard, white brick in its wood frame, and the drop ceiling (Nick's photos, Dec 17).
+  drawCreamWall(ctx, floorY, camX);
+  drawBrickWalls(ctx, floorY, camX, d.bricks);
+  drawWelcome(ctx, floorY, camX, d.welcome, notes.welcome);
+  // No light panel where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
+  const hole = (x: number, w: number): boolean => level.staticlings.some((z) => z.drop && !z.drop.portal && z.startX + 9 - camX > x - 22 && z.startX + 9 - camX < x + w + 22);
+  drawDropCeiling(ctx, camX, d.stained, hole);
 
-  const win = windowPane();
-  for (const x of d.windows) if (on(x - camX, win.width / 2)) put(ctx, win, x - camX, ROOM.window.top);
+  const tv = wallTv(TV_BANNER);
+  for (const x of d.tvs) if (on(x - camX, tv.width / 2)) put(ctx, tv, x - camX, floorY - DECOR.tvTop);
+  for (const n of d.notes) {
+    const art = note(n.note, notes[n.note]);
+    if (on(n.x - camX, art.width / 2)) put(ctx, art, n.x - camX, floorY - DECOR.noteTop[n.note]);
+  }
   for (const s of d.slots) {
     const bank = slots(s.w);
     if (on(s.x - camX, bank.width / 2)) put(ctx, bank, s.x - camX, floorY - ROOM.slots.top);
@@ -332,40 +315,31 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
     const shiver = s.words === 'jam' ? Math.floor(tick / 6) % 2 : 0;
     put1(ctx, sign, x + shiver, s.words === 'school' ? 20 : floorY - ROOM.sign);
   }
+  // Standing against the wall: oak cabinets, the staff fridge, the little tree.
+  for (const c of d.cabinets) {
+    const art = cabinets(c.w);
+    if (on(c.x - camX, c.w)) put(ctx, art, c.x - camX, floorY - art.height / 2);
+  }
+  const ice = fridge(notes.staffMenu);
+  for (const x of d.fridges) if (on(x - camX, ice.width / 2)) put(ctx, ice, x - camX, floorY - ice.height / 2);
+  const tree = christmasTree();
+  for (const x of d.trees) if (on(x - camX - tree.width / 4, tree.width / 2)) put(ctx, tree, x - camX - tree.width / 4, floorY - tree.height / 2);
   // The door he came in by.
   const door = pack('service-exit');
   const ex = d.entry - door.width / 4 - camX;
   if (on(ex, door.width / 2)) put(ctx, door, ex, floorY - door.height / 2);
 }
 
-/**
- * The office carpet without the see-through fringe round the pack's frame (art pixels in from left, top, right, bottom).
- * Its top row of dark edging is then exactly at floorY, where his feet are: drawn as it came, the fringe let the wall
- * show through a 2 px strip along the top of the carpet, flecked with dark dots that slid along as he walked.
- */
-export function officeCarpet(): Sprite {
-  return trimmed(pack('office-carpet'), 4, 4, 4, 4);
-}
-
-/** The office carpet, length after length, lapped a pixel so no seam shows, its edge at floorY. */
+/** The office floor: pale maple strip, its top edge at floorY, where his feet are. */
 export function drawOfficeFloor(ctx: Ctx, level: Level, camX: number): void {
-  const carpet = officeCarpet();
-  const step = carpet.width / 2 - 1;
-  for (let x = -wrap(camX, step) - step; x < W; x += step) put(ctx, carpet, x, level.floorY);
-  rect(ctx, '#10151c', 0, level.floorY + carpet.height / 2, W, VIEW.height);
+  drawMapleFloor(ctx, level.floorY, camX);
 }
 
-/** The room behind a scene: wall, dado and carpet, with the floor at floorY. */
+/** The room behind a scene: cream wall, baseboard, drop ceiling and maple floor, with the floor at floorY. */
 export function drawOfficeBackdrop(ctx: Ctx, floorY: number): void {
-  const dadoY = floorY - ROOM.dado;
-  rect(ctx, K.wall, 0, 0, W, dadoY);
-  for (let x = 0; x < W; x += 96) rect(ctx, K.wallLo, x, 0, 1, dadoY);
-  rect(ctx, K.dado, 0, dadoY, W, ROOM.dado);
-  rect(ctx, K.railLo, 0, dadoY - 1, W, 5);
-  rect(ctx, K.rail, 0, dadoY - 1, W, 3);
-  const carpet = officeCarpet();
-  for (let x = 0; x < W; x += carpet.width / 2 - 1) put(ctx, carpet, x, floorY);
-  rect(ctx, '#10151c', 0, floorY + carpet.height / 2, W, VIEW.height);
+  drawCreamWall(ctx, floorY, 0);
+  drawDropCeiling(ctx, 0, [], () => false);
+  drawMapleFloor(ctx, floorY, 0);
 }
 
 // ---- Furniture and machines -------------------------------------------------------------
@@ -396,11 +370,17 @@ export function drawCopier(ctx: Ctx, x: number, floorY: number, big: boolean, po
   put(ctx, art, x + w / 2 - (a.left + a.w / 2) + shiver, floorY - art.height / 2);
 }
 
-export function drawOfficeSolid(ctx: Ctx, s: Solid, level: Level, state: SimState, camX: number, tick: number): void {
+export function drawOfficeSolid(ctx: Ctx, s: Solid, level: Level, state: SimState, camX: number, tick: number, notes: OfficeNotes = OFFICE_NOTES.en): void {
   const x = s.x - camX;
   if (x > W + 60 || x + s.w < -60) return;
   if (s.kind === 'copier') {
     drawCopier(ctx, x, level.floorY, false, copierPose(level, state, s.id), tick);
+    // The hand-made sign taped to its front: which one prints in colour.
+    const kind = level.office?.copierSigns[s.id];
+    if (kind) {
+      const sign = copierSign(kind, notes[kind]);
+      put(ctx, sign, Math.round(x + s.w / 2 - sign.width / 4), level.floorY - 30);
+    }
   } else if (s.kind === 'filer') {
     rect(ctx, K.shade, x - 2, level.floorY - 1, s.w + 4, 3);
     put(ctx, pack('filing-cabinet'), x, s.y);
@@ -412,7 +392,7 @@ export function drawOfficeSolid(ctx: Ctx, s: Solid, level: Level, state: SimStat
  * walking the floor he passes in front of a desk, and standing on one he is on it. The carts are drawn after them too.
  */
 export function drawOfficeTops(ctx: Ctx, level: Level, camX: number): void {
-  const desk = pack('staff-desk');
+  const desk = foldingTable();
   for (const t of level.tops ?? []) {
     const x = t.x - camX;
     if (t.kind === 'shelf') {
@@ -449,7 +429,7 @@ export function overCartLane(level: Level, t: TopDef): boolean {
  * standing on the floor. The cart rolls along in front of it and never meets a leg.
  */
 function wallCounter(ctx: Ctx, t: TopDef, x: number): void {
-  const desk = pack('staff-desk');
+  const desk = foldingTable();
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, t.y - 1, DESK.w, TABLE_TOP);
@@ -462,7 +442,7 @@ function wallCounter(ctx: Ctx, t: TopDef, x: number): void {
     rect(ctx, K.ink, bx, under, 6, 3);
     rect(ctx, K.tealHi, bx + 1, under, 4, 1);
     for (let k = 0; k < 8; k++) rect(ctx, K.ink, bx + 1 + Math.floor(k / 3), under + 2 + k, 2, 1);
-    rect(ctx, K.dadoLo, bx - 1, under + 10, 8, 2);
+    rect(ctx, '#b8ad90', bx - 1, under + 10, 8, 2);
   }
   // Its shadow on the dado.
   rect(ctx, K.shade, x + 2, under, DESK.w - 4, 2);
@@ -487,8 +467,8 @@ function highShelf(ctx: Ctx, t: TopDef, x: number): void {
   put(ctx, art, x, t.y - 1);
 }
 
-/** How much of the desk picture's top a wall counter keeps, px. */
-const TABLE_TOP = 8;
+/** How much of the table picture's top a wall counter keeps, px: the top and its edge band. */
+const TABLE_TOP = 7;
 
 // ---- The jammed copier --------------------------------------------------------------------
 

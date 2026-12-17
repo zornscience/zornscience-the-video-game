@@ -467,6 +467,57 @@ export function lockerBlue(r: number, g: number, b: number): [number, number, nu
   return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
 }
 
+/** Hue (degrees), saturation and value (0 to 1) of a pixel. */
+function hsv(r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  if (max !== min) {
+    if (max === r) h = ((g - b) / (max - min)) * 60;
+    else if (max === g) h = ((b - r) / (max - min)) * 60 + 120;
+    else h = ((r - g) / (max - min)) * 60 + 240;
+    if (h < 0) h += 360;
+  }
+  return [h, max === 0 ? 0 : (max - min) / max, max / 255];
+}
+
+function rgbOf(h: number, s: number, v: number): [number, number, number] {
+  const c = v * s;
+  const k = h / 60;
+  const x = c * (1 - Math.abs((k % 2) - 1));
+  const m = v - c;
+  const [r1, g1, b1] = k < 1 ? [c, x, 0] : k < 2 ? [x, c, 0] : k < 3 ? [0, c, x] : k < 4 ? [0, x, c] : k < 5 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
+}
+
+/**
+ * The staff office's copiers as they are at Fair Verona (Nick's photos, Dec 17): the pack's beige body turned to a
+ * cool office white, and its teal trim to navy. The bright screen and every dark outline keep their colours.
+ */
+export function copierWhite(r: number, g: number, b: number): [number, number, number] {
+  const [h, s, v] = hsv(r, g, b);
+  if (h >= 15 && h <= 50 && s >= 0.06 && s <= 0.4 && v >= 0.45) return rgbOf(215, 0.04, Math.min(1, v * 1.08 + 0.06));
+  if (h >= 150 && h <= 200 && s >= 0.2 && v < 0.62) return rgbOf(222, Math.min(1, s + 0.25), v * 0.85);
+  return [r, g, b];
+}
+
+/** The office's filing cabinets are black steel: the pack's teal turned to charcoal, its shading kept. */
+export function filerBlack(r: number, g: number, b: number): [number, number, number] {
+  const [h, s, v] = hsv(r, g, b);
+  if (h >= 150 && h <= 200 && s >= 0.15) return rgbOf(215, 0.12, v * 0.62 + 0.03);
+  return [r, g, b];
+}
+
+const OFFICE_RETINT: Partial<Record<PackId, (r: number, g: number, b: number) => [number, number, number]>> = {
+  'copier-idle': copierWhite,
+  'copier-warning': copierWhite,
+  'copier-firing': copierWhite,
+  'big-copier-idle': copierWhite,
+  'big-copier-warning': copierWhite,
+  'big-copier-firing': copierWhite,
+  'filing-cabinet': filerBlack,
+};
+
 /** The size of a frame as it is cut from its sheet, in sheet px. The Level 4 sheets are drawn at twice the logical size. */
 export function frameSize(id: PackId): { w: number; h: number } {
   const [, , , w, h] = FRAMES[id];
@@ -488,12 +539,13 @@ export function pack(id: PackId): Sprite {
   return sprite(`pack:${id}`, () => {
     const g = blank(w, h);
     g.drawImage(img, x, y, w, h, 0, 0, w, h);
-    if (BLUE_LOCKERS.has(id)) {
+    const retint = BLUE_LOCKERS.has(id) ? lockerBlue : OFFICE_RETINT[id];
+    if (retint) {
       const data = g.getImageData(0, 0, w, h);
       const d = data.data;
       for (let i = 0; i < d.length; i += 4) {
         if (d[i + 3] === 0) continue;
-        const [nr, ng, nb] = lockerBlue(d[i]!, d[i + 1]!, d[i + 2]!);
+        const [nr, ng, nb] = retint(d[i]!, d[i + 1]!, d[i + 2]!);
         d[i] = nr;
         d[i + 1] = ng;
         d[i + 2] = nb;

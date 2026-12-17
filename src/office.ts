@@ -62,6 +62,30 @@ export const OFFICE_WORDS = {
   school: ['FAIR VERONA HIGH SCHOOL', 'FAIR VERONA HIGH SCHOOL'],
 } as const;
 
+/** The hand-made signs and notes in the office, in each language: lines top to bottom. A test keeps them inside the pixel font. */
+export const OFFICE_NOTES = {
+  en: {
+    staffMenu: ['STAFF', 'MENU'],
+    color: ['I PRINT', 'B&W +', 'COLOR'],
+    bw: ['I PRINT', 'B&W', 'ONLY'],
+    subs: ['SUBSTITUTE', 'FOLDERS', 'HERE'],
+    thank: ['IF YOU CAN', 'READ THIS,', 'THANK A', 'TEACHER'],
+    welcome: ['WELCOME'],
+  },
+  es: {
+    staffMenu: ['MENÚ DEL', 'PERSONAL'],
+    color: ['IMPRIMO', 'B/N +', 'COLOR'],
+    bw: ['IMPRIMO', 'SOLO', 'B/N'],
+    subs: ['CARPETAS', 'PARA', 'SUPLENTES'],
+    thank: ['SI PUEDES', 'LEER ESTO,', 'DALE LAS', 'GRACIAS A', 'UN MAESTRO'],
+    welcome: ['BIENVENIDOS'],
+  },
+} as const satisfies Record<Lang, Record<string, readonly string[]>>;
+export type OfficeNotes = (typeof OFFICE_NOTES)[Lang];
+
+/** The banner over the wall TV: it is bilingual, so both lines show in either language. */
+export const TV_BANNER = ['MULTILINGUAL SERVICES', 'SERVICIOS MULTILINGÜES'] as const;
+
 /** A poster's lines in a language: its title, then two lines. */
 export function posterLines(lang: Lang): Record<PosterKind, readonly string[]> {
   const out = {} as Record<PosterKind, readonly string[]>;
@@ -232,7 +256,22 @@ const PLAN = {
       { x: 42, w: 10 },
       { x: 84, w: 6 },
     ],
-    windows: [126, 254, 382],
+    // The room as it really looks (Nick's photos, Dec 17). None of it is solid; it stands back against the wall.
+    bricks: [
+      { from: 150, to: 197 }, // the first copier room
+      { from: 252, to: 296 }, // copy alley
+    ],
+    tvs: [126],
+    fridges: [18],
+    cabinets: [{ x: 223, w: 8 }],
+    trees: [289],
+    notes: [
+      { x: 9, note: 'subs' },
+      { x: 254, note: 'thank' },
+    ] as { x: number; note: 'subs' | 'thank' }[],
+    welcome: [272],
+    stained: [352],
+    copierSigns: { C1: 'color', C2: 'bw', C3: 'color', C4: 'bw' } as Record<string, 'color' | 'bw'>,
     posters: [
       { x: 15, kind: 'wash' },
       { x: 30, kind: 'teamwork' },
@@ -386,7 +425,15 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
       boards: d.boards.map(px),
       keys: d.keys.map(px),
       slots: d.slots.map((s) => ({ x: px(s.x), w: px(s.w) })),
-      windows: d.windows.map(px),
+      bricks: d.bricks.map((b) => ({ from: px(b.from), to: px(b.to) })),
+      tvs: d.tvs.map(px),
+      fridges: d.fridges.map(px),
+      cabinets: d.cabinets.map((c) => ({ x: px(c.x), w: px(c.w) })),
+      trees: d.trees.map(px),
+      notes: d.notes.map((n) => ({ x: px(n.x), note: n.note })),
+      welcome: d.welcome.map(px),
+      stained: d.stained.map(px),
+      copierSigns: d.copierSigns,
       posters: d.posters.map((p) => ({ x: px(p.x), kind: p.kind })),
     },
   };

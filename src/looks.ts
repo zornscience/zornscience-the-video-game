@@ -104,11 +104,11 @@ const LUNCH: LevelLook = {
 /** Level 5, the staff office. */
 const OFFICE: LevelLook = {
   backdrop: ({ ctx, level, camX, state, words }) => {
-    drawOfficeWall(ctx, level, camX, state.tick, words.office.posters);
+    drawOfficeWall(ctx, level, camX, state.tick, words.office.posters, words.office.notes);
     drawOfficeFloor(ctx, level, camX);
   },
-  furniture: ({ ctx, level, state, alpha, camX }) => {
-    for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick);
+  furniture: ({ ctx, level, state, alpha, camX, words }) => {
+    for (const s of level.solids) drawOfficeSolid(ctx, s, level, state, camX, state.tick, words.office.notes);
     drawOfficeTops(ctx, level, camX);
     drawJammedCopier(ctx, level, state, alpha, camX, state.tick);
   },
