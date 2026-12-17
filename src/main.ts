@@ -1279,7 +1279,10 @@ function frameWork(nowMs: number): void {
     ctx.fillStyle = '#10151c';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   } else if (game.scene) {
-    drawScene(ctx, game.scene, screenWords);
+    // Scenes step at 60 Hz like play. Drawing them part way to the next step keeps motion even on 90 and 120 Hz
+    // screens and on frames that land between two steps.
+    const a = paused ? 0 : clock.alpha;
+    drawScene(ctx, { ...game.scene, t: game.scene.t + a, panelT: game.scene.panelT + a }, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
     render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
@@ -1502,7 +1505,7 @@ if (DEBUG_HOOK) {
     };
 
     (window as unknown as Record<string, unknown>).__zorn = {
-      art: { ctx, drawZorn, drawText },
+      art: { ctx, drawZorn, drawText, drawScene, words: () => screenWords },
       get level() {
         return game.level;
       },

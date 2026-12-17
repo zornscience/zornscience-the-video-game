@@ -60,6 +60,7 @@ import hallStudentsUrl from './assets/hall-students-sheet.png';
 import { HALL_STUDENT_FRAMES } from './hallstudentspack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
+import openingZorn2Url from './assets/opening-zorn-poses-2.png';
 import openingBasementUrl from './assets/opening-basement-kit.png';
 import openingStaticlingsUrl from './assets/opening-staticlings-brassman.png';
 import openingSchoolFXUrl from './assets/opening-school-fx.png';
@@ -110,6 +111,7 @@ const SHEETS = {
   hallStudents: hallStudentsUrl,
   openingStudents: openingStudentsUrl,
   openingZorn: openingZornUrl,
+  openingZorn2: openingZorn2Url,
   openingBasement: openingBasementUrl,
   openingStaticlings: openingStaticlingsUrl,
   openingSchoolFX: openingSchoolFXUrl,
@@ -345,7 +347,7 @@ const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
-const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
+const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingZorn2', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
 // The hallway beat draws the Level 2 wall kit's locker banks.
 const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
 
