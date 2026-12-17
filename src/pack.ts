@@ -58,6 +58,8 @@ import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
 import hallStudentsUrl from './assets/hall-students-sheet.png';
 import { HALL_STUDENT_FRAMES } from './hallstudentspack';
+import phoneStudentsUrl from './assets/phone-students-sheet.png';
+import { PHONE_STUDENT_FRAMES } from './phonestudentspack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingZorn2Url from './assets/opening-zorn-poses-2.png';
@@ -109,6 +111,8 @@ const SHEETS = {
   lunchFight: lunchFightUrl,
   // The hallway's running students, made by scripts/cut-hall-students.py at Mr. Zorn's density.
   hallStudents: hallStudentsUrl,
+  // Students in hoodies and pajamas staring at their phones, in every level but the basement (scripts/phone-students.py).
+  phoneStudents: phoneStudentsUrl,
   openingStudents: openingStudentsUrl,
   openingZorn: openingZornUrl,
   openingZorn2: openingZorn2Url,
@@ -317,6 +321,7 @@ const FRAMES = {
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
   ...HALL_STUDENT_FRAMES,
+  ...PHONE_STUDENT_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
   ...KIT_FRAMES,

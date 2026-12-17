@@ -85,6 +85,26 @@
   color: #efd1e5;
 }
 
+/* "Not FERPA approved!": a red rubber stamp on the bottom left of the title
+   picture, over the floor. It shares the picture's grid cell in every layout. */
+.title-stamp {
+  grid-area: art;
+  z-index: 1;
+  justify-self: start;
+  align-self: end;
+  margin: 0 0 7% 4%;
+  padding: 0.3em 0.55em;
+  border: 3px double #d8283a;
+  background: #fff4d5e6;
+  color: #c41e2f;
+  box-shadow: 3px 3px #0b0917;
+  font: 900 clamp(11px, 1.7vw, 19px) / 1.1 Impact, 'Arial Black', system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
 /* The credits: one line per credit. */
 #title-about-copy {
   white-space: pre-line;
