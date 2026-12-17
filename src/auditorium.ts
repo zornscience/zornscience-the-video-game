@@ -1,5 +1,5 @@
-// Level 7, "Cue the Chaos": the auditorium stage past the gymnasium's
-// backstage door, laid out on the 16 px tile grid like the other levels. Edit
+// Level 8, "Cue the Chaos": the auditorium stage past the Field House's
+// far door (it came after the gym until Nick moved it last, Dec 17), laid out on the 16 px tile grid like the other levels. Edit
 // the numbers in PLAN to move or resize things. Horizontal positions are in
 // tiles; "on" is how far a surface is above the stage, in px.
 //
@@ -14,7 +14,7 @@
 //
 // The challenge: the stage lights are out. Three spotlights hang over the
 // three catwalks, each a full jump above its deck. Switch on all three, in any
-// order, and the exit (the loading dock door) unlocks. Catwalks never pass over a flat, so
+// order, and the exit (a creepy old door down to the basement) unlocks. Catwalks never pass over a flat, so
 // a flat never drops through the deck he is standing on.
 
 import { AUDITORIUM_ANCHORS } from './auditoriumpack';
@@ -48,6 +48,7 @@ export const AUDITORIUM_WORDS = {
   quiet: ['QUIET PLEASE', 'SILENCIO'],
   school: ['FAIR VERONA', 'FAIR VERONA'],
   check: ['TECH CHECK', 'PRUEBA'],
+  basement: ['BASEMENT', 'SÓTANO'], // on the old door's tag; never a wall sign
 } as const;
 
 type SurfacePlan = { id: string; x: number; on: number };
@@ -183,7 +184,7 @@ const PLAN = {
   ] as { x: number; on: number; hover?: number }[],
   proteins: [{ x: 197, on: ON.floor }],
 
-  // The loading dock door at the far end.
+  // The creepy old door down to the basement, at the far end.
   exit: { x: 325, wide: 4, high: 6 },
 
   // Scenery. Nothing here is collision. A test keeps it clear of the flats, catwalks and doors.

@@ -490,7 +490,7 @@ describe('Level 6 captions and words', () => {
 
   it('the words painted in the gym and its scenes stay inside the pixel font, in both languages', () => {
     const words: string[] = Object.values(GYM_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordBackstage', 'wordLaunchers'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en', 'es'] as const) for (const k of ['wordFieldHouse', 'wordLaunchers'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 
@@ -501,7 +501,7 @@ describe('Level 6 captions and words', () => {
     for (const key of Object.values(entry.text)) expect(keys).toContain(key);
     for (const other of LEVELS.slice(0, 5)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
     expect(STRINGS.en.resultsNextOffice).toMatch(/gym/i);
-    expect(STRINGS.en.resultsNextGym).toMatch(/auditorium/i);
+    expect(STRINGS.en.resultsNextGym).toMatch(/Field House/);
   });
 
   it('two scenes, two panels each, long enough to read', () => {

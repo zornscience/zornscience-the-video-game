@@ -183,8 +183,22 @@ export function writeSetting(storage: StorageLike | null, key: string, value: st
 
 export const CAMPAIGN_KEY = 'zornscience.campaign.v1';
 
+/**
+ * The level order a save's indices refer to. 1 (or absent): the order before Dec 17, with the auditorium at
+ * index 6 and the Field House at 7. 2: the Field House at 6 and the auditorium at 7. Older saves are moved
+ * onto the current order as they are read (see migrateOrder).
+ */
+export const CAMPAIGN_ORDER = 2;
+
 export interface CampaignSave {
   level: number; // index of the next level to play
+  /** The level order `level` counts in. Always CAMPAIGN_ORDER once read. */
+  order?: number;
+  /**
+   * Ids of levels later in the order that this campaign has already cleared: going on, it skips them. Only a save
+   * moved across a reorder has any (an old save past the auditorium has the Field House, now before it, still to play).
+   */
+  cleared?: string[];
   banked: number;
   carry: number;
   /** The running atom counter toward the next extra life (0 to atomsPerLife - 1). Absent in older saves: read as 0. */
@@ -237,7 +251,21 @@ export function readCampaignState(storage: StorageLike | null, levels: number): 
   const atoms = Number.isInteger(v.atoms) && v.atoms! >= 0 ? v.atoms! : 0;
   if (!Number.isInteger(level) || !Number.isFinite(banked) || !Number.isInteger(carry)) return { rev, save: null };
   if (level! < 1 || level! >= levels || banked! < 0 || carry! < 0) return { rev, save: null };
-  return { rev, save: { level: level!, banked: banked!, carry: carry!, atoms, rev } };
+  const cleared = Array.isArray(v.cleared) ? v.cleared.filter((id): id is string => typeof id === 'string') : [];
+  const placed = migrateOrder(level!, v.order, cleared);
+  return { rev, save: { level: placed.level, banked: banked!, carry: carry!, atoms, rev, order: CAMPAIGN_ORDER, ...(placed.cleared.length ? { cleared: placed.cleared } : {}) } };
+}
+
+/**
+ * Move a save's next level onto the current order. Before Dec 17 the order ran gym (5), auditorium (6),
+ * Field House (7), basement (8); now the Field House comes before the auditorium. An old save at 6 had cleared
+ * the gym, so it goes on to 6, now the Field House, and plays both. An old save at 7 had cleared the auditorium
+ * too: it goes back to the Field House (6), which it has not played, and then skips the auditorium.
+ */
+function migrateOrder(level: number, order: unknown, cleared: string[]): { level: number; cleared: string[] } {
+  if (order === CAMPAIGN_ORDER) return { level, cleared };
+  if (level === 7) return { level: 6, cleared: [...new Set([...cleared, 'auditorium'])] };
+  return { level, cleared };
 }
 
 export function readCampaign(storage: StorageLike | null, levels: number): CampaignSave | null {

@@ -4,7 +4,6 @@ import { AUDITORIUM_ANCHORS, AUDITORIUM_FRAMES } from '../src/auditoriumpack';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
-import { GYM } from '../src/gym';
 import { BOOM_PARTS, BOOM_RIDER, FLAT_PHASES, boomHurtRects, boomRect, flatHurts, flatLift, flatRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
@@ -288,11 +287,11 @@ describe('the auditorium layout (outline section 6)', () => {
     }
   });
 
-  it('no projection screen and no LOADING DOCK sign: the last spotlight just unlocks the exit', () => {
+  it('no projection screen and no LOADING DOCK sign: the last spotlight just unlocks the basement door', () => {
     const d = L.auditorium! as unknown as Record<string, unknown>;
     expect(d.screen).toBeUndefined();
     expect(Object.keys(AUDITORIUM_WORDS)).not.toContain('dock');
-    for (const lang of ['en', 'es'] as const) expect(STRINGS[lang].goalSpot).toMatch(lang === 'en' ? /exit/ : /salida/);
+    for (const lang of ['en', 'es'] as const) expect(STRINGS[lang].goalSpot).toMatch(lang === 'en' ? /basement door/ : /puerta del sótano/);
   });
 });
 
@@ -568,14 +567,14 @@ describe('the auditorium’s words', () => {
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 
-  it('its page title, results and Game Over have their own lines, and the gym points to it', () => {
-    const entry = LEVELS[6]!;
+  it('its page title, results and Game Over have their own lines, and the Field House points to it', () => {
+    const entry = LEVELS[7]!;
     expect(entry.level).toBe(L);
     expect(entry).toMatchObject({ art: 'auditorium', intro: 'auditoriumIntro', outro: 'auditoriumOutro', bestKey: AUDITORIUM_BEST_KEY });
     expect(AUDITORIUM_BEST_KEY).toBe('zornscience.level7.best.v1');
-    for (const other of LEVELS.slice(0, 6)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
-    expect(STRINGS.en.resultsNextGym).toMatch(/auditorium/i);
-    expect(STRINGS.en.resultsNextAuditorium).toMatch(/Field House/);
+    for (const other of LEVELS.slice(0, 7)) for (const key of Object.values(entry.text)) expect(Object.values(other.text)).not.toContain(key);
+    expect(STRINGS.en.resultsNextFieldhouse).toMatch(/auditorium/i);
+    expect(STRINGS.en.resultsNextAuditorium).toMatch(/basement/i);
   });
 
   it('two arrival panels and three exit panels, long enough to read', () => {
@@ -661,10 +660,10 @@ describe('scripted clears of the auditorium (rule 9)', () => {
   });
 });
 
-describe('the campaign, seven levels long', () => {
-  it('Next level carries the lives and score from the gym into the auditorium, which leads on to the Field House', () => {
+describe('the campaign, through the auditorium', () => {
+  it('Next level carries the lives and score from the Field House into the auditorium, which leads on to the basement', () => {
     const storage = memoryStorage();
-    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 5 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, start: 6 });
     const clear = (pick: 'zero' | 'main' | 'all'): void => {
       const mem = newBotMemory();
       const route = ROUTES[game.level.id][pick];
@@ -674,7 +673,7 @@ describe('the campaign, seven levels long', () => {
       if (game.phase === 'outro') readScene(game);
       expect(game.phase).toBe('results');
     };
-    expect(game.level).toBe(GYM);
+    expect(game.level.id).toBe('fieldhouse');
     clear('main');
     expect(game.hasNext).toBe(true);
     const carry = game.campaign.carry;
@@ -688,11 +687,11 @@ describe('the campaign, seven levels long', () => {
     expect(game.result).toMatchObject({ atoms: 44, total: 44, gold: true });
     expect(JSON.parse(storage.data.get(AUDITORIUM_BEST_KEY)!)).toMatchObject({ atoms: 44 });
     expect(game.nextLevel()).toBe(true);
-    expect(game.level.id).toBe('fieldhouse');
+    expect(game.level.id).toBe('basement');
   });
 
-  it('arriving from the gym plays the auditorium’s scene first, and nothing moves while it is up', () => {
-    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 6 });
+  it('arriving from the Field House plays the auditorium’s scene first, and nothing moves while it is up', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: true, start: 7 });
     expect(game.scene).toMatchObject({ id: 'auditoriumIntro', panel: 0 });
     for (let i = 0; i < 120; i++) game.step({ dir: 1, jumpHeld: false, jumpPressed: false });
     expect(game.sim.tick).toBe(0);

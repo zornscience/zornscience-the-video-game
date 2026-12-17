@@ -48,6 +48,9 @@ import { AUDITORIUM_FRAMES } from './auditoriumpack';
 import fhPlayUrl from './assets/fieldhouse-play-sheet.png';
 import fhRoomUrl from './assets/fieldhouse-room-sheet.png';
 import { FIELDHOUSE_FRAMES } from './fieldhousepack';
+import audDoorUrl from './assets/auditorium-door-sheet.png';
+import fhDoorUrl from './assets/fieldhouse-door-sheet.png';
+import { DOOR_FRAMES } from './doorpack';
 import bsPlayUrl from './assets/basement-play-sheet.png';
 import bsRoomUrl from './assets/basement-room-sheet.png';
 import { BASEMENT_FRAMES } from './basementpack';
@@ -58,6 +61,8 @@ import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
 import hallStudentsUrl from './assets/hall-students-sheet.png';
 import { HALL_STUDENT_FRAMES } from './hallstudentspack';
+import phoneStudentsUrl from './assets/phone-students-sheet.png';
+import { PHONE_STUDENT_FRAMES } from './phonestudentspack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingZorn2Url from './assets/opening-zorn-poses-2.png';
@@ -110,6 +115,8 @@ const SHEETS = {
   lunchFight: lunchFightUrl,
   // The hallway's running students, made by scripts/cut-hall-students.py at Mr. Zorn's density.
   hallStudents: hallStudentsUrl,
+  // Students in hoodies and pajamas staring at their phones, in every level but the basement (scripts/phone-students.py).
+  phoneStudents: phoneStudentsUrl,
   openingStudents: openingStudentsUrl,
   openingZorn: openingZornUrl,
   openingZorn2: openingZorn2Url,
@@ -129,6 +136,9 @@ const SHEETS = {
   // The Level 8 pack, cut and scaled to twice logical density by scripts/cut-level8.py (see LEVEL-8-NOTES.md).
   fhPlay: fhPlayUrl,
   fhRoom: fhRoomUrl,
+  // The Dec 17 doors (art prompts 48 and 49): the auditorium's basement door and the Field House's far door. Cut by scripts/cut-doors.py.
+  audDoor: audDoorUrl,
+  fhDoor: fhDoorUrl,
   // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
   bsPlay: bsPlayUrl,
   bsRoom: bsRoomUrl,
@@ -315,12 +325,14 @@ const FRAMES = {
   ...GYM_EXTRA_FRAMES,
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
+  ...DOOR_FRAMES,
   ...BASEMENT_FRAMES,
   ...FIGHT_FRAMES,
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
   ...HALL_STUDENT_FRAMES,
+  ...PHONE_STUDENT_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
   ...KIT_FRAMES,
@@ -342,11 +354,13 @@ const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMas
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
-const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom']);
-const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit']);
+const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
+const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
+// The phone students stand in every level but the basement, so the basement never waits for their sheet.
+const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
@@ -366,6 +380,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (set === 'fieldhouse' || !FIELDHOUSE_ONLY.has(id)) &&
     (set === 'basement' || !BASEMENT_ONLY.has(id)) &&
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
+    (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
     !OPENING_ONLY.has(id),
   );

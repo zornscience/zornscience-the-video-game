@@ -273,10 +273,10 @@ export interface OfficeDecor {
 }
 
 /** The posters on the staff office's walls. Each has a line of words in strings.ts (poster + its name). */
-export const POSTER_KINDS = ['teamwork', 'persevere', 'hang', 'synergy', 'believe', 'inbox', 'wash', 'rights', 'jam', 'lift', 'lunch', 'cuts'] as const;
+export const POSTER_KINDS = ['teamwork', 'persevere', 'hang', 'synergy', 'believe', 'inbox', 'wash', 'bcn', 'jam', 'lift', 'lunch', 'cuts'] as const;
 export type PosterKind = (typeof POSTER_KINDS)[number];
 /** HR notices are printed on white with a coloured header; the rest are black-framed "inspirational" prints. */
-export const HR_POSTERS: readonly PosterKind[] = ['wash', 'rights', 'jam', 'lift', 'lunch', 'cuts'];
+export const HR_POSTERS: readonly PosterKind[] = ['wash', 'bcn', 'jam', 'lift', 'lunch', 'cuts'];
 
 /**
  * A ball launcher (Level 6). It is mounted on the wall with its barrel's mouth
@@ -472,8 +472,8 @@ export function boomRiderRect(def: BoomDef, tune: { boomWidth: number; boomHeigh
 export interface FieldhouseDecor {
   windows: number[]; // left edge of each atrium window panel
   racks: number[]; // left edge of each equipment rack against the wall
-  banners: { x: number; words: 'house' | 'track' | 'hatch' }[]; // centre of each sign
-  hatch: number; // the maintenance hatch's left edge
+  banners: { x: number; words: 'house' | 'track' | 'stage' }[]; // centre of each sign
+  notices: number[]; // centre of each "no food or drink" notice
 }
 
 /** The auditorium's scenery (Level 7). Nothing here is collision; x values are px. */

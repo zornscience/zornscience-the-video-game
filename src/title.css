@@ -49,13 +49,17 @@
   text-transform: uppercase;
 }
 
-.title-art {
+.title-art-wrap {
   grid-area: art;
+  align-self: center;
+  position: relative;
+}
+
+.title-art {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 6 / 5;
-  align-self: center;
   object-fit: cover;
   border: 3px solid #7a548a;
   box-shadow: 6px 6px #0b0917, inset 0 0 0 1px #e6ab95;
@@ -83,6 +87,28 @@
 
 .title-joke {
   color: #efd1e5;
+}
+
+/* "Not FERPA approved!": a red rubber stamp anchored to the bottom left of the
+   title picture (its wrapper is exactly the picture's box), in every layout. */
+.title-stamp {
+  position: absolute;
+  left: 4%;
+  bottom: 7%;
+  z-index: 1;
+  margin: 0;
+  padding: 0.3em 0.55em;
+  border: 3px double #d8283a;
+  background: #fff4d5e6;
+  color: #c41e2f;
+  box-shadow: 3px 3px #0b0917;
+  font: 900 clamp(11px, 1.7vw, 19px) / 1.1 Impact, 'Arial Black', system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-8deg);
+  transform-origin: left bottom;
+  pointer-events: none;
 }
 
 /* The credits: one line per credit. */
