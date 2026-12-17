@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { FONT_CHARS } from '../src/font';
+import { FONT_CHARS, textWidth } from '../src/font';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
 import { HALL } from '../src/hall';
 import { HR_POSTERS, POSTER_KINDS, bookCartRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
-import { BIG, COPIER, DESK, FILER, JAM_HITS, LOFT, OFFICE, OFFICE_WORDS, posterLines } from '../src/office';
+import { BIG, COPIER, DESK, FILER, JAM_HITS, LOFT, OFFICE, OFFICE_NOTES, OFFICE_WORDS, TV_BANNER, posterLines } from '../src/office';
+import { DECOR } from '../src/officedecor';
 import { POSTER, ROOM, overCartLane, posterWidth } from '../src/officeart';
 import { OFFICE_ANCHORS, OFFICE_FRAMES } from '../src/officepack';
 import { frameSize } from '../src/pack';
@@ -569,7 +570,8 @@ describe('Level 5 captions and words', () => {
   });
 
   it('the words painted in the office and its scenes stay inside the pixel font, in both languages', () => {
-    const words: string[] = [...OFFICE_WORDS.office, ...OFFICE_WORDS.jam, ...OFFICE_WORDS.school, '1', '2', '3'];
+    const words: string[] = [...OFFICE_WORDS.office, ...OFFICE_WORDS.jam, ...OFFICE_WORDS.school, ...TV_BANNER, '1', '2', '3'];
+    for (const notes of Object.values(OFFICE_NOTES)) for (const lines of Object.values(notes)) words.push(...lines);
     for (const lang of ['en', 'es'] as const) {
       for (const k of ['wordStaffOnly', 'wordPaperJam', 'wordCard', 'wordCapsule', 'wordReturnStation'] as const) words.push(STRINGS[lang][k]);
     }
@@ -601,7 +603,15 @@ describe('Level 5 captions and words', () => {
         ...d.boards.map((x, i) => ({ id: `board ${i}`, x, y: FLOOR - ROOM.board, ...board })),
         ...d.keys.map((x, i) => ({ id: `keys ${i}`, x, y: FLOOR - ROOM.keys, ...keys })),
         ...d.slots.map((s, i) => ({ id: `slots ${i}`, x: s.x, y: FLOOR - ROOM.slots.top, w: Math.floor((s.w - 2) / ROOM.slotCol) * ROOM.slotCol + 2, h: ROOM.slots.rows * ROOM.slotRow + 5 })),
-        ...d.windows.map((x, i) => ({ id: `window ${i}`, x, y: ROOM.window.top, w: ROOM.window.w, h: ROOM.window.h })),
+        ...d.tvs.map((x, i) => ({ id: `tv ${i}`, x, y: FLOOR - DECOR.tvTop, w: 74, h: 70 })),
+        ...d.notes.map((n, i) => {
+          const note = OFFICE_NOTES[lang][n.note];
+          return { id: `note ${i} ${n.note}`, x: n.x, y: FLOOR - DECOR.noteTop[n.note], w: (Math.max(...note.map((l) => textWidth(l))) + 12) / 2, h: (note.length * 9 + 10) / 2 };
+        }),
+        // Standing against the wall, under everything hung on it.
+        ...d.fridges.map((x, i) => ({ id: `fridge ${i}`, x, y: FLOOR - 88, w: 34, h: 88 })),
+        ...d.cabinets.map((c, i) => ({ id: `cabinets ${i}`, x: c.x, y: FLOOR - 90, w: c.w, h: 90 })),
+        ...d.trees.map((x, i) => ({ id: `tree ${i}`, x: x - 14, y: FLOOR - 50, w: 28, h: 50 })),
         ...d.posters.map((p, i) => {
           const w = posterWidth(lines[p.kind]);
           return { id: `poster ${i} ${p.kind}`, x: p.x - w / 2, y: FLOOR - POSTER.top, w, h: POSTER.h + 2 };
@@ -619,6 +629,12 @@ describe('Level 5 captions and words', () => {
       const tall = [...OFFICE.solids.filter((s) => s.kind !== 'wall' && s.kind !== 'floor' && FLOOR - s.y > 80), { ...OFFICE.exit, kind: 'door' }];
       for (const p of pieces) for (const t of tall) expect(overlaps(p, t), `${lang}: ${p.id} behind ${t.kind}`).toBe(false);
     }
+  });
+
+  it('no atom floats in front of scenery that stands on the floor, so nothing there reads as a top to stand on', () => {
+    const d = OFFICE.office!;
+    const spans = [...d.fridges.map((x) => [x, x + 34]), ...d.cabinets.map((c) => [c.x, c.x + c.w]), ...d.trees.map((x) => [x - 14, x + 14])];
+    for (const a of OFFICE.atoms) for (const [from, to] of spans) expect(a.x + 8 < from! || a.x - 8 > to!, `${a.id} at ${a.x / 16}`).toBe(true);
   });
 
   it('a desk over a cart lane is a counter fixed to the wall, with no legs for the cart to roll through; the rest are desks', () => {

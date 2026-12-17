@@ -23,7 +23,7 @@ import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer, trayRiderL
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
 import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
-import { posterLines } from './office';
+import { OFFICE_NOTES, posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
 import { goalTargets } from './goals';
 import { setupTitleMenu } from './titlemenu';
@@ -218,6 +218,7 @@ function applyLang(): void {
       capsule: t('wordCapsule'),
       station: t('wordReturnStation'),
       posters: posterLines(lang),
+      notes: OFFICE_NOTES[lang],
     },
     gym: { fieldHouse: t('wordFieldHouse'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), stage: t('wordStage'), basement: t('wordBasement') },

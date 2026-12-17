@@ -268,8 +268,17 @@ export interface OfficeDecor {
   boards: number[]; // left edge of each bulletin board
   keys: number[]; // left edge of each key rack and PA speaker
   slots: { x: number; w: number }[]; // banks of mail slots on the wall
-  windows: number[]; // left edge of each window onto the gymnasium corridor
   posters: { x: number; kind: PosterKind }[]; // centre of each poster: HR notices and not-quite-inspirational ones
+  // The look of Fair Verona's real staff office (Nick's photos, Dec 17):
+  bricks: { from: number; to: number }[]; // white brick accent walls in dark wood frames, string lights along the top
+  tvs: number[]; // left edge of each wall TV, its Multilingual Services banner above it
+  fridges: number[]; // left edge of each staff fridge
+  cabinets: { x: number; w: number }[]; // oak storage cabinets standing against the wall
+  trees: number[]; // centre of each little Christmas tree
+  notes: { x: number; note: 'subs' | 'thank' }[]; // left edge of each small sign: Substitute Folders, Thank a Teacher
+  welcome: number[]; // centre of each WELCOME cut-out on a brick wall's ledge
+  stained: number[]; // left edge of each stained-glass ceiling panel
+  copierSigns: Record<string, 'color' | 'bw'>; // the hand-made sign taped to each copier
 }
 
 /** The posters on the staff office's walls. Each has a line of words in strings.ts (poster + its name). */
