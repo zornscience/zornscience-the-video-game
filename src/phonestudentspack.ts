@@ -1,4 +1,4 @@
-// The phone students' sheet: 6 students (rows) x 4 frames (columns), 48 x 64 px cells at 1 sheet px per logical px.
+// The phone students' sheet: 18 students (rows: 6 drawn, then two recoloured sets of them) x 4 frames (columns), 48 x 64 px cells at 1 sheet px per logical px.
 // Cut from Nick's art (prompt 43, sprite-packs/shared/phone-students.png) by scripts/phone-students.py --cut.
 
 export const PHONE_STUDENT_FRAMES = {
@@ -26,10 +26,58 @@ export const PHONE_STUDENT_FRAMES = {
   'phone-student-5-1': ['phoneStudents', 48, 320, 48, 64],
   'phone-student-5-2': ['phoneStudents', 96, 320, 48, 64],
   'phone-student-5-3': ['phoneStudents', 144, 320, 48, 64],
+  'phone-student-6-0': ['phoneStudents', 0, 384, 48, 64],
+  'phone-student-6-1': ['phoneStudents', 48, 384, 48, 64],
+  'phone-student-6-2': ['phoneStudents', 96, 384, 48, 64],
+  'phone-student-6-3': ['phoneStudents', 144, 384, 48, 64],
+  'phone-student-7-0': ['phoneStudents', 0, 448, 48, 64],
+  'phone-student-7-1': ['phoneStudents', 48, 448, 48, 64],
+  'phone-student-7-2': ['phoneStudents', 96, 448, 48, 64],
+  'phone-student-7-3': ['phoneStudents', 144, 448, 48, 64],
+  'phone-student-8-0': ['phoneStudents', 0, 512, 48, 64],
+  'phone-student-8-1': ['phoneStudents', 48, 512, 48, 64],
+  'phone-student-8-2': ['phoneStudents', 96, 512, 48, 64],
+  'phone-student-8-3': ['phoneStudents', 144, 512, 48, 64],
+  'phone-student-9-0': ['phoneStudents', 0, 576, 48, 64],
+  'phone-student-9-1': ['phoneStudents', 48, 576, 48, 64],
+  'phone-student-9-2': ['phoneStudents', 96, 576, 48, 64],
+  'phone-student-9-3': ['phoneStudents', 144, 576, 48, 64],
+  'phone-student-10-0': ['phoneStudents', 0, 640, 48, 64],
+  'phone-student-10-1': ['phoneStudents', 48, 640, 48, 64],
+  'phone-student-10-2': ['phoneStudents', 96, 640, 48, 64],
+  'phone-student-10-3': ['phoneStudents', 144, 640, 48, 64],
+  'phone-student-11-0': ['phoneStudents', 0, 704, 48, 64],
+  'phone-student-11-1': ['phoneStudents', 48, 704, 48, 64],
+  'phone-student-11-2': ['phoneStudents', 96, 704, 48, 64],
+  'phone-student-11-3': ['phoneStudents', 144, 704, 48, 64],
+  'phone-student-12-0': ['phoneStudents', 0, 768, 48, 64],
+  'phone-student-12-1': ['phoneStudents', 48, 768, 48, 64],
+  'phone-student-12-2': ['phoneStudents', 96, 768, 48, 64],
+  'phone-student-12-3': ['phoneStudents', 144, 768, 48, 64],
+  'phone-student-13-0': ['phoneStudents', 0, 832, 48, 64],
+  'phone-student-13-1': ['phoneStudents', 48, 832, 48, 64],
+  'phone-student-13-2': ['phoneStudents', 96, 832, 48, 64],
+  'phone-student-13-3': ['phoneStudents', 144, 832, 48, 64],
+  'phone-student-14-0': ['phoneStudents', 0, 896, 48, 64],
+  'phone-student-14-1': ['phoneStudents', 48, 896, 48, 64],
+  'phone-student-14-2': ['phoneStudents', 96, 896, 48, 64],
+  'phone-student-14-3': ['phoneStudents', 144, 896, 48, 64],
+  'phone-student-15-0': ['phoneStudents', 0, 960, 48, 64],
+  'phone-student-15-1': ['phoneStudents', 48, 960, 48, 64],
+  'phone-student-15-2': ['phoneStudents', 96, 960, 48, 64],
+  'phone-student-15-3': ['phoneStudents', 144, 960, 48, 64],
+  'phone-student-16-0': ['phoneStudents', 0, 1024, 48, 64],
+  'phone-student-16-1': ['phoneStudents', 48, 1024, 48, 64],
+  'phone-student-16-2': ['phoneStudents', 96, 1024, 48, 64],
+  'phone-student-16-3': ['phoneStudents', 144, 1024, 48, 64],
+  'phone-student-17-0': ['phoneStudents', 0, 1088, 48, 64],
+  'phone-student-17-1': ['phoneStudents', 48, 1088, 48, 64],
+  'phone-student-17-2': ['phoneStudents', 96, 1088, 48, 64],
+  'phone-student-17-3': ['phoneStudents', 144, 1088, 48, 64],
 } as const;
 
-/** How many students the sheet has, and which one got dressed (the rest are in pajamas). */
-export const PHONE_STUDENTS = { count: 6, dressed: 5 } as const;
+/** How many students the sheet has, how many were drawn (the rest are recolours of them), and which drawn one got dressed (the rest are in pajamas). */
+export const PHONE_STUDENTS = { count: 18, drawn: 6, dressed: 5 } as const;
 
 /** Where a student stands in a cell: the middle of the feet, in logical px from the top left. */
 export const PHONE_STUDENT_ANCHOR = { x: 24, y: 58, w: 48, h: 64 } as const;
