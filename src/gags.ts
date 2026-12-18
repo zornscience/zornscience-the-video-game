@@ -3,9 +3,10 @@
 // line is said once per attempt and not again after a wipeout.
 
 import { chaseOver, chaseTrigger, chaseWaiting, type ChaseRun } from './chase';
+import { guardsFor, stepGuards, type GuardRun } from './guard';
 import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
-import { frames, type Tunables } from './tunables';
+import { frames, TUNE, type Tunables } from './tunables';
 
 export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart' | 'gagBall' | 'gagDrop';
 
@@ -49,6 +50,7 @@ export interface GagState {
   ballSaid: boolean; // the first launcher warning on screen has been explained
   dropSaid: boolean; // the first ceiling Staticling has been explained
   chase: ChaseRun | null; // the Brassman waiting at the exit, then dashing out through it as he comes near (Levels 1 to 8); null in Level 9
+  guards: GuardRun[]; // Derrick chasing the cafeteria's Staticlings (Level 4); empty elsewhere
   fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
   bubble: number; // frames left of the pendulum thought
   pops: Pop[];
@@ -56,7 +58,7 @@ export interface GagState {
   seenAtoms: boolean[];
 }
 
-export function createGags(level: Level, attempt: number): GagState {
+export function createGags(level: Level, attempt: number, tune: Tunables = TUNE): GagState {
   return {
     joke: (((attempt - 1) % JOKE_COUNT) + JOKE_COUNT) % JOKE_COUNT,
     jokeT: -1,
@@ -74,6 +76,7 @@ export function createGags(level: Level, attempt: number): GagState {
     ballSaid: false,
     dropSaid: false,
     chase: chaseWaiting(level),
+    guards: guardsFor(level, tune),
     fromLift: -1,
     bubble: 0,
     pops: [],
@@ -223,6 +226,7 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
       if (!chaseOver(g.chase)) g.chase.t += 1;
     } else if (playing && chaseTrigger(g.chase, state, level, tune)) out.push('gagBrass');
   }
+  stepGuards(g.guards, state, level, tune);
   if (g.bubble > 0) g.bubble -= 1;
   if (state.lift >= 0) {
     if (g.fromLift >= 0 && g.fromLift !== state.lift) g.bubble = frames(GAG.bubbleTime);

@@ -264,6 +264,8 @@ const PLAN = {
       { table: 'RT6', side: -1, look: 3 },
     ] as { table: string; side: -1 | 1; look: number }[],
     speakers: [21, 100, 152.5, 209, 262, 320, 364],
+    // Derrick, the security guard, chases these Staticlings round their patrols (guard.ts). The ceiling ones he runs in to once they land.
+    guards: ['Z1', 'Z4', 'Z6', 'Z9'],
   },
 };
 
@@ -422,6 +424,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       }),
       signs: plan.lines.map((line) => px(line.x) + 90),
       speakers: d.speakers.map(px),
+      guards: [...d.guards],
     },
   };
 }

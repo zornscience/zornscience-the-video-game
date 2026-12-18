@@ -11,6 +11,7 @@ import { drawBalls, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, 
 import { ANCHOR, drawHallFloor, drawHallStudents, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
+import { drawGuards } from './guard';
 import { drawLunchBelts, drawLunchFloor, drawLunchSolid, drawLunchTops, drawLunchWall, drawServiceDoor } from './lunchart';
 import { drawJammedCopier, drawJammedCopierBurst, drawOfficeCheckpoint, drawOfficeDoor, drawOfficeFloor, drawOfficeSolid, drawOfficeTops, drawOfficeWall } from './officeart';
 import { drawConstructionDecor } from './challengeart';
@@ -90,8 +91,10 @@ const LUNCH: LevelLook = {
     drawLunchWall(ctx, level, tune, camX, state.tick);
     drawLunchFloor(ctx, level, camX);
   },
-  furniture: ({ ctx, level, tune, state, camX }) => {
+  furniture: ({ ctx, level, tune, state, camX, gags }) => {
     for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
+    // Derrick, the security guard: behind the tables, the students, the Staticlings and Mr. Zorn.
+    drawGuards(ctx, gags.guards, level, camX);
     // The students under the tables cover their heads while food flies near them.
     const flying = state.staticlings.flatMap((st) => (st.shot ? [st.shot.x] : st.splat ? [st.splat.x] : []));
     drawLunchTops(ctx, level, camX, state.tick, (x) => flying.some((f) => Math.abs(f - x) < 120));
