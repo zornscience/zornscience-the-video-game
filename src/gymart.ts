@@ -21,7 +21,7 @@ import {
   type TaskDef,
   type TopDef,
 } from './level';
-import { pack } from './pack';
+import { pack, sheetReady } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, put, put1, sprite, trimmed, type Sprite } from './pix';
 import type { Frame } from './render';
@@ -123,6 +123,8 @@ export const PANO = {
   pipe: 133, // the top of the pipe along the ceiling
   patch: { at: 1778, from: 227 },
   sky: '#788497', // the painted ceiling's top edge, carried on up to the roof
+  // The plain wall that stands in while the panorama is not in (or failed): its colours, block above blue brick.
+  plain: { block: '#dfe3e8', mortar: '#c3c9d1', blue: '#1f4fa8', blueLo: '#173d84', gold: '#f2b316', band: 76 },
   far: 0.5, // at least this many px of wall go by for each px he runs: the wall stays behind the play
   haze: 'rgba(214, 222, 234, 0.22)', // a light haze over it, so the atoms, Staticlings and seats in play stand out
 } as const;
@@ -159,10 +161,32 @@ export function roomPanorama(roomW: number): { pieces: PanoPiece[]; width: numbe
   return { ...pano, rate };
 }
 
+/**
+ * The wall without the panorama, from `top` down to the court line: painted block over blue brick with a gold
+ * stripe, as in the panorama. Drawn until its sheet is in, so a panorama that fails to load never stops the gym.
+ */
+function drawPlainWall(ctx: Ctx, left: number, top: number, floorY: number, scale = 1): void {
+  const P = PANO.plain;
+  const band = P.band * scale;
+  rect(ctx, P.block, 0, top, W, floorY - top);
+  const course = 6 * scale;
+  for (let y = floorY - band - course, row = 0; y > top; y -= course, row++) {
+    rect(ctx, P.mortar, 0, y, W, 1);
+    for (let x = -wrap(-left + (row % 2) * 8 * scale, 16 * scale); x < W; x += 16 * scale) rect(ctx, P.mortar, x, y, 1, course);
+  }
+  rect(ctx, P.blue, 0, floorY - band, W, band);
+  for (let y = floorY - band + 8 * scale; y < floorY; y += 8 * scale) rect(ctx, P.blueLo, 0, y, W, 1);
+  rect(ctx, P.gold, 0, floorY - band, W, 4 * scale);
+}
+
 /** Draw the panorama with its left edge at logical x `left` and the court line at `floorY`. `scale` is logical px per sheet px times ART. */
 function drawPano(ctx: Ctx, pieces: readonly PanoPiece[], left: number, floorY: number, scale = 1): void {
-  const img = pack('gym-wall');
   const k = scale / ART;
+  if (!sheetReady('gymWall')) {
+    drawPlainWall(ctx, left, floorY - PANO.h * k, floorY, k);
+    return;
+  }
+  const img = pack('gym-wall');
   const top = floorY - PANO.h * k;
   for (const p of pieces) {
     const x = left + p.dx * k;

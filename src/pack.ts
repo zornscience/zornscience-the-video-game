@@ -145,7 +145,7 @@ const SHEETS = {
   gymRoom: gymRoomUrl,
   // The bleacher stands and running track (art prompts 19 and 20), cut by scripts/cut-gym-extras.py.
   gymExtra: gymExtraUrl,
-  // The gym's back wall: Nick's Dec 18 panorama, cut by scripts/cut-gym-wall.py (gymart.ts repeats it between its columns).
+  // The gym's back wall: Nick's Dec 18 panorama, cut by scripts/cut-gym-wall.py (gymart.ts repeats it between its columns). Scenery: never gates the gym.
   gymWall: gymWallUrl,
   // The Level 7 pack, cut and scaled to twice logical density by scripts/cut-level7.py (see LEVEL-7-NOTES.md).
   audPlay: audPlayUrl,
@@ -382,7 +382,7 @@ const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallSc
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper', 'galKit']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit', 'teachers']);
-const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra', 'gymWall']);
+const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
 const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor', 'coach']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
@@ -395,7 +395,8 @@ const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
 // part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table;
 // Mr. Hoyt rehearsing on the auditorium stage.
-const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], auditorium: ['hoyt'] };
+// The gym's painted back wall too: a plain wall stands in until it is in, so a failed panorama never stops Full Court (gymart.ts).
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], gym: ['gymWall'], auditorium: ['hoyt'] };
 const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
