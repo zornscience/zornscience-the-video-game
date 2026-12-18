@@ -10,7 +10,8 @@ describe('students staring at their phones', () => {
 
   it('stand in every level but the basement and the staff office, a fair number in each', () => {
     for (const level of levels) {
-      const n = phoneStudents(level).length;
+      // In the cafeteria Derrick stands at his post in place of one of them (Nick, Dec 18).
+      const n = phoneStudents(level).length + (level.lunch?.post !== undefined ? 1 : 0);
       if (level.id === 'basement' || level.id === 'office') expect(n, level.id).toBe(0);
       else expect(n, `${level.id}: ${n}`).toBeGreaterThanOrEqual(4);
     }

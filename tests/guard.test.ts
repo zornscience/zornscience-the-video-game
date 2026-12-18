@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory } from '../src/bot';
 import { createGags, stepGags } from '../src/gags';
-import { GUARD, guardPose, guardsFor, stepGuard } from '../src/guard';
+import { GUARD, POST, guardPose, guardsFor, postFor, postPose, stepGuard, stepPost } from '../src/guard';
+import { POST_ROOM, phoneStudents } from '../src/students';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
 import { GUARD_ANCHORS, GUARD_FRAMES } from '../src/lunchguardpack';
@@ -11,9 +12,9 @@ import { TUNE } from '../src/tunables';
 const centre = (x: number): number => x + TUNE.staticWidth / 2;
 
 describe('Derrick, the cafeteria security guard', () => {
-  it('chases four floor Staticlings in the cafeteria, and nowhere else', () => {
+  it('chases three floor Staticlings in the cafeteria, and nowhere else', () => {
     const ids = LUNCH.lunch!.guards!;
-    expect(ids).toEqual(['Z1', 'Z4', 'Z6', 'Z9']);
+    expect(ids).toEqual(['Z4', 'Z6', 'Z9']);
     for (const id of ids) expect(LUNCH.staticlings.find((z) => z.id === id)!.y).toBe(LUNCH.floorY);
     for (const level of LEVELS) if (level.level.id !== 'lunch') expect(guardsFor(level.level, TUNE)).toHaveLength(0);
   });
@@ -46,11 +47,11 @@ describe('Derrick, the cafeteria security guard', () => {
   it('stays out of sight until a ceiling Staticling has landed', () => {
     const state = createState(LUNCH, TUNE);
     const guards = guardsFor(LUNCH, TUNE);
-    const i = LUNCH.staticlings.findIndex((z) => z.id === 'Z1');
+    const i = LUNCH.staticlings.findIndex((z) => z.id === 'Z4');
     expect(LUNCH.staticlings[i]!.drop).toBeDefined();
     const g = guards.find((r) => r.staticling === i)!;
     for (let t = 0; t < 60 * 5; t++) {
-      step(state, NO_INPUT, LUNCH, TUNE); // he waits at the start, far from Z1: it never drops
+      step(state, NO_INPUT, LUNCH, TUNE); // he waits at the start, far from Z4: it never drops
       stepGuard(g, state, LUNCH, TUNE);
       expect(guardPose(g)).toBeNull();
     }
@@ -94,5 +95,29 @@ describe('Derrick, the cafeteria security guard', () => {
     expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
     // Every guard was seen at least once on the way through.
     expect(a.g.guards.every((r) => r.mode !== 'away' || r.t > 0)).toBe(true);
+  });
+
+  it('stands at his post near the entrance in place of a student: points at Mr. Zorn as he comes, then radios', () => {
+    const post = LUNCH.lunch!.post!;
+    expect(post).toBe(15 * 16);
+    for (const st of phoneStudents(LUNCH)) expect(Math.abs(st.x - post)).toBeGreaterThan(POST_ROOM);
+    for (const level of LEVELS) if (level.level.id !== 'lunch') expect(postFor(level.level)).toBeNull();
+    const state = createState(LUNCH, TUNE);
+    const p = postFor(LUNCH)!;
+    stepPost(p, state, TUNE);
+    expect(postPose(p)).toEqual({ pose: 'stand', face: -1 }); // he starts left of the post, out of reach
+    state.player.x = post - POST.near + 10 - TUNE.playerWidth / 2;
+    const poses: string[] = [];
+    for (let t = 0; t < POST.point + 30; t++) {
+      stepPost(p, state, TUNE);
+      poses.push(postPose(p).pose);
+    }
+    expect(poses[0]).toBe('point');
+    expect(poses[POST.point + 20]).toBe('radio');
+    expect(postPose(p).face).toBe(-1);
+    // He watches Mr. Zorn go past, and stays on the radio.
+    state.player.x = post + 100;
+    stepPost(p, state, TUNE);
+    expect(postPose(p)).toEqual({ pose: 'radio', face: 1 });
   });
 });

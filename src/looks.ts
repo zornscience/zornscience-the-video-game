@@ -94,7 +94,7 @@ const LUNCH: LevelLook = {
   furniture: ({ ctx, level, tune, state, camX, gags }) => {
     for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
     // Derrick, the security guard: behind the tables, the students, the Staticlings and Mr. Zorn.
-    drawGuards(ctx, gags.guards, level, camX);
+    drawGuards(ctx, gags.guards, level, camX, gags.post);
     // The students under the tables cover their heads while food flies near them.
     const flying = state.staticlings.flatMap((st) => (st.shot ? [st.shot.x] : st.splat ? [st.splat.x] : []));
     drawLunchTops(ctx, level, camX, state.tick, (x) => flying.some((f) => Math.abs(f - x) < 120));
