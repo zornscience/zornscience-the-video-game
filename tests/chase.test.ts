@@ -54,7 +54,9 @@ describe('the Brassman waits at each exit and dashes out ahead of him', () => {
   for (let i = 0; i < last; i++) {
     const id = LEVELS[i]!.level.id;
     it(`Level ${i + 1} (${id}): it waits by the exit, then dashes out once as he nears, ahead of him and in view, on every scripted route`, () => {
-      for (const pick of ['zero', 'main', 'all'] as const) {
+      // The Field House's zero-atom route is too slow to beat the coach (Dec 18), so it never reaches the door there.
+      const picks = id === 'fieldhouse' ? (['main', 'all'] as const) : (['zero', 'main', 'all'] as const);
+      for (const pick of picks) {
         const s = watch(i, pick);
         expect(s.cleared, pick).toBe(true);
         expect(s.starts, pick).toBe(1);

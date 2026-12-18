@@ -449,7 +449,7 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     expect(coachX(race, raceTicks(race) * 2)).toBe(race.to);
     // A steady pace a little under his top speed: a clean run on the track is quicker, but not by much.
     expect(raceSpeed(race)).toBeLessThan(TUNE.maxSpeed);
-    expect(raceSpeed(race)).toBeGreaterThan(TUNE.maxSpeed * 0.6);
+    expect(raceSpeed(race)).toBeGreaterThan(TUNE.maxSpeed * 0.75);
   });
 
   it('he waits in the ready position until Mr. Zorn crosses the start line, then takes off', () => {
@@ -601,12 +601,18 @@ interface Clear {
   events: { tick: number; event: SimEvent; atoms: number }[];
 }
 
-function play(route: BotRoute): Clear {
-  const state = createState(L, TUNE);
+/**
+ * The Field House with no race in it. Dodging every atom costs the zero-atom route time (46.5 s, more than
+ * the coach's 44), so it is checked for its atoms and hits here, and the race is checked on the other routes.
+ */
+const NO_RACE: Level = { ...L, race: undefined };
+
+function play(route: BotRoute, level: Level = L): Clear {
+  const state = createState(level, TUNE);
   const mem = newBotMemory();
   const out: Clear = { state, events: [] };
-  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
-    step(state, botStep(state, mem, L, TUNE, route), L, TUNE);
+  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover' && state.mode !== 'tardy'; i++) {
+    step(state, botStep(state, mem, level, TUNE, route), level, TUNE);
     for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
   }
   return out;
@@ -614,7 +620,7 @@ function play(route: BotRoute): Clear {
 
 describe('scripted clears of the Field House (rule 9)', () => {
   const R = ROUTES.fieldhouse;
-  const zero = play(R.zero);
+  const zero = play(R.zero, NO_RACE);
   const main = play(R.main);
   const all = play(R.all);
   const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
@@ -641,12 +647,19 @@ describe('scripted clears of the Field House (rule 9)', () => {
     }
   });
 
-  it('each beats the coach to the door, the quicker routes by more', () => {
+  it('the main and all-atom routes beat the coach to the door, but not by much (Nick: make him faster)', () => {
     const lead = (c: Clear): number => (raceTicks(L.race!) - c.state.race.t) / SIM_HZ;
-    // The coach is not a pushover: a clean run with every atom still has only a few seconds in hand.
-    for (const c of [zero, main, all]) expect(lead(c)).toBeGreaterThan(1.5);
-    expect(lead(all)).toBeLessThan(10);
+    // A clean run with every atom and the Coffee has only about a second in hand; the main route about six.
+    expect(lead(all)).toBeGreaterThan(0.75);
+    expect(lead(all)).toBeLessThan(3);
     expect(lead(main)).toBeGreaterThan(lead(all));
+    expect(lead(main)).toBeLessThan(8);
+  });
+
+  it('a slow, careful run (the zero-atom route, 46 s) loses the race', () => {
+    const slow = play(R.zero);
+    expect(slow.state.mode).toBe('tardy');
+    expect(only(slow, 'raceLost')).toHaveLength(1);
   });
 
   it('a practised run takes under a minute and a quarter', () => {

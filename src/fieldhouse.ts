@@ -50,7 +50,7 @@ export const CAMERA_LIFT = 104;
  * reaches the far door's centre `seconds` after Mr. Zorn crosses it. Tuned against the scripted runs
  * (tests/fieldhouse.test.ts).
  */
-export const RACE = { line: 7, behind: 12, seconds: 50 } as const;
+export const RACE = { line: 7, behind: 18, seconds: 44 } as const;
 
 /** Surfaces, in px above the track. */
 export const ON = { floor: 0, stair: STAIR.on, island: ISLAND.h, deck: DECK.on, low: DECK.low } as const;

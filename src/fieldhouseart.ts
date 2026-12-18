@@ -491,11 +491,8 @@ const COACH_RUN: readonly CoachFrame[] = ['coach-run-0', 'coach-run-1', 'coach-r
 /** px of track per frame of the coach's run cycle: four frames to a stride. */
 const COACH_STRIDE = 22;
 
-/**
- * The coach's ready position at the start line. The atlas has no crouched start pose yet, so the leaning,
- * knees-bent run frame stands in for it (art prompt in art-prompts/dec18-coach-ready-prompt.md).
- */
-export const COACH_READY: CoachFrame = 'coach-run-1';
+/** The coach's ready position at the start line (Nick's art, Dec 18: sprite-packs/coach-dec18/coach-ready.png). */
+export const COACH_READY: CoachFrame = 'coach-ready';
 
 /** Which pose the coach is in: ready at the line, the run cycle on the track, the fist pump once he has won. */
 export function coachPose(race: RaceDef, ticks: number, started: boolean, x: number): CoachFrame {

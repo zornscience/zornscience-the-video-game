@@ -3,9 +3,13 @@
 Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-OUTLINE.md` and the Level 8 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
 
 
+## December 18 (evening): a quicker coach, and his ready pose
+
+Nick: the coach was too easy to beat. `RACE.seconds` went from 50 to 44 (about 132 px/s, 82% of Mr. Zorn's top speed). The scripted main route now wins by about 6 s and the all-atom route with the Coffee by about 1.4 s, so the Gold Lap Stamp is still possible but tight. The zero-atom route loses: dodging every atom costs it time (46.5 s). Its atom and hit checks run on the level with the race taken out, and a test checks that it loses the race. Nick's ready-pose art (`sprite-packs/coach-dec18/coach-ready.png`) replaces the stand-in run frame at the start line. `scripts/cut-coach.py` cuts it as an extra frame at 124 sheet px tall.
+
 ## December 18 (later): a start line
 
-Nick asked for a start line with the coach waiting there in the ready position. A white line is painted across the track at tile 7 (`RACE.line`, 54 px ahead of Mr. Zorn's spawn centre), leaning with the track's perspective, with START / SALIDA painted behind it. The coach waits with his centre 12 px behind it. The race clock (`state.race.t`) now starts the step Mr. Zorn's centre crosses the line, not at the first input: moving about behind the line does nothing, and the chip reads "Race the coach" until he crosses. The atlas has no crouched ready pose, so the leaning run frame `coach-run-1` stands in (`COACH_READY` in `src/fieldhouseart.ts`). An art prompt for a real ready pose is in the project's `art-prompts/dec18-coach-ready-prompt.md`.
+Nick asked for a start line with the coach waiting there in the ready position. A white line is painted across the track at tile 7 (`RACE.line`, 54 px ahead of Mr. Zorn's spawn centre), leaning with the track's perspective, with START / SALIDA painted behind it. The coach waits with his centre 18 px behind it, his front toe on the line. The race clock (`state.race.t`) now starts the step Mr. Zorn's centre crosses the line, not at the first input: moving about behind the line does nothing, and the chip reads "Race the coach" until he crosses. The atlas has no crouched ready pose, so the leaning run frame `coach-run-1` stands in (`COACH_READY` in `src/fieldhouseart.ts`). An art prompt for a real ready pose is in the project's `art-prompts/dec18-coach-ready-prompt.md`.
 
 ## December 18: a race against the coach instead of the keys
 
