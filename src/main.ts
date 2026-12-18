@@ -1019,6 +1019,9 @@ function missingTargets(): string {
 /** The level hints that say the way out is still shut, and what opens it. Every other hint stays unsaid. */
 const DOOR_LOCKED: ReadonlySet<StringKey> = new Set<StringKey>(['hintHdmiLocked', 'hintSpotLocked', 'hintKeysLocked', 'hintHoopsLocked', 'hintHoistLocked', 'hintSoupLocked', 'hintJamLocked']);
 
+/** Hints said beside a challenge target still to do, until it is done. */
+const TARGET_HINTS: ReadonlySet<StringKey> = new Set<StringKey>(['hintHoopHere']);
+
 /** At a locked exit (or the pit before the galleria's), what is still to do, in the player's language. Otherwise empty. */
 function lockedExitText(centre: number, feetY: number): string {
   const s = game.sim;
@@ -1029,6 +1032,8 @@ function lockedExitText(centre: number, feetY: number): string {
     const text = t(entry.locked);
     return entry.missing ? text.replace('{list}', missingTargets()) : text;
   }
+  // At an unscored gym hoop, how to score it (Nick's review of PR 95), until it is scored.
+  if (entry?.locked && TARGET_HINTS.has(entry.locked) && entry.lockedFor !== undefined && !s.task.got[entry.lockedFor]) return t(entry.locked);
   return '';
 }
 
