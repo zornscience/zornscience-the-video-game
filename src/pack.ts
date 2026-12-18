@@ -592,6 +592,15 @@ export function packFramesFor(set: ArtSet): PackId[] {
   return (Object.keys(FRAMES) as PackId[]).filter((id) => sheets.has(FRAMES[id][0]));
 }
 
+/**
+ * The frames of the scenery a level draws only once its sheet is in (SCENERY and EXTRAS), from the sheets already
+ * loaded: warmed with the level's own so a figure walking on early (the Level 1 physics teacher) cuts nothing in play.
+ */
+export function readySceneryFramesFor(set: ArtSet): PackId[] {
+  const ids = new Set<SheetId>([...(SCENERY[set] ?? []), ...[...EXTRAS].filter(([, s]) => s === set).map(([id]) => id)]);
+  return (Object.keys(FRAMES) as PackId[]).filter((id) => ids.has(FRAMES[id][0]) && sheetReady(FRAMES[id][0]));
+}
+
 /** One frame of the pack, at logical density. Stamp it with put1. */
 export function pack(id: PackId): Sprite {
   const [sheet, x, y, w, h] = FRAMES[id];
