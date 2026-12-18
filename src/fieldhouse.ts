@@ -48,9 +48,10 @@ export const CAMERA_LIFT = 104;
  * The race: the start line is painted across the track at tile `line`, a few steps ahead of the spawn
  * (Nick, Dec 18). The coach waits in the ready position with his centre `behind` px short of it, and
  * reaches the far door's centre `seconds` after Mr. Zorn crosses it. Tuned against the scripted runs
- * (tests/fieldhouse.test.ts).
+ * (tests/fieldhouse.test.ts): the careful zero-atom run (about 46.5 s) still just wins, so the game plan's
+ * zero-atom clear holds with the race on.
  */
-export const RACE = { line: 7, behind: 18, seconds: 44 } as const;
+export const RACE = { line: 7, behind: 18, seconds: 47 } as const;
 
 /** Surfaces, in px above the track. */
 export const ON = { floor: 0, stair: STAIR.on, island: ISLAND.h, deck: DECK.on, low: DECK.low } as const;

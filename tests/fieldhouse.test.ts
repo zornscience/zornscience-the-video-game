@@ -601,12 +601,6 @@ interface Clear {
   events: { tick: number; event: SimEvent; atoms: number }[];
 }
 
-/**
- * The Field House with no race in it. Dodging every atom costs the zero-atom route time (46.5 s, more than
- * the coach's 44), so it is checked for its atoms and hits here, and the race is checked on the other routes.
- */
-const NO_RACE: Level = { ...L, race: undefined };
-
 function play(route: BotRoute, level: Level = L): Clear {
   const state = createState(level, TUNE);
   const mem = newBotMemory();
@@ -620,7 +614,7 @@ function play(route: BotRoute, level: Level = L): Clear {
 
 describe('scripted clears of the Field House (rule 9)', () => {
   const R = ROUTES.fieldhouse;
-  const zero = play(R.zero, NO_RACE);
+  const zero = play(R.zero);
   const main = play(R.main);
   const all = play(R.all);
   const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
@@ -647,19 +641,15 @@ describe('scripted clears of the Field House (rule 9)', () => {
     }
   });
 
-  it('the main and all-atom routes beat the coach to the door, but not by much (Nick: make him faster)', () => {
+  it('every route beats the coach to the door, the careful zero-atom run only just (Nick: make him faster)', () => {
     const lead = (c: Clear): number => (raceTicks(L.race!) - c.state.race.t) / SIM_HZ;
-    // A clean run with every atom and the Coffee has only about a second in hand; the main route about six.
-    expect(lead(all)).toBeGreaterThan(0.75);
-    expect(lead(all)).toBeLessThan(3);
+    for (const c of [zero, main, all]) expect(only(c, 'raceLost')).toHaveLength(0);
+    // Dodging every atom costs time: the zero-atom route wins by well under a second.
+    expect(lead(zero)).toBeGreaterThan(0.2);
+    expect(lead(zero)).toBeLessThan(1.5);
+    expect(lead(all)).toBeGreaterThan(lead(zero));
     expect(lead(main)).toBeGreaterThan(lead(all));
-    expect(lead(main)).toBeLessThan(8);
-  });
-
-  it('a slow, careful run (the zero-atom route, 46 s) loses the race', () => {
-    const slow = play(R.zero);
-    expect(slow.state.mode).toBe('tardy');
-    expect(only(slow, 'raceLost')).toHaveLength(1);
+    expect(lead(main)).toBeLessThan(11);
   });
 
   it('a practised run takes under a minute and a quarter', () => {

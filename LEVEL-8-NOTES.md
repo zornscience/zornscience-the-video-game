@@ -5,7 +5,7 @@ Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-O
 
 ## December 18 (evening): a quicker coach, and his ready pose
 
-Nick: the coach was too easy to beat. `RACE.seconds` went from 50 to 44 (about 132 px/s, 82% of Mr. Zorn's top speed). The scripted main route now wins by about 6 s and the all-atom route with the Coffee by about 1.4 s, so the Gold Lap Stamp is still possible but tight. The zero-atom route loses: dodging every atom costs it time (46.5 s). Its atom and hit checks run on the level with the race taken out, and a test checks that it loses the race. Nick's ready-pose art (`sprite-packs/coach-dec18/coach-ready.png`) replaces the stand-in run frame at the start line. `scripts/cut-coach.py` cuts it as an extra frame at 124 sheet px tall.
+Nick: the coach was too easy to beat. `RACE.seconds` went from 50 to 47 (about 123 px/s, 77% of Mr. Zorn's top speed; was 117 px/s). The scripted main route now wins by about 9.3 s, the all-atom route with the Coffee by about 4.4 s, and the careful zero-atom route by about 0.5 s (46.5 s). 47 s is the quickest the coach can go while the game plan's zero-atom clear still holds with the race on (review on PR 103: a first try at 44 s made the zero-atom route lose). A quicker coach would need a quicker zero-atom route; that route loses about 6 s waiting for cart C4 near tile 146, and moving or adding bot gates there does not change it. Nick's ready-pose art (`sprite-packs/coach-dec18/coach-ready.png`) replaces the stand-in run frame at the start line. `scripts/cut-coach.py` cuts it as an extra frame at 124 sheet px tall.
 
 ## December 18 (later): a start line
 
