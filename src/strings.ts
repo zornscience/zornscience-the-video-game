@@ -381,7 +381,7 @@ const en = {
 
   // ---- Level 6: Full Court (the gymnasium) ----
   titleGym: 'ZornScience: Full Court',
-  canvasLabelGym: 'Full Court, the gymnasium. Time the ball launchers, wait under the blue wall arrows, use the tiers, and reach the backstage door.',
+  canvasLabelGym: 'Full Court, the gymnasium. Time the ball launchers, use the bleachers and the running track, score three hoops, and reach the Field House doors.',
   hintGymStart: 'The gymnasium. Someone left the ball launchers running.',
   hintTier: 'Bleacher tiers hold you from above. Jump up through one; walk off the end to get down.',
   hintGymStatic: 'A Staticling on the court. Jump over it, or land on it to ground it.',
@@ -403,6 +403,15 @@ const en = {
   hintRallyPast: 'One more Staticling, then the last span.',
   hintTwins: 'Two launchers, one span. Go when a ball passes over your head, or run the track above.',
   hintGymExit: 'The Field House doors, on the floor ahead.',
+  goalHoops: 'Score 3 hoops: by the balcony, where the track comes down, past the equipment room. Jump up into each net.',
+  hintHoopHere: 'A hoop still to score. Stand under it and jump up into the net.',
+  hintHoopsLocked: 'Doors locked. Hoops still to score: {list}.',
+  whereHoopBalcony: 'by the balcony',
+  whereHoopEquipment: 'past the equipment room',
+  whereHoopTrack: 'where the track comes down',
+  hudHoops: 'Hoops {n}/3',
+  hudHoopsStart: 'Hoops 0/3',
+  toastHoopsDone: 'Three hoops. The doors unlock.',
 
   toastBall: 'Ball incoming! It lands under the lit lamps. Stand under a blue arrow.',
 
@@ -977,7 +986,7 @@ const es: Strings = {
 
   // ---- Nivel 6: Cancha completa (el gimnasio) ----
   titleGym: 'ZornScience: Cancha completa',
-  canvasLabelGym: 'Cancha completa, el gimnasio. Mide los lanzadores, espera bajo las flechas azules del muro, usa las gradas y llega a la puerta del escenario.',
+  canvasLabelGym: 'Cancha completa, el gimnasio. Mide los lanzadores, usa las gradas y la pista, encesta tres canastas y llega a las puertas del pabellón.',
   hintGymStart: 'El gimnasio. Alguien dejó encendidos los lanzadores de balones.',
   hintTier: 'Las gradas te sostienen desde arriba. Salta a través de una; baja por el borde.',
   hintGymStatic: 'Un Staticling en la cancha. Sáltalo, o cae encima para descargarlo.',
@@ -999,6 +1008,15 @@ const es: Strings = {
   hintRallyPast: 'Un Staticling más, y luego la última cancha.',
   hintTwins: 'Dos lanzadores. Avanza cuando un balón pase sobre tu cabeza, o corre por la pista.',
   hintGymExit: 'Las puertas del pabellón, en el piso, más adelante.',
+  goalHoops: 'Encesta 3 canastas: junto al balcón, donde baja la pista, tras el cuarto de material. Salta dentro de cada red.',
+  hintHoopHere: 'Falta una canasta. Ponte debajo y salta dentro de la red.',
+  hintHoopsLocked: 'Puertas cerradas. Faltan canastas: {list}.',
+  whereHoopBalcony: 'junto al balcón',
+  whereHoopEquipment: 'tras el cuarto de material',
+  whereHoopTrack: 'donde baja la pista',
+  hudHoops: 'Canastas {n}/3',
+  hudHoopsStart: 'Canastas 0/3',
+  toastHoopsDone: 'Tres canastas. Las puertas se abren.',
 
   toastBall: '¡Viene un balón! Cae bajo las lámparas encendidas. Párate bajo una flecha azul.',
 

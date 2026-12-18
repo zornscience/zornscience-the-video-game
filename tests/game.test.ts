@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { ROUTE_ALL, ROUTE_ZERO, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { AUTO_TAIL, Game, OUTRO_LOCKOUT, PANEL_HOLD, SCENES, STAGE_CARD_SECONDS, autoPanelSeconds, formatTime } from '../src/game';
 import { LEVEL } from '../src/level';
@@ -38,7 +38,13 @@ describe('stage cards', () => {
   const showFor = frames(STAGE_CARD_SECONDS);
 
   it('a stage without an objective freezes the whole level and ignores controls for the full card duration', () => {
-    const start = LEVELS.findIndex((e) => !OBJECTIVES[e.level.id]);
+    // Every stage has had an objective since the gym's hoops (Dec 18): take the gym's away for this test.
+    const start = LEVELS.findIndex((e) => e.level.id === 'gym');
+    const saved = OBJECTIVES.gym;
+    delete OBJECTIVES.gym;
+    onTestFinished(() => {
+      OBJECTIVES.gym = saved;
+    });
     const game = new Game(LEVELS, TUNE, null, { intro: false, start, stageCards: true });
     expect(game.goal).toBeNull();
     const before = structuredClone(game.sim);

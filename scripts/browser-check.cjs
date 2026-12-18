@@ -519,15 +519,19 @@ async function stageCards(browser) {
     await phone2.close();
   }
 
-  // A stage that asks only for the door shows its title for a moment and starts on its own.
+  // Every stage has an objective since the gym's hoops (Dec 18): the gym's card names them and waits for a press.
   const gym = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     const page = await gym.newPage();
     await page.goto(`${PAGE}?level=6&nointro`);
-    await page.waitForSelector('#stage-card', { state: 'visible' });
-    check('the gym card has no objective', !(await page.isVisible('#stage-goal')));
-    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 6000 });
-    check('and it goes by itself', !(await page.isVisible('#stage-card')));
+    await page.waitForSelector('#stage-goal', { state: 'visible' });
+    const goal = await page.textContent('#stage-goal');
+    check('the gym card states the hoops objective', /3 hoops/.test(goal) && /balcony/.test(goal), goal);
+    await sleep(4000);
+    check('and waits for a press', await page.isVisible('#stage-card'));
+    await page.keyboard.press('Space');
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
+    check('a press starts it', !(await page.isVisible('#stage-card')));
   } finally {
     await gym.close();
   }
@@ -4839,7 +4843,7 @@ function gymFacts(page) {
     const boxes = [];
     for (let t = T.ballBounce; t < T.ballPeriod - 1e-9; t += T.ballBounce) boxes.push(T.ballSpeed * t);
     return {
-      id: L.id, floorY: L.floorY, launchers: L.launchers, tops: L.tops, ledges: L.ledges, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
+      id: L.id, floorY: L.floorY, launchers: L.launchers, tops: L.tops, hoops: L.task ? L.task.targets : [], ledges: L.ledges, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       mains: L.atoms.filter((a) => a.kind === 'main').length, boxes, span: T.ballSpeed * T.ballPeriod,
       w: T.playerWidth, h: T.playerHeight, hp: T.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -4877,6 +4881,23 @@ async function gymDesktop(browser) {
   check('the auditorium follows: Next level is offered beyond it', s.hasNext);
   await settle(page);
   await shot(page, 'gym-desktop-opening');
+
+  // Each hoop still to score says how to score it, live, and goes quiet once a jump puts him through its net (PR 95 review).
+  for (const [i, hoop] of F.hoops.entries()) {
+    await stand(page, hoop.x + hoop.w / 2 - F.w / 2, F.floorY);
+    await settle(page);
+    await sleep(300);
+    s = await snap(page);
+    check(`under hoop ${i + 1}, unscored, the caption says how to score it`, s.caption === F.en.hintHoopHere, s.caption);
+    await page.keyboard.down('Space');
+    await sleep(600);
+    await page.keyboard.up('Space');
+    await sleep(700);
+    s = await snap(page);
+    const got = await page.evaluate((k) => window.__zorn.game.sim.task.got[k], i);
+    check(`a full jump straight up scores hoop ${i + 1}, and its caption goes`, got && s.caption !== F.en.hintHoopHere, `${got}, "${s.caption}"`);
+    if (i === 0) await shot(page, 'gym-desktop-hoop-scored');
+  }
 
   // The first launcher, watched from the safe spot before its span: the warning and the ball. Its line is said once.
   const B1 = L('B1');

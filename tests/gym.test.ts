@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GYM_TRACK, ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
-import { ROOM } from '../src/gymart';
+import { HOOP_RIM, ROOM } from '../src/gymart';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
 import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, RUNNER, SAFE_BOX, SPAN_TILES, TIER, TRACK } from '../src/gym';
@@ -21,8 +21,9 @@ import {
   type Rect,
 } from '../src/level';
 import { LEVELS } from '../src/levels';
+import { OBJECTIVES } from '../src/objectives';
 import { OFFICE } from '../src/office';
-import { NO_INPUT, createState, hazardTouched, step, type SimEvent, type SimState } from '../src/sim';
+import { NO_INPUT, createState, exitLocked, hazardTouched, step, type SimEvent, type SimState } from '../src/sim';
 import { GYM_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
 import { SIM_HZ, TUNE, VIEW, frames } from '../src/tunables';
@@ -389,6 +390,8 @@ describe('the outline’s layout rules', () => {
       ...d.lapSigns.map((x, i) => ({ id: `laps ${i}`, x: x - sign(GYM_WORDS.laps).w / 2, y: FLOOR - ROOM.lapSign, ...sign(GYM_WORDS.laps) })),
       { id: 'school sign', x: d.school - sign(GYM_WORDS.school).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.school) },
       { id: 'gym sign', x: d.entry + 80 - sign(GYM_WORDS.gym).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.gym) },
+      // The hoops to score: the pack's hoop, its rim on the target.
+      ...GYM.task!.targets.map((t) => ({ id: `hoop ${t.id}`, x: t.x + t.w / 2 - HOOP_RIM.x, y: t.y - HOOP_RIM.y, ...hoop })),
     ];
     for (let i = 0; i < scenery.length; i++) {
       for (let j = i + 1; j < scenery.length; j++) expect(overlaps(scenery[i]!, scenery[j]!), `${scenery[i]!.id} and ${scenery[j]!.id}`).toBe(false);
@@ -427,6 +430,82 @@ describe('the outline’s layout rules', () => {
 });
 
 // ---- Check-ins -----------------------------------------------------------------------
+
+describe('the hoops (the unlock challenge, Dec 18)', () => {
+  const task = GYM.task!;
+  const jumpUnder = (t: Rect): SimState => {
+    const s = createState(bare(), TUNE);
+    put(s, t.x + t.w / 2 - W / 2, FLOOR);
+    step(s, { dir: 0, jumpHeld: true, jumpPressed: true }, bare(), TUNE);
+    for (let i = 0; i < 90 && !s.player.grounded; i++) step(s, { dir: 0, jumpHeld: true, jumpPressed: false }, bare(), TUNE);
+    return s;
+  };
+
+  it('three hoops, in any order, each a full jump over the floor: standing under one or a short hop does not score it', () => {
+    expect(task.kind).toBe('hoops');
+    expect(task.ordered).toBe(false);
+    expect(task.targets).toHaveLength(3);
+    for (const t of task.targets) {
+      expect(overlaps(body(t.x, FLOOR), t), t.id).toBe(false);
+      expect(FLOOR - H - TUNE.jumpHeight, t.id).toBeLessThan(t.y + t.h - 4); // a full jump reaches well into it
+      const s = createState(bare(), TUNE);
+      put(s, t.x + t.w / 2 - W / 2, FLOOR);
+      step(s, { dir: 0, jumpHeld: true, jumpPressed: true }, bare(), TUNE);
+      for (let i = 0; i < 90 && !s.player.grounded; i++) step(s, NO_INPUT, bare(), TUNE);
+      expect(s.task.n, `${t.id}: a tap of Jump`).toBe(0);
+    }
+  });
+
+  it('a full jump straight up under each one scores it, and the doors open only once all three are in', () => {
+    for (let i = 0; i < task.targets.length; i++) {
+      const s = jumpUnder(task.targets[i]!);
+      expect(s.task.got[i], task.targets[i]!.id).toBe(true);
+      expect(s.task.n).toBe(1);
+      expect(exitLocked(s, GYM)).toBe(true);
+    }
+    const s = createState(GYM, TUNE);
+    expect(exitLocked(s, GYM)).toBe(true);
+    s.task.got = [true, true, true];
+    s.task.n = 3;
+    s.task.done = true;
+    expect(exitLocked(s, GYM)).toBe(false);
+  });
+
+  it('each hangs over plain floor: no ring, no span, no Staticling beat, no tier, no track or pull-out over it', () => {
+    for (const t of task.targets) {
+      const under = { x: t.x - 24, w: t.w + 48 };
+      for (const r of rings) expect(under.x < r.x + r.w && under.x + under.w > r.x, `${t.id} over a ring`).toBe(false);
+      for (const def of launchers) {
+        const a = Math.min(def.x, def.x + def.dir * ballSpan(TUNE));
+        const b = Math.max(def.x, def.x + def.dir * ballSpan(TUNE));
+        expect(t.x + t.w < a || t.x > b, `${t.id} in ${def.id}'s span`).toBe(true);
+      }
+      for (const z of GYM.staticlings.filter((z) => z.y === FLOOR)) expect(t.x + t.w < z.xMin - 24 || t.x > z.xMax + 42, `${t.id} by ${z.id}`).toBe(true);
+      for (const o of tops) expect(o.x < under.x + under.w && o.x + o.w > under.x && o.y > t.y - 120, `${t.id} under ${o.id}`).toBe(false);
+      for (const l of GYM.ledges) expect(l.x + 64 < under.x || l.x > under.x + under.w, `${t.id} by ${l.id}`).toBe(true);
+    }
+  });
+
+  it('all three are behind him well before the door, so the Brassman still waits there and dashes out ahead of him', () => {
+    for (const t of task.targets) expect(GYM.exit.x - (t.x + t.w), t.id).toBeGreaterThan(1000);
+  });
+
+  it('the stage card states the objective and names where each hoop is; the locked doors name the ones still to score', () => {
+    expect(OBJECTIVES.gym).toBe('goalHoops');
+    const last = GYM.captions[GYM.captions.length - 1]!;
+    expect(last).toMatchObject({ locked: 'hintHoopsLocked', missing: true });
+    expect(task.targets.map((t) => t.where)).toEqual(['whereHoopBalcony', 'whereHoopTrack', 'whereHoopEquipment']);
+    // The caption over each hoop says one is still to score there, until it is.
+    task.targets.forEach((t, i) => {
+      const c = GYM.captions.find((c) => c.from <= t.x + t.w / 2 && c.to > t.x + t.w / 2)!;
+      expect(c, t.id).toMatchObject({ locked: 'hintHoopHere', lockedFor: i });
+    });
+    for (const lang of ['en', 'es'] as const) {
+      expect(STRINGS[lang].hintHoopsLocked).toContain('{list}');
+      for (const t of task.targets) expect(STRINGS[lang].goalHoops).toContain(STRINGS[lang][t.where!]);
+    }
+  });
+});
 
 describe('check-ins', () => {
   it('walking under the balcony does not stamp its check-in, but the floor one after it still counts', () => {
@@ -552,6 +631,14 @@ describe('scripted clears of the gym (rule 9)', () => {
     expect(all.state).toMatchObject({ mode: 'cleared', atomCount: 44, wipeouts: 0 });
     expect(all.state.atoms.every(Boolean)).toBe(true);
     expect(only(all, 'coffee')).toHaveLength(1);
+  });
+
+  it('each scores all three hoops, once each, and the doors open', () => {
+    for (const c of [zero, main, all]) {
+      expect(only(c, 'taskStep')).toHaveLength(3);
+      expect(only(c, 'taskDone')).toHaveLength(1);
+      expect(c.state.task.done).toBe(true);
+    }
   });
 
   it('none of them took a hit', () => {
@@ -689,6 +776,7 @@ describe('two ways across: the floor or the running track', () => {
   it('a scripted player takes every piece of the track, past every runner, to the door with no hit', () => {
     const c = play(GYM_TRACK);
     expect(c.state.mode).toBe('cleared');
+    expect(c.state.task.done).toBe(true); // the track comes down over each hoop's floor
     expect(c.events.filter((e) => e.event === 'hurt' || e.event === 'shield')).toHaveLength(0);
     const onTrack = new Set<string>();
     const state = createState(GYM, TUNE);
