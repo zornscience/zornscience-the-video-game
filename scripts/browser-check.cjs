@@ -4144,11 +4144,11 @@ async function lunchGuardFails(browser) {
   const s = await waitFor(page, (x) => x.phase === 'play' && x.card === null, 4000, 'the cafeteria without Derrick');
   const c = await cardText(page);
   check('with only Derrick\'s sheet blocked, the cafeteria still starts and is drawn: no artwork card', s.levelIndex === 3 && !c.open && !c.blank, `phase ${s.phase}, card ${s.card}`);
-  // Next to Z1 once it has landed: he is chasing it in the simulation, but nothing of him is drawn.
-  await page.evaluate(() => { const Z = window.__zorn; Z.place(40, Z.level.floorY); Z.game.sim.hp = Z.tune.health; });
+  // By his post near the entrance: he points and radios in the simulation, but nothing of him is drawn.
+  await page.evaluate(() => { const Z = window.__zorn; Z.place(12, Z.level.floorY); Z.game.sim.hp = Z.tune.health; });
   await sleep(2500);
-  const g = await page.evaluate(() => { const Z = window.__zorn; return { modes: Z.game.gags.guards.map((r) => r.mode), mode: Z.game.sim.mode }; });
-  check('he is stepped as usual (chasing Z1), and play goes on without his art', g.modes[0] === 'chase' && g.mode === 'play', JSON.stringify(g));
+  const g = await page.evaluate(() => { const Z = window.__zorn; return { post: Z.game.gags.post && Z.game.gags.post.t, mode: Z.game.sim.mode }; });
+  check('his post is stepped as usual (he has pointed at Mr. Zorn), and play goes on without his art', g.post > 0 && g.mode === 'play', JSON.stringify(g));
   await shot(page, 'lunch-guard-art-fails');
   await ctx.close();
 }

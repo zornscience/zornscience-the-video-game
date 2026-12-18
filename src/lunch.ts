@@ -260,7 +260,9 @@ const PLAN = {
     ] as { table: string; side: -1 | 1; look: number }[],
     speakers: [21, 100, 152.5, 209, 262, 320, 364],
     // Derrick, the security guard, chases these Staticlings round their patrols (guard.ts). The ceiling ones he runs in to once they land.
-    guards: ['Z1', 'Z4', 'Z6', 'Z9'],
+    guards: ['Z4', 'Z6', 'Z9'],
+    // ...and stands at his post near the entrance, where the first student on a phone stood: he points at Mr. Zorn, then radios it in (Nick, Dec 18).
+    post: 15,
   },
 };
 
@@ -402,6 +404,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       signs: plan.lines.map((line) => px(line.x) + 90),
       speakers: d.speakers.map(px),
       guards: [...d.guards],
+      post: px(d.post),
     },
   };
 }

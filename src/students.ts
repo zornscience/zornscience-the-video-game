@@ -116,6 +116,9 @@ function nextPerson(cast: Cast, start: number, before: readonly PhoneStudent[]):
   return start % n;
 }
 
+/** px either side of Derrick's post in the cafeteria where no student stands. */
+export const POST_ROOM = 40;
+
 const cache = new Map<Level, PhoneStudent[]>();
 const teacherCache = new Map<Level, PhoneStudent[]>();
 
@@ -123,7 +126,9 @@ const teacherCache = new Map<Level, PhoneStudent[]>();
 export function phoneStudents(level: Level): PhoneStudent[] {
   const known = cache.get(level);
   if (known) return known;
-  const out = NO_STUDENTS.has(level.id) ? [] : crowd(level, STUDENT_CAST);
+  // Derrick's post in the cafeteria takes the place of the student who stood there (Nick, Dec 18).
+  const post = level.lunch?.post;
+  const out = (NO_STUDENTS.has(level.id) ? [] : crowd(level, STUDENT_CAST)).filter((s) => post === undefined || Math.abs(s.x - post) > POST_ROOM);
   cache.set(level, out);
   return out;
 }

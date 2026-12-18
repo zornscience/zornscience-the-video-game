@@ -684,6 +684,8 @@ export interface LunchDecor {
   entry: number;
   /** The floor Staticlings that Derrick, the security guard, chases (guard.ts), by id. */
   guards?: string[];
+  /** Where Derrick stands at his post near the entrance (body centre), in place of a student on a phone. */
+  post?: number;
 }
 
 export type AtomKind = 'main' | 'bonus';

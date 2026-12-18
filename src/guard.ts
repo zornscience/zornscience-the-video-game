@@ -142,6 +142,35 @@ export function stepGuard(g: GuardRun, state: SimState, level: Level, tune: Tuna
   if (step > 0.2) g.ran += 1;
 }
 
+/** Derrick standing at his post near the cafeteria's entrance: he points at Mr. Zorn as he comes, then calls it in. */
+export interface GuardPost {
+  x: number; // body centre, on the floor
+  face: -1 | 1; // toward Mr. Zorn
+  t: number; // steps since he pointed, -1 before
+}
+
+export const POST = {
+  near: 150, // px between their centres that sets him off
+  point: 90, // steps of pointing; then the radio, for the rest of the attempt
+} as const;
+
+export function postFor(level: Level): GuardPost | null {
+  const x = level.lunch?.post;
+  return x === undefined ? null : { x, face: -1, t: -1 };
+}
+
+/** Advance one step: he watches Mr. Zorn, points once he is near, then talks into his radio. */
+export function stepPost(p: GuardPost, state: SimState, tune: Tunables): void {
+  const zorn = state.player.x + tune.playerWidth / 2;
+  p.face = zorn < p.x ? -1 : 1;
+  if (p.t >= 0) p.t += 1;
+  else if (state.mode === 'play' && Math.abs(zorn - p.x) <= POST.near) p.t = 0;
+}
+
+export function postPose(p: GuardPost): { pose: GuardPose; face: -1 | 1 } {
+  return { pose: p.t < 0 ? 'stand' : p.t < POST.point ? 'point' : 'radio', face: p.face };
+}
+
 export function stepGuards(guards: readonly GuardRun[], state: SimState, level: Level, tune: Tunables): void {
   for (const g of guards) stepGuard(g, state, level, tune);
 }
@@ -165,12 +194,13 @@ export function guardPose(g: GuardRun): { pose: GuardPose; face: -1 | 1 } | null
 }
 
 /** Draw the guards on screen, standing on the floor. Drawn before the tables, so a table in front hides his legs. */
-export function drawGuards(ctx: Ctx, guards: readonly GuardRun[], level: Level, camX: number): void {
-  if (guards.length === 0 || !sheetReady('lunchGuard')) return;
-  for (const g of guards) {
-    const p = guardPose(g);
+export function drawGuards(ctx: Ctx, guards: readonly GuardRun[], level: Level, camX: number, post: GuardPost | null = null): void {
+  if ((guards.length === 0 && !post) || !sheetReady('lunchGuard')) return;
+  const shown: { x: number; p: { pose: GuardPose; face: -1 | 1 } | null }[] = guards.map((g) => ({ x: g.x, p: guardPose(g) }));
+  if (post) shown.push({ x: post.x, p: postPose(post) });
+  for (const { x: gx, p } of shown) {
     if (!p) continue;
-    const x = g.x - camX;
+    const x = gx - camX;
     if (x < -60 || x > VIEW.width + 60) continue;
     const id = `guard-${p.pose}` as PackId & keyof typeof GUARD_ANCHORS;
     const art = pack(id);
