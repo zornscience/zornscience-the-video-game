@@ -5488,6 +5488,38 @@ async function fhPhone(browser) {
   await ctx.close();
 }
 
+// Review of PR 93: in a short landscape phone the status is a narrow side column, and the race chip's
+// longest lines (Spanish) were cut off at its edge. Each race line must show in full, wrapped inside the column.
+async function fhRaceChipLandscape(browser) {
+  const check = checker('field house race chip, landscape 568x320 es');
+  const { ctx, page, log } = await openPage(browser, { width: 568, height: 320, touch: true, query: '&nointro&level=7&lang=es' });
+  const S = await page.evaluate(() => window.__zorn.strings.es);
+  for (const key of ['hudRaceStart', 'hudRaceTie', 'hudRaceLead', 'hudRaceBehind']) {
+    const text = S[key].replace('{s}', '12');
+    const m = await page.evaluate((t) => {
+      const chip = document.getElementById('chip-latch');
+      const status = document.getElementById('status');
+      chip.hidden = false;
+      chip.textContent = t;
+      const c = chip.getBoundingClientRect();
+      const st = status.getBoundingClientRect();
+      // Every line of the chip: the text's own boxes, against the chip and the status column that clips it.
+      const range = document.createRange();
+      range.selectNodeContents(chip);
+      const lines = [...range.getClientRects()];
+      return {
+        right: Math.max(...lines.map((r) => r.right)), bottom: Math.max(...lines.map((r) => r.bottom)),
+        chipRight: c.right, chipOverflow: chip.scrollWidth - chip.clientWidth,
+        statusRight: st.right, statusBottom: st.bottom, lines: lines.length,
+      };
+    }, text);
+    check(`${key}: "${text}" shows in full inside the side column`, m.chipOverflow <= 0 && m.right <= m.statusRight + 0.5 && m.chipRight <= m.statusRight + 0.5 && m.bottom <= m.statusBottom + 0.5, JSON.stringify(m));
+  }
+  await shot(page, 'fh-landscape-race-chip');
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
 async function fhArtFails(browser) {
   const check = checker('field house art fails');
   const direct = await openBlocked(browser, { width: 1280, height: 800, query: '&nointro&level=7', sheet: 'fieldhouse-play-sheet' });
@@ -6467,7 +6499,7 @@ async function rotateHint(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

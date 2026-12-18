@@ -1530,6 +1530,11 @@ button[aria-pressed='true'] {
   #status .chip {
     margin-top: 3px;
     line-height: 18px;
+    /* The column is narrow (about 120 px on a small phone): a long chip, such as the Field House race's, wraps
+       inside it instead of being cut off at its edge. */
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   #buttons {
