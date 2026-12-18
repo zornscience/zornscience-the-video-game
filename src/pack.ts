@@ -41,6 +41,7 @@ import gymPlayUrl from './assets/gym-play-sheet.png';
 import gymRoomUrl from './assets/gym-room-sheet.png';
 import { GYM_FRAMES } from './gympack';
 import gymExtraUrl from './assets/gym-extra-sheet.png';
+import gymWallUrl from './assets/gym-wall.png';
 import { GYM_EXTRA_FRAMES } from './gymextrapack';
 import audPlayUrl from './assets/auditorium-play-sheet.png';
 import audRoomUrl from './assets/auditorium-room-sheet.png';
@@ -144,6 +145,8 @@ const SHEETS = {
   gymRoom: gymRoomUrl,
   // The bleacher stands and running track (art prompts 19 and 20), cut by scripts/cut-gym-extras.py.
   gymExtra: gymExtraUrl,
+  // The gym's back wall: Nick's Dec 18 panorama, cut by scripts/cut-gym-wall.py (gymart.ts repeats it between its columns).
+  gymWall: gymWallUrl,
   // The Level 7 pack, cut and scaled to twice logical density by scripts/cut-level7.py (see LEVEL-7-NOTES.md).
   audPlay: audPlayUrl,
   audRoom: audRoomUrl,
@@ -343,6 +346,7 @@ const FRAMES = {
   // Level 6, the same way (gympack.ts).
   ...GYM_FRAMES,
   ...GYM_EXTRA_FRAMES,
+  'gym-wall': ['gymWall', 0, 0, 2172, 628],
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
   ...DOOR_FRAMES,
@@ -378,7 +382,7 @@ const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallSc
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper', 'galKit']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit', 'teachers']);
-const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
+const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra', 'gymWall']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
 const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor', 'coach']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);

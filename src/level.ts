@@ -320,14 +320,8 @@ export interface BallLauncherDef {
 
 /** The gymnasium's scenery (Level 6). Nothing here is collision; x values are px. */
 export interface GymDecor {
-  entry: number; // centre of the office door he came in by
-  hoops: number[]; // centre of each backboard on the wall
-  pads: { x: number; w: number }[]; // runs of wall padding
   banks: { x: number; w: number }[]; // folded bleacher banks against the wall
-  scoreboards: number[]; // centre of each scoreboard on the wall (not the check-ins)
-  banners: number[]; // centre of each pennant hanging from the roof beams
   lapSigns: number[]; // centre of each laps-to-a-mile sign over the running track
-  school: number; // centre of the FAIR VERONA sign
 }
 
 /** The phases of a ball's flight, all from the same clock. */

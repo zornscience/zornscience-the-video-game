@@ -953,11 +953,13 @@ function sceneLauncher(ctx: Ctx, x: number, y: number, t: number, warn: boolean)
   big(ctx, 'ball', bx - 8, FLOOR - 16 * 1.4 - up, 1.4);
 }
 
+/** Where the gym's exit scene looks along the back wall (sheet px): the folded bleachers and the far column, not the doors he came in by. */
+const GYM_FAR_END = 1500;
+
 const GYM_INTRO: PanelArt[] = [
   // Through the office's service door: the gym, launchers still running.
   (ctx, k, tick, words) => {
     drawGymBackdrop(ctx, FLOOR);
-    big(ctx, 'scoreboard', 40, 16, 1.2);
     sceneLauncher(ctx, 380, 64, (tick % 150) / 150, tick % 150 > 120);
     card(ctx, words.gym.launchers, 360, 12, 9);
     // The office door, open on the left edge; he looks in from it.
@@ -977,7 +979,7 @@ const GYM_INTRO: PanelArt[] = [
 const GYM_OUTRO: PanelArt[] = [
   // The Field House doors. The boot prints lead through them.
   (ctx, k, _tick, words) => {
-    drawGymBackdrop(ctx, FLOOR);
+    drawGymBackdrop(ctx, FLOOR, GYM_FAR_END);
     big(ctx, 'auditorium-exit', 290, FLOOR - 96 * 1.3, 1.3);
     card(ctx, words.gym.fieldHouse, 336, 16, 9);
     bootPrints(ctx, 40, 300, Math.min(1, 0.4 + k));

@@ -11,3 +11,7 @@ The campaign redesign places the Gymnasium after the Staff Office and before the
 | `basketball-hoop.png`, `wall-padding.png`, `auditorium-exit.png` | Gym dressing and the backstage exit to the Auditorium. |
 
 Use nearest-neighbor sampling and keep collision geometry in the level data. The launcher warning frame is a visual cue. Set its duration during integration and verify the launcher and ball anchors in-game.
+
+## Back wall (Dec 18)
+
+`gym-background.png` is Nick's 2172 x 724 panorama of the Fair Verona gym, drawn from his two reference photos (the photos themselves are not in the repository). Its banners name only fictional schools: Fair Verona, Foxhollow, Maplevale, Willowmere and Copper Ridge. `scripts/cut-gym-wall.py` cuts it at the court line (y 628) into `src/assets/gym-wall.png`; `src/gymart.ts` (PANO) repeats the stretch between its two white columns to fill the room and slides it by slower than the play. It is decoration only: nothing painted on it has collision.
