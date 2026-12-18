@@ -756,6 +756,8 @@ export interface Level {
   /** The Brassman's chamber (Level 9). */
   brass?: BrassDef;
   basement?: BasementDecor; // the basement's scenery
+  /** The physics teacher pacing a lab table (Level 1, physicsteacher.ts): where his hips go, and the table top he walks on, in px. */
+  teacher?: { from: number; to: number; top: number };
 }
 
 // ---- Editable layout -------------------------------------------------------
@@ -968,6 +970,10 @@ const LAB = {
   // in a cool palette: black walls, teal room (tint.ts). The HDMI switch by the
   // exit, the exit door, hazards and pickups keep their own colours on top.
   cool: { from: 287.75, to: 503 },
+
+  // The physics teacher walks up and down this table top in the first classroom, running his demos (Nick, Dec 18).
+  // inset is how far in from each end of the table his hips turn round, in tiles. He is scenery: nothing touches him.
+  teacher: { on: 'T2', inset: 0.875 },
 
   // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
   doorways: [215, 287.5],
@@ -1187,6 +1193,10 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
         desk: px(lab.prep.desk),
       },
     },
+    teacher: (() => {
+      const t = block(lab.teacher.on);
+      return { from: px(t.x + lab.teacher.inset), to: px(t.x + t.wide - lab.teacher.inset), top: floorY - t.high * T };
+    })(),
   };
 }
 

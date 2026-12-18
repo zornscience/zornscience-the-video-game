@@ -67,6 +67,8 @@ import teachersUrl from './assets/teachers-sheet.png';
 import { TEACHER_FRAMES } from './teacherspack';
 import hoytUrl from './assets/hoyt-sheet.png';
 import { HOYT_FRAMES } from './hoytpack';
+import physTeacherUrl from './assets/physics-teacher-sheet.png';
+import { PHYS_TEACHER_FRAMES } from './physicsteacherpack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingZorn2Url from './assets/opening-zorn-poses-2.png';
@@ -146,6 +148,8 @@ const SHEETS = {
   audDoor: audDoorUrl,
   // Mr. Hoyt, the drama teacher, rehearsing on the auditorium stage (Nick's art, Dec 18). Cut by scripts/cut-hoyt.py at Mr. Zorn's density.
   hoyt: hoytUrl,
+  // The physics teacher who walks on a Level 1 lab table (Nick's art, Dec 18). Cut by scripts/cut-physics-teacher.py at Mr. Zorn's density.
+  physTeacher: physTeacherUrl,
   fhDoor: fhDoorUrl,
   // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
   bsPlay: bsPlayUrl,
@@ -343,6 +347,7 @@ const FRAMES = {
   ...PHONE_STUDENT_FRAMES,
   ...TEACHER_FRAMES,
   ...HOYT_FRAMES,
+  ...PHYS_TEACHER_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
   ...KIT_FRAMES,
@@ -373,6 +378,10 @@ const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 
 const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement', 'office']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
+// Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
+// part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table.
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'] };
+const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
 const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingZorn2', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
@@ -392,6 +401,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
+    !SCENERY_ONLY.has(id) &&
     !OPENING_ONLY.has(id),
   );
 }
@@ -431,6 +441,8 @@ function loadSheet(id: SheetId): Promise<boolean> {
  * cut from a missing sheet. Calling again asks only for the sheets still missing.
  */
 export function loadPack(set: ArtSet): Promise<boolean> {
+  // The level's scenery is asked for too, but not waited on: it is drawn once it is in.
+  for (const id of SCENERY[set] ?? []) void loadSheet(id);
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
 }
 

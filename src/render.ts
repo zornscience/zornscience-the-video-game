@@ -80,6 +80,7 @@ import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
 import { drawPhoneStudents, drawTeachers } from './students';
 import { drawHoyt } from './hoyt';
+import { drawTeacher } from './physicsteacher';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -642,6 +643,8 @@ export function render(
     if (look.furniture) look.furniture({ ...f, ctx: c });
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
   });
+  // The physics teacher pacing his lab table: scenery, on the table top, behind everything in play.
+  drawTeacher(ctx, level, camX, state.tick);
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
   for (let i = 0; i < level.doors.length; i++) {
     if (look.door) look.door(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
