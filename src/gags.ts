@@ -3,9 +3,10 @@
 // line is said once per attempt and not again after a wipeout.
 
 import { chaseOver, chaseTrigger, chaseWaiting, type ChaseRun } from './chase';
+import { guardsFor, stepGuards, type GuardRun } from './guard';
 import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
-import { frames, type Tunables } from './tunables';
+import { frames, TUNE, type Tunables } from './tunables';
 
 export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart' | 'gagBall' | 'gagDrop';
 
@@ -48,12 +49,13 @@ export interface GagState {
   ballSaid: boolean; // the first launcher warning on screen has been explained
   dropSaid: boolean; // the first ceiling Staticling has been explained
   chase: ChaseRun | null; // the Brassman waiting at the exit, then dashing out through it as he comes near (Levels 1 to 8); null in Level 9
+  guards: GuardRun[]; // Derrick chasing the cafeteria's Staticlings (Level 4); empty elsewhere
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
   seenAtoms: boolean[];
 }
 
-export function createGags(level: Level, attempt: number): GagState {
+export function createGags(level: Level, attempt: number, tune: Tunables = TUNE): GagState {
   return {
     joke: (((attempt - 1) % JOKE_COUNT) + JOKE_COUNT) % JOKE_COUNT,
     jokeT: -1,
@@ -71,6 +73,7 @@ export function createGags(level: Level, attempt: number): GagState {
     ballSaid: false,
     dropSaid: false,
     chase: chaseWaiting(level),
+    guards: guardsFor(level, tune),
     pops: [],
     fly: null,
     seenAtoms: level.atoms.map(() => false),
@@ -218,6 +221,7 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
       if (!chaseOver(g.chase)) g.chase.t += 1;
     } else if (playing && chaseTrigger(g.chase, state, level, tune)) out.push('gagBrass');
   }
+  stepGuards(g.guards, state, level, tune);
 
   // Atom rings collapse where they were picked up.
   for (const pop of g.pops) pop.t += 1;

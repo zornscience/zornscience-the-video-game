@@ -667,6 +667,8 @@ export interface LunchDecor {
   speakers: number[];
   /** The double doors he came in by, by their centre. */
   entry: number;
+  /** The floor Staticlings that Derrick, the security guard, chases (guard.ts), by id. */
+  guards?: string[];
 }
 
 export type AtomKind = 'main' | 'bonus';

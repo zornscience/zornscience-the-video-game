@@ -59,6 +59,8 @@ import { FIGHT_FRAMES } from './fightpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
+import lunchGuardUrl from './assets/lunch-guard-sheet.png';
+import { GUARD_FRAMES } from './lunchguardpack';
 import hallStudentsUrl from './assets/hall-students-sheet.png';
 import { HALL_STUDENT_FRAMES } from './hallstudentspack';
 import phoneStudentsUrl from './assets/phone-students-sheet.png';
@@ -119,6 +121,8 @@ const SHEETS = {
   lunchScene: lunchSceneUrl,
   // The food fight (art prompts 16 to 18): students, thrown food, the tray curtain. Cut by scripts/cut-lunch-fight.py.
   lunchFight: lunchFightUrl,
+  // Derrick, the cafeteria's security guard (delivered Dec 18). Cut by scripts/cut-derrick.py.
+  lunchGuard: lunchGuardUrl,
   // The hallway's running students, made by scripts/cut-hall-students.py at Mr. Zorn's density.
   hallStudents: hallStudentsUrl,
   // Students in hoodies and pajamas staring at their phones, in every level but the basement and the staff office (scripts/phone-students.py).
@@ -343,6 +347,7 @@ const FRAMES = {
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
+  ...GUARD_FRAMES,
   ...HALL_STUDENT_FRAMES,
   ...PHONE_STUDENT_FRAMES,
   ...TEACHER_FRAMES,
@@ -388,6 +393,10 @@ const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 
 // The hallway beat draws the Level 2 wall kit's locker banks.
 const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
 
+// Sheets a level draws only when they are in, never waits for, and starts without: Derrick, the cafeteria's
+// security guard, is scenery (guard.ts checks sheetReady), so a failed sheet leaves him out and nothing else.
+const EXTRAS: ReadonlyMap<SheetId, ArtSet> = new Map<SheetId, ArtSet>([['lunchGuard', 'lunch']]);
+
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
     (set === 'hall' || !HALL_ONLY.has(id)) &&
@@ -402,7 +411,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
     !SCENERY_ONLY.has(id) &&
-    !OPENING_ONLY.has(id),
+    !OPENING_ONLY.has(id) &&
+    !EXTRAS.has(id),
   );
 }
 
@@ -444,6 +454,12 @@ export function loadPack(set: ArtSet): Promise<boolean> {
   // The level's scenery is asked for too, but not waited on: it is drawn once it is in.
   for (const id of SCENERY[set] ?? []) void loadSheet(id);
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** Load the sheets `set` draws only once they are in (EXTRAS). Never gates a level; a failed one is asked for again next time. */
+export function loadExtras(set: ArtSet): Promise<boolean> {
+  const ids = [...EXTRAS].filter(([, s]) => s === set).map(([id]) => id);
+  return Promise.all(ids.map(loadSheet)).then((all) => all.every(Boolean));
 }
 
 /** Load the opening scene's sheets (its own and the later levels' it borrows), beside Level 1's. Resolves to false if any failed. */

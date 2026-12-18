@@ -14,7 +14,7 @@ import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, type TaskKind } from './level';
 import { BETWEEN_LEVEL_SCENES, LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
-import { loadOpening, loadPack, openingReady, packFramesFor, packReady } from './pack';
+import { loadExtras, loadOpening, loadPack, openingReady, packFramesFor, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
@@ -1273,7 +1273,10 @@ function frameWork(nowMs: number): void {
   if (!laterFetched && game.phase === 'play' && !game.scene) {
     laterFetched = true;
     performance.mark('zorn-play');
-    for (const later of LEVELS) void loadPack(later.art);
+    for (const later of LEVELS) {
+      void loadPack(later.art);
+      void loadExtras(later.art);
+    }
   }
 
   warmLevel();
@@ -1358,6 +1361,7 @@ function loadArt(): void {
   // The opening's borrowed sheets load beside Level 1's, so the opening is ready for its first frame. Their
   // result never gates the start: a failure only skips the opening (see the frame loop).
   const opening = purpose === 'start' && game.scene?.id === 'intro' ? loadOpening() : Promise.resolve(true);
+  void loadExtras(entry.art); // scenery drawn once it is in (Derrick): never waited on
   void Promise.all([loadPack(entry.art), shown, opening]).then(([ok]) => {
     artLoading = false;
     if (purpose === 'next') {
