@@ -2,7 +2,8 @@
 // stage in front of the grand curtain, stopping to run his blocking: presenting to the house, "one more time",
 // the script, the comedy mask, the headset to the booth, applause, a bow. Like the phone students he is
 // scenery: drawn with the room, behind everything in play, and nothing in the game touches or notices him.
-// Where he is comes from the tick alone, so he needs no state and every run sees the same rehearsal.
+// Where he is comes from the tick, so every run sees the same rehearsal; when Mr. Zorn comes by he stops,
+// turns and applauds him (Nick, Dec 18), and the rehearsal waits for him (HoytClock).
 
 import { HOYT_ANCHOR } from './hoytpack';
 import type { Level } from './level';
@@ -90,11 +91,39 @@ export function hoytAt(from: number, to: number, tick: number): HoytView {
   return { x: leg.from, frame: `hoyt-${leg.step.pose}` as PackId, flip: leg.from > mid + 1 };
 }
 
+/** How close Mr. Zorn's centre comes (px from Mr. Hoyt's hips) before Mr. Hoyt stops to applaud him. */
+export const HOYT_APPLAUSE = { near: 72 } as const;
+
+/**
+ * Mr. Hoyt's place in his rehearsal. While Mr. Zorn is near, he stops, turns to him and claps, and his rehearsal
+ * waits: `held` counts the ticks spent applauding, so he picks up exactly where he left off. Only drawing uses it.
+ */
+export class HoytClock {
+  held = 0;
+  private last = -1;
+
+  /** What he shows at `tick` with Mr. Zorn's centre at world x `zornX`. */
+  view(from: number, to: number, tick: number, zornX: number): HoytView {
+    if (tick < this.last) this.held = 0; // a new attempt: the tick started again
+    const step = this.last < 0 || tick < this.last ? 0 : tick - this.last;
+    this.last = tick;
+    const here = hoytAt(from, to, tick - this.held);
+    if (Math.abs(zornX - here.x) > HOYT_APPLAUSE.near) return here;
+    this.held += step;
+    const v = hoytAt(from, to, tick - this.held);
+    return { x: v.x, frame: 'hoyt-clap' as PackId, flip: zornX < v.x };
+  }
+}
+
+const clocks = new WeakMap<Level, HoytClock>();
+
 /** Draw Mr. Hoyt if this level has him and he is on screen. Call it with the room, before anything in play. */
-export function drawHoyt(ctx: Ctx, level: Level, camX: number, tick: number): void {
+export function drawHoyt(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number): void {
   const stretch = level.auditorium?.hoyt;
   if (!stretch) return;
-  const v = hoytAt(stretch.from, stretch.to, tick);
+  let clock = clocks.get(level);
+  if (!clock) clocks.set(level, (clock = new HoytClock()));
+  const v = clock.view(stretch.from, stretch.to, tick, zornX);
   const A = HOYT_ANCHOR;
   const x = Math.round(v.x - camX) - A.x;
   if (x + A.w < 0 || x > VIEW.width) return;

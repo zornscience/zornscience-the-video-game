@@ -628,8 +628,8 @@ export function render(
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   // Students on their phones, oblivious to all of it: part of the room, behind everything in play.
   drawPhoneStudents(ctx, level, camX, state.tick);
-  // Mr. Hoyt rehearsing on the auditorium stage: scenery too.
-  drawHoyt(ctx, level, camX, state.tick);
+  // Mr. Hoyt rehearsing on the auditorium stage: scenery too. He stops to applaud Mr. Zorn as he passes.
+  drawHoyt(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
   const centreX = p.x + tune.playerWidth / 2;
   // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);

@@ -64,3 +64,25 @@ describe('Mr. Hoyt rehearsing', () => {
     for (const s of phoneStudents(L)) expect(s.x + 12 <= stretch.from - 48 || s.x - 12 >= stretch.to + 48, `student at ${s.x}`).toBe(true);
   });
 });
+
+describe('Mr. Hoyt applauding Mr. Zorn', () => {
+  it('stops, turns to Mr. Zorn and claps while he is near, then picks up his rehearsal where he left off', async () => {
+    const { HoytClock, HOYT_APPLAUSE } = await import('../src/hoyt');
+    const c = new HoytClock();
+    const far = -10000;
+    const before = c.view(stretch.from, stretch.to, 100, far);
+    // Mr. Zorn arrives on his left and stays a while.
+    for (let t = 101; t <= 400; t++) {
+      const v = c.view(stretch.from, stretch.to, t, before.x - HOYT_APPLAUSE.near + 10);
+      expect(v.frame).toBe('hoyt-clap');
+      expect(v.flip).toBe(true);
+      expect(v.x).toBe(before.x);
+    }
+    // He leaves: the rehearsal goes on from the moment it stopped.
+    const after = c.view(stretch.from, stretch.to, 401, far);
+    expect(after).toEqual(hoytAt(stretch.from, stretch.to, 401 - c.held));
+    expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(HOYT_WALK.speed + 0.01);
+    // A new attempt starts the tick again, and the rehearsal with it.
+    expect(c.view(stretch.from, stretch.to, 0, far)).toEqual(hoytAt(stretch.from, stretch.to, 0));
+  });
+});
