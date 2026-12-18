@@ -113,6 +113,14 @@ describe('teachers in the staff office (Nick, Dec 18: teachers only, no students
       if (f === 4) standing++;
     }
     expect(standing / (720 * 6)).toBeGreaterThan(0.7);
+    // The man in the black suit (drawn third) has no wave: his 6 and 7 are a book and a clipboard, so each
+    // pose is held, never flicked between: at most two changes a cycle (into the pose and out of it).
+    const suit = { ...s, who: 2 };
+    for (let c = 0; c < 8; c++) {
+      let changes = 0;
+      for (let t = c * 720 + 1; t < (c + 1) * 720; t++) if (teacherFrame(suit, t) !== teacherFrame(suit, t - 1)) changes++;
+      expect(changes, `cycle ${c}`).toBeLessThanOrEqual(2);
+    }
     expect(seen.size).toBeGreaterThanOrEqual(6);
     for (const f of seen) expect(f).toBeGreaterThanOrEqual(4); // never a walking frame: they stand still
   });

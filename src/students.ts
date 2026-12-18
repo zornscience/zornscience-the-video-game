@@ -196,18 +196,27 @@ export function drawPhoneStudents(ctx: Ctx, level: Level, camX: number, tick: nu
 }
 
 /**
- * Which frame a teacher shows at `tick` (columns of the sheet: 4 standing, 5 explaining, 6 and 7 waving, 8
- * pointing, 9 a calculator, 10 reading, 11 thinking). Mostly they stand; every twelve seconds or so each one
- * does something for a little under three, a different thing each time.
+ * Which frame a teacher shows at `tick`. Column 4 is standing; 0-3 are walking (not used). The poses differ
+ * by drawn teacher (who % TEACHERS.drawn): the first two have 5 explaining, 6 and 7 waving, 8 pointing, 9 a
+ * calculator (red shirt) or a folder (tie-dye), 10 reading, 11 thinking or a thumbs-up; the man in the black
+ * suit has 5 explaining, 6 reading, 7 a clipboard, 8 a stack of books, 9 chalk, 10 an idea, 11 thinking.
+ * Mostly they stand; every twelve seconds or so each one does something for a little under three, a
+ * different thing each time.
  */
 export function teacherFrame(s: PhoneStudent, tick: number): number {
   const t = tick + s.phase;
   const k = t % 720;
   if (k < 520 || k >= 690) return 4;
-  const pose = TEACHER_POSES[(s.who + Math.floor(t / 720)) % TEACHER_POSES.length]!;
-  return pose === 6 ? (Math.floor(k / 12) % 2 === 0 ? 6 : 7) : pose;
+  const poses = TEACHER_POSES[s.who % TEACHERS.drawn] ?? TEACHER_POSES[0]!;
+  const pose = poses[(s.who + Math.floor(t / 720)) % poses.length]!;
+  return pose === WAVE ? (Math.floor(k / 12) % 2 === 0 ? 6 : 7) : pose;
 }
-const TEACHER_POSES = [11, 10, 5, 9, 6, 8] as const;
+const WAVE = -1; // frames 6 and 7 in turn
+const TEACHER_POSES: readonly (readonly number[])[] = [
+  [11, 10, 5, 9, WAVE, 8],
+  [11, 10, 5, 9, WAVE, 8],
+  [11, 10, 5, 9, 6, 7, 8],
+];
 
 export function teacherFrameId(who: number, frame: number): PackId {
   return `teacher-${who}-${frame}` as PackId;

@@ -1,4 +1,4 @@
-// The staff office teachers' sheet: 6 teachers (rows: 2 drawn, then recoloured sets of them) x 12 frames (columns), 48 x 64 px cells at 1 sheet px per logical px.
+// The staff office teachers' sheet: 9 teachers (rows: 3 drawn, then recoloured sets of them) x 12 frames (columns), 48 x 64 px cells at 1 sheet px per logical px.
 // Cut from Nick's art (sprite-packs/level-5/teachers/) by scripts/cut-teachers.py. Do not edit by hand: run the script again.
 
 export const TEACHER_FRAMES = {
@@ -74,10 +74,46 @@ export const TEACHER_FRAMES = {
   'teacher-5-9': ['teachers', 432, 320, 48, 64],
   'teacher-5-10': ['teachers', 480, 320, 48, 64],
   'teacher-5-11': ['teachers', 528, 320, 48, 64],
+  'teacher-6-0': ['teachers', 0, 384, 48, 64],
+  'teacher-6-1': ['teachers', 48, 384, 48, 64],
+  'teacher-6-2': ['teachers', 96, 384, 48, 64],
+  'teacher-6-3': ['teachers', 144, 384, 48, 64],
+  'teacher-6-4': ['teachers', 192, 384, 48, 64],
+  'teacher-6-5': ['teachers', 240, 384, 48, 64],
+  'teacher-6-6': ['teachers', 288, 384, 48, 64],
+  'teacher-6-7': ['teachers', 336, 384, 48, 64],
+  'teacher-6-8': ['teachers', 384, 384, 48, 64],
+  'teacher-6-9': ['teachers', 432, 384, 48, 64],
+  'teacher-6-10': ['teachers', 480, 384, 48, 64],
+  'teacher-6-11': ['teachers', 528, 384, 48, 64],
+  'teacher-7-0': ['teachers', 0, 448, 48, 64],
+  'teacher-7-1': ['teachers', 48, 448, 48, 64],
+  'teacher-7-2': ['teachers', 96, 448, 48, 64],
+  'teacher-7-3': ['teachers', 144, 448, 48, 64],
+  'teacher-7-4': ['teachers', 192, 448, 48, 64],
+  'teacher-7-5': ['teachers', 240, 448, 48, 64],
+  'teacher-7-6': ['teachers', 288, 448, 48, 64],
+  'teacher-7-7': ['teachers', 336, 448, 48, 64],
+  'teacher-7-8': ['teachers', 384, 448, 48, 64],
+  'teacher-7-9': ['teachers', 432, 448, 48, 64],
+  'teacher-7-10': ['teachers', 480, 448, 48, 64],
+  'teacher-7-11': ['teachers', 528, 448, 48, 64],
+  'teacher-8-0': ['teachers', 0, 512, 48, 64],
+  'teacher-8-1': ['teachers', 48, 512, 48, 64],
+  'teacher-8-2': ['teachers', 96, 512, 48, 64],
+  'teacher-8-3': ['teachers', 144, 512, 48, 64],
+  'teacher-8-4': ['teachers', 192, 512, 48, 64],
+  'teacher-8-5': ['teachers', 240, 512, 48, 64],
+  'teacher-8-6': ['teachers', 288, 512, 48, 64],
+  'teacher-8-7': ['teachers', 336, 512, 48, 64],
+  'teacher-8-8': ['teachers', 384, 512, 48, 64],
+  'teacher-8-9': ['teachers', 432, 512, 48, 64],
+  'teacher-8-10': ['teachers', 480, 512, 48, 64],
+  'teacher-8-11': ['teachers', 528, 512, 48, 64],
 } as const;
 
 /** How many teachers the sheet has, how many were drawn (the rest are recolours of them), and how many frames each has. */
-export const TEACHERS = { count: 6, drawn: 2, frames: 12 } as const;
+export const TEACHERS = { count: 9, drawn: 3, frames: 12 } as const;
 
 /** Where a teacher stands in a cell: the middle of the feet, in logical px from the top left. */
 export const TEACHER_ANCHOR = { x: 24, y: 58, w: 48, h: 64 } as const;
