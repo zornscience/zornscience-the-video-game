@@ -92,6 +92,7 @@ export interface RenderOptions {
   gags: GagState; // jokes and small effects for this attempt
   words: ScreenWords; // equipment screen text in the player's language
   look: LevelLook; // how this level draws its own room (see looks.ts)
+  warm?: boolean; // an off-screen warm-up draw (warm.ts): its ticks are made up, so nothing that keeps time across frames may advance
 }
 
 /** Everything a level's own drawing needs for one frame. */
@@ -635,7 +636,7 @@ export function render(
   // Mr. Hoyt rehearsing on the auditorium stage: scenery too. He stops to applaud Mr. Zorn as he passes.
   drawHoyt(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
   // The Instructional Playbook presenter and his screen, once in the auditorium: scenery. He waves to Mr. Zorn.
-  drawPresenter(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
+  drawPresenter(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2, options.warm === true);
   const centreX = p.x + tune.playerWidth / 2;
   // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);

@@ -15,6 +15,7 @@ import {
   SCREEN,
   playbookFits,
   presenterAt,
+  presenterView,
 } from '../src/presenter';
 import { PRESENTER_ANCHOR, PRESENTER_FRAMES } from '../src/presenterpack';
 import { phoneStudents } from '../src/students';
@@ -102,5 +103,20 @@ describe('the presenter greeting Mr. Zorn', () => {
     expect(after).toEqual(presenterAt(P.spot, 401 - c.held));
     // A new attempt starts the tick again, and the talk with it.
     expect(c.view(P.spot, 0, far)).toEqual(presenterAt(P.spot, 0));
+  });
+
+  it('off-screen warm-up draws, with their made-up ticks, leave the live greeting timing alone', () => {
+    // A level of its own, so its clock is fresh.
+    const level = { ...L, auditorium: { ...L.auditorium!, presenter: { ...P } } };
+    const zorn = P.spot - 20;
+    for (let t = 1; t <= 200; t++) {
+      // Warm-up slices drawn between live frames, at ticks far from the live one, with Mr. Zorn beside him.
+      for (const fake of [5000 + t * 37, 90 + t]) {
+        const w = presenterView(level, fake, zorn, true)!;
+        expect(w).toEqual(presenterAt(P.spot, fake));
+      }
+      const v = presenterView(level, t, zorn)!;
+      expect(v.frame, `live tick ${t}`).toBe(t - 1 < PRESENTER_GREET.startle ? 'presenter-surprise' : 'presenter-wave');
+    }
   });
 });

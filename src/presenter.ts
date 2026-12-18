@@ -209,17 +209,29 @@ export function playbookFits(): boolean {
 
 const clocks = new WeakMap<Level, PresenterClock>();
 
+/**
+ * What the presenter shows this frame in `level`. A live draw goes through the level's PresenterClock, so he
+ * greets Mr. Zorn; `warm` marks an off-screen warm-up draw (warm.ts), whose ticks are made up: it shows his talk
+ * at that tick and leaves the live clock alone.
+ */
+export function presenterView(level: Level, tick: number, zornX: number, warm = false): PresenterView | null {
+  const p = level.auditorium?.presenter;
+  if (!p) return null;
+  if (warm) return presenterAt(p.spot, tick);
+  let clock = clocks.get(level);
+  if (!clock) clocks.set(level, (clock = new PresenterClock()));
+  return clock.view(p.spot, tick, zornX);
+}
+
 /** Draw the screen and the presenter if this level has them and they are on screen. Call it with the room. */
-export function drawPresenter(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number): void {
+export function drawPresenter(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number, warm = false): void {
   const p = level.auditorium?.presenter;
   if (!p) return;
   const sx = Math.round(p.screen - SCREEN.w / 2 - camX);
   if (sx + SCREEN.w > -8 && sx < VIEW.width + 8) put(ctx, screenArt(), sx, SCREEN.top);
   // His sheet is scenery (pack.ts SCENERY): the auditorium starts without it, and he is left out until it is in.
   if (!sheetReady('presenter')) return;
-  let clock = clocks.get(level);
-  if (!clock) clocks.set(level, (clock = new PresenterClock()));
-  const v = clock.view(p.spot, tick, zornX);
+  const v = presenterView(level, tick, zornX, warm)!;
   const A = PRESENTER_ANCHOR;
   const x = Math.round(v.x - camX) - A.x;
   if (x + A.w < 0 || x > VIEW.width) return;
