@@ -1888,10 +1888,10 @@ function stompBoomRiders(state: SimState, level: Level, tune: Tunables, body: Re
   for (let i = 0; i < state.booms.length; i++) {
     const b = state.booms[i]!;
     const def = level.booms![i]!;
-    const parts = boomHurtRects(def, tune, b.x, b.dir);
+    // A flattened rider lies on the base: its standing box is empty space he falls through, down to the base.
+    const parts = boomHurtRects(def, tune, b.x, b.dir, b.downAt >= 0);
     if (!parts.some((r) => overlaps(body, r) && prevFeet <= r.y + 4)) continue;
-    const rider = parts[BOOM_RIDER_PART]!;
-    if (b.downAt < 0 && overlaps(body, rider)) b.downAt = state.tick;
+    if (b.downAt < 0 && overlaps(body, parts[BOOM_RIDER_PART]!)) b.downAt = state.tick;
     b.landedAt = state.tick;
     p.vy = -tune.stompBounce;
     p.jumping = false;
