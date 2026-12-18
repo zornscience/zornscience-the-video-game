@@ -16,7 +16,7 @@ import type { SimState } from './sim';
 import type { Tunables } from './tunables';
 import { ART } from './pix';
 import { VIEW } from './tunables';
-import { pack, type PackId } from './pack';
+import { frameReady, pack, type PackId } from './pack';
 
 /** Animation ticks drawn at each place: enough to cover the props' frame cycles (up to two seconds). */
 export const WARM_TICKS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120] as const;
@@ -66,7 +66,10 @@ function scratchCtx(): CanvasRenderingContext2D {
 export function warmStep(job: WarmJob, state: SimState, tune: Tunables, options: RenderOptions, budgetMs: number, now: () => number = () => performance.now()): boolean {
   const t0 = now();
   while (job.frames.length > 0) {
-    pack(job.frames.shift()!);
+    // A frame from a sheet that is not in (scenery that failed or is still loading, the borrowed Brassman) is
+    // dropped: cutting it would only make a blank canvas. It is cut when it is first drawn instead.
+    const id = job.frames.shift()!;
+    if (frameReady(id)) pack(id);
     if (now() - t0 >= budgetMs) return false;
   }
   while (job.builds && job.builds.length > 0) {
