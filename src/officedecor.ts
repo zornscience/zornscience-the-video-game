@@ -1,5 +1,5 @@
 // The staff office as it really looks at Fair Verona (Nick's photos, Dec 17): a pale maple strip floor, a
-// drop ceiling of white tiles with flush light panels and one stained-glass panel, cream walls, and a white
+// drop ceiling of white tiles with flush light panels, cream walls, and a white
 // brick accent wall in a dark wood frame (an old chalkboard's) with string lights along its top. Against the
 // walls stand oak storage cabinets, the staff fridge with its Staff Menu sign, a wall TV under a Multilingual
 // Services banner and a little Christmas tree; the copiers wear hand-made signs, and the tables are folding
@@ -135,8 +135,8 @@ export function drawMapleFloor(ctx: Ctx, floorY: number, camX: number): void {
 
 // ---- Ceiling -----------------------------------------------------------------------------
 
-/** The drop ceiling: white tiles in a grid, flush light panels, and any stained-glass panels. */
-export function drawDropCeiling(ctx: Ctx, camX: number, stained: readonly number[], skip: (x: number, w: number) => boolean): void {
+/** The drop ceiling: white tiles in a grid and flush light panels. No stained glass (Nick, Dec 18: the coloured light went). */
+export function drawDropCeiling(ctx: Ctx, camX: number, skip: (x: number, w: number) => boolean): void {
   const h = DECOR.ceiling;
   ctx.fillStyle = R.ceil;
   ctx.fillRect(0, 0, W, h);
@@ -160,75 +160,6 @@ export function drawDropCeiling(ctx: Ctx, camX: number, stained: readonly number
     ctx.fillStyle = R.panelLo;
     for (let i = 11; i < 44; i += 11) ctx.fillRect(x + i, 6, 1, h - 8);
   }
-  const glass = stainedGlass();
-  const glow = stainedGlow();
-  for (const sx of stained) {
-    const x = sx - camX;
-    if (!on(x - 16, glass.width / ART + 32)) continue;
-    put(ctx, glow, x - 16, h);
-    put(ctx, glass, x, 2);
-  }
-}
-
-/** The soft coloured light the stained-glass panel throws on the wall below it: 80 x 60, fading downward. */
-function stainedGlow(): Sprite {
-  return sprite('officedecor:stainedglow', () => {
-    const w = 80 * ART;
-    const h = 60 * ART;
-    const g = blank(w, h);
-    const bands = ['#f2c230', '#e0412f', '#3f9e4a', '#2f6fd0', '#f08a2c', '#57c7e3'];
-    for (let y = 0; y < h; y += 2) {
-      const k = y / h;
-      const spread = 32 + k * 32;
-      const fade = 0.16 * (1 - k) * (1 - k);
-      for (let i = 0; i < bands.length; i++) {
-        const x0 = Math.round(w / 2 - spread * ART * 0.5 + (i * spread * ART) / bands.length);
-        g.globalAlpha = fade;
-        box(g, bands[i]!, x0, y, Math.ceil((spread * ART) / bands.length), 2);
-      }
-    }
-    g.globalAlpha = 1;
-    return g;
-  });
-}
-
-/** The one stained-glass light panel, set into the ceiling grid: 48 x 9. */
-export function stainedGlass(): Sprite {
-  return sprite('officedecor:stained', () => {
-    const w = 48 * ART;
-    const h = 9 * ART;
-    const g = blank(w, h);
-    const colors = ['#e0412f', '#f2c230', '#3f9e4a', '#2f6fd0', '#f08a2c', '#8fd14f', '#57c7e3', '#c23a7a'];
-    const rnd = seeded(0x51a1);
-    // Irregular panes: slanted columns of glass, each split once at a random height.
-    let x = 0;
-    while (x < w) {
-      const cw = 8 + Math.floor(rnd() * 12);
-      const split = 3 + Math.floor(rnd() * (h - 6));
-      const slant = Math.floor(rnd() * 7) - 3;
-      for (let y = 0; y < h; y++) {
-        const off = Math.round((slant * (y - h / 2)) / h);
-        g.fillStyle = colors[Math.floor(rnd() * 0.2 + (y < split ? x / 7 : x / 7 + 3)) % colors.length]!;
-        g.fillRect(x + off, y, cw, 1);
-      }
-      x += cw;
-    }
-    // The lead between the panes, and the frame.
-    const lead = '#3a2c2a';
-    const rnd2 = seeded(0x1ead);
-    for (let i = 0; i < 9; i++) {
-      const lx = Math.floor(rnd2() * w);
-      g.fillStyle = lead;
-      for (let y = 0; y < h; y++) g.fillRect(lx + Math.round(((rnd2() - 0.5) * 2 * (y - h / 2)) / 4), y, 1, 1);
-    }
-    for (let i = 0; i < 4; i++) box(g, lead, Math.floor(rnd2() * (w - 20)), 3 + Math.floor(rnd2() * (h - 6)), 14 + Math.floor(rnd2() * 16), 1);
-    box(g, 'rgba(255, 255, 255, 0.25)', 0, 1, w, 1);
-    box(g, lead, 0, 0, w, 1);
-    box(g, lead, 0, h - 1, w, 1);
-    box(g, lead, 0, 0, 1, h);
-    box(g, lead, w - 1, 0, 1, h);
-    return g;
-  });
 }
 
 // ---- Walls -------------------------------------------------------------------------------
