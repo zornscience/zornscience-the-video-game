@@ -534,10 +534,10 @@ const en = {
 
   // ---- Level 9: the basement below ----
   titleBasement: 'ZornScience: The Basement Below',
-  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, wait out the steam, then kick the Brassman three times in its arena and grab the capsule.',
+  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, jump the radiation surges, wait out the steam, then kick the Brassman three times in its arena and grab the capsule.',
   goalBrass: 'Kick the Brassman 3 times, then grab the capsule.',
   paBasement: '“The mascot is asked to remain on its pedestal.”',
-  hintBsStairs: 'Down the old stairs: shelves, warm lamps, and quiet.',
+  hintBsStairs: 'Down the old stairs. Green radiation surges run along the floor: jump them.',
   hintBsShelves: 'Shelf tops hold you. Staticlings walk the floor between the units.',
   hintBsLift: 'A service lift. Ride it up onto the landing, then wait out the steam.',
   hintBsCheckpoint: 'The old fuse box is a check-in.',
@@ -545,7 +545,7 @@ const en = {
   hintBsStone: 'Rough stone. The arch is ahead.',
   hintBsStatic: 'The last two Staticlings, down from the pipes.',
   hintBsDoor: 'The chamber door. A check-in, and a protein bar.',
-  hintBrass1: 'Jump over its rocket punch. When it hits the wall it is stunned: walk into it to kick.',
+  hintBrass1: 'Dodge its punch up on a ledge. Once it is stunned, jump over it and kick its back.',
   hintBrass2: 'Kick! Two more.',
   hintBrass3: 'Kick! One more.',
   hintCapsule: 'Out cold! The capsule fell out. Grab it!',
@@ -1133,10 +1133,10 @@ const es: Strings = {
 
   // ---- Nivel 9: el sótano de abajo ----
   titleBasement: 'ZornScience: El sótano de abajo',
-  canvasLabelBasement: 'El sótano de abajo y el Brassman. Sube en los montacargas, espera al vapor, dale tres patadas al Brassman en su arena y agarra la cápsula.',
+  canvasLabelBasement: 'El sótano de abajo y el Brassman. Sube en los montacargas, salta las descargas de radiación, espera al vapor, dale tres patadas al Brassman en su arena y agarra la cápsula.',
   goalBrass: 'Dale 3 patadas al Brassman y agarra la cápsula.',
   paBasement: '«Se ruega a la mascota que permanezca en su pedestal».',
-  hintBsStairs: 'Por la escalera vieja: estantes, lámparas cálidas y silencio.',
+  hintBsStairs: 'Por la escalera vieja. Descargas de radiación recorren el suelo: sáltalas.',
   hintBsShelves: 'Los estantes te sostienen. Hay estáticos en el suelo entre ellos.',
   hintBsLift: 'Un montacargas. Súbete hasta el rellano y espera a que pase el vapor.',
   hintBsCheckpoint: 'La vieja caja de fusibles es un punto de control.',
@@ -1144,7 +1144,7 @@ const es: Strings = {
   hintBsStone: 'Piedra tosca. El arco está más adelante.',
   hintBsStatic: 'Los dos últimos estáticos, bajando de las tuberías.',
   hintBsDoor: 'La puerta de la cámara. Un control y una barrita de proteína.',
-  hintBrass1: 'Salta sobre su puño cohete. Al chocar con la pared queda aturdido: acércate y patea.',
+  hintBrass1: 'Esquiva su puño en una repisa. Ya aturdido, sáltalo y patéalo por la espalda.',
   hintBrass2: '¡Patada! Faltan dos.',
   hintBrass3: '¡Patada! Falta una.',
   hintCapsule: '¡Noqueado! Se le cayó la cápsula. ¡Agárrala!',

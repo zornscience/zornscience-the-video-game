@@ -520,6 +520,16 @@ export interface BrassDef {
   floor: { from: number; to: number }; // the open arena floor between the side tiers' faces, px from room.from
 }
 
+/** Radiation surges along the basement floor (Level 9, surges.ts). x values are px, times s, speed px/s. */
+export interface SurgeDef {
+  from: number; // they start once his centre is past this
+  until: number; // and stop for good once it reaches this: the chamber door
+  spawnMax: number; // a surge never appears right of this: the stone sill outside the chamber door
+  every: number; // s between surges
+  first: number; // s from going live to the first
+  speed: number; // px/s, right to left
+}
+
 /** The basement's scenery (Level 9). Nothing here is collision; x values are px. */
 export interface BasementDecor {
   shelves: { x: number; tall: boolean }[]; // left edge of each shelf unit: its top plank is a one-way top
@@ -779,6 +789,8 @@ export interface Level {
   fieldhouse?: FieldhouseDecor; // the Field House's scenery
   /** The Brassman's chamber (Level 9). */
   brass?: BrassDef;
+  /** Radiation surges along the floor on the way to the chamber (Level 9). */
+  surges?: SurgeDef;
   basement?: BasementDecor; // the basement's scenery
   /** The physics teacher pacing a lab table (Level 1, physicsteacher.ts): where his hips go, and the table top he walks on, in px. */
   teacher?: { from: number; to: number; top: number };

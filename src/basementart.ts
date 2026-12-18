@@ -19,6 +19,7 @@ import { BASEMENT_ANCHORS } from './basementpack';
 import { PIPE, SHELF } from './basement';
 import { brassDown, brassFightPose, brassPose, type BrassFightPose } from './brass';
 import { BRASS_HITS, BRASS_TIME, capsuleRect, fightIntro, onChamberFloor } from './brassfight';
+import { SURGE, surgeRect } from './surges';
 import { drawText, textWidth } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
@@ -395,6 +396,7 @@ function drawKickSpark(ctx: Ctx, x: number, y: number, hit: boolean, t: number):
 /** The Brassman (on its feet, dazed with its stars, or flat out), and the capsule flying loose and lying on the floor. */
 export function drawBsFront(f: Frame): void {
   const { ctx, level, camX, state, alpha, tune } = f;
+  drawSurges(ctx, state, level.floorY, camX, alpha);
   const def = level.brass;
   const b = state.brass;
   if (!def || !b) return;
@@ -445,6 +447,44 @@ export function drawBsFront(f: Frame): void {
       py = fromY + (py - fromY) * k - Math.sin(k * Math.PI) * 30;
     } else rect(ctx, K.glow, Math.round(px - 4), r.y - 4, r.w + 8, r.h + 6);
     put(ctx, cap, px, py);
+  }
+}
+
+/**
+ * The radiation surges: a crackling green bolt running left along the floor,
+ * its bright head in front and a flickering tail of sparks behind. Drawn in
+ * code (no art for it yet).
+ */
+function drawSurges(ctx: Ctx, state: SimState, floorY: number, camX: number, alpha: number): void {
+  for (const sg of state.surges) {
+    const x = Math.round(sg.prevX + (sg.x - sg.prevX) * alpha - camX);
+    if (!on(x - 24, SURGE.w + 48)) continue;
+    const r = surgeRect(floorY, 0);
+    const y = r.y;
+    const h = r.h;
+    const mid = y + h / 2;
+    const flick = sg.age % 6 < 3;
+    // The glow on the floor under it, and round it.
+    rect(ctx, 'rgba(95, 224, 138, 0.16)', x - 4, floorY - 2, SURGE.w + 20, 2);
+    rect(ctx, 'rgba(95, 224, 138, 0.22)', x - 3, y - 3, SURGE.w + 8, h + 6);
+    rect(ctx, 'rgba(95, 224, 138, 0.35)', x - 1, y - 1, SURGE.w + 2, h + 2);
+    // The body: a zigzag of light, its points jumping each few steps.
+    for (let i = 0; i < SURGE.w; i += 3) {
+      const k = (i / 3 + Math.floor(sg.age / 3)) % 4;
+      const dy = k === 0 ? -3 : k === 1 ? 0 : k === 2 ? 3 : 0;
+      rect(ctx, K.green, x + i, mid - 2 + dy, 3, 4);
+      rect(ctx, '#d8ffe4', x + i, mid - 1 + dy, 3, 2);
+    }
+    // The head: a bright knot at the front.
+    rect(ctx, K.green, x - 2, mid - 4, 7, 8);
+    rect(ctx, '#f4fff6', x - 1, mid - 2, 5, 4);
+    // Sparks thrown off behind.
+    for (let n = 0; n < 4; n++) {
+      const sx = x + SURGE.w + 2 + ((sg.age * 3 + n * 7) % 16);
+      const sy = mid + (((sg.age + n * 5) % 7) - 3) * 2;
+      if ((n + (flick ? 0 : 1)) % 2 === 0) rect(ctx, '#d8ffe4', sx, sy, 2, 2);
+      else rect(ctx, 'rgba(95, 224, 138, 0.7)', sx, sy, 1, 1);
+    }
   }
 }
 

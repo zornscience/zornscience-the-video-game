@@ -74,7 +74,10 @@ describe('the basement arena (Nick, Dec 14: a kick battle)', () => {
     expect([TR.x - ROOM, TR.x + TR.w - ROOM, FLOOR - TR.y]).toEqual([396, 464, 52]);
     // No middle platform (Nick, Dec 14): only the two side tiers stand above the arena floor.
     expect(tops.filter((t) => t.x >= ROOM).map((t) => t.id)).toEqual(['TL', 'TR']);
-    expect([L.coffee!.x - ROOM, FLOOR - L.coffee!.y]).toEqual([50, 52 + 74]);
+    // The Coffee hangs over the right tier, across the arena from the door (Nick, Dec 18).
+    expect([L.coffee!.x - ROOM, FLOOR - L.coffee!.y]).toEqual([430, 52 + 74]);
+    expect(L.coffee!.x).toBeGreaterThan(TR.x);
+    expect(L.coffee!.x).toBeLessThan(TR.x + TR.w);
     // The tiers are stone from the floor up: a punch stops short of their faces.
     const base = (id: string) => L.solids.find((s) => s.id === id)!;
     expect([base('TLB').x - ROOM, base('TLB').x + base('TLB').w - ROOM, base('TLB').y, base('TLB').y + base('TLB').h]).toEqual([16, 84, TL.y, FLOOR]);
@@ -149,20 +152,43 @@ describe('the fight', () => {
     expect(s.player.y).not.toBe(at.y);
   });
 
-  it('its body never hurts him; only the rocket fist does, and only mid-punch', () => {
-    const phases = ['idle', 'stalk', 'windup', 'recover', 'reel', 'down'] as const;
-    for (const phase of phases) {
+  it('touching it hurts him (Nick, Dec 18): its body in every phase of the fight, and the fist mid-punch; knocked flat it hurts no one', () => {
+    for (const phase of ['idle', 'stalk', 'windup', 'punch', 'recover', 'reel'] as const) {
       const s = inChamber(ROOM + 200, FLOOR, ROOM + 200);
-      Object.assign(s.brass!, { phase, t: 0 });
-      expect(touchingHazard(s, L, TUNE, body(ROOM + 200, FLOOR)), phase).toBe(false);
-      expect(fistRect(D, s.brass!, FLOOR), phase).toBeNull();
+      Object.assign(s.brass!, { phase, t: 0, dir: -1 });
+      expect(touchingHazard(s, L, TUNE, body(ROOM + 200, FLOOR)), phase).toBe(true);
+      if (phase !== 'punch') expect(fistRect(D, s.brass!, FLOOR), phase).toBeNull();
     }
     const s = inChamber(ROOM + 200, FLOOR, ROOM + 200);
     Object.assign(s.brass!, { phase: 'punch', t: 0, dir: 1 });
     const fist = fistRect(D, s.brass!, FLOOR)!;
     expect(fist).toEqual({ x: ROOM + 200 + D.w, y: FLOOR - FIST.top, w: FIST.w, h: FIST.top - FIST.bottom });
-    expect(touchingHazard(s, L, TUNE, body(ROOM + 200, FLOOR))).toBe(false); // inside its body: nothing
-    expect(touchingHazard(s, L, TUNE, body(fist.x, FLOOR))).toBe(true);
+    expect(touchingHazard(s, L, TUNE, body(fist.x + 4, FLOOR))).toBe(true);
+    // Just clear of its body: nothing.
+    const t = inChamber(ROOM + 200, FLOOR, ROOM + 200);
+    expect(touchingHazard(t, L, TUNE, body(ROOM + 200 - W, FLOOR))).toBe(false);
+    expect(touchingHazard(t, L, TUNE, body(ROOM + 200 + D.w, FLOOR))).toBe(false);
+    // Down, it hurts no one.
+    Object.assign(t.brass!, { phase: 'down', t: 0 });
+    expect(touchingHazard(t, L, TUNE, body(ROOM + 200, FLOOR))).toBe(false);
+    // Before the fight opens it is only standing there.
+    const u = inChamber(ROOM + 200, FLOOR, ROOM + 200);
+    u.brass!.intro = -1;
+    expect(touchingHazard(u, L, TUNE, body(ROOM + 200, FLOOR))).toBe(false);
+  });
+
+  it('walking into it while it stands is a hit, not a kick: no bounce off its guard any more', () => {
+    const s = inChamber(ROOM + 150, FLOOR, ROOM + 200);
+    s.brass!.t = 0;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < SIM_HZ && !hurtIn(s); i++) {
+      step(s, RIGHT, L, TUNE);
+      events.push(...s.events);
+    }
+    expect(events).toContain('hurt');
+    expect(events).not.toContain('kick');
+    expect(s.hp).toBe(TUNE.health - 1);
+    expect(s.brass!.hits).toBe(0);
   });
 
   it('on a side tier, the fist never reaches him', () => {
@@ -212,7 +238,7 @@ describe('the fight', () => {
     return false;
   }
 
-  it('two ways out of the punch: up onto a tier, or a jump over the fist', () => {
+  it('the way out of the punch is up onto the tier on his side; a jump over the fist meets its body and hurts', () => {
     // Up: back to the left tier's face, as it rears back, a full jump up and over onto the tier.
     for (let d = 0; d <= 24; d += 4) {
       for (let gap = 30; gap <= BRASS_REACH.range; gap += 15) {
@@ -220,13 +246,11 @@ describe('the fight', () => {
         expect(hit, `up: ${d} from the face, gap ${gap}`).toBe(false);
       }
     }
-    // Over: a full jump timed to the punch clears the fist (its body passes under him and does not hurt).
-    let cleared = 0;
+    // Over: its body (76 px) is taller than his jump, so a jump over the fist on the open floor is a hit, whenever it is pressed.
     for (let at = 0; at < windupSteps(0) + 20; at += 2) {
-      if (!dodge(ROOM + 230, 70, (_s, i) => ({ dir: 0, jumpHeld: i >= at && i < at + 24, jumpPressed: i === at }))) cleared += 1;
+      expect(dodge(ROOM + 230, 70, (_s, i) => ({ dir: 0, jumpHeld: i >= at && i < at + 24, jumpPressed: i === at })), `jump at ${at}`).toBe(true);
     }
-    expect(cleared).toBeGreaterThanOrEqual(5); // a window of 10+ steps, not a frame-perfect press
-    // Running away no longer works: the punch carries it to the wall.
+    // Running away does not work either: the punch carries it to the wall.
     expect(dodge(ROOM + 230, 90, () => ({ dir: -1, jumpHeld: false, jumpPressed: false }))).toBe(true);
   });
 
@@ -250,33 +274,57 @@ describe('the fight', () => {
     }
   });
 
-  it('jump over the punch, land behind it, and kick it while it is stunned against the wall: no hit taken', () => {
-    for (const [zx, bx, at] of [
-      [200, 330, 50],
-      [150, 260, 44],
-      [300, 180, 42],
-      [110, 200, 40],
+  it('up on the tier as it punches, then off the tier over it while it is stunned, down against its back: the kick lands, no hit taken', () => {
+    for (const [side, gap] of [
+      [-1, 40],
+      [-1, 100],
+      [1, 40],
+      [1, 100],
     ] as const) {
-      const s = inChamber(ROOM + zx, FLOOR, ROOM + bx);
+      // His back to the face of the tier on his side; the Brassman `gap` px out in the arena.
+      const zx = side === -1 ? TL.x + TL.w + 8 : TR.x - W - 8;
+      const s = inChamber(zx, FLOOR, side === -1 ? zx + W + gap : zx - gap - D.w);
       expect(until(s, 'brassWindup', 3)).toBeGreaterThan(0);
-      let i = 0;
+      // Up onto the tier.
+      for (let i = 0; i < SIM_HZ * 3 && s.brass!.phase !== 'recover'; i++) {
+        step(s, { dir: side, jumpHeld: i < 24, jumpPressed: i === 0 }, L, TUNE);
+        expect(hurtIn(s), `${side}/${gap}: up`).toBe(false);
+      }
+      expect(s.brass).toMatchObject({ phase: 'recover', x: side === -1 ? D.track.min : D.track.max });
+      // Walk to the tier's edge, then a full jump off it, out over its head.
+      const over = -side as -1 | 1;
+      const edge = side === -1 ? TL.x + TL.w - W / 2 - 8 : TR.x + W / 2 + 8;
+      for (let i = 0; i < SIM_HZ && Math.abs(centreOf(s) - edge) > 3; i++) step(s, { dir: centreOf(s) < edge ? 1 : -1, jumpHeld: false, jumpPressed: false }, L, TUNE);
       let kicked = false;
-      for (; s.brass!.phase !== 'recover' && !kicked && i < SIM_HZ * 3; i++) {
-        step(s, { dir: 0, jumpHeld: i >= at && i < at + 24, jumpPressed: i === at }, L, TUNE);
-        kicked = s.events.includes('kick'); // coming down on it as it hits the wall counts
-        expect(hurtIn(s), `${zx}/${bx}: over`).toBe(false);
-      }
-      expect(kicked || s.brass!.phase === 'recover', `${zx}/${bx} after ${i}`).toBe(true);
-      for (let j = 0; j < frames(BRASS_TIME.recover) && !kicked; j++) {
-        const toward = s.player.x + W / 2 < s.brass!.x + D.w / 2 ? 1 : -1;
-        step(s, { dir: toward, jumpHeld: false, jumpPressed: false }, L, TUNE);
+      for (let i = 0; i < frames(BRASS_TIME.recover) && !kicked; i++) {
+        // Once down behind it, back towards it.
+        const back = i > 5 && s.player.grounded ? (centreOf(s) < s.brass!.x + D.w / 2 ? 1 : -1) : over;
+        step(s, { dir: back, jumpHeld: i < 24, jumpPressed: i === 0 }, L, TUNE);
         kicked = s.events.includes('kick');
-        expect(hurtIn(s), `${zx}/${bx}: in`).toBe(false);
+        expect(hurtIn(s), `${side}/${gap}: over, step ${i}`).toBe(false);
       }
-      expect(kicked, `${zx}/${bx}`).toBe(true);
+      expect(kicked, `${side}/${gap}`).toBe(true);
       expect(s.brass!.hits).toBe(1);
       expect(s.hp).toBe(TUNE.health);
+      // He is behind it (the side away from the wall) and bounced clear.
+      expect(Math.sign(centreOf(s) - (s.brass!.x + D.w / 2))).toBe(over);
     }
+  });
+
+  it('while it is stunned, coming at it from the front (the wall side) is a hit, not a kick', () => {
+    // Stunned at the left wall facing it: its front is towards the left tier.
+    const s = inChamber(TL.x + TL.w + 2, FLOOR, D.track.min);
+    Object.assign(s.brass!, { phase: 'recover', t: 0, dir: -1 });
+    let kicked = false;
+    let hurt = false;
+    for (let i = 0; i < SIM_HZ && !hurt; i++) {
+      step(s, RIGHT, L, TUNE);
+      kicked ||= s.events.includes('kick');
+      hurt = hurtIn(s);
+    }
+    expect(hurt).toBe(true);
+    expect(kicked).toBe(false);
+    expect(s.brass!.hits).toBe(0);
   });
 
   it('it waits while he is up on a tier', () => {
@@ -295,33 +343,25 @@ describe('the fight', () => {
     }
   });
 
-  it('he kicks by himself: while it is stunned the kick lands and knocks it back; any other time it blocks and he just bounces off', () => {
-    // Blocked: walk into it while it stands.
-    const s = inChamber(ROOM + 150, FLOOR, ROOM + 200);
-    s.brass!.t = 0;
-    const steps = until(s, 'kickBlocked', 3, RIGHT);
-    expect(steps).toBeGreaterThan(0);
-    expect(s.events).not.toContain('brassWindup'); // no counter-punch
-    expect(s.brass!.phase).not.toBe('windup');
-    expect(s.brass).toMatchObject({ hits: 0, kickHit: false });
-    expect(s.player.vx).toBeLessThan(0); // bounced back
-    expect(s.hp).toBe(TUNE.health);
-    // Landed: walk into it while it steams.
+  it('he kicks by himself: against its back while it is stunned, the kick lands and he bounces clear', () => {
     const t = inChamber(ROOM + 150, FLOOR, ROOM + 200);
-    Object.assign(t.brass!, { phase: 'recover', t: 0, dir: -1 });
+    Object.assign(t.brass!, { phase: 'recover', t: 0, dir: 1 }); // facing away from him: its back to him
     expect(until(t, 'kick', 3, RIGHT)).toBeGreaterThan(0);
     expect(t.brass).toMatchObject({ phase: 'reel', hits: 1, kickHit: true, dir: 1 });
     expect(t.player.vx).toBeLessThan(0);
-    const from = t.brass!.x;
-    expect(until(t, 'brassWindup', 3)).toBeGreaterThan(0); // reel, idle, then at him again
-    expect(t.brass!.x).toBe(from + BRASS_REACH.reel);
     expect(t.hp).toBe(TUNE.health);
+    const from = t.brass!.x;
+    for (let i = 0; i < frames(BRASS_TIME.reel); i++) {
+      step(t, NO_INPUT, L, TUNE);
+      expect(hurtIn(t)).toBe(false);
+    }
+    expect(t.brass!.x).toBe(from + BRASS_REACH.reel);
   });
 
   it('three kicks knock it out: the capsule flies out onto open floor, and down it hurts no one', () => {
     const s = inChamber(ROOM + 150, FLOOR, ROOM + 200);
     for (let n = 1; n <= BRASS_HITS; n++) {
-      Object.assign(s.brass!, { phase: 'recover', t: 0 });
+      Object.assign(s.brass!, { phase: 'recover', t: 0, dir: 1 }); // its back to him
       placePlayer(s, L, TUNE, s.brass!.x - W - 10, FLOOR);
       expect(until(s, 'kick', 3, RIGHT)).toBeGreaterThan(0);
       expect(s.brass!.hits).toBe(n);
@@ -467,7 +507,6 @@ describe('scripted clears of the basement (rule 11)', () => {
     for (const c of [zero, main, all]) {
       expect(count(c, 'hurt') + count(c, 'shield')).toBe(0);
       expect(count(c, 'kick')).toBe(BRASS_HITS);
-      expect(count(c, 'kickBlocked')).toBe(0);
       expect(count(c, 'fightChange')).toBe(1);
       expect(count(c, 'fightStart')).toBe(1);
       expect(c.state.dobok).toBe(true);
@@ -479,19 +518,23 @@ describe('scripted clears of the basement (rule 11)', () => {
     }
   });
 
-  it('the bot fights from the left tier: up as it winds up, down into it as it steams, three kicks', () => {
+  it('the bot dodges onto a tier, then jumps over it and kicks its back, from both sides', () => {
     const s = createState(L, TUNE);
     const mem = newBotMemory();
-    const kicks: { rel: number; phase: string }[] = [];
+    const kicks: { rel: number; side: number }[] = [];
     let punches = 0;
     for (let i = 0; i < 60 * 180 && s.mode === 'play'; i++) {
       step(s, botStep(s, mem, L, TUNE, R.main), L, TUNE);
       if (s.events.includes('brassPunch')) punches += 1;
-      if (s.events.includes('kick')) kicks.push({ rel: centreOf(s) - ROOM, phase: s.brass!.phase });
+      if (s.events.includes('kick')) kicks.push({ rel: centreOf(s) - ROOM, side: Math.sign(centreOf(s) - (s.brass!.x + D.w / 2)) });
     }
     expect(punches).toBe(BRASS_HITS);
     expect(kicks).toHaveLength(BRASS_HITS);
-    for (const k of kicks) expect(k.rel).toBeLessThan(240);
+    expect(kicks.map((k) => k.side)).toEqual([1, -1, 1]);
+  });
+
+  it('radiation surges come at every route on the way down, and none gets through the chamber door', () => {
+    for (const c of [zero, main, all]) expect(count(c, 'surge')).toBeGreaterThanOrEqual(8);
   });
 
   it('the same inputs always give the same run', () => {

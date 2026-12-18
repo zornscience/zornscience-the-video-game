@@ -1604,6 +1604,7 @@ if (DEBUG_HOOK) {
         doors: game.sim.doors.map((d) => ({ ...d })),
         brass: game.sim.brass ? { ...game.sim.brass } : null,
         brassWoke: game.sim.brassWoke,
+        surges: game.sim.surges.map((g) => ({ ...g })),
         dobok: game.sim.dobok,
         carts: game.sim.carts.map((c) => ({ ...c })),
         jets: game.sim.jets.map((j) => ({ ...j })),
