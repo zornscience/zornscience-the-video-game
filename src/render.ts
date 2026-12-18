@@ -78,7 +78,7 @@ import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
 import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
-import { drawPhoneStudents } from './students';
+import { drawPhoneStudents, drawTeachers } from './students';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -626,6 +626,7 @@ export function render(
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   // Students on their phones, oblivious to all of it: part of the room, behind everything in play.
   drawPhoneStudents(ctx, level, camX, state.tick);
+  drawTeachers(ctx, level, camX, state.tick); // the staff office has teachers instead (Nick, Dec 18)
   const centreX = p.x + tune.playerWidth / 2;
   // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);

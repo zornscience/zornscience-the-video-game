@@ -291,7 +291,7 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
   drawWelcome(ctx, floorY, camX, d.welcome, notes.welcome);
   // No light panel where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
   const hole = (x: number, w: number): boolean => level.staticlings.some((z) => z.drop && !z.drop.portal && z.startX + 9 - camX > x - 22 && z.startX + 9 - camX < x + w + 22);
-  drawDropCeiling(ctx, camX, d.stained, hole);
+  drawDropCeiling(ctx, camX, hole);
 
   const tv = wallTv(TV_BANNER);
   for (const x of d.tvs) if (on(x - camX, tv.width / 2)) put(ctx, tv, x - camX, floorY - DECOR.tvTop);
@@ -346,7 +346,7 @@ export function drawOfficeFloor(ctx: Ctx, level: Level, camX: number): void {
 /** The room behind a scene: cream wall, baseboard, drop ceiling and maple floor, with the floor at floorY. */
 export function drawOfficeBackdrop(ctx: Ctx, floorY: number): void {
   drawCreamWall(ctx, floorY, 0);
-  drawDropCeiling(ctx, 0, [], () => false);
+  drawDropCeiling(ctx, 0, () => false);
   drawMapleFloor(ctx, floorY, 0);
 }
 

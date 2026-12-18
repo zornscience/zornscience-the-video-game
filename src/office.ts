@@ -268,7 +268,6 @@ const PLAN = {
       { x: 254, note: 'thank' },
     ] as { x: number; note: 'subs' | 'thank' }[],
     welcome: [272],
-    stained: [352],
     copierSigns: { C1: 'color', C2: 'bw', C3: 'color', C4: 'bw' } as Record<string, 'color' | 'bw'>,
     posters: [
       { x: 15, kind: 'wash' },
@@ -430,7 +429,6 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
       trees: d.trees.map(px),
       notes: d.notes.map((n) => ({ x: px(n.x), note: n.note })),
       welcome: d.welcome.map(px),
-      stained: d.stained.map(px),
       copierSigns: d.copierSigns,
       posters: d.posters.map((p) => ({ x: px(p.x), kind: p.kind })),
     },

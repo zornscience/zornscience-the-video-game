@@ -88,3 +88,10 @@ Nick asked for three changes after playing (Dec 11).
 - **Carts and desks.** A desk over a cart lane (D6, D7, D8, D16) is now a counter fixed to the wall on two brackets. Nothing stands on the floor in a lane, so a cart never meets a leg; it rolls along in front of the counter.
 
 How hard it is: with the scripted player, which only jumps when a rehearsal says the jump lands and nothing hurts it for half a second after, the three landings take about 27 s, and a whole careful run about 69 to 80 s (was 49 to 56). Measured from a fixed spot at the platform's end, a jump onto the lid works about a quarter of the time, in windows of 1 to 4 s, with gaps of up to about 9 s between them. This is emulated, not played: whether it feels fair on a phone with two thumbs needs a person.
+
+## December 18: teachers only, no stained glass
+
+Nick asked for teachers, not students, in the staff office, and for the multicoloured light near the end to go.
+
+- **Teachers.** The phone students no longer stand in the office (`NO_STUDENTS` in `src/students.ts`, and the office no longer loads their sheet). Teachers stand on the same open floor instead (`officeTeachers`, `drawTeachers`), placed by the same rules, so they never stand in or beside anything in play. The art is Nick's two teacher sheets in `sprite-packs/level-5/teachers/`, cut by `python3 scripts/cut-teachers.py` into `src/assets/teachers-sheet.png` and `src/teacherspack.ts`: 57 px tall (Mr. Zorn is 60), each drawn teacher in three shirt colours. They stand still and every twelve seconds or so read, think, wave, point, explain or check a calculator. The walk frames are cut but not used.
+- **Stained glass.** The stained-glass ceiling panel at tile 352 and its coloured glow are gone; plain ceiling there now.

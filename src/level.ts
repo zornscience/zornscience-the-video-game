@@ -277,7 +277,6 @@ export interface OfficeDecor {
   trees: number[]; // centre of each little Christmas tree
   notes: { x: number; note: 'subs' | 'thank' }[]; // left edge of each small sign: Substitute Folders, Thank a Teacher
   welcome: number[]; // centre of each WELCOME cut-out on a brick wall's ledge
-  stained: number[]; // left edge of each stained-glass ceiling panel
   copierSigns: Record<string, 'color' | 'bw'>; // the hand-made sign taped to each copier
 }
 

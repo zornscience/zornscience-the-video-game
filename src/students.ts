@@ -8,6 +8,7 @@ import type { Level, Rect } from './level';
 import { LOCKER } from './level';
 import { pack, type PackId } from './pack';
 import { PHONE_STUDENT_ANCHOR, PHONE_STUDENTS } from './phonestudentspack';
+import { TEACHER_ANCHOR, TEACHERS } from './teacherspack';
 import type { Ctx } from './palette';
 import { put1 } from './pix';
 import { VIEW } from './tunables';
@@ -22,8 +23,10 @@ export interface PhoneStudent {
 /** How the students are spread out. Gaps are in px between neighbours that are not a pair. */
 export const STUDENT_SPACING = { gapMin: 200, gapMax: 420, pairChance: 0.3, pairGap: 26, clear: 18, edge: 160 } as const;
 
-/** No students in Level 9: the basement is the Brassman's. */
-const NO_STUDENTS: ReadonlySet<Level['id']> = new Set(['basement']);
+/** No students in Level 9 (the basement is the Brassman's), and none in the staff office: only teachers there (Nick, Dec 18). */
+const NO_STUDENTS: ReadonlySet<Level['id']> = new Set(['basement', 'office']);
+/** The levels where teachers stand about instead, on the same open floor the students would use. */
+const TEACHER_LEVELS: ReadonlySet<Level['id']> = new Set(['office']);
 
 function hash(n: number): number {
   let h = (n * 2654435761) >>> 0;
@@ -81,59 +84,86 @@ export function busySpans(level: Level): [number, number][] {
 
 /** How close the same face may come again: a drawn student (any colourway) skips this many neighbours, a colourway this many more. */
 export const STUDENT_REPEATS = { face: 2, look: 8 } as const;
+/** The same for teachers: there are only two drawn, so a face may not stand next to itself, and a colourway skips four. */
+export const TEACHER_REPEATS = { face: 1, look: 4 } as const;
+/** Two teachers talking stand further apart than two students on their phones: their hands move. */
+export const TEACHER_PAIR_GAP = 36;
+
+interface Cast {
+  count: number;
+  drawn: number;
+  repeats: { face: number; look: number };
+  pairGap: number; // px between two standing together
+}
+const STUDENT_CAST: Cast = { count: PHONE_STUDENTS.count, drawn: PHONE_STUDENTS.drawn, repeats: STUDENT_REPEATS, pairGap: STUDENT_SPACING.pairGap };
+const TEACHER_CAST: Cast = { count: TEACHERS.count, drawn: TEACHERS.drawn, repeats: TEACHER_REPEATS, pairGap: TEACHER_PAIR_GAP };
 
 /**
- * The student to stand next, from `start` on round the sheet: not the same drawn student as either of the last
- * two (whatever its colours), and not the same colourway as any of the last eight.
+ * The person to stand next, from `start` on round the sheet: not the same drawn person as any of the last
+ * `face` (whatever its colours), and not the same colourway as any of the last `look`.
  */
-function nextStudent(start: number, before: readonly PhoneStudent[]): number {
-  const n = PHONE_STUDENTS.count;
-  const faces = before.slice(-STUDENT_REPEATS.face).map((s) => s.who % PHONE_STUDENTS.drawn);
-  const looks = before.slice(-STUDENT_REPEATS.look).map((s) => s.who);
+function nextPerson(cast: Cast, start: number, before: readonly PhoneStudent[]): number {
+  const n = cast.count;
+  const faces = before.slice(-cast.repeats.face).map((s) => s.who % cast.drawn);
+  const looks = before.slice(-cast.repeats.look).map((s) => s.who);
   for (let i = 0; i < n; i++) {
-    const who = (start + i * 7) % n; // 7 and 18 share no factor, so this visits every student
-    if (!faces.includes(who % PHONE_STUDENTS.drawn) && !looks.includes(who)) return who;
+    const who = (start + i * 7) % n; // 7 shares no factor with 18 or 6, so this visits everyone
+    if (!faces.includes(who % cast.drawn) && !looks.includes(who)) return who;
   }
   return start % n;
 }
 
 const cache = new Map<Level, PhoneStudent[]>();
+const teacherCache = new Map<Level, PhoneStudent[]>();
 
 /** Where this level's students stand, left to right. The same every time for the same level. */
 export function phoneStudents(level: Level): PhoneStudent[] {
   const known = cache.get(level);
   if (known) return known;
-  const out: PhoneStudent[] = [];
-  if (!NO_STUDENTS.has(level.id)) {
-    const spans = busySpans(level);
-    const half = 12 + STUDENT_SPACING.clear; // a student's half width, and room round it
-    const free = (x: number): boolean => x - half >= 0 && x + half <= level.width && !spans.some(([a, b]) => x + half > a && x - half < b);
-    const seed = [...level.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 100003, 7) * 97;
-    let k = 0;
-    let x = 0;
-    while (x < level.width) {
-      if (!free(x)) {
-        x += 8;
-        continue;
-      }
-      const r = hash(seed + k * 13);
-      const who = nextStudent(Math.floor(hash(seed + k * 17 + 3) * PHONE_STUDENTS.count), out);
-      // Most face the way he runs, so their phones are what you see; some face back.
-      const flip = hash(seed + k * 19 + 5) < 0.3;
-      out.push({ x, who, flip, phase: Math.floor(hash(seed + k * 23 + 1) * 600) });
-      k++;
-      // Sometimes two stand together, facing each other, each on their own phone.
-      const pair = x + STUDENT_SPACING.pairGap;
-      if (r < STUDENT_SPACING.pairChance && free(pair)) {
-        out[out.length - 1]!.flip = false;
-        out.push({ x: pair, who: nextStudent(Math.floor(hash(seed + k * 37 + 11) * PHONE_STUDENTS.count), out), flip: true, phase: Math.floor(hash(seed + k * 29) * 600) });
-        k++;
-        x = pair;
-      }
-      x += STUDENT_SPACING.gapMin + Math.floor(hash(seed + k * 31 + 9) * (STUDENT_SPACING.gapMax - STUDENT_SPACING.gapMin));
-    }
-  }
+  const out = NO_STUDENTS.has(level.id) ? [] : crowd(level, STUDENT_CAST);
   cache.set(level, out);
+  return out;
+}
+
+/** Where the staff office's teachers stand, left to right: the open floor the students would have had. */
+export function officeTeachers(level: Level): PhoneStudent[] {
+  const known = teacherCache.get(level);
+  if (known) return known;
+  const out = TEACHER_LEVELS.has(level.id) ? crowd(level, TEACHER_CAST) : [];
+  teacherCache.set(level, out);
+  return out;
+}
+
+function crowd(level: Level, cast: Cast): PhoneStudent[] {
+  const nextStudent = (start: number, before: readonly PhoneStudent[]): number => nextPerson(cast, start, before);
+  const out: PhoneStudent[] = [];
+  const spans = busySpans(level);
+  const half = 12 + STUDENT_SPACING.clear; // a student's half width, and room round it
+  const free = (x: number): boolean => x - half >= 0 && x + half <= level.width && !spans.some(([a, b]) => x + half > a && x - half < b);
+  const seed = [...level.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 100003, 7) * 97;
+  let k = 0;
+  let x = 0;
+  while (x < level.width) {
+    if (!free(x)) {
+      x += 8;
+      continue;
+    }
+    const r = hash(seed + k * 13);
+    const who = nextStudent(Math.floor(hash(seed + k * 17 + 3) * cast.count), out);
+    // Most face the way he runs (students: so their phones are what you see); some face back.
+    const flip = hash(seed + k * 19 + 5) < 0.3;
+    out.push({ x, who, flip, phase: Math.floor(hash(seed + k * 23 + 1) * 600) });
+    k++;
+    // Sometimes two stand together, facing each other (students each on their own phone).
+    const pair = x + cast.pairGap;
+    if (r < STUDENT_SPACING.pairChance && free(pair)) {
+      out[out.length - 1]!.flip = false;
+      out.push({ x: pair, who: nextStudent(Math.floor(hash(seed + k * 37 + 11) * cast.count), out), flip: true, phase: Math.floor(hash(seed + k * 29) * 600) });
+      k++;
+      x = pair;
+    }
+    x += STUDENT_SPACING.gapMin + Math.floor(hash(seed + k * 31 + 9) * (STUDENT_SPACING.gapMax - STUDENT_SPACING.gapMin));
+  }
   return out;
 }
 
@@ -159,5 +189,33 @@ export function drawPhoneStudents(ctx: Ctx, level: Level, camX: number, tick: nu
     const x = Math.round(s.x - camX) - A.x;
     if (x + A.w < 0 || x > VIEW.width) continue;
     put1(ctx, pack(studentFrameId(s.who, studentFrame(s, tick))), x, level.floorY - A.y, s.flip);
+  }
+}
+
+/**
+ * Which frame a teacher shows at `tick` (columns of the sheet: 4 standing, 5 explaining, 6 and 7 waving, 8
+ * pointing, 9 a calculator, 10 reading, 11 thinking). Mostly they stand; every twelve seconds or so each one
+ * does something for a little under three, a different thing each time.
+ */
+export function teacherFrame(s: PhoneStudent, tick: number): number {
+  const t = tick + s.phase;
+  const k = t % 720;
+  if (k < 520 || k >= 690) return 4;
+  const pose = TEACHER_POSES[(s.who + Math.floor(t / 720)) % TEACHER_POSES.length]!;
+  return pose === 6 ? (Math.floor(k / 12) % 2 === 0 ? 6 : 7) : pose;
+}
+const TEACHER_POSES = [11, 10, 5, 9, 6, 8] as const;
+
+export function teacherFrameId(who: number, frame: number): PackId {
+  return `teacher-${who}-${frame}` as PackId;
+}
+
+/** Draw the staff office's teachers that are on screen, like the students: part of the room. */
+export function drawTeachers(ctx: Ctx, level: Level, camX: number, tick: number): void {
+  const A = TEACHER_ANCHOR;
+  for (const s of officeTeachers(level)) {
+    const x = Math.round(s.x - camX) - A.x;
+    if (x + A.w < 0 || x > VIEW.width) continue;
+    put1(ctx, pack(teacherFrameId(s.who, teacherFrame(s, tick))), x, level.floorY - A.y, s.flip);
   }
 }

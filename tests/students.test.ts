@@ -1,16 +1,17 @@
 // The students on their phones are scenery: on open floor, clear of everything in play, most in pajamas.
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { busySpans, phoneStudents, studentFrame, STUDENT_REPEATS, STUDENT_SPACING } from '../src/students';
+import { busySpans, officeTeachers, phoneStudents, studentFrame, STUDENT_REPEATS, STUDENT_SPACING, TEACHER_PAIR_GAP, TEACHER_REPEATS, teacherFrame } from '../src/students';
+import { TEACHERS, TEACHER_FRAMES } from '../src/teacherspack';
 import { PHONE_STUDENTS, PHONE_STUDENT_FRAMES } from '../src/phonestudentspack';
 
 describe('students staring at their phones', () => {
   const levels = LEVELS.map((e) => e.level);
 
-  it('stand in every level but the basement, a fair number in each', () => {
+  it('stand in every level but the basement and the staff office, a fair number in each', () => {
     for (const level of levels) {
       const n = phoneStudents(level).length;
-      if (level.id === 'basement') expect(n, level.id).toBe(0);
+      if (level.id === 'basement' || level.id === 'office') expect(n, level.id).toBe(0);
       else expect(n, `${level.id}: ${n}`).toBeGreaterThanOrEqual(4);
     }
   });
@@ -69,5 +70,54 @@ describe('students staring at their phones', () => {
 
   it('report', () => {
     for (const level of levels) console.log(level.id, phoneStudents(level).map((s) => `${Math.round(s.x)}${s.flip ? '<' : '>'}${s.who}`).join(' '));
+  });
+});
+
+describe('teachers in the staff office (Nick, Dec 18: teachers only, no students)', () => {
+  const levels = LEVELS.map((e) => e.level);
+  const office = levels.find((l) => l.id === 'office')!;
+
+  it('stand only in the office, a fair number of them', () => {
+    for (const level of levels) {
+      const n = officeTeachers(level).length;
+      if (level.id === 'office') expect(n).toBeGreaterThanOrEqual(4);
+      else expect(n, level.id).toBe(0);
+    }
+    expect(Object.keys(TEACHER_FRAMES)).toHaveLength(TEACHERS.count * TEACHERS.frames);
+  });
+
+  it('keep clear of everything in play, like the students', () => {
+    const spans = busySpans(office);
+    for (const s of officeTeachers(office)) {
+      for (const [a, b] of spans) expect(s.x + 12 <= a || s.x - 12 >= b, `teacher at ${s.x} vs [${a}, ${b}]`).toBe(true);
+      expect(s.x).toBeLessThan(office.exit.x - 100);
+    }
+  });
+
+  it('never stand next to their own face or near the same colourway, and pairs leave room for their hands', () => {
+    const list = officeTeachers(office);
+    list.forEach((s, i) => {
+      for (let j = Math.max(0, i - TEACHER_REPEATS.face); j < i; j++) expect(list[j]!.who % TEACHERS.drawn, `#${i}`).not.toBe(s.who % TEACHERS.drawn);
+      for (let j = Math.max(0, i - TEACHER_REPEATS.look); j < i; j++) expect(list[j]!.who, `#${i}`).not.toBe(s.who);
+      if (i > 0) expect(s.x - list[i - 1]!.x).toBeGreaterThanOrEqual(TEACHER_PAIR_GAP);
+    });
+  });
+
+  it('mostly stand, and now and then do something: read, think, wave, point', () => {
+    const s = { x: 0, who: 0, flip: false, phase: 0 };
+    let standing = 0;
+    const seen = new Set<number>();
+    for (let t = 0; t < 720 * 6; t++) {
+      const f = teacherFrame(s, t);
+      seen.add(f);
+      if (f === 4) standing++;
+    }
+    expect(standing / (720 * 6)).toBeGreaterThan(0.7);
+    expect(seen.size).toBeGreaterThanOrEqual(6);
+    for (const f of seen) expect(f).toBeGreaterThanOrEqual(4); // never a walking frame: they stand still
+  });
+
+  it('report', () => {
+    console.log('office', officeTeachers(office).map((s) => `${Math.round(s.x)}${s.flip ? '<' : '>'}${s.who}`).join(' '));
   });
 });
