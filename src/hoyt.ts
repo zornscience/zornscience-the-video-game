@@ -1,13 +1,14 @@
 // Mr. Hoyt, the drama teacher, rehearsing on the auditorium stage (Nick, Dec 18). He paces one stretch of the
 // stage in front of the grand curtain, stopping to run his blocking: presenting to the house, "one more time",
 // the script, the comedy mask, the headset to the booth, applause, a bow. Like the phone students he is
-// scenery: drawn with the room, behind everything in play, and nothing in the game touches or notices him.
+// scenery: drawn with the room, behind everything in play, and nothing in the game touches or notices him. His
+// sheet loads beside the auditorium's but is never waited on: if it fails, the level plays without him.
 // Where he is comes from the tick, so every run sees the same rehearsal; when Mr. Zorn comes by he stops,
 // turns and applauds him (Nick, Dec 18), and the rehearsal waits for him (HoytClock).
 
 import { HOYT_ANCHOR } from './hoytpack';
 import type { Level } from './level';
-import { pack, type PackId } from './pack';
+import { pack, sheetReady, type PackId } from './pack';
 import type { Ctx } from './palette';
 import { put1 } from './pix';
 import { VIEW } from './tunables';
@@ -120,7 +121,8 @@ const clocks = new WeakMap<Level, HoytClock>();
 /** Draw Mr. Hoyt if this level has him and he is on screen. Call it with the room, before anything in play. */
 export function drawHoyt(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number): void {
   const stretch = level.auditorium?.hoyt;
-  if (!stretch) return;
+  // His sheet is scenery (pack.ts SCENERY): the auditorium starts without it, and he is left out until it is in.
+  if (!stretch || !sheetReady('hoyt')) return;
   let clock = clocks.get(level);
   if (!clock) clocks.set(level, (clock = new HoytClock()));
   const v = clock.view(stretch.from, stretch.to, tick, zornX);
