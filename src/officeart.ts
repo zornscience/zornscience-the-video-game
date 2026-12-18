@@ -19,7 +19,7 @@ import { OFFICE_ANCHORS } from './officepack';
 import { DECOR, cabinets, christmasTree, copierSign, drawBrickWalls, drawCreamWall, drawDropCeiling, drawMapleFloor, drawWelcome, foldingTable, fridge, note, wallTv } from './officedecor';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { blank, put, put1, refit, sprite, type Sprite } from './pix';
+import { blank, put, put1, refit, sprite, trimmed, type Sprite } from './pix';
 import { exitLocked, jamCleared, roamerJet, type BookCartState, type JetState, type SimState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
 
@@ -291,7 +291,7 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
   drawWelcome(ctx, floorY, camX, d.welcome, notes.welcome);
   // No light panel where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
   const hole = (x: number, w: number): boolean => level.staticlings.some((z) => z.drop && !z.drop.portal && z.startX + 9 - camX > x - 22 && z.startX + 9 - camX < x + w + 22);
-  drawDropCeiling(ctx, camX, d.stained, hole);
+  drawDropCeiling(ctx, camX, hole);
 
   const tv = wallTv(TV_BANNER);
   for (const x of d.tvs) if (on(x - camX, tv.width / 2)) put(ctx, tv, x - camX, floorY - DECOR.tvTop);
@@ -346,7 +346,7 @@ export function drawOfficeFloor(ctx: Ctx, level: Level, camX: number): void {
 /** The room behind a scene: cream wall, baseboard, drop ceiling and maple floor, with the floor at floorY. */
 export function drawOfficeBackdrop(ctx: Ctx, floorY: number): void {
   drawCreamWall(ctx, floorY, 0);
-  drawDropCeiling(ctx, 0, [], () => false);
+  drawDropCeiling(ctx, 0, () => false);
   drawMapleFloor(ctx, floorY, 0);
 }
 
@@ -674,7 +674,9 @@ export function drawOfficeCheckpoint(ctx: Ctx, x: number, floorY: number, stampe
 
 /** The service door out to the gymnasium corridor, centred on cx, with its lock lamp. */
 export function drawOfficeDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean, tick: number): void {
-  const door = pack('service-exit');
+  // The pack's door has its own lit running-man sign on top. The way out already has the game's EXIT sign over it,
+  // and two signs on one door read as a mistake (Nick, Dec 18), so the exit door is drawn without its own.
+  const door = trimmed(pack('service-exit'), 0, SERVICE_EXIT_SIGN, 0, 0);
   put(ctx, door, cx - door.width / 4, floorY - door.height / 2);
   // A padlock over the push bar while the jam holds the door; a green lamp once it is open.
   const lx = Math.round(cx - 6);
@@ -692,6 +694,9 @@ export function drawOfficeDoor(ctx: Ctx, cx: number, floorY: number, locked: boo
     rect(ctx, K.lit, lx, ly + 2, 12, 6);
   }
 }
+
+/** Art px at the top of the pack's service door taken up by its lit running-man sign, over the door frame. */
+export const SERVICE_EXIT_SIGN = 32;
 
 /** True while the door at the end is still locked. */
 export function officeDoorLocked(level: Level, state: SimState): boolean {

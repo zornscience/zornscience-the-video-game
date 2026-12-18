@@ -3,9 +3,10 @@
 // line is said once per attempt and not again after a wipeout.
 
 import { chaseOver, chaseTrigger, chaseWaiting, type ChaseRun } from './chase';
+import { guardsFor, stepGuards, type GuardRun } from './guard';
 import type { AtomKind, Level } from './level';
 import type { SimEvent, SimState } from './sim';
-import { frames, type Tunables } from './tunables';
+import { frames, TUNE, type Tunables } from './tunables';
 
 export type GagEvent = 'gagEyeRoll' | 'gagScalp' | 'gagPhysics' | 'gagInput' | 'gagHurt' | 'gagGrounded' | 'gagRide' | 'gagLift' | 'gagBrass' | 'gagBelt' | 'gagBurst' | 'gagCart' | 'gagBall' | 'gagDrop';
 
@@ -22,7 +23,6 @@ export const GAG = {
   shineTime: 1.0,
   popTime: 0.25, // atom ring collapsing
   flyTime: 0.5, // goggles flying off
-  bubbleTime: 1.8, // the pendulum thought after a lift-to-lift hop
 } as const;
 
 export interface Pop {
@@ -49,14 +49,13 @@ export interface GagState {
   ballSaid: boolean; // the first launcher warning on screen has been explained
   dropSaid: boolean; // the first ceiling Staticling has been explained
   chase: ChaseRun | null; // the Brassman waiting at the exit, then dashing out through it as he comes near (Levels 1 to 8); null in Level 9
-  fromLift: number; // the lift he last stood on and has not touched other ground since, -1 otherwise
-  bubble: number; // frames left of the pendulum thought
+  guards: GuardRun[]; // Derrick chasing the cafeteria's Staticlings (Level 4); empty elsewhere
   pops: Pop[];
   fly: { x: number; y: number; dir: -1 | 1; t: number } | null;
   seenAtoms: boolean[];
 }
 
-export function createGags(level: Level, attempt: number): GagState {
+export function createGags(level: Level, attempt: number, tune: Tunables = TUNE): GagState {
   return {
     joke: (((attempt - 1) % JOKE_COUNT) + JOKE_COUNT) % JOKE_COUNT,
     jokeT: -1,
@@ -74,8 +73,7 @@ export function createGags(level: Level, attempt: number): GagState {
     ballSaid: false,
     dropSaid: false,
     chase: chaseWaiting(level),
-    fromLift: -1,
-    bubble: 0,
+    guards: guardsFor(level, tune),
     pops: [],
     fly: null,
     seenAtoms: level.atoms.map(() => false),
@@ -187,8 +185,8 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
     out.push('gagRide');
   }
 
-  // The galleria: the first lift ride is confirmed, the statue is seen once across the first well,
-  // and a hop from one lift straight onto its partner earns a thought about pendulums.
+  // The galleria: the first lift ride is confirmed. (The pendulum thought bubble after a lift-to-lift hop
+  // was taken out, Nick, Dec 18.)
   if (!g.liftSaid && playing && state.lift >= 0) {
     g.liftSaid = true;
     out.push('gagLift');
@@ -223,11 +221,7 @@ export function stepGags(g: GagState, state: SimState, level: Level, tune: Tunab
       if (!chaseOver(g.chase)) g.chase.t += 1;
     } else if (playing && chaseTrigger(g.chase, state, level, tune)) out.push('gagBrass');
   }
-  if (g.bubble > 0) g.bubble -= 1;
-  if (state.lift >= 0) {
-    if (g.fromLift >= 0 && g.fromLift !== state.lift) g.bubble = frames(GAG.bubbleTime);
-    g.fromLift = state.lift;
-  } else if (p.grounded || !playing) g.fromLift = -1;
+  stepGuards(g.guards, state, level, tune);
 
   // Atom rings collapse where they were picked up.
   for (const pop of g.pops) pop.t += 1;

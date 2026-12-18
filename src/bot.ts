@@ -432,7 +432,7 @@ const FH_MOVES: BotMove[] = [
   { at: 351.2, on: FH_LOW, aim: 358.2 }, // across gap Z2
 ];
 
-/** Field House, no atoms: the stairs and decks for the keys, no Coffee. */
+/** Field House, no atoms: the same stairs and decks as the atom routes, no Coffee. Every route beats the coach to the door. */
 export const FH_ZERO: BotRoute = {
   name: 'fieldhouse: zero atoms',
   atoms: 'none',
@@ -701,8 +701,19 @@ function holdForRise(rise: number): number {
  */
 function decide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, route: BotRoute, gated: boolean): BotInput {
   const input = decideRaw(state, mem, level, tune, route, gated);
-  if (!route.coffee && state.coffee.timer > 0 && input.dir !== 0 && input.dir * state.player.vx >= tune.maxSpeed) return { ...input, dir: 0 };
+  if (state.coffee.timer > 0 && input.dir !== 0 && input.dir * state.player.vx >= tune.maxSpeed && (!route.coffee || nearMove(state, mem, tune, route))) return { ...input, dir: 0 };
   return input;
+}
+
+/**
+ * A route that did drink the Coffee still comes up to its next set jump at a normal run, so a hop just
+ * before it (for an atom) does not carry him past the spot the jump is made from.
+ */
+function nearMove(state: SimState, mem: BotMemory, tune: Tunables, route: BotRoute): boolean {
+  const m = route.moves?.[mem.move];
+  if (!m) return false;
+  const ahead = m.at * T - (state.player.x + tune.playerWidth / 2);
+  return ahead > 0 && ahead <= 8 * T;
 }
 
 function decideRaw(

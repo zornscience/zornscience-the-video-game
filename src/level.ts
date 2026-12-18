@@ -233,7 +233,7 @@ export interface JamDef {
  * they all go dark again. With `finish`, touching it after every target
  * completes the task. Done targets, like atoms, stay done after a wipeout.
  */
-export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'keys';
+export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'hoops';
 export interface TaskTarget extends Rect {
   id: string;
   /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */
@@ -253,6 +253,21 @@ export interface TaskDef {
   /** Falling into one of these is a wipeout at once, whatever is left of the life bar. */
   pits?: Rect[];
   room: { from: number; to: number }; // px, player centre: where the task's chip shows
+}
+
+/**
+ * A race (the Field House, Nick, Dec 18). The cross-country coach starts beside
+ * Mr. Zorn and sets off with his first input, as the run's clock does. He runs
+ * the track at a steady pace from `from` to `to` (centres, px) in `seconds`,
+ * passing behind everything in play: nothing stops him, and he never touches
+ * Mr. Zorn. If he reaches `to` before Mr. Zorn is through the exit, the race
+ * is lost and the level starts over, as the hall does at the tardy bell. A
+ * wipeout does not stop him.
+ */
+export interface RaceDef {
+  from: number;
+  to: number;
+  seconds: number;
 }
 
 /** A stretch of a level whose room is drawn in the cool palette (Level 1's dark classroom, see tint.ts): px. */
@@ -277,7 +292,6 @@ export interface OfficeDecor {
   trees: number[]; // centre of each little Christmas tree
   notes: { x: number; note: 'subs' | 'thank' }[]; // left edge of each small sign: Substitute Folders, Thank a Teacher
   welcome: number[]; // centre of each WELCOME cut-out on a brick wall's ledge
-  stained: number[]; // left edge of each stained-glass ceiling panel
   copierSigns: Record<string, 'color' | 'bw'>; // the hand-made sign taped to each copier
 }
 
@@ -520,6 +534,7 @@ export interface AuditoriumDecor {
   battens: { x: number; w: number }[]; // pipes in the fly loft with dark stage lights on them
   ropes: number[]; // left edge of each fly rail of ropes and sandbags on the wall
   signs: { x: number; words: 'stage' | 'quiet' }[]; // centre of each sign on the wall
+  hoyt?: { from: number; to: number }; // the stretch of stage Mr. Hoyt paces while he rehearses (hoyt.ts): where his hips go
 }
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */
@@ -660,8 +675,6 @@ export interface LunchDecor {
   menus: number[];
   /** The mural, by its left edge. */
   murals: number[];
-  /** Chairs standing in the room behind the aisle: never in the way. */
-  chairs: { x: number; kind: 'stack' | 'wood' }[];
   /** Students crouched under the tables, hiding from the food fight: by centre, the way they face, and which of the looks. */
   hiding: { x: number; dir: -1 | 1; look: number }[];
   /** TRAY RETURN signs on the wall over each line of belts, by their centre. */
@@ -669,6 +682,8 @@ export interface LunchDecor {
   speakers: number[];
   /** The double doors he came in by, by their centre. */
   entry: number;
+  /** The floor Staticlings that Derrick, the security guard, chases (guard.ts), by id. */
+  guards?: string[];
 }
 
 export type AtomKind = 'main' | 'bonus';
@@ -745,6 +760,8 @@ export interface Level {
   office?: OfficeDecor; // the staff office's scenery
   /** The unlock challenge (Levels 1, 3 and 4). */
   task?: TaskDef;
+  /** A race (the Field House): a runner who must not reach the exit first. See race.ts. */
+  race?: RaceDef;
   /** Where the lights go out. */
   cool?: CoolZone;
   /** Ball launchers (Level 6). */
@@ -758,6 +775,8 @@ export interface Level {
   /** The Brassman's chamber (Level 9). */
   brass?: BrassDef;
   basement?: BasementDecor; // the basement's scenery
+  /** The physics teacher pacing a lab table (Level 1, physicsteacher.ts): where his hips go, and the table top he walks on, in px. */
+  teacher?: { from: number; to: number; top: number };
 }
 
 // ---- Editable layout -------------------------------------------------------
@@ -939,16 +958,13 @@ const LAB = {
     { id: 'a16', kind: 'main', beat: 8, x: 483.5, above: 0 },
   ] as { id: string; kind: AtomKind; beat: number; x: number; above: number }[],
 
-  // Safety Goggles sit at chest height on the table before the first cart.
-  // More pairs further on: he walks into them at chest height. One is worn at a time; a spare waits.
-  goggles: [
-    { x: 130.5, above: 2, hover: 38 },
-    { x: 210, above: 0, hover: 38 },
-    { x: 439.5, above: 0, hover: 38 },
-  ],
-  // A protein bar refills the life bar. It stays where it is while the bar is full.
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): at chest height
+  // in the prep area, between the first two of its four Staticlings, so he has to walk in among them to get it.
+  goggles: [{ x: 231.5, above: 0, hover: 38 }],
+  // A protein bar refills the life bar. It stays where it is while the bar is full. It is in the dark
+  // classroom, well away from the goggles.
   proteins: [{ x: 362, above: 0, hover: 38 }] as { x: number; above: number; hover: number }[],
-  // Coffee sits a short hop above the counter before the vent-and-cart lane.
+  // Coffee sits a short hop above the counter, at the head of the lab's longest run without a table in the way.
   coffee: { x: 169.75, above: 3, hover: 74 },
 
   exit: { x: 497, wide: 2, high: 4 },
@@ -973,6 +989,10 @@ const LAB = {
   // in a cool palette: black walls, teal room (tint.ts). The HDMI switch by the
   // exit, the exit door, hazards and pickups keep their own colours on top.
   cool: { from: 287.75, to: 503 },
+
+  // The physics teacher walks up and down this table top in the first classroom, running his demos (Nick, Dec 18).
+  // inset is how far in from each end of the table his hips turn round, in tiles. He is scenery: nothing touches him.
+  teacher: { on: 'T2', inset: 0.875 },
 
   // Rooms: classroom 1, the teacher prep area, classroom 2 (dark). Doorway centres in tiles.
   doorways: [215, 287.5],
@@ -1067,13 +1087,13 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(76), to: px(93), keys: 'hintVentTables', touch: 'hintVentTables' },
     { from: px(93), to: px(104), keys: 'hintDetour', touch: 'hintDetour' },
     { from: px(104), to: px(116), keys: 'hintHdmiFirst', touch: 'hintHdmiFirst' },
-    { from: px(116), to: px(126), keys: 'hintCheckpoint', touch: 'hintCheckpoint' },
-    { from: px(126), to: px(134), keys: 'hintGoggles', touch: 'hintGoggles' },
+    { from: px(116), to: px(134), keys: 'hintCheckpoint', touch: 'hintCheckpoint' },
     { from: px(134), to: px(159), keys: 'hintProjector', touch: 'hintProjector' },
     { from: px(159), to: px(172), keys: 'hintCoffee', touch: 'hintCoffee' },
     { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
     { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
-    { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
+    { from: px(216), to: px(226), keys: 'hintStatic', touch: 'hintStatic' },
+    { from: px(226), to: px(240), keys: 'hintGoggles', touch: 'hintGoggles' },
     { from: px(240), to: px(249), keys: 'hintDetour2', touch: 'hintDetour2', locked: 'hintHdmiPrep', lockedFor: 1 },
     { from: px(249), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
     { from: px(258), to: px(277), keys: 'hintStaticTable', touch: 'hintStaticTable' },
@@ -1192,6 +1212,10 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
         desk: px(lab.prep.desk),
       },
     },
+    teacher: (() => {
+      const t = block(lab.teacher.on);
+      return { from: px(t.x + lab.teacher.inset), to: px(t.x + t.wide - lab.teacher.inset), top: floorY - t.high * T };
+    })(),
   };
 }
 

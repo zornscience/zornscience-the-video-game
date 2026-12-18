@@ -231,13 +231,11 @@ const PLAN = {
 
   // Coffee floats over the desk before the first copier room: `x` is its tile.
   coffee: { x: 145, on: ON.desk },
-  // Safety Goggles along the floor, and a protein bar: it refills the life bar.
-  goggles: [
-    { x: 31, on: ON.floor },
-    { x: 139, on: ON.floor },
-    { x: 312, on: ON.floor },
-  ],
-  proteins: [{ x: 250, on: ON.floor }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): on the floor
+  // in the middle of the second copier room, between its paper bursts and file carts.
+  goggles: [{ x: 272.5, on: ON.floor }],
+  // A protein bar after the first check-in, well away from the goggles: it refills the life bar.
+  proteins: [{ x: 139, on: ON.floor }],
 
   // The service door out to the gymnasium corridor.
   exit: { x: 378, wide: 3, high: 5 },
@@ -270,7 +268,6 @@ const PLAN = {
       { x: 254, note: 'thank' },
     ] as { x: number; note: 'subs' | 'thank' }[],
     welcome: [272],
-    stained: [352],
     copierSigns: { C1: 'color', C2: 'bw', C3: 'color', C4: 'bw' } as Record<string, 'color' | 'bw'>,
     posters: [
       { x: 15, kind: 'wash' },
@@ -432,7 +429,6 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
       trees: d.trees.map(px),
       notes: d.notes.map((n) => ({ x: px(n.x), note: n.note })),
       welcome: d.welcome.map(px),
-      stained: d.stained.map(px),
       copierSigns: d.copierSigns,
       posters: d.posters.map((p) => ({ x: px(p.x), kind: p.kind })),
     },

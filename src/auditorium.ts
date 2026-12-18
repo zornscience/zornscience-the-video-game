@@ -175,14 +175,13 @@ const PLAN = {
 
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
 
-  // Coffee on the last riser of the prop room.
-  coffee: { x: 228, on: ON.riser },
-  // Safety Goggles along the stage, and a protein bar: it refills the life bar.
-  goggles: [
-    { x: 9, on: ON.floor },
-    { x: 157.5, on: ON.floor, hover: 38 },
-  ] as { x: number; on: number; hover?: number }[],
-  proteins: [{ x: 197, on: ON.floor }],
+  // Coffee on the open stage floor past the first Staticling (Nick, Dec 18: where he runs through open space).
+  coffee: { x: 38, on: ON.floor },
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): on the prop
+  // room floor, between the Staticlings under its risers.
+  goggles: [{ x: 213.5, on: ON.floor }] as { x: number; on: number; hover?: number }[],
+  // A protein bar under the second flat pair, away from the goggles: it refills the life bar.
+  proteins: [{ x: 157.5, on: ON.floor }],
 
   // The creepy old door down to the basement, at the far end.
   exit: { x: 325, wide: 4, high: 6 },
@@ -202,6 +201,8 @@ const PLAN = {
       { x: 7, words: 'stage' },
       { x: 33, words: 'quiet' },
     ] as { x: number; words: 'stage' | 'quiet' }[],
+    // Mr. Hoyt rehearsing in front of the second curtain bay, past the first flat: from and to are where his hips go, in tiles.
+    hoyt: { from: 67.5, to: 77.5 },
   },
 };
 
@@ -224,8 +225,9 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
   const captions: Caption[] = [
     { ...plain(0, 10, 'hintAudStart'), from: -Infinity },
     plain(10, 20, 'hintSteps'),
-    plain(20, 36, 'hintAudStatic'),
-    plain(36, 62, 'hintFlat'),
+    plain(20, 32, 'hintAudStatic'),
+    plain(32, 40, 'hintAudCoffee'),
+    plain(40, 62, 'hintFlat'),
     plain(62, 80, 'hintFlatPast'),
     plain(80, 92, 'hintSpotFirst'),
     { ...plain(92, 118, 'hintCatwalk'), locked: 'hintSpotHere', lockedFor: 0 },
@@ -234,8 +236,7 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
     plain(158, 170, 'hintBoom'),
     { ...plain(170, 195, 'hintBoomJump'), locked: 'hintSpotHere', lockedFor: 1 },
     plain(195, 212, 'hintProps'),
-    plain(212, 222, 'paAuditorium'),
-    plain(222, 232, 'hintAudCoffee'),
+    plain(212, 232, 'paAuditorium'),
     plain(232, 246, 'hintAudCheckpoint2'),
     plain(246, 274, 'hintFlatRow'),
     plain(274, 284, 'hintBoom2'),
@@ -320,6 +321,7 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
       battens: d.battens.map((b) => ({ x: px(b.x), w: px(b.w) })),
       ropes: d.ropes.map(px),
       signs: d.signs.map((s) => ({ x: px(s.x), words: s.words })),
+      hoyt: { from: px(d.hoyt.from), to: px(d.hoyt.to) },
     },
   };
 }

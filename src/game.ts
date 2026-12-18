@@ -251,7 +251,7 @@ export class Game {
     this.entryLives = carry;
     this.bankedAtEntry = this.campaign.banked;
     this.sim = createState(this.level, tune, this.entryLives, this.campaign.atoms);
-    this.gags = createGags(this.level, this.attempt);
+    this.gags = createGags(this.level, this.attempt, this.tune);
     this.phase = 'play';
     this.intros = options.intro;
     this.betweenScenes = options.betweenScenes ?? true;
@@ -491,7 +491,7 @@ export class Game {
     this.outcome = null;
     this.bellAtExit = false;
     this.attempt += 1;
-    this.gags = createGags(this.level, this.attempt);
+    this.gags = createGags(this.level, this.attempt, this.tune);
     this.events = [];
   }
 

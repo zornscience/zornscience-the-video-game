@@ -33,8 +33,6 @@ export const BELT = { left: 67, mid: 76, right: 70, high: 28, rail: 4 } as const
 export const STEEL = { w: 80, h: 28 } as const;
 /** A stack of chairs. The box is a little inside the picture: the legs splay. */
 export const STACK = { w: 26, h: 44, inset: 3 } as const;
-/** A wooden chair against the far wall, as drawn: never in the way, and never behind anything in the aisle. */
-export const CHAIR_W = 32;
 
 /** The soup pot by the service door: he walks into it with all four things. */
 export const SOUP_POT = { h: 40 } as const;
@@ -222,12 +220,11 @@ const PLAN = {
 
   // Coffee floats over the steel counter between the first two belts: `x` is its tile.
   coffee: { x: 171.8, on: ON.belt },
-  // Safety Goggles past the practice table and after the first check-in; a protein bar before the last tables.
-  goggles: [
-    { x: 32, on: ON.floor },
-    { x: 106, on: ON.floor },
-  ],
-  proteins: [{ x: 320, on: ON.floor }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): under the last
+  // long table, between its two Staticlings, with a third and two dish-steam grilles just beyond.
+  goggles: [{ x: 341.8, on: ON.floor }],
+  // A protein bar after the first check-in, well away from the goggles.
+  proteins: [{ x: 106, on: ON.floor }],
 
   // The service door.
   exit: { x: 385.5, wide: 3, high: 5 },
@@ -250,8 +247,6 @@ const PLAN = {
     entry: 3,
     shutters: [118.2, 125.7],
     murals: [36, 198, 306],
-    // Chairs on the far side of the room, by their left edge.
-    chairs: [6, 30.5, 44, 56, 88, 98, 150, 195, 205, 222.5, 240.5, 260, 334.5, 353, 366, 381],
     // Students hiding under the tables from the food fight, by table and which side of its leg.
     hiding: [
       { table: 'RT1', side: -1, look: 0 },
@@ -264,6 +259,8 @@ const PLAN = {
       { table: 'RT6', side: -1, look: 3 },
     ] as { table: string; side: -1 | 1; look: number }[],
     speakers: [21, 100, 152.5, 209, 262, 320, 364],
+    // Derrick, the security guard, chases these Staticlings round their patrols (guard.ts). The ceiling ones he runs in to once they land.
+    guards: ['Z1', 'Z4', 'Z6', 'Z9'],
   },
 };
 
@@ -335,22 +332,6 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
   });
 
   const d = plan.decor;
-  /** True where nothing in the aisle (furniture, hazards, the check-ins, the pot or the door) is within 10 px of this stretch. */
-  const clearOfAisle = (x: number, w: number): boolean => {
-    const spans: { x: number; w: number }[] = [
-      ...solids,
-      ...plan.tables.map((t) => ({ x: px(t.x), w: TABLE[t.kind].w })),
-      ...plan.spills.map((s) => ({ x: px(s.x), w: px(s.wide) })),
-      ...plan.vents.map((v) => ({ x: px(v.x), w: 2 * T })),
-      ...plan.carts.map((c) => ({ x: px(c.from), w: px(c.to - c.from) })),
-      ...plan.staticlings.filter((z) => z.on === ON.floor).map((z) => ({ x: px(z.from), w: px(z.to - z.from) })),
-      ...plan.checkpoints.map((c) => ({ x: px(c) - 8, w: 32 })),
-      { x: px(plan.soup.pot.x), w: px(plan.soup.pot.wide) },
-      { x: px(plan.exit.x), w: px(plan.exit.wide) },
-      { x: px(d.entry) - 48, w: 96 },
-    ];
-    return !spans.some((r) => x < r.x + r.w + 10 && x + w > r.x - 10);
-  };
   return {
     id: 'lunch',
     name: plan.name,
@@ -412,8 +393,6 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       shutters: d.shutters.map(px),
       menus: [px(d.shutters[d.shutters.length - 1]!) + 57], // one board, over the second hatch, clear of the atoms on the first
       murals: d.murals.map(px),
-      // A chair against the far wall is kept only where nothing in the aisle stands in front of it.
-      chairs: d.chairs.filter((x) => clearOfAisle(px(x), CHAIR_W)).map((x) => ({ x: px(x), kind: 'wood' as const })),
       hiding: d.hiding.map((h) => {
         const t = plan.tables.find((table) => table.id === h.table)!;
         const size = TABLE[t.kind];
@@ -422,6 +401,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       }),
       signs: plan.lines.map((line) => px(line.x) + 90),
       speakers: d.speakers.map(px),
+      guards: [...d.guards],
     },
   };
 }

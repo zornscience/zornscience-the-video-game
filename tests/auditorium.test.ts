@@ -408,6 +408,67 @@ describe('the lighting boom (rule 5)', () => {
     }
   });
 
+  it('coming down on top of any part of a boom is a bounce, never a hit, and nothing on it hurts him until he lands (Nick, Dec 18)', () => {
+    let bounces = 0;
+    for (let bi = 0; bi < booms.length; bi++) {
+      const b = booms[bi]!;
+      for (const dir of [1, -1] as const) {
+        for (const part of BOOM_PARTS.keys()) {
+          for (const drop of [10, 30, 50]) {
+            for (const wait of [0, 7]) {
+              const s = createState(L, TUNE);
+              s.booms[bi]!.x = Math.round((b.xMin + b.xMax) / 2);
+              s.booms[bi]!.dir = dir;
+              for (let k = 0; k < wait; k++) step(s, NO_INPUT, L, TUNE);
+              const r = boomHurtRects(b, TUNE, s.booms[bi]!.x, s.booms[bi]!.dir)[part]!;
+              placePlayer(s, L, TUNE, r.x + r.w / 2 - W / 2, r.y - drop);
+              s.player.grounded = false;
+              s.shieldTimer = 0;
+              s.goggles.worn = false;
+              const hp = s.hp;
+              let bounced = false;
+              for (let k = 0; k < 120; k++) {
+                step(s, NO_INPUT, L, TUNE);
+                if (s.events.includes('stomp')) bounced = true;
+                // In the air from the bounce, he takes no hit; once on his feet, a boom rolling into him may hit him.
+                if (s.player.grounded || s.events.includes('land')) break;
+                expect(s.hp, `boom ${bi}, dir ${dir}, part ${part}, drop ${drop}, wait ${wait}`).toBe(hp);
+              }
+              if (bounced) bounces++;
+            }
+          }
+        }
+      }
+    }
+    // Most drops come down on the boom (it rolls on meanwhile, so some miss it).
+    expect(bounces).toBeGreaterThan(booms.length * 2 * BOOM_PARTS.length * 3);
+  });
+
+  it('once the rider is flat, he falls through the space it stood in and bounces only when he reaches the base', () => {
+    const b = booms[0]!;
+    for (const dir of [1, -1] as const) {
+      const s = createState(L, TUNE);
+      s.booms[0]!.x = Math.round((b.xMin + b.xMax) / 2);
+      s.booms[0]!.dir = dir;
+      s.booms[0]!.downAt = 0;
+      const all = boomHurtRects(b, TUNE, s.booms[0]!.x, dir);
+      const rider = all[BOOM_PARTS.length - 1]!;
+      const base = all[0]!;
+      // Over the middle of where the rider stood, clear of the mast.
+      placePlayer(s, L, TUNE, rider.x + rider.w / 2 - W / 2, rider.y - 6);
+      s.player.grounded = false;
+      s.shieldTimer = 0;
+      s.goggles.worn = false;
+      let bounceFeet = -1;
+      for (let k = 0; k < 60 && bounceFeet < 0; k++) {
+        const feet = s.player.y + H;
+        step(s, NO_INPUT, L, TUNE);
+        if (s.events.includes('stomp')) bounceFeet = Math.max(feet, s.player.y + H);
+      }
+      expect(bounceFeet, `dir ${dir}`).toBeGreaterThan(base.y);
+    }
+  });
+
   it('the rider of a boom stomped flat is back aboard after a respawn', () => {
     const s = createState(L, TUNE);
     s.booms[0]!.downAt = 5;

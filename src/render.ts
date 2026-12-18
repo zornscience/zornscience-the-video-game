@@ -8,6 +8,7 @@
 // page so they stay legible when the playfield is scaled down on a phone.
 
 import { chaseView, drawChase } from './chase';
+import { drawCoach } from './fieldhouseart';
 import { drawCool } from './tint';
 import { drawText } from './font';
 import {
@@ -44,7 +45,6 @@ import { DROP_SETTLE, ventFrames, doorFrames, flatNow, exitLocked, projectorRect
 import { drawChallengeArt, drawTask } from './challengeart';
 import { goalTargets, nearestGoal } from './goals';
 import { CHALLENGE_ANCHORS } from './challengepack';
-import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
@@ -79,7 +79,9 @@ import { VIEW, frames, type Tunables } from './tunables';
 import { drawZorn, drawZornGlow, zornHead, type ZornPose } from './zorn';
 import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
-import { drawPhoneStudents } from './students';
+import { drawPhoneStudents, drawTeachers } from './students';
+import { drawHoyt } from './hoyt';
+import { drawTeacher } from './physicsteacher';
 
 export { C, rect, type Ctx } from './palette';
 
@@ -627,6 +629,9 @@ export function render(
   drawCool(ctx, level.cool, 'back', camX, VIEW.width, (c) => look.backdrop({ ...f, ctx: c }));
   // Students on their phones, oblivious to all of it: part of the room, behind everything in play.
   drawPhoneStudents(ctx, level, camX, state.tick);
+  drawTeachers(ctx, level, camX, state.tick); // the staff office has teachers instead (Nick, Dec 18)
+  // Mr. Hoyt rehearsing on the auditorium stage: scenery too. He stops to applaud Mr. Zorn as he passes.
+  drawHoyt(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
   const centreX = p.x + tune.playerWidth / 2;
   // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);
@@ -635,10 +640,13 @@ export function render(
   drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
+  drawCoach(f); // the Field House race: the coach in the track's back lane, behind the furniture
   drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {
     if (look.furniture) look.furniture({ ...f, ctx: c });
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);
   });
+  // The physics teacher pacing his lab table: scenery, on the table top, behind everything in play.
+  drawTeacher(ctx, level, camX, state.tick);
   drawTask(f); // the level's challenge: switches, the hoist and its beam, the soup
   for (let i = 0; i < level.doors.length; i++) {
     if (look.door) look.door(ctx, level.doors[i]!, state.doors[i]!, level, tune, camX);
@@ -771,8 +779,6 @@ export function render(
       const h = zornHead(p.facing, pose, frame);
       sparkle(ctx, Math.round(x + h.x) - 2, Math.round(y + h.y) - 1, gags.scalpT / frames(GAG.shineTime));
     }
-    // After a clean hop from one lift to the other: a thought about pendulums.
-    if (gags.bubble > 0) drawPendulum(ctx, x + tune.playerWidth, y, state.tick);
   }
 
   if (gags.fly) {

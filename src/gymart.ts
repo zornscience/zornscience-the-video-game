@@ -20,11 +20,13 @@ import {
   ledgeRect,
   type BallLauncherDef,
   type Level,
+  type TaskDef,
   type TopDef,
 } from './level';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, put, put1, sprite, trimmed, wash, type Sprite } from './pix';
+import type { Frame } from './render';
 import type { LedgeState } from './sim';
 import { VIEW, type Tunables } from './tunables';
 
@@ -420,6 +422,38 @@ export function drawBalls(ctx: Ctx, level: Level, tune: Tunables, camX: number, 
     const sw = Math.max(4, Math.round(14 - up / 12));
     rect(ctx, K.shade, x + r.w / 2 - sw / 2, floorY - 1, sw, 2);
     put(ctx, ball, x, Math.round(r.y));
+  }
+}
+
+// ---- The challenge: three hoops to score ------------------------------------------------
+
+/** The hoop sprite's rim centre, logical px from its top left: where the target box sits. */
+export const HOOP_RIM = { x: 52, y: 27 } as const;
+
+/**
+ * The hoops he has to score, on the wall at a full jump over the floor: the pack's hoop at full strength (the
+ * subdued wall hoops are gone, so every hoop on the wall counts). A scored hoop keeps a ball in its rim.
+ */
+export function drawHoops({ ctx, state, camX }: Frame, task: TaskDef): void {
+  const hoop = pack('basketball-hoop');
+  const ball = pack('ball');
+  for (let i = 0; i < task.targets.length; i++) {
+    const r = task.targets[i]!;
+    const cx = Math.round(r.x + r.w / 2 - camX);
+    if (!on(cx - HOOP_RIM.x, hoop.width / 2)) continue;
+    const top = Math.round(r.y) - HOOP_RIM.y;
+    const left = cx - HOOP_RIM.x;
+    put(ctx, hoop, left, top);
+    if (!state.task.got[i]) continue;
+    // Scored: a ball drops into the rim and stays there. The net is painted on a wall backing, so the ball goes in
+    // front of it, and the rim's front lip is drawn again over the ball so it sits inside the hoop.
+    put(ctx, ball, cx - ball.width / 4, top + HOOP_RIM.y - ball.height / 4 + 3);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left + HOOP_RIM.x - 16, top + HOOP_RIM.y + 1, 32, 4);
+    ctx.clip();
+    put(ctx, hoop, left, top);
+    ctx.restore();
   }
 }
 

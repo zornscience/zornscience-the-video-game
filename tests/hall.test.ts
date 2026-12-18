@@ -550,7 +550,7 @@ describe('Level 2 layout', () => {
     expect(HALL.vents).toHaveLength(0);
     expect(HALL.projectors).toHaveLength(0);
     expect(HALL.burners).toHaveLength(0);
-    expect(HALL.goggles.map((g) => g.x)).toEqual([20 * T, 249 * T]); // one pair at the start, one after the check-in
+    expect(HALL.goggles.map((g) => g.x)).toEqual([400 * T]); // one pair, in the final sprint (Nick, Dec 18)
   });
 
   it('the first locker stands alone on open floor and starts shut, so the whole cycle is seen', () => {
@@ -759,12 +759,18 @@ describe('Level 2 layout', () => {
     for (const s of furniture) expect(overlaps(reach, s), s.id).toBe(false);
   });
 
-  it('a protein bar waits in a doorway before the final crossing; the Coffee and both pairs of goggles are in doorways too', () => {
+  it('one pair of goggles in the final sprint, a protein bar after the check-in, all three pickups in doorways', () => {
     const c = HALL.proteins[0]!;
-    const last = HALL.bookCarts[HALL.bookCarts.length - 1]!;
-    expect(c.x).toBeLessThan(last.xMin);
-    expect(last.xMin - c.x).toBeLessThan(20 * T);
-    expect(HALL.goggles).toHaveLength(2);
+    expect(HALL.proteins).toHaveLength(1);
+    expect(HALL.goggles).toHaveLength(1);
+    const g = HALL.goggles[0]!;
+    // The goggles are among the last stretch's hazards: two Staticlings, a wet floor, three lockers within 25 tiles.
+    const near = (x: number) => Math.abs(x - g.x) <= 25 * T;
+    expect(HALL.staticlings.filter((z) => near((z.xMin + z.xMax) / 2)).length).toBeGreaterThanOrEqual(2);
+    expect(HALL.doors.filter((d) => near(d.x)).length).toBeGreaterThanOrEqual(3);
+    // The protein bar is after the check-in and well away from the goggles.
+    expect(c.x).toBeGreaterThan(HALL.checkpoint.x);
+    expect(g.x - c.x).toBeGreaterThan(100 * T);
     for (const p of [c, HALL.coffee!, ...HALL.goggles]) {
       expect(HALL.hall!.recesses.some((r) => p.x > r.x && p.x < r.x + r.w)).toBe(true);
       expect(p.y).toBe(HALL.floorY - ATOM_HOVER);

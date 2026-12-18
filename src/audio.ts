@@ -369,6 +369,11 @@ export class Sfx {
       case 'respawn':
         this.tone('triangle', 440, 660, 0.08, 0.04);
         break;
+      case 'raceLost':
+        // The coach's whistle: a shrill trill, then the same three falling notes as Game Over.
+        for (let i = 0; i < 6; i++) this.tone('square', 2100, 2350, 0.05, 0.03, i * 0.055);
+        [392, 330, 262].forEach((f, i) => this.tone('square', f, f, 0.18, 0.05, 0.45 + i * 0.18));
+        break;
       case 'gameover':
         [392, 330, 262].forEach((f, i) => this.tone('square', f, f, 0.18, 0.05, 0.3 + i * 0.18));
         break;

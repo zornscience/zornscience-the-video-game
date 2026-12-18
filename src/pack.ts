@@ -51,6 +51,8 @@ import { FIELDHOUSE_FRAMES } from './fieldhousepack';
 import audDoorUrl from './assets/auditorium-door-sheet.png';
 import fhDoorUrl from './assets/fieldhouse-door-sheet.png';
 import { DOOR_FRAMES } from './doorpack';
+import coachUrl from './assets/coach-sheet.png';
+import { COACH_FRAMES } from './coachpack';
 import bsPlayUrl from './assets/basement-play-sheet.png';
 import bsRoomUrl from './assets/basement-room-sheet.png';
 import { BASEMENT_FRAMES } from './basementpack';
@@ -59,10 +61,18 @@ import { FIGHT_FRAMES } from './fightpack';
 import sharedUrl from './assets/shared-sheet.png';
 import lunchFightUrl from './assets/lunch-fight-sheet.png';
 import { LUNCH_FIGHT_FRAMES } from './lunchfightpack';
+import lunchGuardUrl from './assets/lunch-guard-sheet.png';
+import { GUARD_FRAMES } from './lunchguardpack';
 import hallStudentsUrl from './assets/hall-students-sheet.png';
 import { HALL_STUDENT_FRAMES } from './hallstudentspack';
 import phoneStudentsUrl from './assets/phone-students-sheet.png';
 import { PHONE_STUDENT_FRAMES } from './phonestudentspack';
+import teachersUrl from './assets/teachers-sheet.png';
+import { TEACHER_FRAMES } from './teacherspack';
+import hoytUrl from './assets/hoyt-sheet.png';
+import { HOYT_FRAMES } from './hoytpack';
+import physTeacherUrl from './assets/physics-teacher-sheet.png';
+import { PHYS_TEACHER_FRAMES } from './physicsteacherpack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingZorn2Url from './assets/opening-zorn-poses-2.png';
@@ -113,10 +123,14 @@ const SHEETS = {
   lunchScene: lunchSceneUrl,
   // The food fight (art prompts 16 to 18): students, thrown food, the tray curtain. Cut by scripts/cut-lunch-fight.py.
   lunchFight: lunchFightUrl,
+  // Derrick, the cafeteria's security guard (delivered Dec 18). Cut by scripts/cut-derrick.py.
+  lunchGuard: lunchGuardUrl,
   // The hallway's running students, made by scripts/cut-hall-students.py at Mr. Zorn's density.
   hallStudents: hallStudentsUrl,
-  // Students in hoodies and pajamas staring at their phones, in every level but the basement (scripts/phone-students.py).
+  // Students in hoodies and pajamas staring at their phones, in every level but the basement and the staff office (scripts/phone-students.py).
   phoneStudents: phoneStudentsUrl,
+  // The staff office has teachers instead of students (Nick, Dec 18; scripts/cut-teachers.py).
+  teachers: teachersUrl,
   openingStudents: openingStudentsUrl,
   openingZorn: openingZornUrl,
   openingZorn2: openingZorn2Url,
@@ -138,7 +152,13 @@ const SHEETS = {
   fhRoom: fhRoomUrl,
   // The Dec 17 doors (art prompts 48 and 49): the auditorium's basement door and the Field House's far door. Cut by scripts/cut-doors.py.
   audDoor: audDoorUrl,
+  // Mr. Hoyt, the drama teacher, rehearsing on the auditorium stage (Nick's art, Dec 18). Cut by scripts/cut-hoyt.py at Mr. Zorn's density.
+  hoyt: hoytUrl,
+  // The physics teacher who walks on a Level 1 lab table (Nick's art, Dec 18). Cut by scripts/cut-physics-teacher.py at Mr. Zorn's density.
+  physTeacher: physTeacherUrl,
   fhDoor: fhDoorUrl,
+  // The Field House's cross-country coach (Nick's atlas, Dec 18), cut by scripts/cut-coach.py.
+  coach: coachUrl,
   // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
   bsPlay: bsPlayUrl,
   bsRoom: bsRoomUrl,
@@ -326,13 +346,18 @@ const FRAMES = {
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
   ...DOOR_FRAMES,
+  ...COACH_FRAMES,
   ...BASEMENT_FRAMES,
   ...FIGHT_FRAMES,
   ...SHARED_FRAMES,
   ...CHALLENGE_FRAMES,
   ...LUNCH_FIGHT_FRAMES,
+  ...GUARD_FRAMES,
   ...HALL_STUDENT_FRAMES,
   ...PHONE_STUDENT_FRAMES,
+  ...TEACHER_FRAMES,
+  ...HOYT_FRAMES,
+  ...PHYS_TEACHER_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
   ...KIT_FRAMES,
@@ -352,22 +377,30 @@ export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx', 'hallStudents', 'hallKit']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper', 'galKit']);
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
-const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit']);
+const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit', 'teachers']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
-const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
-const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor']);
+const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor', 'hoyt']);
+const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor', 'coach']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
-// The phone students stand in every level but the basement, so the basement never waits for their sheet.
-const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement']);
+// The phone students stand in every level but the basement and the staff office (teachers only there), so those never wait for their sheet.
+const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement', 'office']);
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
+// Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
+// part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table.
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'] };
+const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
 const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingZorn2', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
 // The hallway beat draws the Level 2 wall kit's locker banks.
 const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
+
+// Sheets a level draws only when they are in, never waits for, and starts without: Derrick, the cafeteria's
+// security guard, is scenery (guard.ts checks sheetReady), so a failed sheet leaves him out and nothing else.
+const EXTRAS: ReadonlyMap<SheetId, ArtSet> = new Map<SheetId, ArtSet>([['lunchGuard', 'lunch']]);
 
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
@@ -382,7 +415,9 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
-    !OPENING_ONLY.has(id),
+    !SCENERY_ONLY.has(id) &&
+    !OPENING_ONLY.has(id) &&
+    !EXTRAS.has(id),
   );
 }
 
@@ -421,7 +456,15 @@ function loadSheet(id: SheetId): Promise<boolean> {
  * cut from a missing sheet. Calling again asks only for the sheets still missing.
  */
 export function loadPack(set: ArtSet): Promise<boolean> {
+  // The level's scenery is asked for too, but not waited on: it is drawn once it is in.
+  for (const id of SCENERY[set] ?? []) void loadSheet(id);
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** Load the sheets `set` draws only once they are in (EXTRAS). Never gates a level; a failed one is asked for again next time. */
+export function loadExtras(set: ArtSet): Promise<boolean> {
+  const ids = [...EXTRAS].filter(([, s]) => s === set).map(([id]) => id);
+  return Promise.all(ids.map(loadSheet)).then((all) => all.every(Boolean));
 }
 
 /** Load the opening scene's sheets (its own and the later levels' it borrows), beside Level 1's. Resolves to false if any failed. */
@@ -547,6 +590,15 @@ export function frameSize(id: PackId): { w: number; h: number } {
 export function packFramesFor(set: ArtSet): PackId[] {
   const sheets = new Set<SheetId>(sheetsFor(set));
   return (Object.keys(FRAMES) as PackId[]).filter((id) => sheets.has(FRAMES[id][0]));
+}
+
+/**
+ * The frames of the scenery a level draws only once its sheet is in (SCENERY and EXTRAS), from the sheets already
+ * loaded: warmed with the level's own so a figure walking on early (the Level 1 physics teacher) cuts nothing in play.
+ */
+export function readySceneryFramesFor(set: ArtSet): PackId[] {
+  const ids = new Set<SheetId>([...(SCENERY[set] ?? []), ...[...EXTRAS].filter(([, s]) => s === set).map(([id]) => id)]);
+  return (Object.keys(FRAMES) as PackId[]).filter((id) => ids.has(FRAMES[id][0]) && sheetReady(FRAMES[id][0]));
 }
 
 /** One frame of the pack, at logical density. Stamp it with put1. */

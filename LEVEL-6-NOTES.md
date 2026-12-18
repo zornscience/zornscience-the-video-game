@@ -13,6 +13,17 @@ Built and checked on December 6, 2026, on top of Levels 1 to 5, from `LEVEL-6-OU
 - Level 5's results card now offers Next level into the gym. This level's card offers Replay and Back to Level 1, and says the auditorium is not built yet.
 - English and Spanish throughout. The Spanish is my translation and has not been read by a Spanish speaker.
 
+## December 18: three hoops to score (the unlock challenge)
+
+Nick asked for a gym objective that has to be done before the level can be finished, and picked "shoot hoops". The doors to the Field House stay locked until he has scored three hoops on the wall.
+
+- **Where.** Each hoop hangs over a piece of floor that every route crosses, including the running-track route, which comes down there: 124 (just before the scoreboard balcony), 188 (where the track comes down past the second launcher), and 239.5 (past the equipment room, before the second check-in). None of them is over a launcher's span, a Staticling's patrol, a tier, the track, or a pull-out. Jumping straight up under one does not pick up a floor atom.
+- **How.** A full jump straight up into the net scores it. Standing under it or a short hop does not. Hoops can be scored in any order, and a scored hoop stays scored after a wipeout. A scored hoop keeps a ball sitting in its rim.
+- **Why not near the door.** A hoop by the door would have opened the lock right next to the Brassman, so he would bolt without his turn. All three are well behind the door, so the chase plays as usual.
+- **What the player is told.** The stage card says "Score 3 hoops: by the balcony, where the track comes down, past the equipment room. Jump up into each net." The HUD chip shows Hoops n/3. Goal pointers hang over the hoops still to score. Each hoop's caption reads "A hoop still to score" until it is scored. At the locked doors, the caption names the hoops still missing. When the last one goes in, the caption lane says "Three hoops. The doors unlock."
+- **Scenery.** The three faded wall hoops (28, 122 and 240) are gone, so every hoop on the wall counts. The catch nets at the ends of the launcher spans are the same hoop art on a post. They are not targets.
+- The gym was the last stage without an objective, so every stage card now waits for a press. The unit test for a stage without an objective now removes the gym's objective for that test, and the browser check now looks for the gym's objective on its card.
+
 ## Where this departs from the outline
 
 1. **A third tier height, 136 px, for the high roads.** The outline has tiers at 52 and 104 only. A ball's top edge reaches 128 px, so a high road at 104 px would be hit. Top tiers and the two pull-outs over beat 6's span are at 136 px.

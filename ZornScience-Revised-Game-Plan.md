@@ -7,6 +7,9 @@
 > - The **Express Hall Pass** and the **Dry-Ice Puff** are removed. There is no double jump. Every level clears with Left, Right and a single Jump.
 > - A **protein bar** refills the life bar. It is taken only when the bar is not full and comes back after a wipeout.
 > - **Safety Goggles**: two or three pairs per level, one worn at a time.
+>   - **Superseded on December 18, 2026** (Nick: still too easy). Each of Levels 1 to 8 has exactly **one** pair of Safety Goggles, placed in the stretch with the most enemies. The Basement (Level 9) has none.
+>   - Each level also has exactly **one Coffee**, placed where he runs through open space, and **one protein bar**, placed well away from the goggles.
+>   - `tests/powerups.test.ts` enforces these counts.
 > - **Vents, steam grilles and Bunsen burners give no warning.** They keep their timing; players learn each rhythm by watching.
 > - **Ceiling Staticlings**: some Staticlings drop from the ceiling (or a portal where the ceiling is out of view) when Mr. Zorn comes near. A cracking tile or opening portal warns for 0.45 s, so a player who stops then is never hit.
 

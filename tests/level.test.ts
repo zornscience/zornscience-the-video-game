@@ -294,18 +294,23 @@ describe('Level 1 layout', () => {
     }
   });
 
-  it('Safety Goggles sit on the table before the first cart; Coffee on the counter before the combined lane', () => {
+  it('one pair of Safety Goggles, among the prep area Staticlings; Coffee on the counter before the combined lane', () => {
+    expect(LEVEL.goggles).toHaveLength(1);
+    expect(LEVEL.proteins).toHaveLength(1);
     const g = gogglesRect(LEVEL.goggles[0]!);
     const c = coffeeRect(LEVEL.coffee!);
-    const t5 = solidById(LEVEL, 'T5');
     const c1 = solidById(LEVEL, 'C1');
-    const [p1, p2] = LEVEL.projectors;
-    expect(g.x).toBeGreaterThanOrEqual(t5.x);
-    expect(g.x + g.w).toBeLessThanOrEqual(t5.x + t5.w);
-    expect(t5.x + t5.w).toBe(p1!.xMin);
-    // Goggles are at body height: crossing the table picks them up.
-    expect(g.y + g.h).toBeGreaterThan(t5.y - H);
-    expect(g.y + g.h).toBeLessThanOrEqual(t5.y);
+    const [, p2] = LEVEL.projectors;
+    // Between the first two of the prep area's Staticlings (Nick, Dec 18: where the enemies are thickest).
+    const z1 = LEVEL.staticlings.find((z) => z.id === 'Z1')!;
+    const z9 = LEVEL.staticlings.find((z) => z.id === 'Z9')!;
+    expect(g.x + g.w / 2).toBeGreaterThan(z1.xMin);
+    expect(g.x + g.w / 2).toBeLessThan(z9.xMax);
+    // Goggles are at body height on the floor: walking through picks them up.
+    expect(g.y + g.h).toBeGreaterThan(LEVEL.floorY - H);
+    expect(g.y + g.h).toBeLessThanOrEqual(LEVEL.floorY);
+    // The protein bar is well away from them.
+    expect(Math.abs(LEVEL.proteins[0]!.x - LEVEL.goggles[0]!.x)).toBeGreaterThan(100 * T);
 
     expect(c.x).toBeGreaterThanOrEqual(c1.x);
     expect(c.x + c.w).toBeLessThanOrEqual(c1.x + c1.w);
@@ -387,7 +392,8 @@ describe('scripted clears of the real level', () => {
       expect(only(c, 'shield')).toHaveLength(0);
       expect(only(c, 'hurt')).toHaveLength(0);
       expect(c.state.hp).toBe(TUNE.health);
-      expect(c.state.goggles.worn).toBe(true);
+      // Any goggles picked up on the way are still on at the exit.
+      expect(c.state.goggles.available.every(Boolean) || c.state.goggles.worn).toBe(true);
     }
   });
 

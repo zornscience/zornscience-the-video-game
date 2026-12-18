@@ -240,14 +240,11 @@ const PLAN = {
 
   // Coffee floats over the waiting spot before the three grilles and the lift beyond them.
   coffee: { x: 213, on: G },
-  // Safety Goggles: on the concourse, at the first check-in, and on the last gallery.
-  goggles: [
-    { x: 20, on: 0 },
-    { x: 119.5, on: G },
-    { x: 298.5, on: G },
-  ],
-  // A protein bar over the east gallery's bench.
-  proteins: [{ x: 186.5, on: G }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): on the first
+  // gallery, past its Staticling and grille and just short of the kiosk's Staticling and the next grille.
+  goggles: [{ x: 141, on: G }],
+  // A protein bar on the last gallery, well away from the goggles.
+  proteins: [{ x: 298.5, on: G }],
 
   // The CAFETERIA doors, on the gallery.
   exit: { x: 339, wide: 3, high: 4 },
