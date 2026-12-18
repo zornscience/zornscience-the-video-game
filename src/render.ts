@@ -82,6 +82,7 @@ import { BRASS_TIME, fightIntro } from './brassfight';
 import { COFFEE_GLOW_COLOR, coffeeGlowAlpha } from './coffeeglow';
 import { drawPhoneStudents, drawTeachers } from './students';
 import { drawHoyt } from './hoyt';
+import { drawPresenter } from './presenter';
 import { drawTeacher } from './physicsteacher';
 
 export { C, rect, type Ctx } from './palette';
@@ -633,6 +634,8 @@ export function render(
   drawTeachers(ctx, level, camX, state.tick); // the staff office has teachers instead (Nick, Dec 18)
   // Mr. Hoyt rehearsing on the auditorium stage: scenery too. He stops to applaud Mr. Zorn as he passes.
   drawHoyt(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
+  // The Instructional Playbook presenter and his screen, once in the auditorium: scenery. He waves to Mr. Zorn.
+  drawPresenter(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
   const centreX = p.x + tune.playerWidth / 2;
   // The Brassman at the exit (Levels 1 to 8): once it is off, the exit shows open.
   const chase = chaseView(gags.chase);

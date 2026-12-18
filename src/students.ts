@@ -82,6 +82,9 @@ export function busySpans(level: Level): [number, number][] {
   // Mr. Hoyt's rehearsal space, with room for his outstretched arm.
   const hoyt = level.auditorium?.hoyt;
   if (hoyt) add(hoyt.from - 48, hoyt.to + 48);
+  // The Instructional Playbook presenter and his screen.
+  const presenter = level.auditorium?.presenter;
+  if (presenter) add(presenter.spot - 48, presenter.screen + 56);
   return out;
 }
 

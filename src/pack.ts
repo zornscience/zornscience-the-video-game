@@ -71,6 +71,8 @@ import teachersUrl from './assets/teachers-sheet.png';
 import { TEACHER_FRAMES } from './teacherspack';
 import hoytUrl from './assets/hoyt-sheet.png';
 import { HOYT_FRAMES } from './hoytpack';
+import presenterUrl from './assets/presenter-sheet.png';
+import { PRESENTER_FRAMES } from './presenterpack';
 import physTeacherUrl from './assets/physics-teacher-sheet.png';
 import { PHYS_TEACHER_FRAMES } from './physicsteacherpack';
 import openingStudentsUrl from './assets/opening-class-students.png';
@@ -154,6 +156,8 @@ const SHEETS = {
   audDoor: audDoorUrl,
   // Mr. Hoyt, the drama teacher, rehearsing on the auditorium stage (Nick's art, Dec 18). Cut by scripts/cut-hoyt.py at Mr. Zorn's density.
   hoyt: hoytUrl,
+  // The Instructional Playbook presenter on the auditorium stage (Nick's art, Dec 18). Cut by scripts/cut-presenter.py at Mr. Zorn's density.
+  presenter: presenterUrl,
   // The physics teacher who walks on a Level 1 lab table (Nick's art, Dec 18). Cut by scripts/cut-physics-teacher.py at Mr. Zorn's density.
   physTeacher: physTeacherUrl,
   fhDoor: fhDoorUrl,
@@ -357,6 +361,7 @@ const FRAMES = {
   ...PHONE_STUDENT_FRAMES,
   ...TEACHER_FRAMES,
   ...HOYT_FRAMES,
+  ...PRESENTER_FRAMES,
   ...PHYS_TEACHER_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
@@ -390,8 +395,8 @@ const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement', 'offic
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
 // part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table;
-// Mr. Hoyt rehearsing on the auditorium stage.
-const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], auditorium: ['hoyt'] };
+// Mr. Hoyt rehearsing on the auditorium stage; the Instructional Playbook presenter there.
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], auditorium: ['hoyt', 'presenter'] };
 const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
