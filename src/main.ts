@@ -1050,9 +1050,9 @@ function taskChip(middle: number): string {
     return t('hudHits').replace('{n}', String(s.brass.hits));
   }
   // The Field House race: how far ahead, in seconds, Mr. Zorn or the coach is.
+  if (game.level.race && s.race.t < 0) return t('hudRaceStart'); // waiting at the start line
   const lead = raceLead(game.level, s, middle);
   if (lead !== null) {
-    if (!s.run.started) return t('hudRaceStart');
     // Whole seconds, so the chip changes about once a second, not every frame.
     const secs = Math.round(Math.abs(lead));
     if (secs === 0) return t('hudRaceTie');
@@ -1618,6 +1618,7 @@ if (DEBUG_HOOK) {
         task: { ...game.sim.task, got: [...game.sim.task.got] },
         runTicks: game.sim.run.ticks,
         runStarted: game.sim.run.started,
+        raceT: game.sim.race.t,
         latchChip: chipLatch.hidden ? '' : chipLatch.textContent,
         atoms: [...game.sim.atoms],
         hud: {

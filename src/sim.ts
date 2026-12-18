@@ -10,7 +10,7 @@
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { BOOM_RIDER_PART, boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
-import { coachFinished } from './race';
+import { stepRace } from './race';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
 
@@ -268,6 +268,8 @@ export interface SimState {
   hitAt: { x: number; y: number }; // where the last wipeout happened (for drawing)
   camera: { x: number; prevX: number; look: number; y: number; prevY: number; aimY: number };
   run: { started: boolean; ticks: number };
+  /** The Field House race's clock: steps since he crossed the start line, -1 before (see race.ts). */
+  race: { t: number };
   events: SimEvent[];
 }
 
@@ -755,6 +757,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     hitAt: { x: 0, y: 0 },
     camera: { x: 0, prevX: 0, look: 0, y: 0, prevY: 0, aimY: 0 },
     run: { started: false, ticks: 0 },
+    race: { t: -1 },
     events: [],
   };
   resetThreats(state, level, tune);
@@ -1337,7 +1340,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
   }
 
-  if (level.race && coachFinished(level.race, state.run.ticks)) {
+  if (level.race && stepRace(level.race, state.race, p.x + tune.playerWidth / 2)) {
     // The coach got to the far door first: the race starts over from the start line.
     state.mode = 'tardy';
     state.events.push('raceLost');

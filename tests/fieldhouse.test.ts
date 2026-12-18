@@ -8,7 +8,7 @@ import { bookCartRect, cartSize, cartSpeed, crewRects, plumeRect, volleyBallRect
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
 import { COACH_ANCHORS, COACH_FRAMES } from '../src/coachpack';
-import { coachPose } from '../src/fieldhouseart';
+import { COACH_READY, coachPose } from '../src/fieldhouseart';
 import { coachX, raceSpeed, raceTicks } from '../src/race';
 import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, hazardTouched, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
 import { FIELDHOUSE_BEST_KEY } from '../src/storage';
@@ -433,9 +433,15 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     expect(L.captions.some((c) => c.locked !== undefined || c.missing)).toBe(false);
   });
 
-  it('the coach starts beside him and finishes at the far door’s centre', () => {
+  it('a start line a few steps ahead of the spawn; the coach waits just behind it and finishes at the far door’s centre', () => {
     const centre = L.spawn.x + W / 2;
-    expect(race.from).toBe(centre - RACE.behind);
+    expect(race.line).toBe(RACE.line * T);
+    expect(race.line - centre).toBeGreaterThanOrEqual(32);
+    expect(race.line - centre).toBeLessThanOrEqual(80);
+    expect(race.from).toBe(race.line - RACE.behind);
+    // Nothing hurts between the spawn and the line.
+    expect(L.staticlings.every((z) => z.xMin > race.line + 64)).toBe(true);
+    expect(L.bookCarts.every((c) => c.xMin > race.line + 64)).toBe(true);
     expect(race.to).toBe(L.exit.x + L.exit.w / 2);
     expect(race.seconds).toBe(RACE.seconds);
     expect(coachX(race, 0)).toBe(race.from);
@@ -446,21 +452,38 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     expect(raceSpeed(race)).toBeGreaterThan(TUNE.maxSpeed * 0.6);
   });
 
-  it('he waits at the line until the first input, like the run clock', () => {
+  it('he waits in the ready position until Mr. Zorn crosses the start line, then takes off', () => {
     const s = createState(L, TUNE);
     for (let i = 0; i < 600; i++) step(s, NO_INPUT, L, TUNE);
-    expect(s.run.ticks).toBe(0);
-    expect(coachPose(race, s.run.ticks, s.run.started, coachX(race, 0))).toBe('coach-watch');
-    step(s, RUN, L, TUNE);
+    expect(s.race.t).toBe(-1);
+    expect(coachPose(race, 0, false, race.from)).toBe(COACH_READY);
+    // Walking up to the line: the run clock starts, the coach does not.
+    let steps = 0;
+    while (s.player.x + W / 2 < race.line - 30 && steps < 600) {
+      step(s, RUN, L, TUNE);
+      steps += 1;
+      if (s.player.x + W / 2 < race.line) expect(s.race.t).toBe(-1);
+    }
     expect(s.run.started).toBe(true);
-    expect(coachPose(race, s.run.ticks, s.run.started, coachX(race, s.run.ticks))).toMatch(/^coach-run-/);
+    expect(s.run.ticks).toBeGreaterThan(0);
+    // Waiting just short of it for a minute (he slides to a stop short of it): still no race.
+    for (let i = 0; i < 3600; i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.player.x + W / 2).toBeLessThan(race.line);
+    expect(s.race.t).toBe(-1);
+    expect(s.mode).toBe('play');
+    // Across it: he is off.
+    for (let i = 0; i < 40; i++) step(s, RUN, L, TUNE);
+    expect(s.player.x + W / 2).toBeGreaterThan(race.line);
+    expect(s.race.t).toBeGreaterThan(0);
+    expect(coachPose(race, s.race.t, true, coachX(race, s.race.t))).toMatch(/^coach-run-/);
+    expect(coachX(race, s.race.t)).toBeGreaterThan(race.from);
   });
 
   it('if the coach reaches the door first, the race is lost and the level starts over', () => {
     const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false, start: 6 });
     if (game.phase === 'stage') game.dismissStageCard();
     expect(game.level).toBe(L);
-    game.step(RUN);
+    for (let i = 0; i < 120 && game.sim.race.t < 0; i++) game.step(RUN);
     const seen: string[] = [];
     for (let i = 0; i < raceTicks(race) + 10 && game.phase === 'play'; i++) {
       game.step(NO_INPUT);
@@ -468,16 +491,16 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     }
     expect(game.phase).toBe('tardy');
     expect(game.sim.mode).toBe('tardy');
-    expect(game.sim.run.ticks).toBe(raceTicks(race));
+    expect(game.sim.race.t).toBe(raceTicks(race));
     expect(seen.filter((e) => e === 'raceLost')).toHaveLength(1);
     expect(seen).not.toContain('tardy');
-    expect(coachPose(race, game.sim.run.ticks, true, race.to)).toBe('coach-cheer');
+    expect(coachPose(race, game.sim.race.t, true, race.to)).toBe('coach-cheer');
   });
 
   it('a wipeout does not stop him: the clock keeps running', () => {
     const s = createState(L, TUNE);
-    step(s, RUN, L, TUNE);
-    const before = s.run.ticks;
+    for (let i = 0; i < 120 && s.race.t < 0; i++) step(s, RUN, L, TUNE);
+    const before = s.race.t;
     s.hp = 1;
     s.shieldTimer = 0;
     s.goggles.worn = false;
@@ -485,10 +508,10 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
       placePlayer(s, L, TUNE, s.carts[1]!.x + 6, FLOOR);
       step(s, NO_INPUT, L, TUNE);
     }
-    const hitAt = s.run.ticks;
+    const hitAt = s.race.t;
     for (let i = 0; i < 400 && s.mode === 'hit'; i++) step(s, NO_INPUT, L, TUNE);
-    expect(s.run.ticks).toBeGreaterThan(hitAt);
-    expect(s.run.ticks).toBeGreaterThan(before);
+    expect(s.race.t).toBeGreaterThan(hitAt);
+    expect(s.race.t).toBeGreaterThan(before);
   });
 
   it('the stage card states the race, and the coach’s art is cut at about his height', () => {
@@ -619,7 +642,7 @@ describe('scripted clears of the Field House (rule 9)', () => {
   });
 
   it('each beats the coach to the door, the quicker routes by more', () => {
-    const lead = (c: Clear): number => (raceTicks(L.race!) - c.state.run.ticks) / SIM_HZ;
+    const lead = (c: Clear): number => (raceTicks(L.race!) - c.state.race.t) / SIM_HZ;
     // The coach is not a pushover: a clean run with every atom still has only a few seconds in hand.
     for (const c of [zero, main, all]) expect(lead(c)).toBeGreaterThan(1.5);
     expect(lead(all)).toBeLessThan(10);

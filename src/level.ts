@@ -256,8 +256,9 @@ export interface TaskDef {
 }
 
 /**
- * A race (the Field House, Nick, Dec 18). The cross-country coach starts beside
- * Mr. Zorn and sets off with his first input, as the run's clock does. He runs
+ * A race (the Field House, Nick, Dec 18). The cross-country coach waits in the
+ * ready position at a start line just ahead of Mr. Zorn and sets off the step
+ * Mr. Zorn's centre crosses it. He runs
  * the track at a steady pace from `from` to `to` (centres, px) in `seconds`,
  * passing behind everything in play: nothing stops him, and he never touches
  * Mr. Zorn. If he reaches `to` before Mr. Zorn is through the exit, the race
@@ -265,6 +266,8 @@ export interface TaskDef {
  * wipeout does not stop him.
  */
 export interface RaceDef {
+  /** px: the start line painted across the track. The race starts when Mr. Zorn's centre crosses it (Nick, Dec 18). */
+  line: number;
   from: number;
   to: number;
   seconds: number;

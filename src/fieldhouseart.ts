@@ -263,6 +263,25 @@ const BANNER_Y = 62;
 /** The track floor: the pack's strip, repeated, its top edge on the line he walks on. */
 export function drawFhFloor(ctx: Ctx, level: Level, camX: number): void {
   drawTrack(ctx, level.floorY, camX);
+  if (level.race) drawStartLine(ctx, level.race.line, level.floorY, camX);
+}
+
+/**
+ * The race's start line (Nick, Dec 18): a white line painted across the track, leaning back with the
+ * track's perspective, and START / SALIDA painted on the track behind it.
+ */
+function drawStartLine(ctx: Ctx, line: number, floorY: number, camX: number): void {
+  const x = Math.round(line - camX);
+  const depth = VIEW.height - floorY;
+  if (!on(x - 60, 70 + depth)) return;
+  for (let dy = 0; dy < depth; dy++) {
+    // One px further right for every three rows down: the near edge of the track is lower and further out.
+    const sx = x + Math.floor(dy / 3) - 2;
+    rect(ctx, '#f4f1e8', sx, floorY + dy, 4, 1);
+  }
+  const [en, es] = FIELDHOUSE_WORDS.start;
+  drawTextCentred(ctx, en, x - 26, floorY + 8, '#f4f1e8');
+  drawTextCentred(ctx, es, x - 22, floorY + 22, '#f4f1e8');
 }
 
 function drawTrack(ctx: Ctx, floorY: number, camX: number): void {
@@ -472,9 +491,15 @@ const COACH_RUN: readonly CoachFrame[] = ['coach-run-0', 'coach-run-1', 'coach-r
 /** px of track per frame of the coach's run cycle: four frames to a stride. */
 const COACH_STRIDE = 22;
 
-/** Which pose the coach is in: stopwatch at the line, the run cycle on the track, the fist pump once he has won. */
+/**
+ * The coach's ready position at the start line. The atlas has no crouched start pose yet, so the leaning,
+ * knees-bent run frame stands in for it (art prompt in art-prompts/dec18-coach-ready-prompt.md).
+ */
+export const COACH_READY: CoachFrame = 'coach-run-1';
+
+/** Which pose the coach is in: ready at the line, the run cycle on the track, the fist pump once he has won. */
 export function coachPose(race: RaceDef, ticks: number, started: boolean, x: number): CoachFrame {
-  if (!started) return 'coach-watch';
+  if (!started) return COACH_READY;
   if (coachFinished(race, ticks)) return 'coach-cheer';
   return COACH_RUN[Math.floor(x / COACH_STRIDE) % COACH_RUN.length]!;
 }
@@ -486,11 +511,11 @@ export function coachPose(race: RaceDef, ticks: number, started: boolean, x: num
 export function drawCoach({ ctx, state, level, camX, alpha }: Frame): void {
   const race = level.race;
   if (!race || !frameReady('coach-stand')) return;
-  const ticks = state.run.ticks;
+  const ticks = Math.max(0, state.race.t);
   const prev = coachX(race, Math.max(0, ticks - 1));
   const now = coachX(race, ticks);
-  const x = state.mode === 'play' || state.mode === 'hit' ? prev + (now - prev) * alpha : now;
-  const pose = coachPose(race, ticks, state.run.started, x);
+  const x = state.race.t > 0 && (state.mode === 'play' || state.mode === 'hit') ? prev + (now - prev) * alpha : now;
+  const pose = coachPose(race, ticks, state.race.t >= 0, x);
   const art = pack(pose);
   const left = Math.round(x - COACH_ANCHORS[pose] / ART) - camX;
   if (!on(left, art.width / ART)) return;
