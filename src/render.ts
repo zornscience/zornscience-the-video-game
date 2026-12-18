@@ -634,7 +634,7 @@ export function render(
   drawPhoneStudents(ctx, level, camX, state.tick);
   drawTeachers(ctx, level, camX, state.tick); // the staff office has teachers instead (Nick, Dec 18)
   // Mr. Hoyt rehearsing on the auditorium stage: scenery too. He stops to applaud Mr. Zorn as he passes.
-  drawHoyt(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2);
+  drawHoyt(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2, options.warm === true);
   // The Instructional Playbook presenter and his screen, once in the auditorium: scenery. He waves to Mr. Zorn.
   drawPresenter(ctx, level, camX, state.tick, p.x + tune.playerWidth / 2, options.warm === true);
   const centreX = p.x + tune.playerWidth / 2;
