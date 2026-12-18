@@ -557,7 +557,8 @@ export function frameSize(id: PackId): { w: number; h: number } {
 
 /** Every frame cut from the sheets a level draws from, so they can be cut ahead of play (warm.ts). */
 export function packFramesFor(set: ArtSet): PackId[] {
-  const sheets = new Set<SheetId>(sheetsFor(set));
+  // The level's scenery too, so its frames are cut in the warm-up rather than mid-play (warmStep skips them if not in).
+  const sheets = new Set<SheetId>([...sheetsFor(set), ...(SCENERY[set] ?? [])]);
   return (Object.keys(FRAMES) as PackId[]).filter((id) => sheets.has(FRAMES[id][0]));
 }
 
