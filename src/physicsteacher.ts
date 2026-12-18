@@ -2,10 +2,11 @@
 // physics teacher would, stopping to run his demos: the chalk, the dynamics cart, the pendulum, the Newton's
 // cradle, a wave to the class. Like the phone students and Mr. Hoyt he is scenery: drawn with the room, behind
 // everything in play, and nothing in the game touches or notices him. Mr. Zorn can share the table with him.
-// Where he is comes from the tick alone, so he needs no state and every run sees the same lesson.
+// Where he is comes from the tick alone, so he needs no state and every run sees the same lesson. His sheet loads
+// beside Level 1's but is never waited on (pack.ts SCENERY): if it fails, the level starts without him.
 
 import type { Level } from './level';
-import { pack, type PackId } from './pack';
+import { pack, sheetReady, type PackId } from './pack';
 import type { Ctx } from './palette';
 import { PHYS_TEACHER_ANCHOR } from './physicsteacherpack';
 import { put1 } from './pix';
@@ -101,7 +102,8 @@ export function teacherAt(from: number, to: number, tick: number): TeacherView {
 /** Draw the physics teacher if this level has him and he is on screen. Call it after the furniture, before anything in play. */
 export function drawTeacher(ctx: Ctx, level: Level, camX: number, tick: number): void {
   const table = level.teacher;
-  if (!table) return;
+  // His sheet is not part of Level 1's set: if it has not loaded, the lesson goes on without him.
+  if (!table || !sheetReady('physTeacher')) return;
   const v = teacherAt(table.from, table.to, tick);
   const A = PHYS_TEACHER_ANCHOR;
   const x = Math.round(v.x - camX) - A.x;

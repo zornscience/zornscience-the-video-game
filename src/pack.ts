@@ -366,8 +366,12 @@ const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom'
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
 // The phone students stand in every level but the basement, so the basement never waits for their sheet.
 const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement']);
-// Only Level 1 draws the prep area and its doorways, and the physics teacher on his lab table.
-const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit', 'physTeacher']);
+// Only Level 1 draws the prep area and its doorways.
+const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
+// Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
+// part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table.
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'] };
+const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
 const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 'openingZorn', 'openingZorn2', 'openingBasement', 'openingStaticlings', 'openingSchoolFX', 'openingKit']);
@@ -387,6 +391,7 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
+    !SCENERY_ONLY.has(id) &&
     !OPENING_ONLY.has(id),
   );
 }
@@ -426,6 +431,8 @@ function loadSheet(id: SheetId): Promise<boolean> {
  * cut from a missing sheet. Calling again asks only for the sheets still missing.
  */
 export function loadPack(set: ArtSet): Promise<boolean> {
+  // The level's scenery is asked for too, but not waited on: it is drawn once it is in.
+  for (const id of SCENERY[set] ?? []) void loadSheet(id);
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
 }
 
