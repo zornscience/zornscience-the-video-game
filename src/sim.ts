@@ -10,6 +10,7 @@
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { BOOM_RIDER_PART, boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
+import { coachFinished } from './race';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
 
@@ -23,7 +24,7 @@ export const NO_INPUT: SimInput = { dir: 0, jumpHeld: false, jumpPressed: false 
 
 export type VentPhase = 'safe' | 'warn' | 'active';
 export type ProjectorPhase = 'idle' | 'roll' | 'wait' | 'warn' | 'charge' | 'recover';
-export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover' | 'tardy'; // tardy: a countdown level's bell rang before the exit
+export type SimMode = 'play' | 'hit' | 'cleared' | 'gameover' | 'tardy'; // tardy: a countdown level's bell rang, or the race was lost, before the exit
 export type SimEvent =
   | 'jump'
   | 'land'
@@ -60,6 +61,7 @@ export type SimEvent =
   | 'taskDone' // the challenge is done and the exit unlocks
   | 'splat' // thrown food hit a wall, floor or table (sound only)
   | 'tardy' // the bell rang on a countdown level before he reached the exit: the level starts over
+  | 'raceLost' // the Field House coach reached the far door first: the level starts over (mode 'tardy')
   | 'ballWarn' // a ball launcher shows its amber triangle: a shot is coming
   | 'ballLaunch' // a ball leaves the barrel
   | 'ballBounce' // a ball touches the floor
@@ -1333,6 +1335,13 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
       state.events.push('tardy');
       return;
     }
+  }
+
+  if (level.race && coachFinished(level.race, state.run.ticks)) {
+    // The coach got to the far door first: the race starts over from the start line.
+    state.mode = 'tardy';
+    state.events.push('raceLost');
+    return;
   }
 
   stepProjectors(state, level, tune);

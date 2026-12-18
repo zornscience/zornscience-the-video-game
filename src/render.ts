@@ -8,6 +8,7 @@
 // page so they stay legible when the playfield is scaled down on a phone.
 
 import { chaseView, drawChase } from './chase';
+import { drawCoach } from './fieldhouseart';
 import { drawCool } from './tint';
 import { drawText } from './font';
 import {
@@ -639,6 +640,7 @@ export function render(
   drawChase(ctx, gags.chase, camX);
   drawCheckpoints(ctx, level, state.checkpointAt, camX, look);
   for (const sp of level.spills) drawSpill(ctx, sp, level, camX, state.tick, look);
+  drawCoach(f); // the Field House race: the coach in the track's back lane, behind the furniture
   drawCool(ctx, level.cool, 'front', camX, VIEW.width, (c) => {
     if (look.furniture) look.furniture({ ...f, ctx: c });
     else for (const s of level.solids) drawSolid(c, s, level.floorY, camX);

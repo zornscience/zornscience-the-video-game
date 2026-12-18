@@ -18,6 +18,7 @@ The artist's source packs for Levels 1 to 9, as delivered. They are here so that
 | `level-7` | Auditorium | In the game (`src/auditoriumpack.ts`, cut by `scripts/cut-level7.py`). The drop-zone outline is not cut (no floor markings). |
 | `level-8` | Field House Atrium | In the game (`src/fieldhousepack.ts`, cut by `scripts/cut-level8.py`). The equipment cart's streaks are cut off and drawn in code only while it rolls; the vent grate's amber lamp is painted dark (no warning). |
 | `level-9` | The Basement Below | In the game (`src/basementpack.ts`, cut by `scripts/cut-level9.py`, quantized to 256 colours). The hatch's rattle frame and the target mark are not cut (no warnings). |
+| `coach-dec18` | Field House (Level 7) | Nick's cross-country coach atlas (Dec 18): 12 poses, cut by `scripts/cut-coach.py` into `src/assets/coach-sheet.png`. |
 | `shared` | Several levels | December 7 additions. The Staticling, ceiling tile, portal and protein bar are cut by `scripts/cut-shared.py` into `src/assets/shared-sheet.png`. |
 
 There is no pack for the ending scene. It is drawn in code.

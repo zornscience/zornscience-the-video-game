@@ -233,7 +233,7 @@ export interface JamDef {
  * they all go dark again. With `finish`, touching it after every target
  * completes the task. Done targets, like atoms, stay done after a wipeout.
  */
-export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'keys' | 'hoops';
+export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'hoops';
 export interface TaskTarget extends Rect {
   id: string;
   /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */
@@ -253,6 +253,21 @@ export interface TaskDef {
   /** Falling into one of these is a wipeout at once, whatever is left of the life bar. */
   pits?: Rect[];
   room: { from: number; to: number }; // px, player centre: where the task's chip shows
+}
+
+/**
+ * A race (the Field House, Nick, Dec 18). The cross-country coach starts beside
+ * Mr. Zorn and sets off with his first input, as the run's clock does. He runs
+ * the track at a steady pace from `from` to `to` (centres, px) in `seconds`,
+ * passing behind everything in play: nothing stops him, and he never touches
+ * Mr. Zorn. If he reaches `to` before Mr. Zorn is through the exit, the race
+ * is lost and the level starts over, as the hall does at the tardy bell. A
+ * wipeout does not stop him.
+ */
+export interface RaceDef {
+  from: number;
+  to: number;
+  seconds: number;
 }
 
 /** A stretch of a level whose room is drawn in the cool palette (Level 1's dark classroom, see tint.ts): px. */
@@ -745,6 +760,8 @@ export interface Level {
   office?: OfficeDecor; // the staff office's scenery
   /** The unlock challenge (Levels 1, 3 and 4). */
   task?: TaskDef;
+  /** A race (the Field House): a runner who must not reach the exit first. See race.ts. */
+  race?: RaceDef;
   /** Where the lights go out. */
   cool?: CoolZone;
   /** Ball launchers (Level 6). */

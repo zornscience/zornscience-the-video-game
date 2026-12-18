@@ -11,18 +11,23 @@
 // vent's 3.0 s cycle over a mezzanine gap: while it is active, a ball machine
 // at the gap's left lip lobs a volleyball across, and only the ball hurts.
 //
-// The challenge: the far door (the way on to the auditorium) has three
-// padlocks. The custodian's three keys hang on hooks up on the mezzanines, one
-// past each volleyball gap or up a stair. He takes one by walking into it. With
-// all three, the door opens. (Until Dec 17 this was a floor hatch down to the
-// basement; Nick moved the Field House before the auditorium.) A fall through a gap lands on plain floor or a hurdle island.
+// The challenge (Nick, Dec 18): a race. The cross-country coach starts beside
+// him and runs the track to the far door at a steady pace; Mr. Zorn must be
+// through the door first, or the race starts over (see race.ts). The coach
+// runs in the track's back lane, behind everything in play, so the carts,
+// islands and Staticlings never stop him. The mezzanines are now a choice:
+// atoms up there, a quicker run on the track below. (Until Dec 18 the door was
+// padlocked until he took three keys from the mezzanines; until Dec 17 it was a
+// floor hatch down to the basement.) A fall through a gap lands on plain floor or a hurdle island.
 
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BookCartDef, type Caption, type Level, type Solid, type TopDef, type VentDef } from './level';
 import type { StringKey } from './strings';
-import { VIEW } from './tunables';
+import { TUNE, VIEW } from './tunables';
 
 const T = VIEW.tile;
+/** Mr. Zorn's centre, px right of his spawn x (his left edge): half his body's width. */
+const TUNE_CENTRE = TUNE.playerWidth / 2;
 
 /** A mezzanine: a one-way deck this high, drawn as the pack's deck sections. */
 export const DECK = { on: 104, low: 52, thick: 6, section: FIELDHOUSE_ANCHORS.deck.w } as const;
@@ -40,8 +45,11 @@ export const HIGH_ATOM = 100;
 export const CEILING_UP = 260;
 export const ROOF_UP = 270;
 export const CAMERA_LIFT = 104;
-/** A key on its hook: the box he walks into, its bottom this far above the deck. */
-export const KEY = { w: 12, h: 16, up: 30 } as const;
+/**
+ * The race: the coach starts this many px behind Mr. Zorn's centre and reaches the far door's centre
+ * this many seconds after the first input. Tuned against the scripted runs (tests/fieldhouse.test.ts).
+ */
+export const RACE = { behind: 10, seconds: 50 } as const;
 
 /** Surfaces, in px above the track. */
 export const ON = { floor: 0, stair: STAIR.on, island: ISLAND.h, deck: DECK.on, low: DECK.low } as const;
@@ -56,7 +64,7 @@ export const FIELDHOUSE_WORDS = {
 type DeckPlan = { id: string; x: number; to: number; on: number };
 
 export const FIELDHOUSE_PLAN = {
-  name: 'Keys to the Field House',
+  name: 'Race the Coach',
   widthTiles: 372,
   floorRow: 14,
   spawnTile: 3,
@@ -91,19 +99,12 @@ export const FIELDHOUSE_PLAN = {
   ] as DeckPlan[],
   decks: [
     { id: 'M1', x: 92, to: 108, on: ON.deck },
-    { id: 'M2', x: 113, to: 129, on: ON.deck }, // the first key
+    { id: 'M2', x: 113, to: 129, on: ON.deck },
     { id: 'M3', x: 195, to: 211, on: ON.deck },
-    { id: 'M4', x: 216, to: 232, on: ON.deck }, // the second key
+    { id: 'M4', x: 216, to: 232, on: ON.deck },
     { id: 'L1', x: 344, to: 352, on: ON.low },
-    { id: 'L2', x: 357, to: 362, on: ON.low }, // the third key
+    { id: 'L2', x: 357, to: 362, on: ON.low },
   ] as DeckPlan[],
-
-  // The keys: centre in tiles, on the named deck. `where` names it in the hints.
-  keys: [
-    { x: 124, on: 'M2', where: 'whereKeyMezz' },
-    { x: 228, on: 'M4', where: 'whereKeyInfield' },
-    { x: 360, on: 'L2', where: 'whereKeyLow' },
-  ] as { x: number; on: string; where: StringKey }[],
 
   staticlings: [
     { id: 'Z1', on: ON.floor, from: 166, to: 171, start: 168, dir: -1 },
@@ -208,12 +209,6 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
   /** y of the surface `on` px above the track. */
   const at = (on: number): number => floorY - on;
 
-  const deck = (id: string): DeckPlan => {
-    const d = plan.decks.find((k) => k.id === id);
-    if (!d) throw new Error(`No deck named ${id}`);
-    return d;
-  };
-
   const plain = (from: number, to: number, key: StringKey): Caption => ({ from: px(from), to: px(to), keys: key, touch: key });
   const captions: Caption[] = [
     { ...plain(0, 12, 'hintFhStart'), from: -Infinity },
@@ -221,18 +216,18 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     plain(35, 60, 'hintFastCart'),
     plain(60, 88, 'hintFastCartPast'),
     plain(88, 108, 'hintGap'),
-    { ...plain(108, 132, 'hintKeyHook'), locked: 'hintKeyHere', lockedFor: 0 },
+    plain(108, 132, 'hintRaceDeck'),
     plain(132, 146, 'hintFhCheckpoint'),
     plain(146, 164, 'hintFhCart2'),
     plain(164, 188, 'hintFhStatic'),
     plain(188, 211, 'hintBalcony'),
-    { ...plain(211, 234, 'hintVolley'), locked: 'hintKeyHere', lockedFor: 1 },
+    plain(211, 234, 'hintVolley'),
     plain(234, 264, 'hintIsland'),
     plain(264, 290, 'hintRackRow'),
     plain(290, 300, 'hintFhCheckpoint2'),
     plain(300, 344, 'hintLastLap'),
-    { ...plain(344, 362, 'hintLowDeck'), locked: 'hintKeyHere', lockedFor: 2 },
-    { ...plain(362, 372, 'hintFhExit'), to: Infinity, locked: 'hintKeysLocked', missing: true },
+    plain(344, 362, 'hintLowDeck'),
+    { ...plain(362, 372, 'hintFhExit'), to: Infinity },
   ];
 
   const solids: Solid[] = [...roomSolids(width, floorY)];
@@ -304,14 +299,10 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     hall: null,
     galleria: null,
     tops,
-    task: {
-      kind: 'keys',
-      ordered: false,
-      targets: plan.keys.map((k, i) => {
-        const surface = at(deck(k.on).on);
-        return { id: `K${i + 1}`, where: k.where, x: px(k.x) - KEY.w / 2, y: surface - KEY.up - KEY.h, w: KEY.w, h: KEY.h };
-      }),
-      room: { from: px(plan.beatStarts[2]!), to: width },
+    race: {
+      from: px(plan.spawnTile) + TUNE_CENTRE - RACE.behind,
+      to: px(plan.exit.x + plan.exit.wide / 2),
+      seconds: RACE.seconds,
     },
     fieldhouse: {
       windows: d.windows.map(px),
