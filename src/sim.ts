@@ -8,7 +8,7 @@
 // at 60 Hz. Collision: axis-separated AABB against solid rectangles.
 
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
-import { boomHurtRects, boomRiderRect, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
+import { BOOM_RIDER_PART, boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
@@ -212,10 +212,8 @@ export interface BoomState {
   prevX: number;
   dir: -1 | 1;
   downAt: number; // the step its Staticling was stomped flat, -1 while it rides; it stays flat until the next respawn
+  landedAt: number; // the step he came down on top of it and bounced off, -1 once he is on his feet again
 }
-
-/** For this long after its rider is stomped, the boom's other parts do not hurt him: he bounces clear of the mast. */
-export const BOOM_STOMP_GRACE = 0.25;
 
 export interface SimState {
   tick: number;
@@ -526,7 +524,7 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.trayStomps = (level.trays ?? []).map(() => -1);
   state.flats = (level.flats ?? []).map((d) => flatStart(d, tune));
   // A boom's rider stomped flat is back aboard after a respawn, like every other Staticling.
-  state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir, downAt: -1 }));
+  state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir, downAt: -1, landedAt: -1 }));
   state.brass = level.brass ? brassStart(level.brass) : null;
   state.roamer = level.roamer ? roamerStart(level.roamer, tune, state.wipeouts) : null;
 }
@@ -1875,20 +1873,30 @@ function stompCrews(state: SimState, level: Level, tune: Tunables, body: Rect): 
   state.events.push('stomp');
 }
 
-/** The same for the Staticling riding a lighting boom (Level 7). It lies flat on the base until the next respawn. */
+/**
+ * Coming down on top of a lighting boom (Level 8). Landing on its Staticling stomps it flat: it turns grey and lies
+ * on the base until the next respawn. Landing on any other part of the boom (or on the flat Staticling) is a bounce
+ * too, never a hit: only running into the boom hurts (Nick, Dec 18).
+ */
 function stompBoomRiders(state: SimState, level: Level, tune: Tunables, body: Rect): void {
   const p = state.player;
+  // The bounce off a boom lasts until he is on his feet again: while he is in the air from it, the boom does not
+  // hurt him, even when it turns round under him and its lamp swings across. Only running into it hurts (Nick, Dec 18).
+  if (p.grounded) for (const b of state.booms) b.landedAt = -1;
   if (p.vy <= 0) return;
   const prevFeet = p.prevY + tune.playerHeight;
   for (let i = 0; i < state.booms.length; i++) {
     const b = state.booms[i]!;
-    if (b.downAt >= 0) continue;
-    const r = boomRiderRect(level.booms![i]!, tune, b.x, b.dir);
-    if (!overlaps(body, r) || prevFeet > r.y + 4) continue;
-    b.downAt = state.tick;
+    const def = level.booms![i]!;
+    const parts = boomHurtRects(def, tune, b.x, b.dir);
+    if (!parts.some((r) => overlaps(body, r) && prevFeet <= r.y + 4)) continue;
+    const rider = parts[BOOM_RIDER_PART]!;
+    if (b.downAt < 0 && overlaps(body, rider)) b.downAt = state.tick;
+    b.landedAt = state.tick;
     p.vy = -tune.stompBounce;
     p.jumping = false;
     state.events.push('stomp');
+    return;
   }
 }
 
@@ -1962,7 +1970,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   }
   for (let i = 0; i < state.booms.length; i++) {
     const b = state.booms[i]!;
-    if (b.downAt >= 0 && state.tick - b.downAt < frames(BOOM_STOMP_GRACE)) continue;
+    if (b.landedAt >= 0) continue; // still in the air from bouncing off its top
     for (const r of boomHurtRects(level.booms![i]!, tune, b.x, b.dir, b.downAt >= 0)) if (overlaps(body, r)) return r;
   }
   for (let i = 0; i < (level.trays ?? []).length; i++) {

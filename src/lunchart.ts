@@ -7,7 +7,7 @@ import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderDown, trayRiderRect, type 
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
 import { pack, type PackId } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, poly, put, put1, px, sprite, wash, type Sprite } from './pix';
+import { ART, blank, poly, put, put1, px, sprite, type Sprite } from './pix';
 import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
 import { drawStaticArt, staticWalk } from './staticart';
 import { groundMark } from './props';
@@ -101,17 +101,6 @@ function dado(): Sprite {
     px(g, K.railLo, 0, 4, 32, 1);
     px(g, K.rail, 0, 0, 32, 4);
     px(g, K.stoneHi, 0, 0, 32, 1);
-    return g;
-  });
-}
-
-/** A pack frame pushed back into the room: paler, so it is never taken for something in the aisle. */
-function far(id: 'far-tables' | 'chair-stack' | 'chair-wood'): Sprite {
-  return sprite(`lunch:far:${id}`, () => {
-    const src = pack(id);
-    const g = blank(src.width, src.height);
-    g.drawImage(src, 0, 0);
-    wash(g, K.far, id === 'far-tables' ? 0.45 : 0.48);
     return g;
   });
 }
@@ -297,7 +286,8 @@ export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: num
     if (openFloor(level, sx - 12, 24)) put(ctx, pack('caf-grille'), sx - camX - 12, dadoY + 26);
   }
 
-  // The back of the floor gives the smaller tables and chairs somewhere to stand.
+  // The back of the floor: a bare strip behind the aisle. Nothing stands on it (Nick, Dec 18: tables and chairs
+  // back there were taken for furniture in the aisle), so all the furniture he sees is furniture he meets.
   rect(ctx, K.railLo, 0, floorY - ROOM.diningDepth - 1, W, 1);
   rect(ctx, '#b8ae99', 0, floorY - ROOM.diningDepth, W, ROOM.diningDepth);
   for (let x = -wrap(camX, 28); x < W; x += 28) {
@@ -314,22 +304,6 @@ export function drawLunchWall(ctx: Ctx, level: Level, _tune: Tunables, camX: num
     const doors = pack('caf-doors');
     const x = d.entry - camX - doors.width / 4;
     if (on(x, doors.width / 2)) put(ctx, doors, x, floorY - doors.height / 2);
-  }
-
-  // The far side of the room: tables and chairs, pushed back so none reads as an obstacle.
-  const tables = far('far-tables');
-  for (let k = Math.floor(camX / 256) - 1; k * 256 < camX + W; k++) {
-    const x = k * 256 + 150;
-    const w = tables.width / ART;
-    if (on(x - camX, w) && clearOf(level, x, w) && openFloor(level, x, w)) {
-      rect(ctx, K.shade, x - camX + 12, floorY - 5, w - 24, 1);
-      put(ctx, tables, x - camX, floorY - tables.height / ART - 6, k % 2 !== 0);
-    }
-  }
-  for (const c of d.chairs) {
-    const s = far(c.kind === 'stack' ? 'chair-stack' : 'chair-wood');
-    const w = s.width / ART;
-    if (on(c.x - camX, w)) put(ctx, s, c.x - camX, floorY - s.height / ART - 5);
   }
 
   // A TRAY RETURN sign over each line of belts.

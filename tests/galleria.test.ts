@@ -814,14 +814,13 @@ interface Clear {
   longestWait: number;
   stoodOn: Set<number>; // ledges
   rode: Set<number>; // lifts
-  bubbles: number; // times the pendulum thought started
 }
 
 function play(route: BotRoute): Clear {
   const state = createState(GALLERIA, TUNE);
   const mem = newBotMemory();
   const g = createGags(GALLERIA, 1);
-  const out: Clear = { state, events: [], gags: [], longestWait: 0, stoodOn: new Set(), rode: new Set(), bubbles: 0 };
+  const out: Clear = { state, events: [], gags: [], longestWait: 0, stoodOn: new Set(), rode: new Set() };
   let still = 0;
   for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
     const input = botStep(state, mem, GALLERIA, TUNE, route);
@@ -829,9 +828,7 @@ function play(route: BotRoute): Clear {
     out.longestWait = Math.max(out.longestWait, still);
     step(state, input, GALLERIA, TUNE);
     for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
-    const before = g.bubble;
     out.gags.push(...stepGags(g, state, GALLERIA, TUNE, state.events));
-    if (g.bubble > before) out.bubbles += 1;
     if (state.ledge >= 0) out.stoodOn.add(state.ledge);
     if (state.lift >= 0) out.rode.add(state.lift);
   }
@@ -889,11 +886,11 @@ describe('scripted clears of the galleria', () => {
     }
   });
 
-  it('the story beats fire once each: the first lift ride, the Brassman running out the exit, a pendulum thought after the hop', () => {
+  it('the story beats fire once each: the first lift ride, the Brassman running out the exit; no pendulum thought (Nick, Dec 18)', () => {
     for (const c of [zero, main, all]) {
       expect(c.gags.filter((e) => e === 'gagLift')).toHaveLength(1);
       expect(c.gags.filter((e) => e === 'gagBrass')).toHaveLength(1);
-      expect(c.bubbles).toBeGreaterThanOrEqual(1); // lift C to lift D
+      expect('bubble' in createGags(GALLERIA, 1)).toBe(false);
     }
   });
 

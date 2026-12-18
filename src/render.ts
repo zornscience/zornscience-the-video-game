@@ -44,7 +44,6 @@ import { DROP_SETTLE, ventFrames, doorFrames, flatNow, exitLocked, projectorRect
 import { drawChallengeArt, drawTask } from './challengeart';
 import { goalTargets, nearestGoal } from './goals';
 import { CHALLENGE_ANCHORS } from './challengepack';
-import { drawPendulum } from './galleriaart';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
 import { HALL_BENCH } from './hall';
@@ -771,8 +770,6 @@ export function render(
       const h = zornHead(p.facing, pose, frame);
       sparkle(ctx, Math.round(x + h.x) - 2, Math.round(y + h.y) - 1, gags.scalpT / frames(GAG.shineTime));
     }
-    // After a clean hop from one lift to the other: a thought about pendulums.
-    if (gags.bubble > 0) drawPendulum(ctx, x + tune.playerWidth, y, state.tick);
   }
 
   if (gags.fly) {
