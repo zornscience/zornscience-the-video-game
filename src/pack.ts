@@ -356,7 +356,7 @@ export type PackId = keyof typeof FRAMES;
 export type ArtSet = 'lab' | 'hall' | 'galleria' | 'lunch' | 'office' | 'gym' | 'auditorium' | 'fieldhouse' | 'basement';
 const HALL_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['hallHazards', 'hallScenery', 'hallFx', 'hallStudents', 'hallKit']);
 const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMascot', 'galFx', 'galArch', 'galFixtures', 'galUpper', 'galKit']);
-const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight', 'lunchGuard']);
+const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
@@ -374,6 +374,10 @@ const OPENING_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['openingStudents', 
 // The hallway beat draws the Level 2 wall kit's locker banks.
 const OPENING_SHEETS: readonly SheetId[] = [...OPENING_ONLY, 'hallKit', 'galArch', 'galKit', 'bsPlay', 'bsRoom'];
 
+// Sheets a level draws only when they are in, never waits for, and starts without: Derrick, the cafeteria's
+// security guard, is scenery (guard.ts checks sheetReady), so a failed sheet leaves him out and nothing else.
+const EXTRAS: ReadonlyMap<SheetId, ArtSet> = new Map<SheetId, ArtSet>([['lunchGuard', 'lunch']]);
+
 function sheetsFor(set: ArtSet): SheetId[] {
   return (Object.keys(SHEETS) as SheetId[]).filter((id) =>
     (set === 'hall' || !HALL_ONLY.has(id)) &&
@@ -387,7 +391,8 @@ function sheetsFor(set: ArtSet): SheetId[] {
     (id !== 'challenge' || CHALLENGE_SETS.has(set)) &&
     (id !== 'phoneStudents' || !NO_STUDENT_SETS.has(set)) &&
     (set === 'lab' || !LAB_ONLY.has(id)) &&
-    !OPENING_ONLY.has(id),
+    !OPENING_ONLY.has(id) &&
+    !EXTRAS.has(id),
   );
 }
 
@@ -427,6 +432,12 @@ function loadSheet(id: SheetId): Promise<boolean> {
  */
 export function loadPack(set: ArtSet): Promise<boolean> {
   return Promise.all(sheetsFor(set).map(loadSheet)).then((all) => all.every(Boolean));
+}
+
+/** Load the sheets `set` draws only once they are in (EXTRAS). Never gates a level; a failed one is asked for again next time. */
+export function loadExtras(set: ArtSet): Promise<boolean> {
+  const ids = [...EXTRAS].filter(([, s]) => s === set).map(([id]) => id);
+  return Promise.all(ids.map(loadSheet)).then((all) => all.every(Boolean));
 }
 
 /** Load the opening scene's sheets (its own and the later levels' it borrows), beside Level 1's. Resolves to false if any failed. */

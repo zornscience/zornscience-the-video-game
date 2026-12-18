@@ -4101,6 +4101,29 @@ async function lunchPhone(browser) {
 // without it. The artwork card opens at the step into the cafeteria. All three
 // Level 4 sheets are separate files; the room sheet is the one blocked here.
 
+// Derrick, the cafeteria's security guard, is scenery: his sheet loads beside the cafeteria's and never gates it.
+async function lunchGuardFails(browser) {
+  const check = checker('lunch guard art fails');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { console: [], failed: [], responses: [] };
+  watch(page, log);
+  const blocked = /\/assets\/lunch-guard-sheet[^/]*\.png/;
+  await page.route(blocked, (route) => route.abort());
+  await page.goto(`${PAGE}?debug=1&nostagecard&autostart&nointro&level=4`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__zorn && window.__zorn.game, null, { timeout: 8000 });
+  const s = await waitFor(page, (x) => x.phase === 'play' && x.card === null, 4000, 'the cafeteria without Derrick');
+  const c = await cardText(page);
+  check('with only Derrick\'s sheet blocked, the cafeteria still starts and is drawn: no artwork card', s.levelIndex === 3 && !c.open && !c.blank, `phase ${s.phase}, card ${s.card}`);
+  // Next to Z1 once it has landed: he is chasing it in the simulation, but nothing of him is drawn.
+  await page.evaluate(() => { const Z = window.__zorn; Z.place(40, Z.level.floorY); Z.game.sim.hp = Z.tune.health; });
+  await sleep(2500);
+  const g = await page.evaluate(() => { const Z = window.__zorn; return { modes: Z.game.gags.guards.map((r) => r.mode), mode: Z.game.sim.mode }; });
+  check('he is stepped as usual (chasing Z1), and play goes on without his art', g.modes[0] === 'chase' && g.mode === 'play', JSON.stringify(g));
+  await shot(page, 'lunch-guard-art-fails');
+  await ctx.close();
+}
+
 async function lunchArtFails(browser) {
   const check = checker('lunch art fails');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -6472,7 +6495,7 @@ async function rotateHint(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
