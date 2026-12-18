@@ -939,16 +939,13 @@ const LAB = {
     { id: 'a16', kind: 'main', beat: 8, x: 483.5, above: 0 },
   ] as { id: string; kind: AtomKind; beat: number; x: number; above: number }[],
 
-  // Safety Goggles sit at chest height on the table before the first cart.
-  // More pairs further on: he walks into them at chest height. One is worn at a time; a spare waits.
-  goggles: [
-    { x: 130.5, above: 2, hover: 38 },
-    { x: 210, above: 0, hover: 38 },
-    { x: 439.5, above: 0, hover: 38 },
-  ],
-  // A protein bar refills the life bar. It stays where it is while the bar is full.
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): at chest height
+  // in the prep area, between the first two of its four Staticlings, so he has to walk in among them to get it.
+  goggles: [{ x: 231.5, above: 0, hover: 38 }],
+  // A protein bar refills the life bar. It stays where it is while the bar is full. It is in the dark
+  // classroom, well away from the goggles.
   proteins: [{ x: 362, above: 0, hover: 38 }] as { x: number; above: number; hover: number }[],
-  // Coffee sits a short hop above the counter before the vent-and-cart lane.
+  // Coffee sits a short hop above the counter, at the head of the lab's longest run without a table in the way.
   coffee: { x: 169.75, above: 3, hover: 74 },
 
   exit: { x: 497, wide: 2, high: 4 },
@@ -1067,13 +1064,13 @@ export function buildLevel(lab: typeof LAB = LAB): Level {
     { from: px(76), to: px(93), keys: 'hintVentTables', touch: 'hintVentTables' },
     { from: px(93), to: px(104), keys: 'hintDetour', touch: 'hintDetour' },
     { from: px(104), to: px(116), keys: 'hintHdmiFirst', touch: 'hintHdmiFirst' },
-    { from: px(116), to: px(126), keys: 'hintCheckpoint', touch: 'hintCheckpoint' },
-    { from: px(126), to: px(134), keys: 'hintGoggles', touch: 'hintGoggles' },
+    { from: px(116), to: px(134), keys: 'hintCheckpoint', touch: 'hintCheckpoint' },
     { from: px(134), to: px(159), keys: 'hintProjector', touch: 'hintProjector' },
     { from: px(159), to: px(172), keys: 'hintCoffee', touch: 'hintCoffee' },
     { from: px(172), to: px(202), keys: 'hintRacks', touch: 'hintRacks' },
     { from: px(202), to: px(216), keys: 'hintOnward', touch: 'hintOnward' },
-    { from: px(216), to: px(240), keys: 'hintStatic', touch: 'hintStatic' },
+    { from: px(216), to: px(226), keys: 'hintStatic', touch: 'hintStatic' },
+    { from: px(226), to: px(240), keys: 'hintGoggles', touch: 'hintGoggles' },
     { from: px(240), to: px(249), keys: 'hintDetour2', touch: 'hintDetour2', locked: 'hintHdmiPrep', lockedFor: 1 },
     { from: px(249), to: px(258), keys: 'hintDetour2', touch: 'hintDetour2' },
     { from: px(258), to: px(277), keys: 'hintStaticTable', touch: 'hintStaticTable' },

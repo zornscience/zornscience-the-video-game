@@ -205,13 +205,11 @@ const HALL_PLAN = {
 
   // Coffee floats in a doorway at the head of the long clear hall: a burst of speed for the clock.
   coffee: { x: 165, hover: ATOM_HOVER },
-  // Safety Goggles in the first doorway, and again after the check-in, before the first wide wet floor.
-  goggles: [
-    { x: 20, hover: ATOM_HOVER },
-    { x: 249, hover: ATOM_HOVER },
-  ],
-  // A protein bar in the doorway before the final crossing.
-  proteins: [{ x: 357, hover: ATOM_HOVER }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): in the last
+  // doorway, in the final sprint, between two Staticlings, a wet floor and three lockers.
+  goggles: [{ x: 400, hover: ATOM_HOVER }],
+  // A protein bar in the doorway after the check-in, well away from the goggles.
+  proteins: [{ x: 249, hover: ATOM_HOVER }],
 
   exit: { x: 440, wide: 3, high: 4 },
 
@@ -260,13 +258,12 @@ export function buildHall(plan: typeof HALL_PLAN = HALL_PLAN): Level {
     plain(152, 168, 'hintHallCoffee'),
     plain(168, 234, 'hintStraight'),
     plain(234, 242, 'hintHallCheckpoint'),
-    plain(242, 251, 'hintHallGoggles'),
+    plain(242, 251, 'hintProtein'),
     plain(251, 270, 'hintRide', 'hintRideRider'),
     plain(270, 292, 'hintLockerStatic'),
     plain(292, 307, 'hintDoorPair'),
     plain(307, 330, 'hintCartAgain', 'hintCartRider'),
-    plain(330, 350, 'hintCaseShelf'),
-    plain(350, 359, 'hintProtein'),
+    plain(330, 359, 'hintCaseShelf'),
     plain(359, 396, 'hintFinal', 'hintFinalRider'),
     plain(396, 436, 'hintHallSprint'),
     { ...plain(436, 446, 'hintGalleria'), to: Infinity },

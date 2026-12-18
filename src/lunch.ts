@@ -222,12 +222,11 @@ const PLAN = {
 
   // Coffee floats over the steel counter between the first two belts: `x` is its tile.
   coffee: { x: 171.8, on: ON.belt },
-  // Safety Goggles past the practice table and after the first check-in; a protein bar before the last tables.
-  goggles: [
-    { x: 32, on: ON.floor },
-    { x: 106, on: ON.floor },
-  ],
-  proteins: [{ x: 320, on: ON.floor }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): under the last
+  // long table, between its two Staticlings, with a third and two dish-steam grilles just beyond.
+  goggles: [{ x: 341.8, on: ON.floor }],
+  // A protein bar after the first check-in, well away from the goggles.
+  proteins: [{ x: 106, on: ON.floor }],
 
   // The service door.
   exit: { x: 385.5, wide: 3, high: 5 },

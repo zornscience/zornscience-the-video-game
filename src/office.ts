@@ -231,13 +231,11 @@ const PLAN = {
 
   // Coffee floats over the desk before the first copier room: `x` is its tile.
   coffee: { x: 145, on: ON.desk },
-  // Safety Goggles along the floor, and a protein bar: it refills the life bar.
-  goggles: [
-    { x: 31, on: ON.floor },
-    { x: 139, on: ON.floor },
-    { x: 312, on: ON.floor },
-  ],
-  proteins: [{ x: 250, on: ON.floor }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): on the floor
+  // in the middle of the second copier room, between its paper bursts and file carts.
+  goggles: [{ x: 272.5, on: ON.floor }],
+  // A protein bar after the first check-in, well away from the goggles: it refills the life bar.
+  proteins: [{ x: 139, on: ON.floor }],
 
   // The service door out to the gymnasium corridor.
   exit: { x: 378, wide: 3, high: 5 },

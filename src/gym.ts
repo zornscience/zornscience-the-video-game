@@ -224,12 +224,11 @@ const PLAN = {
 
   // Coffee on the last step of the equipment room.
   coffee: { x: 232, on: ON.high },
-  // Safety Goggles along the floor, and a protein bar: it refills the life bar.
-  goggles: [
-    { x: 20, on: ON.floor },
-    { x: 150, on: ON.floor },
-  ],
-  proteins: [{ x: 198, on: ON.floor }],
+  // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): on the floor of
+  // the equipment room, between the first two of its three Staticlings.
+  goggles: [{ x: 211.5, on: ON.floor }],
+  // A protein bar after the first check-in, away from the goggles: it refills the life bar.
+  proteins: [{ x: 150, on: ON.floor }],
 
   // The backstage door, on the floor at the far end.
   exit: { x: 340, on: ON.floor, wide: 3, high: 6 },

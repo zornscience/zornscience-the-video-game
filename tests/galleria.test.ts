@@ -604,7 +604,7 @@ describe('Level 3 layout', () => {
     const lift = GALLERIA.lifts.find((l) => l.x > three[2]!.x)!;
     expect(lift.x - (three[2]!.x + three[2]!.w)).toBeLessThanOrEqual(8 * T);
     expect(lift.x - (three[2]!.x + three[2]!.w)).toBeGreaterThanOrEqual(4 * T); // a readable landing before it
-    expect(GALLERIA.goggles).toHaveLength(3);
+    expect(GALLERIA.goggles).toHaveLength(1);
   });
 
   it('every atom is labelled with the beat it is in', () => {

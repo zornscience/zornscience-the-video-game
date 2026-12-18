@@ -171,12 +171,12 @@ export const FIELDHOUSE_PLAN = {
     { kind: 'bonus', beat: 7, x: 361.5, on: ON.low, height: HIGH_ATOM },
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
 
-  // Coffee in the rack row. Safety Goggles and a protein bar along the track.
-  coffee: { x: 283, on: ON.floor },
-  goggles: [
-    { x: 9, on: ON.floor },
-    { x: 236, on: ON.floor },
-  ] as { x: number; on: number; hover?: number }[],
+  // Coffee at the head of the open straight by the entrance (Nick, Dec 18: where he runs through open space).
+  // Its 6 seconds run out on the straight, before the first stair up to the mezzanine.
+  // One pair of Safety Goggles, in the rack row between its Staticlings, where the enemies are thickest.
+  // A protein bar after the first check-in, well away from the goggles.
+  coffee: { x: 10, on: ON.floor },
+  goggles: [{ x: 277.5, on: ON.floor }] as { x: number; on: number; hover?: number }[],
   proteins: [{ x: 142, on: ON.floor }],
 
   // The far door, on to the auditorium: the loading-dock double door, standing on the track past the low mezzanine.
@@ -228,8 +228,7 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     plain(188, 211, 'hintBalcony'),
     { ...plain(211, 234, 'hintVolley'), locked: 'hintKeyHere', lockedFor: 1 },
     plain(234, 264, 'hintIsland'),
-    plain(264, 280, 'hintRackRow'),
-    plain(280, 290, 'hintFhCoffee'),
+    plain(264, 290, 'hintRackRow'),
     plain(290, 300, 'hintFhCheckpoint2'),
     plain(300, 344, 'hintLastLap'),
     { ...plain(344, 362, 'hintLowDeck'), locked: 'hintKeyHere', lockedFor: 2 },
