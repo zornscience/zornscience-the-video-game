@@ -76,6 +76,9 @@ export function busySpans(level: Level): [number, number][] {
   for (const c of level.checkpoints) add(c.x - 48, c.x + 48);
   add(level.exit.x - 140, level.width);
   if (level.cool) add(level.cool.from - 24, level.cool.to);
+  // Mr. Hoyt's rehearsal space, with room for his outstretched arm.
+  const hoyt = level.auditorium?.hoyt;
+  if (hoyt) add(hoyt.from - 48, hoyt.to + 48);
   return out;
 }
 

@@ -67,3 +67,9 @@ All of this is automated. None of it is a person playing.
 - Whether jumping a boom on a narrow catwalk feels fair with thumbs on a phone.
 - Frame rate on a school Chromebook and a phone (headless Chromium uses software rendering).
 - The Spanish text, read by a Spanish speaker.
+
+## Mr. Hoyt rehearsing (Dec 18)
+
+Nick's sprite atlas of Mr. Hoyt, the drama teacher (`sprite-packs/level-7/hoyt-drama-atlas.png`, 12 poses on a 4 x 3 grid of 362 px cells), is cut by `scripts/cut-hoyt.py` into `src/assets/hoyt-sheet.png` and `src/hoytpack.ts` at Mr. Zorn's density (about 59 px tall). The painting is not an exact pixel-grid enlargement, so cells are box-shrunk rather than sampled; feet sit on row 62 and the hips are centred in every frame.
+
+`src/hoyt.ts` has him pace tiles 67.5 to 77.5, in front of the second curtain bay just past flat F1, running a fixed rehearsal loop (script, present, "one more time", headset, mask, clap, bow) worked out from the tick alone. He is scenery like the phone students: drawn with the room, never touched, and the students keep clear of his stretch (`busySpans`). `tests/hoyt.test.ts` keeps his stretch clear of flats, steps, risers, catwalks, Staticlings and check-ins.
