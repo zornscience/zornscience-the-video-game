@@ -253,3 +253,12 @@ Asked for after the Dec 7 playtest: the stage should look like two classrooms wi
 | Goal pointers | A yellow arrow bobs beside or over each target still to do (`src/goals.ts`, `drawGoalPointers` in `src/render.ts`); with none in view, one arrow at the edge points to the nearest. Goals only, never hazards, nothing on the floor. |
 | Objective card | One line. The HDMI card still names the three places. |
 | Results card | Title, stamps, the atom and score count, buttons. |
+
+## The physics teacher on the lab table (Dec 18)
+
+Nick asked for the physics teacher from his sprite atlas to walk on a table in the science classroom.
+
+- Source: `sprite-packs/level-1/physics-teacher-atlas.png` (1448 x 1086, a 4 x 3 grid of 362 px cells, all facing right). `python3 -I scripts/cut-physics-teacher.py` box-shrinks each cell to Mr. Zorn's density and writes `src/assets/physics-teacher-sheet.png` and `src/physicsteacherpack.ts`: twelve 64 x 64 frames, feet on row 62, about 59 px tall.
+- He paces table T2 (tiles 45 to 50, the table after the second stool in the first classroom), turning 0.875 tiles in from each end so his feet never leave the top. The loop (`src/physicsteacher.ts`): chalk, walk right, dynamics cart, present, walk to the middle, pendulum, walk left, Newton's cradle, wave (two frames), stand. About 17 s.
+- He is scenery like the phone students and Mr. Hoyt: drawn after the furniture and before anything in play, no collision, nothing reacts to him. Mr. Zorn can stand on the same table and is drawn in front of him. His sheet loads with Level 1 only.
+- Not confirmed with Nick: the table, the pose order, and whether he should react to Mr. Zorn.
