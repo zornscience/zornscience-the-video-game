@@ -65,7 +65,6 @@ export const GAL_ANCHOR = {
   pipe: { x: 46, y: 22 }, // where the drip forms
   drip: { x: 4, y: 10 },
   splash: { x: 13, y: 13 },
-  pendulum: { x: 12, y: 20 },
   bench: { y: 3 }, // rows above the seat
   checkpoint: { x: 16, y: 46 },
   exit: { x: 31, y: 72 },
@@ -724,13 +723,6 @@ export function drawCafeteriaBoard(ctx: Ctx, cx: number, by: number, scale = 1):
   rect(ctx, S.wood, bx, by, bw, u(1));
   drawText(ctx, GALLERIA_WORDS.cafeteria[0], Math.round(cx - u(textWidth(GALLERIA_WORDS.cafeteria[0])) / 2), by + u(3), C.signText, scale);
   drawText(ctx, GALLERIA_WORDS.cafeteria[1], Math.round(cx - u(textWidth(GALLERIA_WORDS.cafeteria[1])) / 2), by + u(12), C.signTextLo, scale);
-}
-
-/** The thought bubble over his head after a clean lift-to-lift transfer: a pendulum, swinging. No words. */
-export function drawPendulum(ctx: Ctx, headX: number, headY: number, tick: number): void {
-  const order = [0, 1, 2, 1] as const;
-  const n = order[Math.floor(tick / 6) % 4]!;
-  put1(ctx, pack(`pendulum-${n}`), headX + 8 - GAL_ANCHOR.pendulum.x, headY - 4 - GAL_ANCHOR.pendulum.y);
 }
 
 /** The end of the gallery as a cutscene backdrop: limestone, glass, a rail, and the landing edge at `floorY`, with nothing scrolling. */

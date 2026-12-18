@@ -660,8 +660,6 @@ export interface LunchDecor {
   menus: number[];
   /** The mural, by its left edge. */
   murals: number[];
-  /** Chairs standing in the room behind the aisle: never in the way. */
-  chairs: { x: number; kind: 'stack' | 'wood' }[];
   /** Students crouched under the tables, hiding from the food fight: by centre, the way they face, and which of the looks. */
   hiding: { x: number; dir: -1 | 1; look: number }[];
   /** TRAY RETURN signs on the wall over each line of belts, by their centre. */

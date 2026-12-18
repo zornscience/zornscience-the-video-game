@@ -7,7 +7,7 @@ import { Game, SCENES } from '../src/game';
 import { HALL } from '../src/hall';
 import { ATOM_HOVER, LEVEL, TRAY_RIDER_SINK, captionAt, coffeeRect, plumeRect, spillRect, trayDue, trayLoop, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type TopDef, type TrayDef } from '../src/level';
 import { LEVELS } from '../src/levels';
-import { BELT, CABINET, CHAIR_W, HIGH_ATOM, LUNCH, LUNCH_BENCH, LUNCH_WORDS, STACK, STEEL, TABLE } from '../src/lunch';
+import { BELT, CABINET, HIGH_ATOM, LUNCH, LUNCH_BENCH, LUNCH_WORDS, STACK, STEEL, TABLE } from '../src/lunch';
 import { STUDENT } from '../src/lunchart';
 import { measureJump } from '../src/measure';
 import { frameSize } from '../src/pack';
@@ -674,15 +674,6 @@ describe('Level 4 layout', () => {
       for (const lane of lanes) expect(crosses(box, lane), `${tile(k.x)}`).toBe(false);
       for (const m of L.spills) expect(crosses(box, spillRect(L, TUNE, m))).toBe(false);
       for (const v of L.vents) expect(crosses(box, v)).toBe(false);
-    }
-    // The chairs against the far wall are never behind something in the aisle.
-    for (const c of d.chairs) {
-      const r = { x: c.x, w: CHAIR_W };
-      for (const s of furniture) expect(crosses(r, { x: s.x - 6, w: s.w + 12 }), `chair ${tile(c.x)} ${s.id}`).toBe(false);
-      for (const t of tops) expect(crosses(r, { x: t.x - 12, w: t.w + 24 }), `chair ${tile(c.x)} ${t.id}`).toBe(false);
-      for (const m of L.spills) expect(crosses(r, m), `chair ${tile(c.x)} ${m.id}`).toBe(false);
-      for (const cart of L.bookCarts) expect(crosses(r, { x: cart.xMin, w: cart.xMax - cart.xMin }), `chair ${tile(c.x)}`).toBe(false);
-      for (const cp of L.checkpoints) expect(crosses(r, { x: cp.x - 8, w: 32 }), `chair ${tile(c.x)}`).toBe(false);
     }
   });
 
