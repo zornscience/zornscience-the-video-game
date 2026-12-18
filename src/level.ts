@@ -233,7 +233,7 @@ export interface JamDef {
  * they all go dark again. With `finish`, touching it after every target
  * completes the task. Done targets, like atoms, stay done after a wipeout.
  */
-export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'keys';
+export type TaskKind = 'hdmi' | 'hoist' | 'soup' | 'spot' | 'keys' | 'hoops';
 export interface TaskTarget extends Rect {
   id: string;
   /** Where it is, for the hints that name a target still to do (Level 1's HDMI switches). */

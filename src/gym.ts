@@ -26,7 +26,8 @@
 // come and go as in the galleria; the ones over beat 6's span carry the track
 // across a gap. Nothing on the wall marks where the ball lands.
 
-import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BallLauncherDef, type Caption, type Level, type TopDef } from './level';
+import { ATOM_HOVER, roomSolids, taskBox, withDrops, type AtomKind, type BallLauncherDef, type Caption, type Level, type TopDef } from './level';
+import type { StringKey } from './strings';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -162,6 +163,17 @@ const PLAN = {
     { id: 'Z13', on: ON.track, from: 302, to: 331, start: 324, dir: 1, speed: RUNNER },
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1; speed?: number }[],
 
+  // The challenge (Nick, Dec 18): three hoops on the wall, each a full jump over the floor, to score before the
+  // doors unlock. Each hangs over floor that every way through crosses (the track too comes down in beats 3 and
+  // 5), clear of the spans, the Staticlings' beats and the floor atoms: a jump straight up under one takes no atom.
+  // All three are behind him well before the door, so the Brassman still waits there and dashes out as usual.
+  // x is the rim's centre in tiles.
+  hoops: [
+    { x: 124, where: 'whereHoopBalcony' }, // just before the scoreboard balcony
+    { x: 188, where: 'whereHoopTrack' }, // where the track comes down, past the second launcher
+    { x: 239.5, where: 'whereHoopEquipment' }, // between the equipment room and the second check-in
+  ] as { x: number; where: StringKey }[],
+
   // Check-ins: on the scoreboard balcony, and on the floor after the equipment room.
   checkpoints: [
     { x: 131, on: ON.balcony },
@@ -237,7 +249,7 @@ const PLAN = {
   // Scenery. Nothing here is collision. A test keeps each piece clear of the tiers, the track, the launchers, the nets and the doors.
   decor: {
     entry: 2,
-    hoops: [28, 122, 240], // wall hoops, on clear wall only: the catch nets are the hoops that matter
+    hoops: [] as number[], // no scenery hoops: every hoop on the wall is one to score (see `hoops` above)
     pads: [
       { x: 0, w: 35 },
       { x: 85, w: 50 },
@@ -272,19 +284,19 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
     plain(78, 86, 'hintBallPast'),
     plain(86, 99, 'hintBleacher'),
     plain(99, 116, 'hintBleacherStatic'),
-    plain(116, 135, 'hintGymCheckpoint'),
+    { ...plain(116, 135, 'hintGymCheckpoint'), locked: 'hintHoopHere', lockedFor: 0 },
     plain(135, 146, 'hintHighRoad'),
     plain(146, 174, 'hintBallAgain'),
-    plain(174, 200, 'hintBallPast2'),
+    { ...plain(174, 200, 'hintBallPast2'), locked: 'hintHoopHere', lockedFor: 1 },
     plain(200, 212, 'hintEquipment'),
     plain(212, 224, 'paGym'),
     plain(224, 238, 'hintGymCoffee'),
-    plain(238, 246, 'hintGymCheckpoint2'),
+    { ...plain(238, 246, 'hintGymCheckpoint2'), locked: 'hintHoopHere', lockedFor: 2 },
     plain(246, 257, 'hintRally'),
     plain(257, 284, 'hintRallyPulls'),
     plain(284, 296, 'hintRallyPast'),
     plain(296, 329, 'hintTwins'),
-    { ...plain(329, 345, 'hintGymExit'), to: Infinity },
+    { ...plain(329, 345, 'hintGymExit'), to: Infinity, locked: 'hintHoopsLocked', missing: true },
   ];
 
   const tops: TopDef[] = [
@@ -344,6 +356,12 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
     galleria: null,
     tops,
     launchers,
+    task: {
+      kind: 'hoops',
+      ordered: false,
+      targets: plan.hoops.map((h, i) => ({ id: `H${i + 1}`, where: h.where, ...taskBox(px(h.x), floorY) })),
+      room: { from: 0, to: width },
+    },
     gym: {
       entry: px(d.entry),
       hoops: d.hoops.map(px),

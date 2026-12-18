@@ -8,6 +8,7 @@
 
 import { drawSpots } from './auditoriumart';
 import { drawKeys } from './fieldhouseart';
+import { drawHoops } from './gymart';
 import { CHALLENGE_ANCHORS } from './challengepack';
 import { drawTextCentred, textWidth } from './font';
 import type { Level, Rect, TaskDef } from './level';
@@ -66,6 +67,7 @@ export function drawTask(f: Frame): void {
   else if (task.kind === 'hoist') drawHoist(f, task);
   else if (task.kind === 'spot') drawSpots(f, task);
   else if (task.kind === 'keys') drawKeys(f, task);
+  else if (task.kind === 'hoops') drawHoops(f, task);
   else drawSoup(f, task);
 }
 

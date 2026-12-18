@@ -519,15 +519,19 @@ async function stageCards(browser) {
     await phone2.close();
   }
 
-  // A stage that asks only for the door shows its title for a moment and starts on its own.
+  // Every stage has an objective since the gym's hoops (Dec 18): the gym's card names them and waits for a press.
   const gym = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     const page = await gym.newPage();
     await page.goto(`${PAGE}?level=6&nointro`);
-    await page.waitForSelector('#stage-card', { state: 'visible' });
-    check('the gym card has no objective', !(await page.isVisible('#stage-goal')));
-    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 6000 });
-    check('and it goes by itself', !(await page.isVisible('#stage-card')));
+    await page.waitForSelector('#stage-goal', { state: 'visible' });
+    const goal = await page.textContent('#stage-goal');
+    check('the gym card states the hoops objective', /3 hoops/.test(goal) && /balcony/.test(goal), goal);
+    await sleep(4000);
+    check('and waits for a press', await page.isVisible('#stage-card'));
+    await page.keyboard.press('Space');
+    await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
+    check('a press starts it', !(await page.isVisible('#stage-card')));
   } finally {
     await gym.close();
   }
