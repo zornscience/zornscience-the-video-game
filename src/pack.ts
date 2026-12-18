@@ -588,18 +588,10 @@ export function frameSize(id: PackId): { w: number; h: number } {
 
 /** Every frame cut from the sheets a level draws from, so they can be cut ahead of play (warm.ts). */
 export function packFramesFor(set: ArtSet): PackId[] {
-  // The level's scenery too, so its frames are cut in the warm-up rather than mid-play (warmStep skips them if not in).
-  const sheets = new Set<SheetId>([...sheetsFor(set), ...(SCENERY[set] ?? [])]);
+  // The level's scenery and extras too (the physics teacher, Derrick), so their frames are cut in the warm-up rather than mid-play (warmStep skips them if not in).
+  const extras = [...EXTRAS].filter(([, s]) => s === set).map(([id]) => id);
+  const sheets = new Set<SheetId>([...sheetsFor(set), ...(SCENERY[set] ?? []), ...extras]);
   return (Object.keys(FRAMES) as PackId[]).filter((id) => sheets.has(FRAMES[id][0]));
-}
-
-/**
- * The frames of the scenery a level draws only once its sheet is in (SCENERY and EXTRAS), from the sheets already
- * loaded: warmed with the level's own so a figure walking on early (the Level 1 physics teacher) cuts nothing in play.
- */
-export function readySceneryFramesFor(set: ArtSet): PackId[] {
-  const ids = new Set<SheetId>([...(SCENERY[set] ?? []), ...[...EXTRAS].filter(([, s]) => s === set).map(([id]) => id)]);
-  return (Object.keys(FRAMES) as PackId[]).filter((id) => ids.has(FRAMES[id][0]) && sheetReady(FRAMES[id][0]));
 }
 
 /** One frame of the pack, at logical density. Stamp it with put1. */

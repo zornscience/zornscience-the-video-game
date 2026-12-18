@@ -14,7 +14,7 @@ import { InputState, type Action } from './input';
 import { captionAt, ledgeRect, trayRect, type TaskKind } from './level';
 import { BETWEEN_LEVEL_SCENES, LEVELS } from './levels';
 import { FixedStepClock, fitScale } from './loop';
-import { loadExtras, loadOpening, loadPack, openingReady, packFramesFor, packReady, readySceneryFramesFor } from './pack';
+import { loadExtras, loadOpening, loadPack, openingReady, packFramesFor, packReady } from './pack';
 import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
@@ -1326,8 +1326,6 @@ function warmLevel(): void {
   if (warmJob?.level !== game.level) {
     const queue = warmPlan(game.level);
     const frames = packFramesFor(LEVELS[game.levelIndex]!.art);
-    // Scenery whose sheet is already in (the physics teacher, Derrick): cut now, not when it first walks on screen.
-    frames.push(...readySceneryFramesFor(LEVELS[game.levelIndex]!.art));
     // The Brassman at the exit (Levels 1 to 8) borrows the Level 9 stand, turn and dash poses.
     if (chaseLevel(game.level)) frames.push('bs-brass-stand', 'bs-brass-turn', 'bs-brass-dash0', 'bs-brass-dash1');
     // The Coffee glow round each of his play poses: built here, not on the first sprint with the Coffee.
