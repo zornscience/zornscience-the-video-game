@@ -44,7 +44,6 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
   jetActive: { file: 'paper.mp3', vol: 0.81 },
   kick: { file: 'crash.mp3', vol: 0.4 },
   brassCrash: { file: 'crash.mp3', vol: 0.3 },
-  kickBlocked: { file: 'stomp.mp3', vol: 0.2 },
   brassPunch: { file: 'whoosh.mp3', vol: 0.3 },
   // Landing on a Staticling (Nick, Dec 11: a new sound, on every stomp). A quick, sped-up crackle of
   // static under a synth "pop" (see play()): the electric blob shorting out. Short and high, so it is
@@ -342,8 +341,10 @@ export class Sfx {
         this.tone('sawtooth', 120, 40, 0.25, 0.08);
         this.burst(0.12, 0.05);
         break;
-      case 'kickBlocked':
-        this.tone('square', 520, 380, 0.06, 0.05);
+      case 'surge':
+        // A radiation surge crackles out along the floor: a falling electric zap.
+        this.tone('sawtooth', 1100, 180, 0.2, 0.025);
+        this.burst(0.1, 0.02);
         break;
       case 'fightChange':
         this.burst(0.25, 0.04);

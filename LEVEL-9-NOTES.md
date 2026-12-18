@@ -94,3 +94,16 @@ Nick asked to remove the arena's middle platform (the catwalk), so the fight is 
 - The bot takes the Coffee from the left tier and fights as before.
 - The catwalk art (`bs-catwalk`) stays in the atlas, unused.
 - Same day, Nick: no cutscene before the fight. The two-panel awakening at the chamber door (`brassAwake`) is gone: its scene, panel art and captions are removed. Walking through the door still lights the arch (`brassWoke`), and the dobok change and FIGHT! still open the fight. The basement's arrival scene (`basementIntro`) is unchanged.
+
+## December 18: every touch hurts, Coffee across the arena, radiation surges
+
+Nick's notes: the Brassman was not hurting Mr. Zorn when it ran into him. The only touch that should do anything to the Brassman is a kick from behind while it is stunned against the wall; every other touch should hurt Mr. Zorn. Move the Coffee to the other side of the arena. Make the basement harder with radiation surges shooting right to left, stopping once he reaches the arena.
+
+- **Contact damage** (`brassBodyHurts`, `hazardTouched` in `sim.ts`): its body (inset 3 px each side, 4 px off the top) hurts in every phase of the fight (idle, stalk, windup, punch, recover, reel), as well as the fist mid-punch. Not before the fight opens, not while it lies knocked out, and not for the 0.3 s of a kick that has just landed.
+- **The kick** (`kickBrass`) only happens while it is stunned and he comes up against its back: the side away from the wall it slammed into. Its front while stunned hurts. The blocked kick (and its `kickBlocked` sound) is gone; the unused `stomp.mp3` was removed with it.
+- **Consequence:** its body (76 px) is taller than his jump (68 px), so the Dec 14 dodge of jumping over the fist on the open floor is now a hit. The way through is: up onto the tier on his side as it winds up, then, while it is stunned, a full jump off the tier's edge out over its head, and back against its back. The tier is 52 px up, so that jump clears it by about 40 px.
+- **Coffee** now floats over the right tier (x 430 in the chamber), across the arena from the door.
+- **Radiation surges** (`src/surges.ts`): a green bolt 30 × 12 px, 8 px above the floor (hurt box inset 4 px at each end), running left at 170 px/s. One every 1.6 s (first 1 s after he passes tile 12) appears just off the right edge of the view, never past the stone sill outside the chamber door and never within 120 px of him. Each one dies against the first stone, hatch or wall. Shelves, the landing, the pipe run and a raised lift keep him clear of them. Once he has been through the chamber door (`sim.brassWoke`) they stop for the rest of the attempt, even after a wipeout. Jump them. No warning, and drawn in code (no art yet). A synth zap plays as each appears.
+- **Hint:** "Dodge its punch up on a ledge. Once it is stunned, jump over it and kick its back." The stairs caption and canvas label mention the surges.
+- **Bot:** jumps surges after rehearsing the jump (it carries on, jumps straight up, or backs off a step so a zero-atom route takes no atom). In the fight it dodges onto the tier on its side, jumps over the stunned Brassman and kicks its back, then fights from the other tier.
+- **Not confirmed by Nick:** surge speed, spacing, height and look; that a raised lift or shelf is safe from them; that the floor jump-over is gone.

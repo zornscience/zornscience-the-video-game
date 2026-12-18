@@ -9,6 +9,7 @@
 // real run then matches the rehearsal step for step.
 
 import { capsuleLanded, fightOn } from './brassfight';
+import { surgeHurtRect } from './surges';
 import { LEDGE_SIZE, boomRect, bookCartRect, cartSpeed, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
 import { createState, jamCleared, roamerLid, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
@@ -68,6 +69,7 @@ export interface BotInput {
 
 const T = VIEW.tile;
 const FULL = 30; // frames; longer than the rise, so a full jump
+const SURGE_LEAD = 0.12; // s: he jumps a surge when it is this long from reaching him
 const HOP_HOLD = 8; // frames of Jump for a hop off a basement tier that peaks under the catwalk
 const TOP_RISE = 44; // px: the highest table top he jumps up onto
 const HOP_REACH = 64; // px: a little more than a running tap of Jump carries him
@@ -743,6 +745,26 @@ function decideRaw(
   if (p.grounded) mem.aim = -1;
   else if (mem.aim >= 0) return { dir: steer(centre, mem.aim), jump: false };
 
+  // A radiation surge coming at him along the floor (the basement): jump it. A jump is rehearsed first: carrying
+  // on the way he was going, straight up, or back. The first that nothing hurts in, and that takes no atom this
+  // route leaves alone, is the one he makes. If none will do, he backs off a step and looks again.
+  if (level.surges && p.grounded && !mem.prevJump && Math.abs(feet - level.floorY) < 1) {
+    const closing = Math.max(60, level.surges.speed + p.vx); // px/s
+    const near = state.surges.some((sg) => {
+      const gap = surgeHurtRect(level.floorY, sg.x).x - right;
+      return gap >= 0 && gap <= closing * SURGE_LEAD;
+    });
+    if (near) {
+      for (const dx of p.vx > 20 ? [400, 0, -400] : [0, -400, 400]) {
+        if (!surgeJumpSafe(state, level, tune, route, centre + dx)) continue;
+        mem.hold = FULL - 1;
+        mem.aim = Math.max(0, centre + dx);
+        return { dir: steer(centre, mem.aim), jump: true };
+      }
+      return { dir: -1, jump: false };
+    }
+  }
+
   // So does the jammed copier's end of the office, until the jam is cleared.
   if (mem.plan && mem.plan.t > 2 && p.grounded) mem.plan = null;
   if (mem.plan) return planInput(state, mem.plan, tune);
@@ -1120,12 +1142,14 @@ function decideRaw(
 }
 
 /**
- * The kick battle, from the left tier. Step down onto the floor by the tier and
- * stand with his back to its stone face. The Brassman walks up and winds up a
- * rocket punch: the moment it rears back, jump up onto the tier, and the punch
- * stops short of the stone below him. While it steams, walk off the tier into
- * it: the kick lands and he bounces back to the face. Three kicks. Then over to
- * the capsule on the floor: taking it ends the level.
+ * The kick battle. Stand on the floor with his back to the stone face of the
+ * tier on his side of the Brassman. It walks up and winds up a rocket punch:
+ * the moment it rears back, jump up onto that tier, and the punch slams it into
+ * the stone below him. While it is stunned, jump off the tier right over it and
+ * come down against its back: the kick lands and he bounces clear (touching it
+ * any other way hurts). Now the other tier is the one on his side. Three kicks.
+ * Then over to the capsule on the floor: taking it ends the level. On a route
+ * that wants the Coffee, he takes it on the right tier when he is up there.
  */
 function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunables, wantCoffee: boolean): BotInput {
   const def = level.brass!;
@@ -1146,11 +1170,11 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
   const STAND = 16; // his centre this far out from a tier's face: his back to the stone
   const onFloor = up < 1;
   const onTier = Math.abs(up - 52) < 1;
-  const left = rel < 240; // the side he fights from: the tier nearest him
-  const spot = left ? TL.to + STAND : TR.from - STAND;
   const bx = b.x + def.w / 2 - room;
+  const left = rel < bx; // the side of it he is on: he fights from that side's tier
+  const spot = left ? TL.to + STAND : TR.from - STAND;
 
-  // The Coffee floats over the left tier, just over his head: a hop takes it in passing.
+  // The Coffee floats over the right tier, just over his head: a hop takes it in passing.
   const cup = level.coffee;
   if (wantCoffee && cup && state.coffee.available && onTier && p.grounded && !mem.prevJump && Math.abs(rel - (cup.x - room)) < 12) {
     mem.hold = HOP_HOLD - 1;
@@ -1163,18 +1187,23 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
     if (!capsuleLanded(b)) return { dir: 0, jump: false };
     const at = b.capX - room;
     if (onFloor) return go(at);
-    return go(left ? TL.to + 12 : TR.from - 12);
+    return go(rel < 240 ? TL.to + 12 : TR.from - 12);
   }
   if (b.intro < 0) return go(60); // on in over the sill, onto the left tier: the fight opens
   if (!fightOn(b)) return { dir: 0, jump: false }; // the change and FIGHT!: he cannot move anyway
 
-  // The Coffee first, on a route that wants it: along the left tier to under the mug (it waits while he is up there).
-  if (wantCoffee && cup && state.coffee.available && b.phase === 'idle' && onTier && left) return go(cup.x - room + 8);
+  // The Coffee, on a route that wants it, once he is up on its tier while it waits for him.
+  if (wantCoffee && cup && state.coffee.available && b.phase === 'idle' && onTier && (rel > 240) === (cup.x - room > 240)) return go(cup.x - room + 8);
 
   if (b.phase === 'recover') {
-    // The opening: off the tier and into it. The kick is his own.
-    if (onTier) return go(left ? TL.to + 12 : TR.from - 12);
-    return go(bx);
+    // The opening: over it from the tier, down against its back. The kick is his own.
+    const over: -1 | 1 = bx > rel ? 1 : -1;
+    const behind = Math.sign(rel - bx) === -b.dir;
+    if (onFloor && behind) return go(bx);
+    if (!onTier || !p.grounded) return { dir: 0, jump: false };
+    const edge = over === 1 ? TL.to - 8 : TR.from + 8;
+    if (Math.abs(rel - edge) > 3) return go(edge);
+    return leap(over, bx + over * 40);
   }
   if (b.phase === 'windup' || b.phase === 'punch') {
     // Up out of its reach: from his spot by the face, onto the tier.
@@ -1185,9 +1214,25 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
   // Waiting for it to come at him: on the floor, back to the stone.
   if (onTier) {
     if (b.phase === 'reel') return { dir: 0, jump: false };
-    return go(left ? TL.to + 12 : TR.from - 12);
+    return go(rel < 240 ? TL.to + 12 : TR.from - 12);
   }
   return go(spot);
+}
+
+/** Rehearse a full jump steering for `aim`: true if nothing hurts him and he takes no atom the route leaves alone. */
+function surgeJumpSafe(state: SimState, level: Level, tune: Tunables, route: BotRoute, aim: number): boolean {
+  const s = structuredClone(state);
+  for (let i = 0; i < 50; i++) {
+    const held = i < FULL;
+    step(s, { dir: steer(s.player.x + tune.playerWidth / 2, aim), jumpHeld: held, jumpPressed: i === 0 }, level, tune);
+    if (hurtBy(s.events) || s.mode !== 'play') return false;
+    for (let k = 0; k < level.atoms.length; k++) {
+      if (!s.atoms[k] || state.atoms[k]) continue;
+      if (route.atoms === 'none' || (route.atoms === 'main' && level.atoms[k]!.kind !== 'main')) return false;
+    }
+    if (i > 4 && s.player.grounded) break;
+  }
+  return true;
 }
 
 // ---- The jammed copier ----

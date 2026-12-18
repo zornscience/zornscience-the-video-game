@@ -12,7 +12,8 @@ import { BOOM_RIDER_PART, boomHurtRects, cartSize, cartSpeed, flatHurts, flatRec
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
 import { stepRace } from './race';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
-import { brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
+import { brassBodyHurts, brassRect, brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
+import { stepSurgeList, surgeHurtRect, surgesLive, type SurgeState } from './surges';
 
 export interface SimInput {
   dir: -1 | 0 | 1;
@@ -71,9 +72,9 @@ export type SimEvent =
   | 'fightChange' // he walked into the arena for the first time this attempt: the puff he changes into his dobok in
   | 'fightStart' // FIGHT! (after the change, or straight away when he is already in his dobok)
   | 'brassWindup' // the Brassman rears back for a rocket punch (no sound: the pose is its only tell)
+  | 'surge' // a radiation surge shot out along the basement floor
   | 'brassPunch' // the rocket punch bursts forward
   | 'kick' // his kick landed during its recovery
-  | 'kickBlocked' // his kick hit its guard: he bounces off
   | 'brassCrash' // the rocket punch slammed it into a tier's stone face: stunned
   | 'capsuleDrop' // the third kick: out cold, the capsule flies out onto the floor
   | 'capsule' // he picked the capsule up: Level 9 is cleared
@@ -240,6 +241,8 @@ export interface SimState {
   booms: BoomState[]; // lighting booms, same order as level.booms
   brass: BrassState | null; // the Brassman and its chamber (Level 9). Back to its first state after every wipeout
   brassWoke: boolean; // the awakening scene has played this attempt: a respawn does not play it again
+  surges: SurgeState[]; // radiation surges along the basement floor (Level 9), right to left
+  surgeT: number; // steps since the surges went live, -1 while they are not
   dobok: boolean; // he has changed into his taekwondo dobok this attempt: a respawn keeps it on
   latch: number; // landings on the jammed copier so far. Like atoms, they count after a wipeout.
   roamer: RoamerState | null; // the jammed copier (Level 5)
@@ -530,6 +533,8 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   // A boom's rider stomped flat is back aboard after a respawn, like every other Staticling.
   state.booms = (level.booms ?? []).map((b) => ({ x: b.startX, prevX: b.startX, dir: b.dir, downAt: -1, landedAt: -1 }));
   state.brass = level.brass ? brassStart(level.brass) : null;
+  state.surges = [];
+  state.surgeT = -1;
   state.roamer = level.roamer ? roamerStart(level.roamer, tune, state.wipeouts) : null;
 }
 
@@ -731,6 +736,8 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     booms: [],
     brass: null,
     brassWoke: false,
+    surges: [],
+    surgeT: -1,
     dobok: false,
     latch: 0,
     roamer: null,
@@ -1361,6 +1368,7 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepBooms(state, level, tune);
   const held = fightIntro(state.brass); // read before the Brassman steps: the opening's last step still holds him
   stepBrass(state, level, tune);
+  stepSurges(state, level, tune);
   stepRoamer(state, level, tune);
 
   if (state.mode === 'hit') {
@@ -1762,6 +1770,18 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepCamera(state, level, tune);
 }
 
+/** Radiation surges (Level 9): along the floor, right to left, until he reaches the chamber door. */
+function stepSurges(state: SimState, level: Level, tune: Tunables): void {
+  const def = level.surges;
+  if (!def) return;
+  const p = state.player;
+  const live = state.mode === 'play' && surgesLive(def, p.x + tune.playerWidth / 2, state.brassWoke);
+  state.surgeT = stepSurgeList(def, state.surges, state.surgeT, live, p.x + tune.playerWidth, state.camera.x, level.floorY, level.solids);
+  if (state.surges.some((sg) => sg.age === 0)) state.events.push('surge');
+  // Through the chamber door: they are over, the ones still in flight too.
+  if (state.brassWoke) state.surges.length = 0;
+}
+
 /** How far below a cart's or an open door's top his feet may have been, the step before, and still count as landing on it. */
 const CART_STEP_UP = 4;
 
@@ -1979,6 +1999,16 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   if (level.brass && state.brass) {
     const r = fistRect(level.brass, state.brass, level.floorY);
     if (r && overlaps(body, r)) return r;
+    // Any other touch of its body hurts too (Nick, Dec 18). The only safe touch is his kick to its back while it is stunned (kickBrass).
+    if (brassBodyHurts(state.brass)) {
+      const b = brassRect(level.brass, level.floorY, state.brass.x);
+      const core = { x: b.x + 3, y: b.y + 4, w: b.w - 6, h: b.h - 4 };
+      if (overlaps(body, core)) return core;
+    }
+  }
+  for (const sg of state.surges) {
+    const r = surgeHurtRect(level.floorY, sg.x);
+    if (overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.booms.length; i++) {
     const b = state.booms[i]!;

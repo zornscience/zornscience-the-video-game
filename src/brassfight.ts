@@ -10,20 +10,20 @@
 //   stalk    he is on the arena floor but out of its reach: it walks at him.
 //   windup   in reach, it rears back and picks the wall on his side of it.
 //   punch    the rocket punch: it bursts forward, faster and faster, fist out,
-//            all the way to that wall. Only the fist hurts. Clear it by jumping
-//            over the fist (its body passes under him), or by getting up onto a
-//            side tier (it slams into the stone below him).
+//            all the way to that wall. Get up onto the side tier on that side:
+//            it slams into the stone below him.
 //   recover  it slams into the tier's stone face and is stunned for 2.5 s,
 //            steaming, stars round its head (Nick, Dec 14 playtest): the
-//            opening. Time to get round behind it and kick.
+//            opening. Jump over it off the tier and kick it from behind.
 //   reel     after a kick lands: knocked back, then idle again.
 //   down     the third kick knocks it flat. The plutonium capsule flies out of
 //            its chest onto the floor. Taking it ends the level (sim.ts); the
 //            ending carries it back to the classroom.
 //
-// He kicks on his own: walk (or jump) into it. While it is stunned the kick
-// lands. At any other time it blocks and he bounces off (nothing else happens).
-// Its body never hurts; only the rocket fist does.
+// Touching it hurts him (Nick, Dec 18): its body at any time in the fight, the
+// rocket fist, from the front even while it is stunned. The one safe touch is
+// his kick: he kicks on his own when he comes up against its back while it is
+// stunned, and that kick lands. Knocked flat, it hurts no one.
 //
 // No warning icon, floor arrow or target mark: the windup pose is its only
 // tell (Nick, Dec 6 and Dec 14: no hazard warnings). A wipeout starts the fight
@@ -82,8 +82,8 @@ export const FIST = { w: 18, top: 46, bottom: 32 } as const;
 export const BRASS_HITS = 3;
 /** How far past its body's centre the capsule lands, the way it was knocked, px. */
 export const CAPSULE_ROLL = 70;
-/** His bounce off it: a landed kick, and a blocked one. px/s, and how long his Left and Right do nothing. */
-export const KICK_BOUNCE = { hit: { vx: 110, vy: 100 }, block: { vx: 170, vy: 130 }, lock: 0.25 } as const;
+/** His bounce off it after a kick lands: px/s, and how long his Left and Right do nothing. */
+export const KICK_BOUNCE = { hit: { vx: 110, vy: 100 }, lock: 0.25 } as const;
 
 export function brassStart(def: BrassDef): BrassState {
   return {
@@ -107,7 +107,7 @@ export function brassStart(def: BrassDef): BrassState {
   };
 }
 
-/** Its body at left edge x. It does not hurt; it is what he kicks. */
+/** Its body at left edge x: what he kicks, and (all but its back while it is stunned) what hurts him. */
 export function brassRect(def: BrassDef, floorY: number, x: number): Rect {
   return { x, y: floorY - def.h, w: def.w, h: def.h };
 }
@@ -121,6 +121,15 @@ export function fistRect(def: BrassDef, b: BrassState, floorY: number): Rect | n
 /** True while it can hurt him: only mid-punch. */
 export function brassHurts(b: BrassState): boolean {
   return b.phase === 'punch';
+}
+
+/**
+ * True while touching its body hurts him: the whole fight, except while it lies
+ * knocked out and for the moment of a kick that has just landed (his heel is on
+ * it; he is already bouncing clear).
+ */
+export function brassBodyHurts(b: BrassState): boolean {
+  return fightOn(b) && b.phase !== 'down' && !(b.kick > 0 && b.kickHit);
 }
 
 /** True once the opening is over and the fight is on. */
@@ -291,26 +300,27 @@ export function stepBrass(state: SimState, level: Level, tune: Tunables): void {
 }
 
 /**
- * His automatic kick: once he is close enough to its body, he kicks. While it is
- * stunned the kick lands; any other time it blocks. Either way he bounces back.
- * Runs after he moves, before anything can hurt him.
+ * His automatic kick: once he comes up against its back while it is stunned,
+ * he kicks, the kick lands and he bounces back. Its back is the side away from
+ * the wall it slammed into. Coming at it any other way is a touch that hurts him
+ * (hazardTouched in sim.ts). Runs after he moves, before anything can hurt him.
  */
 export function kickBrass(state: SimState, level: Level, tune: Tunables, body: Rect): void {
   const def = level.brass;
   const b = state.brass;
   if (!def || !b || state.mode !== 'play' || !fightOn(b) || b.cooldown > 0) return;
-  if (b.phase === 'punch' || b.phase === 'reel' || b.phase === 'down') return;
+  if (b.phase !== 'recover') return;
   const r = brassRect(def, level.floorY, b.x);
   if (body.y >= r.y + r.h || body.y + body.h <= r.y) return;
   if (bodyGap(def, b, body.x, tune) > BRASS_REACH.kick) return;
-  const p = state.player;
   const away: -1 | 1 = body.x + body.w / 2 < r.x + r.w / 2 ? -1 : 1; // from it to him
+  if (away === b.dir) return; // in front of it, between it and the stone: no kick
+  const p = state.player;
   p.facing = (-away) as -1 | 1;
   b.kick = frames(BRASS_TIME.kickPose);
   b.cooldown = frames(BRASS_TIME.kickCooldown);
-  const land = b.phase === 'recover';
-  b.kickHit = land;
-  const bounce = land ? KICK_BOUNCE.hit : KICK_BOUNCE.block;
+  b.kickHit = true;
+  const bounce = KICK_BOUNCE.hit;
   p.vx = away * bounce.vx;
   p.vy = Math.min(p.vy, -bounce.vy);
   p.grounded = false;
@@ -319,17 +329,13 @@ export function kickBrass(state: SimState, level: Level, tune: Tunables, body: R
   p.coyote = 0;
   state.lift = -1;
   state.knock = frames(KICK_BOUNCE.lock);
-  if (land) {
-    b.hits += 1;
-    b.dir = (-away) as -1 | 1; // knocked away from him
-    b.from = b.x;
-    b.targetX = Math.min(def.track.max, Math.max(def.track.min, b.x - away * BRASS_REACH.reel));
-    b.steps = frames(BRASS_TIME.reel);
-    enter(b, 'reel');
-    state.events.push('kick');
-  } else {
-    state.events.push('kickBlocked');
-  }
+  b.hits += 1;
+  b.dir = (-away) as -1 | 1; // knocked away from him
+  b.from = b.x;
+  b.targetX = Math.min(def.track.max, Math.max(def.track.min, b.x - away * BRASS_REACH.reel));
+  b.steps = frames(BRASS_TIME.reel);
+  enter(b, 'reel');
+  state.events.push('kick');
 }
 
 /** The capsule, once it has landed on the floor, is his when he walks into it. That ends the level (sim.ts). */

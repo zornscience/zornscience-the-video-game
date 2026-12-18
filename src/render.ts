@@ -7,6 +7,7 @@
 // No words for the player are drawn here: captions and status live in the
 // page so they stay legible when the playfield is scaled down on a phone.
 
+import { surgeHurtRect } from './surges';
 import { chaseView, drawChase } from './chase';
 import { drawCoach } from './fieldhouseart';
 import { drawCool } from './tint';
@@ -829,6 +830,7 @@ export function render(
         return [tray, rider].filter((r) => r !== null);
       }),
     ];
+    hurts.push(...state.surges.map((sg) => surgeHurtRect(level.floorY, sg.x)));
     for (const r of hurts) ctx.strokeRect(Math.round(r.x - camX) + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     ctx.strokeStyle = '#3bff8a';
     ctx.strokeRect(level.exit.x - camX + 0.5, level.exit.y + 0.5, level.exit.w - 1, level.exit.h - 1);

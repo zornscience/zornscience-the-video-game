@@ -3,10 +3,11 @@
 // Edit the numbers in PLAN to move or resize things. Horizontal positions are
 // in tiles; "on" is how far a surface is above the floor, in px.
 //
-// The quietest stretch of the game: shelves, two service lifts, steam vents,
-// two service hatches (the hall's locker door with basement art) and four
-// Staticlings, then fifteen tiles of nothing but stone. No pits: any fall lands
-// on a floor with a way back up.
+// Shelves, two service lifts, steam vents, two service hatches (the hall's
+// locker door with basement art) and four Staticlings, then fifteen tiles of
+// nothing but stone. All the way to the chamber door, radiation surges shoot
+// along the floor from the right (surges.ts; Nick, Dec 18): jump them. No pits:
+// any fall lands on a floor with a way back up.
 //
 // The chamber is the last 30 tiles, exactly one view wide, so the camera stops
 // with all of it on screen. Since Dec 14 it is an arena: Mr. Zorn changes into
@@ -45,7 +46,7 @@ export const CHAMBER = {
   // even hanging 19 px over its edge.
   track: { min: 104, max: 336 },
   brass: { w: 40, h: 76 },
-  coffee: 50, // centre of the Coffee, over the left tier (Nick, Dec 14: no middle platform)
+  coffee: 430, // centre of the Coffee, over the right tier, across the arena from the door (Nick, Dec 18)
   sill: 5, // tiles of stone step outside the chamber door, as high as the tier: the doorway
   arch: 240,
 } as const;
@@ -142,6 +143,9 @@ export const BASEMENT_PLAN = {
     { kind: 'main', beat: 5, x: 208, on: ON.floor },
     { kind: 'bonus', beat: 5, x: 213, on: ON.floor, height: HIGH_ATOM },
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
+
+  // Radiation surges along the floor (Nick, Dec 18), from just past the stairs to the chamber door. Times in s, speed px/s.
+  surges: { fromTile: 12, every: 1.6, first: 1, speed: 170 },
 
   // No Safety Goggles anywhere in the basement (Nick, Dec 17). A protein bar at the chamber door; the Coffee is in the chamber (CHAMBER.coffee).
   goggles: [] as { x: number; on: number }[],
@@ -257,6 +261,14 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
     galleria: null,
     tops,
     brass,
+    surges: {
+      from: px(plan.surges.fromTile),
+      until: room,
+      spawnMax: room - px(CHAMBER.sill) + CHAMBER.tier.left[0],
+      every: plan.surges.every,
+      first: plan.surges.first,
+      speed: plan.surges.speed,
+    },
     basement: {
       shelves: plan.shelves.map((s) => ({ x: px(s.x), tall: s.tall })),
       pipes: plan.pipes.map((x) => ({ x: px(x), on: ON.pipe })),

@@ -18,7 +18,6 @@ They are part of the game and are not offered for download on their own.
 | crash.mp3 | [Wood Smash 5](https://pixabay.com/sound-effects/film-special-effects-wood-smash-5-170421/) | floraphonic |
 | cart.mp3 | [rolling cart 002](https://pixabay.com/sound-effects/film-special-effects-rolling-cart-002-86702/) | freesound_community |
 | paper.mp3 | [Paper Swish UI](https://pixabay.com/sound-effects/film-special-effects-paper-swish-ui-529818/) | the1957files |
-| stomp.mp3 | [Robot Heavy Mechanical Footsteps](https://pixabay.com/sound-effects/film-special-effects-robot-heavy-mechanical-footsteps-194039/) | DavidDumaisAudio |
 | door.mp3 | [Door Slam](https://pixabay.com/sound-effects/film-special-effects-door-slam-478362/) | DRAGON-STUDIO |
 | buzz.mp3 | [Electricity Buzz](https://pixabay.com/sound-effects/film-special-effects-electricity-buzz-404226/) | Virtual_Vibes |
 | ouch.mp3 | [Bonk Sound effect](https://pixabay.com/sound-effects/film-special-effects-bonk-sound-effect-36055/) | freesound_community |

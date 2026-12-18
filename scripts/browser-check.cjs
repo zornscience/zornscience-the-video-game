@@ -5723,6 +5723,21 @@ async function bsDesktop(browser) {
     await shot(page, `bs-desktop-${name}`);
   }
 
+  // Radiation surges (Nick, Dec 18): on the floor past the stairs they shoot in from the right edge of the view and run left.
+  await bsPut(page, 30 * 16, B.floorY);
+  await page.evaluate(() => Object.assign(window.__zorn.game.sim, { surges: [], surgeT: -1 })); // none left over from the pictures above
+  await settle(page);
+  s = await waitFor(page, (x) => x.surges.length > 0, 4000, 'a radiation surge');
+  const sx0 = s.surges[0].x;
+  s = await waitFor(page, (x) => x.surges.length > 0 && x.surges[0].x < x.cameraX + 380, 3000, 'the surge on screen');
+  await shot(page, 'bs-desktop-surge');
+  check('a radiation surge comes in from the right of the view and runs left along the floor', s.surges.length > 0 && s.surges[0].x < sx0 && sx0 > s.cameraX + 400, `from ${Math.round(sx0 - s.cameraX)} to ${s.surges.length ? Math.round(s.surges[0].x - s.cameraX) : '-'}`);
+  // Once he has been through the chamber door (woke) they stop for good.
+  await bsPut(page, room - 30, B.floorY - 52, { woke: true });
+  await sleep(4000);
+  s = await snap(page);
+  check('past the chamber door, no surges at all', s.surges.length === 0, `${s.surges.length}`);
+
   // Walking in from the sill: he changes into his dobok in a puff, then a red FIGHT!; neither of them moves meanwhile.
   await bsPut(page, room - 40, B.floorY - 52, { woke: true, dobok: false });
   await page.keyboard.down('ArrowRight');
@@ -5748,7 +5763,8 @@ async function bsDesktop(browser) {
   check("the whole arena is on screen: the camera has stopped at the level’s right edge", Math.round(s.cameraX) === B.width - 480, `camera ${s.cameraX}`);
 
   // Down onto the floor, back to the left tier's face: it rears back; he jumps up onto the tier (by key); the rocket
-  // punch stops short of the stone below him; while it steams he walks off the tier into it and kicks.
+  // punch stops short of the stone below him; while it steams he jumps off the tier right over it, comes back
+  // against its back and kicks (Nick, Dec 18: any other touch hurts).
   await capStart(page);
   await bsPut(page, TL.x + TL.w + 16, B.floorY, { ...FIGHT_ON, phase: 'idle', t: 60, x: room + 200, prevX: room + 200 });
   s = await waitFor(page, (x) => x.brass.phase === 'windup', 2000, 'the windup');
@@ -5764,33 +5780,49 @@ async function bsDesktop(browser) {
   s = await waitFor(page, (x) => x.brass.phase === 'recover', 3000, 'the recovery');
   check('the rocket punch runs into the stone under him, stuns it there, and never touches him', s.hp === B.hp && s.brass.x === D.track.min, `hp ${s.hp}, brass ${s.brass.x - room}`);
   await shot(page, 'bs-desktop-recover');
+  const hpUp = s.hp;
+  // From the tier's edge, a full jump out over its head.
+  await page.evaluate(([x, y]) => window.__zorn.place(x / 16, y), [TL.x + TL.w - 18 - B.w / 2, TL.y]);
   await page.keyboard.down('ArrowRight');
-  s = await waitFor(page, (x) => x.brass.hits === 1, 3000, 'the kick');
+  await page.keyboard.down('Space');
+  await sleep(250);
+  await shot(page, 'bs-desktop-over');
+  await sleep(200);
+  await page.keyboard.up('Space');
+  await sleep(450);
   await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('ArrowLeft');
+  s = await waitFor(page, (x) => x.brass.hits === 1 || x.hp < hpUp, 3000, 'the kick');
+  await page.keyboard.up('ArrowLeft');
   await shot(page, 'bs-desktop-kick');
   await sleep(250);
   await shot(page, 'bs-desktop-reel');
   s = await snap(page);
   const said = await capStop(page);
-  check('he kicks on his own while it is stunned: the kick lands, it reels back, and he was never touched', s.brass.hits === 1 && (s.brass.phase === 'reel' || s.brass.phase === 'idle') && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, hp ${s.hp}`);
+  check('over its head from the tier and back against its back: the kick lands, it reels, and he was never touched', s.brass.hits === 1 && (s.brass.phase === 'reel' || s.brass.phase === 'idle') && s.hp === B.hp, `hits ${s.brass.hits}, ${s.brass.phase}, hp ${s.hp}`);
   check('the caption lane says what the kick did', said.includes(B.en.hintBrass2), said.join(' | '));
 
-  // Nick, Dec 14 playtest: jump over the rocket punch, it slams into the far wall and is stunned; walk up behind it and kick.
+  // Nick, Dec 18: touching it hurts. A jump over the rocket punch on the open floor meets its body (taller than his jump).
   await bsPut(page, room + 200, B.floorY, { ...FIGHT_ON, phase: 'idle', t: 60, x: room + 330, prevX: room + 330, hits: 0 });
   s = await waitFor(page, (x) => x.brass.phase === 'windup' && x.brass.t >= 42, 3000, 'late in the windup');
   await page.keyboard.down('Space');
-  s = await waitFor(page, (x) => x.brass.phase === 'punch' && x.brass.t >= 10, 2000, 'the punch under him');
+  s = await waitFor(page, (x) => (x.brass.phase === 'punch' && x.brass.t >= 10) || x.hp < B.hp, 2000, 'the punch under him');
   await shot(page, 'bs-desktop-jump-over');
   await page.keyboard.up('Space');
-  s = await waitFor(page, (x) => x.brass.phase !== 'punch' && x.brass.phase !== 'windup', 3000, 'the wall');
-  if (s.brass.phase === 'recover') {
-    await sleep(300);
-    await shot(page, 'bs-desktop-stunned');
-  }
-  check('jumping over the rocket punch: it runs on into the far wall and is stunned there; he is untouched', s.hp === B.hp && s.brass.x === D.track.min && (s.brass.phase === 'recover' || s.brass.hits === 1), `hp ${s.hp}, brass ${s.brass.x - room} ${s.brass.phase}`);
+  s = await waitFor(page, (x) => x.hp < B.hp || x.brass.phase === 'recover', 3000, 'the hit');
+  check('a jump over the rocket punch on the open floor is a hit: its body is taller than his jump (Nick, Dec 18)', s.hp < B.hp, `hp ${s.hp}, brass ${s.brass.phase}`);
+
+  // Stunned against the left wall: from the front (off the tier into its face) is a hit; from behind the kick lands.
+  await bsPut(page, TL.x + TL.w - 6, TL.y, { ...FIGHT_ON, phase: 'recover', t: 0, x: D.track.min, prevX: D.track.min, dir: -1, hits: 0 });
+  await page.keyboard.down('ArrowRight');
+  s = await waitFor(page, (x) => x.hp < B.hp || x.brass.hits > 0, 3000, 'off the tier into its front');
+  await page.keyboard.up('ArrowRight');
+  check('stunned, walking into its front from the tier is a hit, not a kick', s.hp < B.hp && s.brass.hits === 0, `hp ${s.hp}, hits ${s.brass.hits}`);
+  await bsPut(page, room + 220, B.floorY, { ...FIGHT_ON, phase: 'recover', t: 0, x: D.track.min, prevX: D.track.min, dir: -1, hits: 0 });
   await page.keyboard.down('ArrowLeft');
-  s = await waitFor(page, (x) => x.brass.hits === 1, 3000, 'the kick from behind');
+  s = await waitFor(page, (x) => x.brass.hits === 1 || x.hp < B.hp, 3000, 'the kick from behind');
   await page.keyboard.up('ArrowLeft');
+  await shot(page, 'bs-desktop-kick-behind');
   check('while it is stunned he walks up behind it and the kick lands, untouched', s.brass.hits === 1 && s.hp === B.hp, `hits ${s.brass.hits}, hp ${s.hp}`);
 
   // Standing still in its reach, the punch lands: a life bar segment.
