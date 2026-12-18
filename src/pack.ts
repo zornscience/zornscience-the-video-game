@@ -65,6 +65,8 @@ import phoneStudentsUrl from './assets/phone-students-sheet.png';
 import { PHONE_STUDENT_FRAMES } from './phonestudentspack';
 import teachersUrl from './assets/teachers-sheet.png';
 import { TEACHER_FRAMES } from './teacherspack';
+import hoytUrl from './assets/hoyt-sheet.png';
+import { HOYT_FRAMES } from './hoytpack';
 import openingStudentsUrl from './assets/opening-class-students.png';
 import openingZornUrl from './assets/opening-zorn-poses.png';
 import openingZorn2Url from './assets/opening-zorn-poses-2.png';
@@ -142,6 +144,8 @@ const SHEETS = {
   fhRoom: fhRoomUrl,
   // The Dec 17 doors (art prompts 48 and 49): the auditorium's basement door and the Field House's far door. Cut by scripts/cut-doors.py.
   audDoor: audDoorUrl,
+  // Mr. Hoyt, the drama teacher, rehearsing on the auditorium stage (Nick's art, Dec 18). Cut by scripts/cut-hoyt.py at Mr. Zorn's density.
+  hoyt: hoytUrl,
   fhDoor: fhDoorUrl,
   // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
   bsPlay: bsPlayUrl,
@@ -338,6 +342,7 @@ const FRAMES = {
   ...HALL_STUDENT_FRAMES,
   ...PHONE_STUDENT_FRAMES,
   ...TEACHER_FRAMES,
+  ...HOYT_FRAMES,
   ...OPENING_FRAMES,
   ...PREP_FRAMES,
   ...KIT_FRAMES,
@@ -359,7 +364,7 @@ const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMas
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit', 'teachers']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
-const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
+const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor', 'hoyt']);
 const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.

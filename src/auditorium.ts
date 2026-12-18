@@ -201,6 +201,8 @@ const PLAN = {
       { x: 7, words: 'stage' },
       { x: 33, words: 'quiet' },
     ] as { x: number; words: 'stage' | 'quiet' }[],
+    // Mr. Hoyt rehearsing in front of the second curtain bay, past the first flat: from and to are where his hips go, in tiles.
+    hoyt: { from: 67.5, to: 77.5 },
   },
 };
 
@@ -319,6 +321,7 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
       battens: d.battens.map((b) => ({ x: px(b.x), w: px(b.w) })),
       ropes: d.ropes.map(px),
       signs: d.signs.map((s) => ({ x: px(s.x), words: s.words })),
+      hoyt: { from: px(d.hoyt.from), to: px(d.hoyt.to) },
     },
   };
 }
