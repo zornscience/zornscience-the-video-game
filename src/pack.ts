@@ -379,7 +379,7 @@ const GALLERIA_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['galMech', 'galMas
 const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRoom', 'lunchScene', 'lunchFight']);
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit', 'teachers']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
-const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor', 'hoyt']);
+const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
 const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor', 'coach']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
@@ -389,8 +389,9 @@ const NO_STUDENT_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['basement', 'offic
 // Only Level 1 draws the prep area and its doorways.
 const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
-// part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table.
-const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'] };
+// part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table;
+// Mr. Hoyt rehearsing on the auditorium stage.
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], auditorium: ['hoyt'] };
 const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.
