@@ -18,8 +18,10 @@
 import { DECK, FIELDHOUSE_WORDS, STAIR } from './fieldhouse';
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { drawTextCentred, textWidth } from './font';
-import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type Rect, type TaskDef, type TopDef, type VentDef } from './level';
+import { bookCartRect, crewRects, volleyBallAt, CREW, VOLLEY_BALL, type BookCartDef, type Level, type RaceDef, type Rect, type TopDef, type VentDef } from './level';
+import { COACH_ANCHORS, type COACH_FRAMES } from './coachpack';
 import { frameReady, pack } from './pack';
+import { coachFinished, coachX } from './race';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, ell, limb, poly, put, put1, refit, sprite, type Sprite } from './pix';
 import type { Frame } from './render';
@@ -463,30 +465,36 @@ function drawCrew(ctx: Ctx, crew: Rect[], down: number[], camX: number, right: b
   }
 }
 
-// ---- The challenge: three keys -------------------------------------------------------------
+// ---- The challenge: the race against the coach -------------------------------------------
 
-/** The keys still on their hooks, each on a bracket over its deck. A taken key leaves its empty hook. */
-export function drawKeys({ ctx, state, camX }: Frame, task: TaskDef): void {
-  const tick = state.tick;
-  for (let i = 0; i < task.targets.length; i++) {
-    const r = task.targets[i]!;
-    const x = Math.round(r.x - camX);
-    if (!on(x - 10, r.w + 20)) continue;
-    // The bracket: a post from the deck up past the key, an arm over it.
-    const deckY = r.y + r.h + 30;
-    rect(ctx, K.ink, x + r.w + 4, r.y - 16, 3, deckY - (r.y - 16));
-    rect(ctx, K.steel, x + r.w + 5, r.y - 15, 1, deckY - (r.y - 15));
-    rect(ctx, K.ink, x + 4, r.y - 16, r.w + 3, 3);
-    rect(ctx, K.steelHi, x + 5, r.y - 15, r.w + 1, 1);
-    rect(ctx, K.ink, x + 5, r.y - 13, 2, 3);
-    // The key on its hook and cord (art 36), 12 x 22; a taken key leaves the hook and cord.
-    if (state.task.got[i]) {
-      put(ctx, pack('fh-kit-hook-empty'), x, r.y - 10);
-      continue;
-    }
-    const sway = Math.round(Math.sin(tick / 30 + i) * 0.6);
-    put(ctx, pack('fh-kit-hook-with-key'), x + sway, r.y - 10);
-  }
+type CoachFrame = keyof typeof COACH_FRAMES;
+const COACH_RUN: readonly CoachFrame[] = ['coach-run-0', 'coach-run-1', 'coach-run-2', 'coach-run-3'];
+/** px of track per frame of the coach's run cycle: four frames to a stride. */
+const COACH_STRIDE = 22;
+
+/** Which pose the coach is in: stopwatch at the line, the run cycle on the track, the fist pump once he has won. */
+export function coachPose(race: RaceDef, ticks: number, started: boolean, x: number): CoachFrame {
+  if (!started) return 'coach-watch';
+  if (coachFinished(race, ticks)) return 'coach-cheer';
+  return COACH_RUN[Math.floor(x / COACH_STRIDE) % COACH_RUN.length]!;
+}
+
+/**
+ * The cross-country coach (Nick's art, Dec 18), in the track's back lane: drawn behind the
+ * furniture and everything in play, so he passes behind carts, islands and Staticlings.
+ */
+export function drawCoach({ ctx, state, level, camX, alpha }: Frame): void {
+  const race = level.race;
+  if (!race || !frameReady('coach-stand')) return;
+  const ticks = state.run.ticks;
+  const prev = coachX(race, Math.max(0, ticks - 1));
+  const now = coachX(race, ticks);
+  const x = state.mode === 'play' || state.mode === 'hit' ? prev + (now - prev) * alpha : now;
+  const pose = coachPose(race, ticks, state.run.started, x);
+  const art = pack(pose);
+  const left = Math.round(x - COACH_ANCHORS[pose] / ART) - camX;
+  if (!on(left, art.width / ART)) return;
+  put(ctx, art, left, level.floorY - art.height / ART);
 }
 
 // ---- Check-ins and the door ----------------------------------------------------------------

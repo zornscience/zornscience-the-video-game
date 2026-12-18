@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
-import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, KEY, STAIR, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
+import { CART, DECK, FIELDHOUSE, FIELDHOUSE_PLAN, FIELDHOUSE_WORDS, ISLAND, RACE, STAIR, VOLLEY, buildFieldhouse } from '../src/fieldhouse';
 import { FIELDHOUSE_ANCHORS, FIELDHOUSE_FRAMES } from '../src/fieldhousepack';
 import { FONT_CHARS } from '../src/font';
 import { Game, SCENES } from '../src/game';
 import { bookCartRect, cartSize, cartSpeed, crewRects, plumeRect, volleyBallRect, type Level, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
+import { COACH_ANCHORS, COACH_FRAMES } from '../src/coachpack';
+import { coachPose } from '../src/fieldhouseart';
+import { coachX, raceSpeed, raceTicks } from '../src/race';
 import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, hazardTouched, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
 import { FIELDHOUSE_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
@@ -421,31 +424,60 @@ describe('the far door and the no-food notices (Dec 17)', () => {
   });
 });
 
-describe('the keys (the unlock challenge)', () => {
-  const task = L.task!;
-  it('three keys, in any order, one on each of three decks, taken by walking into them', () => {
-    expect(task.kind).toBe('keys');
-    expect(task.ordered).toBe(false);
-    expect(task.targets).toHaveLength(3);
-    for (const k of task.targets) {
-      const deck = decks.find((d) => k.x >= d.x && k.x + k.w <= d.x + d.w)!;
-      expect(deck, k.id).toBeDefined();
-      expect(k.y + k.h).toBe(deck.y - KEY.up);
-      // Standing on the deck, he overlaps it. Under a high deck, a full jump from the floor does not reach it.
-      expect(overlaps(body(k.x - 4, deck.y), k)).toBe(true);
-      if (deck.y === FLOOR - DECK.on) expect(FLOOR - H - TUNE.jumpHeight).toBeGreaterThan(k.y + k.h);
-    }
+describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
+  const race = L.race!;
+  it('there are no keys: no task, and the far door is never locked', () => {
+    expect(L.task).toBeUndefined();
+    const s = createState(L, TUNE);
+    expect(exitLocked(s, L)).toBe(false);
+    expect(L.captions.some((c) => c.locked !== undefined || c.missing)).toBe(false);
   });
 
-  it('the hatch stays locked until all three are taken; taken keys stay taken after a wipeout', () => {
+  it('the coach starts beside him and finishes at the far door’s centre', () => {
+    const centre = L.spawn.x + W / 2;
+    expect(race.from).toBe(centre - RACE.behind);
+    expect(race.to).toBe(L.exit.x + L.exit.w / 2);
+    expect(race.seconds).toBe(RACE.seconds);
+    expect(coachX(race, 0)).toBe(race.from);
+    expect(coachX(race, raceTicks(race))).toBe(race.to);
+    expect(coachX(race, raceTicks(race) * 2)).toBe(race.to);
+    // A steady pace a little under his top speed: a clean run on the track is quicker, but not by much.
+    expect(raceSpeed(race)).toBeLessThan(TUNE.maxSpeed);
+    expect(raceSpeed(race)).toBeGreaterThan(TUNE.maxSpeed * 0.6);
+  });
+
+  it('he waits at the line until the first input, like the run clock', () => {
     const s = createState(L, TUNE);
-    expect(exitLocked(s, L)).toBe(true);
-    const k = task.targets[0]!;
-    const deck = decks.find((d) => k.x >= d.x && k.x + k.w <= d.x + d.w)!;
-    placePlayer(s, L, TUNE, k.x - W - 6, deck.y);
-    for (let i = 0; i < 30; i++) step(s, RUN, L, TUNE);
-    expect(s.task.got).toEqual([true, false, false]);
-    expect(exitLocked(s, L)).toBe(true);
+    for (let i = 0; i < 600; i++) step(s, NO_INPUT, L, TUNE);
+    expect(s.run.ticks).toBe(0);
+    expect(coachPose(race, s.run.ticks, s.run.started, coachX(race, 0))).toBe('coach-watch');
+    step(s, RUN, L, TUNE);
+    expect(s.run.started).toBe(true);
+    expect(coachPose(race, s.run.ticks, s.run.started, coachX(race, s.run.ticks))).toMatch(/^coach-run-/);
+  });
+
+  it('if the coach reaches the door first, the race is lost and the level starts over', () => {
+    const game = new Game(LEVELS, TUNE, memoryStorage(), { intro: false, start: 6 });
+    if (game.phase === 'stage') game.dismissStageCard();
+    expect(game.level).toBe(L);
+    game.step(RUN);
+    const seen: string[] = [];
+    for (let i = 0; i < raceTicks(race) + 10 && game.phase === 'play'; i++) {
+      game.step(NO_INPUT);
+      seen.push(...game.events);
+    }
+    expect(game.phase).toBe('tardy');
+    expect(game.sim.mode).toBe('tardy');
+    expect(game.sim.run.ticks).toBe(raceTicks(race));
+    expect(seen.filter((e) => e === 'raceLost')).toHaveLength(1);
+    expect(seen).not.toContain('tardy');
+    expect(coachPose(race, game.sim.run.ticks, true, race.to)).toBe('coach-cheer');
+  });
+
+  it('a wipeout does not stop him: the clock keeps running', () => {
+    const s = createState(L, TUNE);
+    step(s, RUN, L, TUNE);
+    const before = s.run.ticks;
     s.hp = 1;
     s.shieldTimer = 0;
     s.goggles.worn = false;
@@ -453,22 +485,26 @@ describe('the keys (the unlock challenge)', () => {
       placePlayer(s, L, TUNE, s.carts[1]!.x + 6, FLOOR);
       step(s, NO_INPUT, L, TUNE);
     }
+    const hitAt = s.run.ticks;
     for (let i = 0; i < 400 && s.mode === 'hit'; i++) step(s, NO_INPUT, L, TUNE);
-    expect(s.task.got).toEqual([true, false, false]);
-    s.task.got = [true, true, true];
-    s.task.n = 3;
-    s.task.done = true;
-    expect(exitLocked(s, L)).toBe(false);
+    expect(s.run.ticks).toBeGreaterThan(hitAt);
+    expect(s.run.ticks).toBeGreaterThan(before);
   });
 
-  it('the stage card states the objective, and the locked hatch names the keys still out', () => {
-    expect(OBJECTIVES.fieldhouse).toBe('goalKeys');
-    const last = L.captions[L.captions.length - 1]!;
-    expect(last).toMatchObject({ locked: 'hintKeysLocked', missing: true });
-    expect(task.targets.map((t) => t.where)).toEqual(['whereKeyMezz', 'whereKeyInfield', 'whereKeyLow']);
+  it('the stage card states the race, and the coach’s art is cut at about his height', () => {
+    expect(OBJECTIVES.fieldhouse).toBe('goalRace');
     for (const lang of ['en', 'es'] as const) {
-      expect(STRINGS[lang].hintKeysLocked).toContain('{list}');
-      for (const t of task.targets) expect(STRINGS[lang].goalKeys).toContain(STRINGS[lang][t.where!]);
+      expect(STRINGS[lang].hudRaceLead).toContain('{s}');
+      expect(STRINGS[lang].hudRaceBehind).toContain('{s}');
+    }
+    const standH = COACH_FRAMES['coach-stand'][4] / 2;
+    expect(standH).toBeGreaterThanOrEqual(H);
+    expect(standH).toBeLessThanOrEqual(H + 10);
+    for (const [id, f] of Object.entries(COACH_FRAMES)) {
+      expect(f[0], id).toBe('coach');
+      const ax = COACH_ANCHORS[id as keyof typeof COACH_ANCHORS];
+      expect(ax, id).toBeGreaterThan(0);
+      expect(ax, id).toBeLessThan(f[3]);
     }
   });
 });
@@ -484,7 +520,7 @@ describe('the Field House’s words', () => {
 
   it('exist in both languages and fit the caption lane', () => {
     const scenes = [...SCENES.fieldIntro, ...SCENES.fieldOutro].map((p) => p.caption);
-    const extra: StringKey[] = ['toastKeyStep', 'toastKeysDone', 'hudKeys', 'hudKeysStart', 'whereKeyMezz', 'whereKeyInfield', 'whereKeyLow'];
+    const extra: StringKey[] = ['goalRace', 'hudRaceStart', 'hudRaceLead', 'hudRaceBehind', 'hudRaceTie', 'raceLostTitle', 'raceLostText', 'raceLostRetry', 'toastRaceLost'];
     for (const lang of ['en', 'es'] as const) {
       for (const key of [...keys, ...scenes, ...extra]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
@@ -514,7 +550,7 @@ describe('the Field House’s words', () => {
     const all = Object.values(STRINGS.en).filter((v) => /basement under the basement/i.test(v));
     expect(all).toHaveLength(1);
     expect(STRINGS.en.basementIntro1).toMatch(/basement under the basement/i);
-    for (const lang of ['en', 'es'] as const) for (const k of ['hintFhExit', 'hintKeysLocked', 'toastKeysDone', 'fieldOutro1', 'fieldOutro2'] as const) expect(STRINGS[lang][k]).not.toMatch(/hatch|trampilla|basement|sótano/i);
+    for (const lang of ['en', 'es'] as const) for (const k of ['hintFhExit', 'toastRaceLost', 'fieldOutro1', 'fieldOutro2'] as const) expect(STRINGS[lang][k]).not.toMatch(/hatch|trampilla|basement|sótano/i);
   });
 
   it('two arrival panels and two exit panels, long enough to read', () => {
@@ -560,9 +596,8 @@ describe('scripted clears of the Field House (rule 9)', () => {
   const all = play(R.all);
   const only = (c: Clear, event: SimEvent) => c.events.filter((e) => e.event === event);
 
-  it('zero atoms: all three keys, and the hatch opens with nothing collected', () => {
+  it('zero atoms: through the far door with nothing collected', () => {
     expect(zero.state).toMatchObject({ mode: 'cleared', atomCount: 0, lives: 3, wipeouts: 0 });
-    expect(zero.state.task.done).toBe(true);
   });
 
   it('the main route: all 32 main atoms and none of the gold', () => {
@@ -575,14 +610,20 @@ describe('scripted clears of the Field House (rule 9)', () => {
     expect(only(all, 'coffee')).toHaveLength(1);
   });
 
-  it('none of them took a hit, and each took three keys', () => {
+  it('none of them took a hit', () => {
     for (const c of [zero, main, all]) {
       expect(only(c, 'hurt')).toHaveLength(0);
       expect(only(c, 'shield')).toHaveLength(0);
       expect(c.state.hp).toBe(TUNE.health);
-      expect(only(c, 'taskStep')).toHaveLength(3);
-      expect(only(c, 'taskDone')).toHaveLength(1);
     }
+  });
+
+  it('each beats the coach to the door, the quicker routes by more', () => {
+    const lead = (c: Clear): number => (raceTicks(L.race!) - c.state.run.ticks) / SIM_HZ;
+    // The coach is not a pushover: a clean run with every atom still has only a few seconds in hand.
+    for (const c of [zero, main, all]) expect(lead(c)).toBeGreaterThan(1.5);
+    expect(lead(all)).toBeLessThan(10);
+    expect(lead(main)).toBeGreaterThan(lead(all));
   });
 
   it('a practised run takes under a minute and a quarter', () => {

@@ -19,6 +19,7 @@ import { ART } from './pix';
 import { LOOKS } from './looks';
 import { render } from './render';
 import { BRASS_HITS } from './brassfight';
+import { raceLead } from './race';
 import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer, trayRiderLive } from './sim';
 import { drawScene } from './sceneart';
 import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
@@ -299,9 +300,11 @@ function fillCard(kind: CardKind): void {
     return;
   }
   if (kind === 'tardy') {
-    cardTitle.textContent = t('tardyTitle');
-    cardBody.append(node('p', t('tardyText')));
-    cardButton.textContent = t('tardyRetry');
+    // The hall's tardy bell, or the Field House coach winning the race: either way the level starts over.
+    const race = !!game.level.race;
+    cardTitle.textContent = t(race ? 'raceLostTitle' : 'tardyTitle');
+    cardBody.append(node('p', t(race ? 'raceLostText' : 'tardyText')));
+    cardButton.textContent = t(race ? 'raceLostRetry' : 'tardyRetry');
     return;
   }
   if (kind === 'gameover') {
@@ -679,6 +682,7 @@ type ToastSpec = Toast<StringKey> & { cancels?: 'all' | StringKey[] };
 const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   gameover: { key: 'toastGameOver', rank: 9, cancels: 'all' },
   tardy: { key: 'toastTardy', rank: 9, cancels: 'all' },
+  raceLost: { key: 'toastRaceLost', rank: 9, cancels: 'all' },
   bell: { key: 'toastBell', rank: 8 },
   jamCleared: { key: 'toastJam', rank: 7 },
   // The Brassman's chamber: what to do next, at the moment it becomes true.
@@ -691,7 +695,6 @@ const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 't
     taskDone: { key: 'toastHdmiDone', rank: 7 },
   },
   hoist: { taskDone: { key: 'toastHoistDone', rank: 7 } },
-  keys: { taskDone: { key: 'toastKeysDone', rank: 7 } },
   spot: { taskDone: { key: 'toastSpotDone', rank: 7 } },
   soup: { taskDone: { key: 'toastSoupDone', rank: 7 } },
 };
@@ -722,7 +725,7 @@ function onEvents(events: GameEvent[], nowMs: number): void {
       toasts.push(toast, laneMs);
     }
     if (event === 'extraLife') livesBumpUntilMs = nowMs + 1500;
-    if (event === 'gameover' || event === 'tardy') gameOverAtMs = nowMs;
+    if (event === 'gameover' || event === 'tardy' || event === 'raceLost') gameOverAtMs = nowMs;
   }
 }
 
@@ -1016,7 +1019,7 @@ function missingTargets(): string {
 }
 
 /** The level hints that say the way out is still shut, and what opens it. Every other hint stays unsaid. */
-const DOOR_LOCKED: ReadonlySet<StringKey> = new Set<StringKey>(['hintHdmiLocked', 'hintSpotLocked', 'hintKeysLocked', 'hintHoistLocked', 'hintSoupLocked', 'hintJamLocked']);
+const DOOR_LOCKED: ReadonlySet<StringKey> = new Set<StringKey>(['hintHdmiLocked', 'hintSpotLocked', 'hintHoistLocked', 'hintSoupLocked', 'hintJamLocked']);
 
 /** At a locked exit (or the pit before the galleria's), what is still to do, in the player's language. Otherwise empty. */
 function lockedExitText(centre: number, feetY: number): string {
@@ -1040,10 +1043,18 @@ function taskChip(middle: number): string {
     if (s.brass.capsule === 'loose') return t('hudCapsuleLoose');
     return t('hudHits').replace('{n}', String(s.brass.hits));
   }
+  // The Field House race: how far ahead, in seconds, Mr. Zorn or the coach is.
+  const lead = raceLead(game.level, s, middle);
+  if (lead !== null) {
+    if (!s.run.started) return t('hudRaceStart');
+    // Whole seconds, so the chip changes about once a second, not every frame.
+    const secs = Math.round(Math.abs(lead));
+    if (secs === 0) return t('hudRaceTie');
+    return (lead > 0 ? t('hudRaceLead') : t('hudRaceBehind')).replace('{s}', String(secs));
+  }
   if (!task || s.task.done || middle < task.room.from || middle >= task.room.to) return '';
   if (task.kind === 'hoist') return t('hudHoist');
   if (task.kind === 'soup') return s.task.n < task.targets.length ? t('hudSoup').replace('{n}', String(s.task.n)) : t('hudSoupReady');
-  if (task.kind === 'keys') return s.task.n === 0 ? t('hudKeysStart') : t('hudKeys').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
   if (task.kind === 'spot') return s.task.n === 0 ? t('hudSpotStart') : t('hudSpot').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
   return s.task.n === 0 ? t('hudHdmiStart') : t('hudHdmi').replace('{n}', String(s.task.n)).replace('{list}', missingTargets());
 }
@@ -1595,6 +1606,8 @@ if (DEBUG_HOOK) {
         booms: game.sim.booms.map((b) => ({ ...b })),
         task: { ...game.sim.task, got: [...game.sim.task.got] },
         runTicks: game.sim.run.ticks,
+        runStarted: game.sim.run.started,
+        latchChip: chipLatch.hidden ? '' : chipLatch.textContent,
         atoms: [...game.sim.atoms],
         hud: {
           score: hudScore.textContent,

@@ -3,6 +3,17 @@
 Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-OUTLINE.md` and the Level 8 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
 
 
+## December 18: a race against the coach instead of the keys
+
+Nick replaced the keys with a race. The cross-country coach (his art, `sprite-packs/coach-dec18`, cut by `python3 -I scripts/cut-coach.py` into `src/assets/coach-sheet.png` and `src/coachpack.ts`, 64 px tall standing) starts beside Mr. Zorn with his stopwatch out, sets off with the first input (the same moment the run clock starts), and runs the track at a steady pace to the far door's centre. Mr. Zorn must be through the door first. If the coach gets there first he stops at the door with a fist pump, a whistle sounds, the caption says so, and a "COACH WINS!" card offers "Race him again", which starts the level over (the same path as the hall's tardy bell: sim mode `tardy`, event `raceLost`).
+
+- The coach runs in the track's back lane: he is drawn behind the furniture and everything in play, and carts, islands, Staticlings and gaps never stop him. He never touches Mr. Zorn. A wipeout does not stop him.
+- His position is a formula of the run clock (`src/race.ts`), so a replay of the same inputs gives the same race.
+- The pace is one number, `RACE.seconds` in `src/fieldhouse.ts`: 50 s start to door (about 117 px/s; Mr. Zorn's top speed is 160). The scripted runs win by about 3 s (zero atoms, 47.0 s), 6.4 s (all 44 atoms with Coffee, 43.6 s) and 11.8 s (main route, 38.2 s). A test keeps every scripted run at least 1.5 s ahead, and the all-atom run less than 10 s ahead.
+- The chip beside the clock reads "Race the coach" before the start, then "Ahead of Coach by N s", "Neck and neck with Coach" or "Coach ahead by N s" (whole seconds).
+- The keys, their hooks, the padlocked door and every key string are gone. The mezzanines are now optional: atoms up there, a quicker run on the track. The door art's locked frame is no longer used here.
+- Not confirmed by Nick: the 50 s pace, restarting the whole level when the coach wins (rather than only losing a life), the whistle sound, the back-lane passing, and the chip wording. The Spanish is my translation.
+
 ## December 17: moved to Level 7, and a door instead of the hatch
 
 Nick changed the order: the Field House now comes right after the gym (Level 7), and the auditorium is the last stage before the basement (Level 8). The maintenance hatch is gone. The way out is a pair of steel doors on the track past the low mezzanine (the room is 4 tiles longer, 372, to fit them), chained with the custodian's three padlocks until all three keys are taken; the Brassman now runs out through it like every other door. Three "No food or drink is permitted in the Field House" notices (Spanish: "Prohibido comer y beber dentro del pabellón") hang in place of a window each, at tiles 50, 176 and 330, in the player's language. The notices are drawn in code; the door is Nick's art (prompt #49, sprite-packs/doors-dec17, cut by scripts/cut-doors.py), with the code drawing as a fallback until its sheet is in. Records stay under the old `zornscience.level8.best.v1` key.

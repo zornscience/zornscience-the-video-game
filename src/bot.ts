@@ -432,7 +432,7 @@ const FH_MOVES: BotMove[] = [
   { at: 351.2, on: FH_LOW, aim: 358.2 }, // across gap Z2
 ];
 
-/** Field House, no atoms: the stairs and decks for the keys, no Coffee. */
+/** Field House, no atoms: the same stairs and decks as the atom routes, no Coffee. Every route beats the coach to the door. */
 export const FH_ZERO: BotRoute = {
   name: 'fieldhouse: zero atoms',
   atoms: 'none',

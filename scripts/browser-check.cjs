@@ -147,7 +147,9 @@ function levelFacts(page) {
 
 // A level whose exit is locked behind a challenge (the HDMI switches, the hoist, the soup) has it done
 // for him when he is put down near the exit: those checks are about the way out, not the challenge.
-const PASS_CHALLENGE = `if (Z.level.task && x * 16 >= Z.level.exit.x - 320) Z.game.sim.task = { got: Z.level.task.targets.map(() => true), n: Z.level.task.targets.length, t: 600, done: true };`;
+// A placed player also holds the Field House coach at the start line (the race clock back to 0), so a check that
+// moves him about and waits is never ended by the coach reaching the far door.
+const PASS_CHALLENGE = `if (Z.level.task && x * 16 >= Z.level.exit.x - 320) Z.game.sim.task = { got: Z.level.task.targets.map(() => true), n: Z.level.task.targets.length, t: 600, done: true }; if (Z.level.race) Z.game.sim.run.ticks = 0;`;
 const place = (page, tile, feetY) => page.evaluate(([t, y, unlock]) => { const Z = window.__zorn; const x = t; new Function('Z', 'x', unlock)(Z, x); Z.place(t, y); }, [tile, feetY, PASS_CHALLENGE]);
 const dryRun = (page, name) => page.evaluate((n) => window.__zorn.dryRun(n), name);
 
@@ -5263,7 +5265,7 @@ function fhFacts(page) {
     const L = Z.level;
     const T = Z.tune;
     return {
-      id: L.id, floorY: L.floorY, carts: L.bookCarts, vents: L.vents, tops: L.tops, islands: L.solids.filter((x) => x.kind === 'island'), task: L.task, checkpoints: L.checkpoints, exit: L.exit,
+      id: L.id, floorY: L.floorY, carts: L.bookCarts, vents: L.vents, tops: L.tops, islands: L.solids.filter((x) => x.kind === 'island'), race: L.race, raceTicks: Math.round(L.race.seconds * 60), spawnX: L.spawn.x, checkpoints: L.checkpoints, exit: L.exit,
       total: L.atoms.length, mains: L.atoms.filter((a) => a.kind === 'main').length,
       w: T.playerWidth, h: T.playerHeight, hp: T.health,
       en: Z.strings.en, es: Z.strings.es,
@@ -5271,7 +5273,7 @@ function fhFacts(page) {
   });
 }
 
-/** Right held from just before the far door, with the keys taken. */
+/** Right held from just before the far door. */
 async function reachFhDoor(page, F, hold, release) {
   await stand(page, F.exit.x - 40, F.exit.y + F.exit.h);
   await hold();
@@ -5279,9 +5281,6 @@ async function reachFhDoor(page, F, hold, release) {
   await release();
   return s;
 }
-
-/** The deck a key hangs over: its box's bottom is 30 px above it. */
-const keyDeck = (target) => target.y + target.h + 30;
 
 async function fhDesktop(browser) {
   const check = checker('field house desktop');
@@ -5324,20 +5323,32 @@ async function fhDesktop(browser) {
   check('standing in a cart’s run, it hits him', s.hp < F.hp || s.mode !== 'play', `hp ${s.hp}, ${s.mode}`);
   await waitFor(page, (x) => x.mode === 'play' && x.flinch === 0, 6000, 'him to be back in play');
 
-  // The first key: on its deck, walking into it takes it.
-  const key0 = F.task.targets[0];
-  await stand(page, key0.x - F.w - 30, keyDeck(key0));
-  await safeFor(page, 4);
+  // The race: the coach waits at the start line with his stopwatch until the first input, then runs; if he reaches the
+  // far door first the race is lost, the card says so, and Race him again starts the level over.
+  await go();
   await settle(page);
-  await capStart(page);
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, (x) => x.task && x.task.got && x.task.got[0], 3000, 'the first key').catch(() => null);
-  await page.keyboard.up('ArrowRight');
-  await sleep(500);
   s = await snap(page);
-  const said = await capStop(page);
-  check('keys: walking into the first key takes it, with no caption', s.task.got[0] && said.length === 0, said.join(' | '));
-  await shot(page, 'fh-desktop-key-taken');
+  check('race: before the first input the coach waits and the chip says to race him', !s.runStarted && s.runTicks === 0 && s.latchChip === F.en.hudRaceStart, `${s.runTicks}; ${s.latchChip}`);
+  await page.keyboard.down('ArrowRight');
+  await sleep(1500);
+  await page.keyboard.up('ArrowRight');
+  s = await snap(page);
+  check('race: a second and a half of running and the chip shows his lead over the coach', s.runStarted && /Ahead of Coach by \d+ s|Neck and neck/.test(s.latchChip), s.latchChip);
+  await shot(page, 'fh-desktop-race-start');
+  await page.evaluate((t) => { window.__zorn.game.sim.run.ticks = t; }, F.raceTicks - 240);
+  await sleep(1500);
+  s = await snap(page);
+  check('race: three seconds left and still near the start, the coach is far ahead', /Coach ahead by \d+ s/.test(s.latchChip), s.latchChip);
+  await shot(page, 'fh-desktop-race-coach-ahead');
+  await capStart(page);
+  s = await waitFor(page, (x) => x.card === 'tardy', 9000, 'the race-lost card');
+  const lostSaid = await capStop(page);
+  check('race: the coach reaches the far door first: the race-lost card, and the whistle caption', s.phase === 'tardy' && (await page.textContent('#card-title')) === F.en.raceLostTitle && (await page.textContent('#card-button')) === F.en.raceLostRetry && lostSaid.includes(F.en.toastRaceLost), `${s.phase}; ${lostSaid.join(' | ')}`);
+  await shot(page, 'fh-desktop-race-lost');
+  await sleep(600);
+  await page.click('#card-button');
+  s = await waitFor(page, (x) => x.phase === 'play' && x.card === null, 4000, 'the race to start over');
+  check('race: Race him again starts the level over, coach back at the line', s.runTicks === 0 && !s.runStarted && Math.abs(s.x - F.spawnX) <= 1, `x ${s.x}, ticks ${s.runTicks}`);
 
   // A hurdle island: standing on it for a whole cart lap, nothing touches him.
   const I1 = F.islands[0];
@@ -5395,22 +5406,6 @@ async function fhDesktop(browser) {
     await shot(page, `fh-desktop-${name}`);
   }
 
-  // The far door with two keys still out: it stays padlocked and names them.
-  await page.evaluate(([x, y]) => {
-    const Z = window.__zorn;
-    Z.game.sim.task = { got: [true, false, false], n: 1, t: 0, done: false };
-    Z.place(x / 16, y);
-    Z.game.sim.hp = Z.tune.health;
-  }, [F.exit.x - 60, F.floorY]);
-  await page.keyboard.down('ArrowRight');
-  await sleep(1200);
-  await page.keyboard.up('ArrowRight');
-  await waitFor(page, (x) => !x.toast, 6000, 'the caption lane to clear');
-  s = await snap(page);
-  const list = [F.en.whereKeyInfield, F.en.whereKeyLow].join('; ');
-  check('the far door stays padlocked with keys out, and the hint names where they hang', s.mode === 'play' && s.phase === 'play' && s.caption === F.en.hintKeysLocked.replace('{list}', list), `${s.phase}; ${s.caption}`);
-  await shot(page, 'fh-desktop-door-locked');
-
   // The far door: through it, two panels, and the results.
   s = await reachFhDoor(page, F, () => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'));
   check('the far door ends the level and starts its exit scene', s.phase === 'outro' && s.caption.includes(F.en.fieldOutro1), s.caption);
@@ -5427,10 +5422,10 @@ async function fhDesktop(browser) {
   check('results card: Field House cleared, Next level first, then Replay', (await page.textContent('#card-title')) === F.en.resultsTitleFieldhouse && !body.includes(F.en.resultsGoldHintFieldhouse) && s.hasNext && s.cardButtons.join() === 'card-next,card-button', s.cardButtons.join());
   await shot(page, 'fh-desktop-results');
 
-  // The scripted player, by keys, all 44 atoms and the three keys.
+  // The scripted player, by keys, all 44 atoms, ahead of the coach.
   await go();
   const run = await botToExit(page, 'all', 'keys');
-  check('bot, keys: all atoms and three keys, out the far door with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
+  check('bot, keys: all atoms, out the far door ahead of the coach with no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.total && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.total}, ${run.atExit.wipeouts} wipeouts`);
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -5486,7 +5481,7 @@ async function fhPhone(browser) {
   // The scripted player by touch, the main route.
   const fresh = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7' });
   const run = await botToExit(fresh.page, 'main', 'touch');
-  check('bot, touch: the main route to the far door with every main atom and the keys, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
+  check('bot, touch: the main route to the far door with every main atom, ahead of the coach, no wipeout', run.atExit.phase === 'outro' && run.atExit.atomCount === F.mains && run.atExit.wipeouts === 0, `${run.atExit.atomCount}/${F.mains}`);
   await shot(fresh.page, 'fh-phone-door');
   check('no console errors or warnings', log.console.length === 0 && fresh.log.console.length === 0, [...log.console, ...fresh.log.console].join(' | '));
   await fresh.ctx.close();

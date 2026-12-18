@@ -51,6 +51,8 @@ import { FIELDHOUSE_FRAMES } from './fieldhousepack';
 import audDoorUrl from './assets/auditorium-door-sheet.png';
 import fhDoorUrl from './assets/fieldhouse-door-sheet.png';
 import { DOOR_FRAMES } from './doorpack';
+import coachUrl from './assets/coach-sheet.png';
+import { COACH_FRAMES } from './coachpack';
 import bsPlayUrl from './assets/basement-play-sheet.png';
 import bsRoomUrl from './assets/basement-room-sheet.png';
 import { BASEMENT_FRAMES } from './basementpack';
@@ -139,6 +141,8 @@ const SHEETS = {
   // The Dec 17 doors (art prompts 48 and 49): the auditorium's basement door and the Field House's far door. Cut by scripts/cut-doors.py.
   audDoor: audDoorUrl,
   fhDoor: fhDoorUrl,
+  // The Field House's cross-country coach (Nick's atlas, Dec 18), cut by scripts/cut-coach.py.
+  coach: coachUrl,
   // The Level 9 pack, cut and scaled to twice logical density by scripts/cut-level9.py (see LEVEL-9-NOTES.md).
   bsPlay: bsPlayUrl,
   bsRoom: bsRoomUrl,
@@ -326,6 +330,7 @@ const FRAMES = {
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
   ...DOOR_FRAMES,
+  ...COACH_FRAMES,
   ...BASEMENT_FRAMES,
   ...FIGHT_FRAMES,
   ...SHARED_FRAMES,
@@ -355,7 +360,7 @@ const LUNCH_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['lunchPlay', 'lunchRo
 const OFFICE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['officePlay', 'officeRoom', 'officeKit']);
 const GYM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['gymPlay', 'gymRoom', 'gymExtra']);
 const AUDITORIUM_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['audPlay', 'audRoom', 'audDoor']);
-const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor']);
+const FIELDHOUSE_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['fhPlay', 'fhRoom', 'fhKit', 'fhDoor', 'coach']);
 const BASEMENT_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['bsPlay', 'bsRoom', 'bsKit', 'bsFight']);
 // The challenge atlas is drawn only by the levels with a challenge or Bunsen burners: the lab, the galleria and the cafeteria.
 const CHALLENGE_SETS: ReadonlySet<ArtSet> = new Set<ArtSet>(['lab', 'galleria', 'lunch']);
