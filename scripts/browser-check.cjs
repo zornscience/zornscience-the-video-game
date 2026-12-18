@@ -147,9 +147,9 @@ function levelFacts(page) {
 
 // A level whose exit is locked behind a challenge (the HDMI switches, the hoist, the soup) has it done
 // for him when he is put down near the exit: those checks are about the way out, not the challenge.
-// A placed player also holds the Field House coach at the start line (the race clock back to 0), so a check that
-// moves him about and waits is never ended by the coach reaching the far door.
-const PASS_CHALLENGE = `if (Z.level.task && x * 16 >= Z.level.exit.x - 320) Z.game.sim.task = { got: Z.level.task.targets.map(() => true), n: Z.level.task.targets.length, t: 600, done: true }; if (Z.level.race) Z.game.sim.run.ticks = 0;`;
+// A placed player also sends the Field House coach back to the start line (the race clock back to -1), so a check that
+// moves him about and waits is never ended by the coach reaching the far door (past the line, the race restarts there).
+const PASS_CHALLENGE = `if (Z.level.task && x * 16 >= Z.level.exit.x - 320) Z.game.sim.task = { got: Z.level.task.targets.map(() => true), n: Z.level.task.targets.length, t: 600, done: true }; if (Z.level.race) Z.game.sim.race.t = -1;`;
 const place = (page, tile, feetY) => page.evaluate(([t, y, unlock]) => { const Z = window.__zorn; const x = t; new Function('Z', 'x', unlock)(Z, x); Z.place(t, y); }, [tile, feetY, PASS_CHALLENGE]);
 const dryRun = (page, name) => page.evaluate((n) => window.__zorn.dryRun(n), name);
 
@@ -5415,14 +5415,22 @@ async function fhDesktop(browser) {
   await go();
   await settle(page);
   s = await snap(page);
-  check('race: before the first input the coach waits and the chip says to race him', !s.runStarted && s.runTicks === 0 && s.latchChip === F.en.hudRaceStart, `${s.runTicks}; ${s.latchChip}`);
+  check('race: before the first input the coach waits and the chip says to race him', !s.runStarted && s.raceT === -1 && s.latchChip === F.en.hudRaceStart, `${s.raceT}; ${s.latchChip}`);
+  await shot(page, 'fh-desktop-start-line');
+  // A short step that stays behind the start line: the run clock starts, the coach does not.
+  await page.keyboard.down('ArrowRight');
+  await sleep(120);
+  await page.keyboard.up('ArrowRight');
+  await sleep(400);
+  s = await snap(page);
+  check('race: moving behind the start line does not start the coach', s.runStarted && s.raceT === -1 && s.x + F.w / 2 < F.race.line && s.latchChip === F.en.hudRaceStart, `centre ${(s.x + F.w / 2).toFixed(0)} of line ${F.race.line}, race ${s.raceT}`);
   await page.keyboard.down('ArrowRight');
   await sleep(1500);
   await page.keyboard.up('ArrowRight');
   s = await snap(page);
-  check('race: a second and a half of running and the chip shows his lead over the coach', s.runStarted && /Ahead of Coach by \d+ s|Neck and neck/.test(s.latchChip), s.latchChip);
+  check('race: across the line the coach is off, and the chip shows his lead over the coach', s.raceT > 0 && /Ahead of Coach by \d+ s|Neck and neck/.test(s.latchChip), s.latchChip);
   await shot(page, 'fh-desktop-race-start');
-  await page.evaluate((t) => { window.__zorn.game.sim.run.ticks = t; }, F.raceTicks - 240);
+  await page.evaluate((t) => { window.__zorn.game.sim.race.t = t; }, F.raceTicks - 240);
   await sleep(1500);
   s = await snap(page);
   check('race: three seconds left and still near the start, the coach is far ahead', /Coach ahead by \d+ s/.test(s.latchChip), s.latchChip);
@@ -5435,7 +5443,7 @@ async function fhDesktop(browser) {
   await sleep(600);
   await page.click('#card-button');
   s = await waitFor(page, (x) => x.phase === 'play' && x.card === null, 4000, 'the race to start over');
-  check('race: Race him again starts the level over, coach back at the line', s.runTicks === 0 && !s.runStarted && Math.abs(s.x - F.spawnX) <= 1, `x ${s.x}, ticks ${s.runTicks}`);
+  check('race: Race him again starts the level over, coach back at the line', s.runTicks === 0 && s.raceT === -1 && Math.abs(s.x - F.spawnX) <= 1, `x ${s.x}, race ${s.raceT}`);
 
   // A hurdle island: standing on it for a whole cart lap, nothing touches him.
   const I1 = F.islands[0];

@@ -3,9 +3,13 @@
 Built and checked on December 10, 2026, on top of Levels 1 to 7, from `LEVEL-8-OUTLINE.md` and the Level 8 sprite pack. Nobody has played this level. Every run described here was automated, and the art was judged from screenshots.
 
 
+## December 18 (later): a start line
+
+Nick asked for a start line with the coach waiting there in the ready position. A white line is painted across the track at tile 7 (`RACE.line`, 54 px ahead of Mr. Zorn's spawn centre), leaning with the track's perspective, with START / SALIDA painted behind it. The coach waits with his centre 12 px behind it. The race clock (`state.race.t`) now starts the step Mr. Zorn's centre crosses the line, not at the first input: moving about behind the line does nothing, and the chip reads "Race the coach" until he crosses. The atlas has no crouched ready pose, so the leaning run frame `coach-run-1` stands in (`COACH_READY` in `src/fieldhouseart.ts`). An art prompt for a real ready pose is in the project's `art-prompts/dec18-coach-ready-prompt.md`.
+
 ## December 18: a race against the coach instead of the keys
 
-Nick replaced the keys with a race. The cross-country coach (his art, `sprite-packs/coach-dec18`, cut by `python3 -I scripts/cut-coach.py` into `src/assets/coach-sheet.png` and `src/coachpack.ts`, 64 px tall standing) starts beside Mr. Zorn with his stopwatch out, sets off with the first input (the same moment the run clock starts), and runs the track at a steady pace to the far door's centre. Mr. Zorn must be through the door first. If the coach gets there first he stops at the door with a fist pump, a whistle sounds, the caption says so, and a "COACH WINS!" card offers "Race him again", which starts the level over (the same path as the hall's tardy bell: sim mode `tardy`, event `raceLost`).
+Nick replaced the keys with a race. The cross-country coach (his art, `sprite-packs/coach-dec18`, cut by `python3 -I scripts/cut-coach.py` into `src/assets/coach-sheet.png` and `src/coachpack.ts`, 64 px tall standing) (as first built) started beside Mr. Zorn with his stopwatch out and set off with the first input; see the start line above for how the race starts now, and runs the track at a steady pace to the far door's centre. Mr. Zorn must be through the door first. If the coach gets there first he stops at the door with a fist pump, a whistle sounds, the caption says so, and a "COACH WINS!" card offers "Race him again", which starts the level over (the same path as the hall's tardy bell: sim mode `tardy`, event `raceLost`).
 
 - The coach runs in the track's back lane: he is drawn behind the furniture and everything in play, and carts, islands, Staticlings and gaps never stop him. He never touches Mr. Zorn. A wipeout does not stop him.
 - His position is a formula of the run clock (`src/race.ts`), so a replay of the same inputs gives the same race.

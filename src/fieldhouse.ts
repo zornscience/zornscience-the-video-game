@@ -11,8 +11,9 @@
 // vent's 3.0 s cycle over a mezzanine gap: while it is active, a ball machine
 // at the gap's left lip lobs a volleyball across, and only the ball hurts.
 //
-// The challenge (Nick, Dec 18): a race. The cross-country coach starts beside
-// him and runs the track to the far door at a steady pace; Mr. Zorn must be
+// The challenge (Nick, Dec 18): a race. The cross-country coach waits in the
+// ready position at a start line painted just ahead of the spawn, sets off the
+// moment Mr. Zorn crosses it, and runs the track to the far door at a steady pace; Mr. Zorn must be
 // through the door first, or the race starts over (see race.ts). The coach
 // runs in the track's back lane, behind everything in play, so the carts,
 // islands and Staticlings never stop him. The mezzanines are now a choice:
@@ -23,11 +24,9 @@
 import { FIELDHOUSE_ANCHORS } from './fieldhousepack';
 import { ATOM_HOVER, roomSolids, withDrops, type AtomKind, type BookCartDef, type Caption, type Level, type Solid, type TopDef, type VentDef } from './level';
 import type { StringKey } from './strings';
-import { TUNE, VIEW } from './tunables';
+import { VIEW } from './tunables';
 
 const T = VIEW.tile;
-/** Mr. Zorn's centre, px right of his spawn x (his left edge): half his body's width. */
-const TUNE_CENTRE = TUNE.playerWidth / 2;
 
 /** A mezzanine: a one-way deck this high, drawn as the pack's deck sections. */
 export const DECK = { on: 104, low: 52, thick: 6, section: FIELDHOUSE_ANCHORS.deck.w } as const;
@@ -46,10 +45,12 @@ export const CEILING_UP = 260;
 export const ROOF_UP = 270;
 export const CAMERA_LIFT = 104;
 /**
- * The race: the coach starts this many px behind Mr. Zorn's centre and reaches the far door's centre
- * this many seconds after the first input. Tuned against the scripted runs (tests/fieldhouse.test.ts).
+ * The race: the start line is painted across the track at tile `line`, a few steps ahead of the spawn
+ * (Nick, Dec 18). The coach waits in the ready position with his centre `behind` px short of it, and
+ * reaches the far door's centre `seconds` after Mr. Zorn crosses it. Tuned against the scripted runs
+ * (tests/fieldhouse.test.ts).
  */
-export const RACE = { behind: 10, seconds: 50 } as const;
+export const RACE = { line: 7, behind: 12, seconds: 50 } as const;
 
 /** Surfaces, in px above the track. */
 export const ON = { floor: 0, stair: STAIR.on, island: ISLAND.h, deck: DECK.on, low: DECK.low } as const;
@@ -59,6 +60,7 @@ export const FIELDHOUSE_WORDS = {
   house: ['FIELD HOUSE', 'PABELLÓN'],
   track: ['TRACK IN USE', 'PISTA EN USO'],
   stage: ['AUDITORIUM', 'AUDITORIO'],
+  start: ['START', 'SALIDA'],
 } as const;
 
 type DeckPlan = { id: string; x: number; to: number; on: number };
@@ -300,7 +302,8 @@ export function buildFieldhouse(plan: FieldhousePlan = FIELDHOUSE_PLAN): Level {
     galleria: null,
     tops,
     race: {
-      from: px(plan.spawnTile) + TUNE_CENTRE - RACE.behind,
+      line: px(RACE.line),
+      from: px(RACE.line) - RACE.behind,
       to: px(plan.exit.x + plan.exit.wide / 2),
       seconds: RACE.seconds,
     },
