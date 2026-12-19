@@ -5,7 +5,6 @@ const en = {
   title: 'ZornScience: The Demo Went Fine',
   stageNumber: 'Stage {n}',
   menuSubtitle: 'The Video Game',
-  menuJoke: 'Make smart choices. The projector didn’t.',
   // A rubber stamp on the title picture (Nick, Dec 17).
   menuFerpa: 'Not FERPA approved!',
   menuStart: 'Start Game',
@@ -615,7 +614,6 @@ const es: Strings = {
   title: 'ZornScience: La demostración salió bien',
   stageNumber: 'Nivel {n}',
   menuSubtitle: 'El videojuego',
-  menuJoke: 'Toma buenas decisiones. El proyector no lo hizo.',
   menuFerpa: '¡No aprobado por FERPA!',
   menuStart: 'Iniciar juego',
   menuNewGame: 'Juego nuevo',

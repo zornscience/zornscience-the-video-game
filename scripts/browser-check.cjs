@@ -577,6 +577,10 @@ async function titleMenu(browser) {
     document.activeElement?.id === 'title-start' && document.getElementById('app').hidden && typeof window.__zorn === 'undefined',
   ));
   await shot(page, 'title-desktop');
+  check('the site link is visible and opens zornscience.org in a new tab', await page.isVisible('#title-site') && await page.evaluate(() => {
+    const link = document.getElementById('title-site');
+    return link.href === 'https://www.zornscience.org/' && link.target === '_blank' && link.rel.includes('noopener');
+  }));
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   check('About opens from the keyboard with the credits visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));

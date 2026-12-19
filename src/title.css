@@ -85,8 +85,19 @@
   line-height: 1.45;
 }
 
-.title-joke {
+.title-site a {
   color: #efd1e5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.title-site a:hover {
+  color: #b9f492;
+}
+
+.title-site a:focus-visible {
+  outline: 2px solid #b9f492;
+  outline-offset: 3px;
 }
 
 /* "Not FERPA approved!": a red rubber stamp anchored to the bottom left of the
