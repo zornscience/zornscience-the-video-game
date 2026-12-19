@@ -687,8 +687,8 @@ export interface LunchDecor {
   speakers: number[];
   /** The double doors he came in by, by their centre. */
   entry: number;
-  /** The floor Staticlings that Derrick, the security guard, chases (guard.ts), by id. */
-  guards?: string[];
+  /** Where Mr. Zorn's centre sets Derrick, the security guard, running right to left across the screen (guard.ts). */
+  dash?: number;
   /** Where Derrick stands at his post near the entrance (body centre), in place of a student on a phone. */
   post?: number;
 }
