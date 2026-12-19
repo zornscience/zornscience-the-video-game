@@ -1,7 +1,7 @@
 // The students on their phones are scenery: on open floor, clear of everything in play, most in pajamas.
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { busySpans, officeTeachers, phoneStudents, studentFrame, STUDENT_REPEATS, STUDENT_SPACING, TEACHER_PAIR_GAP, TEACHER_REPEATS, teacherFrame } from '../src/students';
+import { busySpans, officeTeachers, phoneStudents, studentFrame, STUDENT_REPEATS, STUDENT_SPACING, teacherFrame } from '../src/students';
 import { TEACHERS, TEACHER_FRAMES } from '../src/teacherspack';
 import { PHONE_STUDENTS, PHONE_STUDENT_FRAMES } from '../src/phonestudentspack';
 
@@ -78,13 +78,22 @@ describe('teachers in the staff office (Nick, Dec 18: teachers only, no students
   const levels = LEVELS.map((e) => e.level);
   const office = levels.find((l) => l.id === 'office')!;
 
-  it('stand only in the office, a fair number of them', () => {
+  it('stand only in the office: each of the three drawn teachers once, in his own colours (Nick, Dec 19)', () => {
     for (const level of levels) {
       const n = officeTeachers(level).length;
-      if (level.id === 'office') expect(n).toBeGreaterThanOrEqual(4);
+      if (level.id === 'office') expect(n).toBe(3);
       else expect(n, level.id).toBe(0);
     }
+    expect(TEACHERS.count).toBe(TEACHERS.drawn); // no recoloured copies on the sheet
     expect(Object.keys(TEACHER_FRAMES)).toHaveLength(TEACHERS.count * TEACHERS.frames);
+    expect(officeTeachers(office).map((s) => s.who).sort()).toEqual([0, 1, 2]);
+  });
+
+  it('spread out through the room, one early, one in the middle, one late', () => {
+    const list = officeTeachers(office);
+    for (let i = 1; i < list.length; i++) expect(list[i]!.x - list[i - 1]!.x).toBeGreaterThanOrEqual(STUDENT_SPACING.gapMin);
+    expect(list[0]!.x).toBeLessThan(office.width / 3);
+    expect(list[2]!.x).toBeGreaterThan((office.width * 2) / 3);
   });
 
   it('keep clear of everything in play, like the students', () => {
@@ -93,15 +102,6 @@ describe('teachers in the staff office (Nick, Dec 18: teachers only, no students
       for (const [a, b] of spans) expect(s.x + 12 <= a || s.x - 12 >= b, `teacher at ${s.x} vs [${a}, ${b}]`).toBe(true);
       expect(s.x).toBeLessThan(office.exit.x - 100);
     }
-  });
-
-  it('never stand next to their own face or near the same colourway, and pairs leave room for their hands', () => {
-    const list = officeTeachers(office);
-    list.forEach((s, i) => {
-      for (let j = Math.max(0, i - TEACHER_REPEATS.face); j < i; j++) expect(list[j]!.who % TEACHERS.drawn, `#${i}`).not.toBe(s.who % TEACHERS.drawn);
-      for (let j = Math.max(0, i - TEACHER_REPEATS.look); j < i; j++) expect(list[j]!.who, `#${i}`).not.toBe(s.who);
-      if (i > 0) expect(s.x - list[i - 1]!.x).toBeGreaterThanOrEqual(TEACHER_PAIR_GAP);
-    });
   });
 
   it('mostly stand, and now and then do something: read, think, wave, point', () => {

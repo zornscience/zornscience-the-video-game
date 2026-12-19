@@ -90,8 +90,8 @@ export function busySpans(level: Level): [number, number][] {
 
 /** How close the same face may come again: a drawn student (any colourway) skips this many neighbours, a colourway this many more. */
 export const STUDENT_REPEATS = { face: 2, look: 8 } as const;
-/** The same for teachers: there are only two drawn, so a face may not stand next to itself, and a colourway skips four. */
-export const TEACHER_REPEATS = { face: 1, look: 4 } as const;
+/** The same for the teachers' candidate spots (each teacher is then placed once, see officeTeachers). */
+export const TEACHER_REPEATS = { face: 1, look: 1 } as const;
 /** Two teachers talking stand further apart than two students on their phones: their hands move. */
 export const TEACHER_PAIR_GAP = 36;
 
@@ -136,11 +136,36 @@ export function phoneStudents(level: Level): PhoneStudent[] {
   return out;
 }
 
-/** Where the staff office's teachers stand, left to right: the open floor the students would have had. */
+/** Where along the office each teacher stands, as a share of its width: one early, one halfway, one near the end. */
+export const TEACHER_SPREAD = [1 / 6, 1 / 2, 5 / 6] as const;
+
+/**
+ * Where the staff office's teachers stand, left to right. Each drawn teacher appears once, in his own colours
+ * (Nick, Dec 19: no recoloured repeats): the open floor spots the students would have had are worked out as
+ * for a crowd, and each teacher takes the free spot nearest his share of the room (TEACHER_SPREAD).
+ */
 export function officeTeachers(level: Level): PhoneStudent[] {
   const known = teacherCache.get(level);
   if (known) return known;
-  const out = TEACHER_LEVELS.has(level.id) ? crowd(level, TEACHER_CAST) : [];
+  const out: PhoneStudent[] = [];
+  if (TEACHER_LEVELS.has(level.id)) {
+    const spots = crowd(level, TEACHER_CAST);
+    const taken = new Set<number>();
+    TEACHER_SPREAD.slice(0, TEACHERS.count).forEach((share, who) => {
+      const aim = level.width * share;
+      let best = -1;
+      spots.forEach((s, i) => {
+        if (taken.has(i)) return;
+        // Not right beside another teacher: a lone figure each, so no two read as a pair of the same person.
+        if (out.some((o) => Math.abs(o.x - s.x) < STUDENT_SPACING.gapMin)) return;
+        if (best < 0 || Math.abs(s.x - aim) < Math.abs(spots[best]!.x - aim)) best = i;
+      });
+      if (best < 0) return;
+      taken.add(best);
+      out.push({ ...spots[best]!, who });
+    });
+    out.sort((a, b) => a.x - b.x);
+  }
   teacherCache.set(level, out);
   return out;
 }
@@ -205,7 +230,7 @@ export function drawPhoneStudents(ctx: Ctx, level: Level, camX: number, tick: nu
 
 /**
  * Which frame a teacher shows at `tick`. Column 4 is standing; 0-3 are walking (not used). The poses differ
- * by drawn teacher (who % TEACHERS.drawn): the first two have 5 explaining, 6 and 7 waving, 8 pointing, 9 a
+ * by teacher (who: 0 red shirt, 1 tie-dye, 2 black suit): the first two have 5 explaining, 6 and 7 waving, 8 pointing, 9 a
  * calculator (red shirt) or a folder (tie-dye), 10 reading, 11 thinking or a thumbs-up; the man in the black
  * suit has 5 explaining, 6 reading, 7 a clipboard, 8 a stack of books, 9 chalk, 10 an idea, 11 thinking.
  * Mostly they stand; every twelve seconds or so each one does something for a little under three, a
@@ -215,7 +240,7 @@ export function teacherFrame(s: PhoneStudent, tick: number): number {
   const t = tick + s.phase;
   const k = t % 720;
   if (k < 520 || k >= 690) return 4;
-  const poses = TEACHER_POSES[s.who % TEACHERS.drawn] ?? TEACHER_POSES[0]!;
+  const poses = TEACHER_POSES[s.who] ?? TEACHER_POSES[0]!;
   const pose = poses[(s.who + Math.floor(t / 720)) % poses.length]!;
   return pose === WAVE ? (Math.floor(k / 12) % 2 === 0 ? 6 : 7) : pose;
 }
