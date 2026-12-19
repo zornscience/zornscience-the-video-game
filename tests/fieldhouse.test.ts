@@ -449,7 +449,7 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     expect(coachX(race, raceTicks(race) * 2)).toBe(race.to);
     // A steady pace a little under his top speed: a clean run on the track is quicker, but not by much.
     expect(raceSpeed(race)).toBeLessThan(TUNE.maxSpeed);
-    expect(raceSpeed(race)).toBeGreaterThan(TUNE.maxSpeed * 0.6);
+    expect(raceSpeed(race)).toBeGreaterThan(TUNE.maxSpeed * 0.75);
   });
 
   it('he waits in the ready position until Mr. Zorn crosses the start line, then takes off', () => {
@@ -601,12 +601,12 @@ interface Clear {
   events: { tick: number; event: SimEvent; atoms: number }[];
 }
 
-function play(route: BotRoute): Clear {
-  const state = createState(L, TUNE);
+function play(route: BotRoute, level: Level = L): Clear {
+  const state = createState(level, TUNE);
   const mem = newBotMemory();
   const out: Clear = { state, events: [] };
-  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover'; i++) {
-    step(state, botStep(state, mem, L, TUNE, route), L, TUNE);
+  for (let i = 0; i < 60 * 240 && state.mode !== 'cleared' && state.mode !== 'gameover' && state.mode !== 'tardy'; i++) {
+    step(state, botStep(state, mem, level, TUNE, route), level, TUNE);
     for (const event of state.events) out.events.push({ tick: state.tick, event, atoms: state.atomCount });
   }
   return out;
@@ -641,12 +641,15 @@ describe('scripted clears of the Field House (rule 9)', () => {
     }
   });
 
-  it('each beats the coach to the door, the quicker routes by more', () => {
+  it('every route beats the coach to the door, the careful zero-atom run only just (Nick: make him faster)', () => {
     const lead = (c: Clear): number => (raceTicks(L.race!) - c.state.race.t) / SIM_HZ;
-    // The coach is not a pushover: a clean run with every atom still has only a few seconds in hand.
-    for (const c of [zero, main, all]) expect(lead(c)).toBeGreaterThan(1.5);
-    expect(lead(all)).toBeLessThan(10);
+    for (const c of [zero, main, all]) expect(only(c, 'raceLost')).toHaveLength(0);
+    // Dodging every atom costs time: the zero-atom route wins by well under a second.
+    expect(lead(zero)).toBeGreaterThan(0.2);
+    expect(lead(zero)).toBeLessThan(1.5);
+    expect(lead(all)).toBeGreaterThan(lead(zero));
     expect(lead(main)).toBeGreaterThan(lead(all));
+    expect(lead(main)).toBeLessThan(11);
   });
 
   it('a practised run takes under a minute and a quarter', () => {

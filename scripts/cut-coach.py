@@ -10,7 +10,8 @@ background, about six times game size and not an exact enlargement. Every
 frame is shrunk by the same factor (so the coach stands HEIGHT logical px tall
 in the standing poses), with a box filter, then alpha of 128 or more is made
 solid and the rest cleared. Frames are packed side by side at art density (two
-sheet px per logical px), each cropped to its pixels. It writes
+sheet px per logical px), each cropped to its pixels. Later single poses (EXTRAS) are
+shrunk to a set height. It writes
 src/assets/coach-sheet.png and src/coachpack.ts, which lists each frame and
 where his feet are (the anchor: the centre of his body over the bottom row).
 Running it again gives the same files.
@@ -24,6 +25,9 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'sprite-packs', 'coach-dec18', 'cross-country-coach-atlas.png')
+# Single poses delivered later, each on its own canvas at its own size: (file, frame name, height in sheet px).
+# The ready position (Nick, Dec 18, art prompt dec18-coach-ready) crouches about as low as the run frames.
+EXTRAS = [('coach-ready.png', 'coach-ready', 124)]
 
 ART = 2
 HEIGHT = 64  # logical px, standing, hair to soles: a little taller than Mr. Zorn's 58 px body
@@ -42,6 +46,28 @@ def bbox(img: Image.Image) -> tuple[int, int, int, int]:
     return box
 
 
+def shrink_frame(name: str, src: Image.Image, k: float) -> tuple[str, Image.Image, int]:
+    """Shrink one pose by k with a box filter, make alpha solid or clear, crop it, and find its anchor."""
+    w, h = max(1, round(src.width * k)), max(1, round(src.height * k))
+    small = src.resize((w, h), Image.BOX, reducing_gap=None)
+    px = small.load()
+    for y in range(h):
+        for x in range(w):
+            r_, g, b, a = px[x, y]
+            px[x, y] = (r_, g, b, 255) if a >= 128 else (0, 0, 0, 0)
+    small = small.crop(bbox(small))
+    # The anchor: the middle of his torso (the rows a third to half way down), over his feet.
+    a = small.getchannel('A').load()
+    cols = []
+    for y in range(small.height // 3, small.height // 2):
+        xs = [x for x in range(small.width) if a[x, y]]
+        if xs:
+            cols.append((xs[0] + xs[-1]) / 2)
+    cols.sort()
+    ax = round(cols[len(cols) // 2]) if cols else small.width // 2
+    return (name, small, ax)
+
+
 def main() -> None:
     atlas = Image.open(SRC).convert('RGBA')
     W, H = atlas.size
@@ -56,26 +82,11 @@ def main() -> None:
     frames = []
     for row in NAMES:
         for name in row:
-            src = cells[name]
-            w, h = max(1, round(src.width * k)), max(1, round(src.height * k))
-            # Premultiply so the clear background's colour does not bleed into the edges.
-            small = src.resize((w, h), Image.BOX, reducing_gap=None)
-            px = small.load()
-            for y in range(h):
-                for x in range(w):
-                    r_, g, b, a = px[x, y]
-                    px[x, y] = (r_, g, b, 255) if a >= 128 else (0, 0, 0, 0)
-            small = small.crop(bbox(small))
-            # The anchor: the middle of his torso (the rows a third to half way down), over his feet.
-            a = small.getchannel('A').load()
-            cols = []
-            for y in range(small.height // 3, small.height // 2):
-                xs = [x for x in range(small.width) if a[x, y]]
-                if xs:
-                    cols.append((xs[0] + xs[-1]) / 2)
-            cols.sort()
-            ax = round(cols[len(cols) // 2]) if cols else small.width // 2
-            frames.append((name, small, ax))
+            frames.append(shrink_frame(name, cells[name], k))
+    for file, name, target in EXTRAS:
+        src = Image.open(os.path.join(ROOT, 'sprite-packs', 'coach-dec18', file)).convert('RGBA')
+        src = src.crop(bbox(src))
+        frames.append(shrink_frame(name, src, target / src.height))
     sheet_w = sum(f.width for _, f, _ in frames) + 2 * (len(frames) - 1)
     sheet_h = max(f.height for _, f, _ in frames)
     sheet = Image.new('RGBA', (sheet_w, sheet_h), (0, 0, 0, 0))
