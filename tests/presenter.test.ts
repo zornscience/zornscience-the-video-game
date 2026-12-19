@@ -1,5 +1,6 @@
-// The Instructional Playbook presenter (Nick, Dec 18): once in the auditorium, beside his blue and gold screen,
-// clear of everything in play, and he greets Mr. Zorn.
+// The Instructional Playbook presenter, Dr. Riley (Nick, Dec 18): once in the auditorium, on a low stage in a curtain
+// bay with his blue and gold screen centred on the curtain behind him (Dec 19), clear of everything in play, and he
+// greets Mr. Zorn.
 import { describe, expect, it } from 'vitest';
 import { AUDITORIUM } from '../src/auditorium';
 import { AUDITORIUM_ANCHORS } from '../src/auditoriumpack';
@@ -13,6 +14,8 @@ import {
   PRESENTER_WALK,
   PresenterClock,
   SCREEN,
+  STAGE_DECK,
+  STAGE_DECK_COLOURS,
   playbookFits,
   presenterAt,
   presenterView,
@@ -52,20 +55,44 @@ describe('the Instructional Playbook presenter', () => {
     }
   });
 
-  it('his screen is on the wall to his right, above his head, clear of the signs, curtains, catwalks and the loft lights', () => {
+  it('his screen is centred on a curtain bay, above his head, clear of the signs, catwalks and the loft lights', () => {
     const d = L.auditorium!;
+    const c = AUDITORIUM_ANCHORS.curtain;
+    const bay = d.curtains.find((x) => x === P.stage.x);
+    expect(bay, 'his stage is in a curtain bay').toBeDefined();
+    expect(P.stage.w).toBe(c.w);
+    expect(P.screen).toBe(bay! + c.w / 2);
     const a = P.screen - SCREEN.w / 2;
     const b = P.screen + SCREEN.w / 2;
-    expect(a).toBeGreaterThan(P.spot + PRESENTER_REACH);
-    expect(SCREEN.top + SCREEN.h + 10).toBeLessThan(L.floorY - TUNE.playerHeight);
+    // The screen is inside the curtain, and its pull tab is above where his head is.
+    expect(a).toBeGreaterThanOrEqual(bay!);
+    expect(b).toBeLessThanOrEqual(bay! + c.w);
+    expect(SCREEN.top + SCREEN.h + 10).toBeLessThan(L.floorY - STAGE_DECK.h - TUNE.playerHeight + 8);
     const clear = (x0: number, x1: number, what: string): void => expect(x1 <= a || x0 >= b, `${what} [${x0}, ${x1}] vs screen [${a}, ${b}]`).toBe(true);
     for (const s of d.signs) clear(s.x - 40, s.x + 40, `sign ${s.words}`);
-    for (const c of d.curtains) clear(c - 14, c + AUDITORIUM_ANCHORS.curtain.w + 14, 'curtain');
     for (const t of L.tops ?? []) clear(t.x, t.x + t.w, `top ${t.id}`);
     for (const r of d.ropes) clear(r, r + 64, 'fly rail');
-    for (const bt of d.battens) clear(bt.x, bt.x + bt.w, 'batten');
-    // The brass pendant lamps (with their glow, 48 px wide) hang every 228 px from x 90.
-    for (let x = 90; x < L.width; x += 228) clear(x, x + 48, `pendant at ${x}`);
+    // The battens (y 41 to 56) and the brass pendant lamps (y 27 to 83) hang above the top of the screen.
+    expect(SCREEN.top).toBeGreaterThan(83);
+  });
+
+  it('stands on his stage, a little left of the screen\'s centre, the slide over his shoulder', () => {
+    const a = P.spot - PRESENTER_ANCHOR.w / 2;
+    const b = P.spot + PRESENTER_REACH + PRESENTER_ANCHOR.w / 2;
+    expect(a).toBeGreaterThanOrEqual(P.stage.x);
+    expect(b).toBeLessThanOrEqual(P.stage.x + P.stage.w);
+    expect(P.spot).toBeLessThan(P.screen);
+    expect(P.spot + PRESENTER_REACH).toBeGreaterThan(P.screen - SCREEN.w / 2);
+    expect(STAGE_DECK.h).toBeGreaterThan(0);
+    expect(STAGE_DECK.h).toBeLessThan(TUNE.playerHeight / 3);
+  });
+
+  it('his stage has no bright edge: bright edges mark what Mr. Zorn can stand on, and this stage is only scenery', () => {
+    const lum = (hex: string): number => {
+      const n = parseInt(hex.slice(1), 16);
+      return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    };
+    for (const k of ['edge', 'edgeLo', 'top', 'face', 'faceHi'] as const) expect(lum(STAGE_DECK_COLOURS[k]), k).toBeLessThan(0.4);
   });
 
   it('runs his talk in place: walks the way he faces, and loops without a jump', () => {
@@ -83,8 +110,10 @@ describe('the Instructional Playbook presenter', () => {
     expect(presenterAt(P.spot, PRESENTER_LOOP)).toEqual(presenterAt(P.spot, 0));
   });
 
-  it('has the stage to himself: no student stands between him and his screen', () => {
-    for (const s of phoneStudents(L)) expect(s.x + 12 <= P.spot - 48 || s.x - 12 >= P.screen + 56, `student at ${s.x}`).toBe(true);
+  it('has the stage to himself: no student stands in front of his stage or screen', () => {
+    const a = Math.min(P.spot - 48, P.stage.x);
+    const b = Math.max(P.screen + 56, P.stage.x + P.stage.w);
+    for (const s of phoneStudents(L)) expect(s.x + 12 <= a || s.x - 12 >= b, `student at ${s.x}`).toBe(true);
   });
 });
 
