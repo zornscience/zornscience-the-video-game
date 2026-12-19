@@ -1,26 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, botStep, newBotMemory } from '../src/bot';
 import { createGags, stepGags } from '../src/gags';
-import { GUARD, POST, guardPose, guardsFor, postFor, postPose, stepGuard, stepPost } from '../src/guard';
+import { DASH, POST, dashFor, dashPose, postFor, postPose, stepDash, stepPost } from '../src/guard';
 import { POST_ROOM, phoneStudents } from '../src/students';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
 import { GUARD_ANCHORS, GUARD_FRAMES } from '../src/lunchguardpack';
-import { NO_INPUT, createState, step } from '../src/sim';
-import { TUNE } from '../src/tunables';
-
-const centre = (x: number): number => x + TUNE.staticWidth / 2;
+import { createState, step } from '../src/sim';
+import { TUNE, VIEW } from '../src/tunables';
 
 describe('Derrick, the cafeteria security guard', () => {
-  it('chases one floor Staticling about midway through the cafeteria, and nowhere else', () => {
-    // Nick, Dec 19: he appears only at his post at the start and about midway, so no runs after Z4 or Z9.
-    const ids = LUNCH.lunch!.guards!;
-    expect(ids).toEqual(['Z6']);
-    const mid = LUNCH.staticlings.find((z) => z.id === 'Z6')!.startX / LUNCH.width;
-    expect(mid).toBeGreaterThan(0.4);
-    expect(mid).toBeLessThan(0.7);
-    for (const id of ids) expect(LUNCH.staticlings.find((z) => z.id === id)!.y).toBe(LUNCH.floorY);
-    for (const level of LEVELS) if (level.level.id !== 'lunch') expect(guardsFor(level.level, TUNE)).toHaveLength(0);
+  it('runs by once about midway through the cafeteria, and nowhere else', () => {
+    // Nick, Dec 19: his chase after Z6 became a run right to left across the screen as Mr. Zorn runs by.
+    const at = LUNCH.lunch!.dash!;
+    expect(at / LUNCH.width).toBeGreaterThan(0.4);
+    expect(at / LUNCH.width).toBeLessThan(0.7);
+    for (const level of LEVELS) if (level.level.id !== 'lunch') expect(dashFor(level.level)).toBeNull();
   });
 
   it('has a frame and an anchor for every pose', () => {
@@ -29,44 +24,45 @@ describe('Derrick, the cafeteria security guard', () => {
     expect(GUARD_ANCHORS['guard-stand'][1]).toBeGreaterThan(TUNE.playerHeight);
   });
 
-  it('keeps a step behind a walking Staticling, and lunges and misses when it turns back past him', () => {
+  it('runs right to left across the screen as Mr. Zorn reaches his spot, then is gone', () => {
     const state = createState(LUNCH, TUNE);
-    const guards = guardsFor(LUNCH, TUNE);
-    const i = LUNCH.staticlings.findIndex((z) => z.id === 'Z6');
-    const g = guards.find((r) => r.staticling === i)!;
-    let lunges = 0;
-    let furthest = 0;
-    for (let t = 0; t < 60 * 30; t++) {
-      step(state, NO_INPUT, LUNCH, TUNE);
-      const before = g.mode;
-      stepGuard(g, state, LUNCH, TUNE);
-      if (g.mode === 'lunge' && before !== 'lunge') lunges++;
-      furthest = Math.max(furthest, Math.abs(g.x - centre(state.staticlings[i]!.x)));
-      expect(guardPose(g)).not.toBeNull();
+    const d = dashFor(LUNCH)!;
+    stepDash(d, state, TUNE);
+    expect(d.mode).toBe('waiting');
+    expect(dashPose(d)).toBeNull();
+    state.player.x = d.at - TUNE.playerWidth / 2;
+    state.camera.x = state.player.x - 150;
+    stepDash(d, state, TUNE);
+    expect(d.mode).toBe('running');
+    // From just past the screen's right edge, facing left the whole way.
+    expect(d.x).toBeGreaterThan(state.camera.x + VIEW.width);
+    expect(d.x - state.camera.x - VIEW.width).toBeLessThan(DASH.enter + 1);
+    const frames = new Set<string>();
+    let steps = 0;
+    let last = d.x;
+    while (d.mode === 'running' && steps < 600) {
+      // Mr. Zorn runs right at full speed, the camera with him.
+      state.player.x += TUNE.maxSpeed / 60;
+      state.camera.x += TUNE.maxSpeed / 60;
+      stepDash(d, state, TUNE);
+      steps++;
+      expect(d.x).toBeLessThan(last);
+      last = d.x;
+      const p = dashPose(d);
+      if (p) {
+        expect(p.face).toBe(-1);
+        frames.add(p.pose);
+      }
     }
-    expect(lunges).toBeGreaterThanOrEqual(3);
-    expect(furthest).toBeLessThan(GUARD.gap * 2 + 10);
-  });
-
-  it('startles, points at Mr. Zorn, then radios it in once it is landed on', () => {
-    const state = createState(LUNCH, TUNE);
-    const guards = guardsFor(LUNCH, TUNE);
-    const i = LUNCH.staticlings.findIndex((z) => z.id === 'Z6');
-    const g = guards.find((r) => r.staticling === i)!;
-    state.staticlings[i]!.grounded = true;
-    const poses: string[] = [];
-    for (let t = 0; t < GUARD.shock + GUARD.point + 10; t++) {
-      stepGuard(g, state, LUNCH, TUNE);
-      poses.push(guardPose(g)!.pose);
-    }
-    expect(poses[0]).toBe('shock');
-    expect(poses[GUARD.shock + 5]).toBe('point');
-    expect(guardPose(g)!.face).toBe(state.player.x < g.x ? -1 : 1);
-    expect(poses[poses.length - 1]).toBe('radio');
-    // Back on its feet after a respawn: chased again.
-    state.staticlings[i]!.grounded = false;
-    stepGuard(g, state, LUNCH, TUNE);
-    expect(g.mode).not.toBe('caught');
+    expect(d.mode).toBe('gone');
+    expect(frames).toEqual(new Set(['run-0', 'run-1', 'run-2', 'run-3']));
+    // Across the screen in about a second and a half, not a blink.
+    expect(steps).toBeGreaterThan(60);
+    expect(steps).toBeLessThan(150);
+    // Once an attempt.
+    state.player.x = d.at + 50;
+    stepDash(d, state, TUNE);
+    expect(d.mode).toBe('gone');
   });
 
   it('is only a picture: a clear plays out the same with him as without', () => {
@@ -84,11 +80,12 @@ describe('Derrick, the cafeteria security guard', () => {
     const b = run(false);
     expect(a.state.mode).toBe('cleared');
     expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
-    // Every guard was seen at least once on the way through.
-    expect(a.g.guards.every((r) => r.mode !== 'away' || r.t > 0)).toBe(true);
+    // He ran by on the way through, and he was pointing at his post before that.
+    expect(a.g.dash!.mode).toBe('gone');
+    expect(a.g.post!.t).toBeGreaterThan(POST.point);
   });
 
-  it('stands at his post near the entrance in place of a student: points at Mr. Zorn as he comes, then radios', () => {
+  it('stands at his post near the entrance in place of a student, facing right only: points as Mr. Zorn comes, then radios', () => {
     const post = LUNCH.lunch!.post!;
     expect(post).toBe(15 * 16);
     for (const st of phoneStudents(LUNCH)) expect(Math.abs(st.x - post)).toBeGreaterThan(POST_ROOM);
@@ -96,7 +93,7 @@ describe('Derrick, the cafeteria security guard', () => {
     const state = createState(LUNCH, TUNE);
     const p = postFor(LUNCH)!;
     stepPost(p, state, TUNE);
-    expect(postPose(p)).toEqual({ pose: 'stand', face: -1 }); // he starts left of the post, out of reach
+    expect(postPose(p)).toEqual({ pose: 'stand', face: 1 }); // Mr. Zorn starts left of the post, out of reach
     state.player.x = post - POST.near + 10 - TUNE.playerWidth / 2;
     const poses: string[] = [];
     for (let t = 0; t < POST.point + 30; t++) {
@@ -105,8 +102,8 @@ describe('Derrick, the cafeteria security guard', () => {
     }
     expect(poses[0]).toBe('point');
     expect(poses[POST.point + 20]).toBe('radio');
-    expect(postPose(p).face).toBe(-1);
-    // He watches Mr. Zorn go past, and stays on the radio.
+    expect(postPose(p).face).toBe(1); // facing into the cafeteria, though Mr. Zorn is behind him
+    // Mr. Zorn goes past: he still faces right, and stays on the radio.
     state.player.x = post + 100;
     stepPost(p, state, TUNE);
     expect(postPose(p)).toEqual({ pose: 'radio', face: 1 });
