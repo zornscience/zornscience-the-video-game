@@ -1,5 +1,6 @@
-// The Instructional Playbook presenter (Nick, Dec 18): one man in a dark quarter-zip, once in the auditorium,
-// standing beside a pull-down projector screen with a blue and gold title slide that reads INSTRUCTIONAL PLAYBOOK.
+// The Instructional Playbook presenter, Dr. Riley (Nick, Dec 18): one man in a dark quarter-zip, once in the
+// auditorium. He stands on a low stage in a curtain bay, with a pull-down projector screen centred on the curtain
+// behind him (Nick, Dec 19), its blue and gold title slide reading INSTRUCTIONAL PLAYBOOK.
 // He runs through his talk in place: presenting the slide, pointing at it, turning to the house with his arms
 // folded, a thumbs up, two steps along and back. Like Mr. Hoyt he is scenery: drawn with the room, behind
 // everything in play, and nothing in the game touches him. His sheet loads beside the auditorium's but is never
@@ -202,6 +203,49 @@ function screenArt(): Sprite {
   });
 }
 
+// ---- The stage ----------------------------------------------------------------------------
+
+/** The low stage he stands on: how high its top is above the auditorium floor, in logical px. */
+export const STAGE_DECK = { h: 12 } as const;
+
+const D = {
+  edge: '#f0c068',
+  edgeLo: '#b9853c',
+  top: '#8a6040',
+  face: '#5e3f2a',
+  faceHi: '#704c33',
+  seam: '#3c281b',
+  base: '#24170f',
+  lamp: '#2b2a30',
+  glow: '#ffd98a',
+} as const;
+
+function stageArt(w: number): Sprite {
+  return sprite(`aud:playbook-stage:${w}`, () => {
+    const h = STAGE_DECK.h;
+    const g = blank(w * ART, h * ART);
+    g.scale(ART, ART);
+    // The lit lip of the deck, the line he stands on, like the main stage's gold edge.
+    rect(g, D.edge, 0, 0, w, 1);
+    rect(g, D.edgeLo, 0, 1, w, 1);
+    rect(g, D.top, 0, 2, w, 1);
+    // The front: dark boards with seams, a lighter rail across the top and a shadow at the floor.
+    rect(g, D.face, 0, 3, w, h - 3);
+    rect(g, D.faceHi, 0, 3, w, 1);
+    for (let x = 16; x < w; x += 16) rect(g, D.seam, x, 4, 1, h - 5);
+    rect(g, D.base, 0, h - 1, w, 1);
+    // Footlights along the front: small hoods with a steady warm glow (no flicker).
+    for (let x = 24; x < w - 16; x += 40) {
+      rect(g, D.lamp, x - 3, 4, 6, 3);
+      rect(g, D.glow, x - 1, 5, 2, 1);
+    }
+    // Square ends.
+    rect(g, D.seam, 0, 3, 1, h - 3);
+    rect(g, D.seam, w - 1, 3, 1, h - 3);
+    return g;
+  });
+}
+
 /** Whether the slide's words fit across it. */
 export function playbookFits(): boolean {
   return Math.max(...PLAYBOOK_WORDS.map((l) => textWidth(l))) + 4 <= SCREEN.w - 10;
@@ -227,6 +271,9 @@ export function presenterView(level: Level, tick: number, zornX: number, warm = 
 export function drawPresenter(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number, warm = false): void {
   const p = level.auditorium?.presenter;
   if (!p) return;
+  // The stage in front of the curtain, then the screen hanging in front of the curtain above it.
+  const dx = Math.round(p.stage.x - camX);
+  if (dx + p.stage.w > -8 && dx < VIEW.width + 8) put(ctx, stageArt(p.stage.w), dx, level.floorY - STAGE_DECK.h);
   const sx = Math.round(p.screen - SCREEN.w / 2 - camX);
   if (sx + SCREEN.w > -8 && sx < VIEW.width + 8) put(ctx, screenArt(), sx, SCREEN.top);
   // His sheet is scenery (pack.ts SCENERY): the auditorium starts without it, and he is left out until it is in.
@@ -235,5 +282,5 @@ export function drawPresenter(ctx: Ctx, level: Level, camX: number, tick: number
   const A = PRESENTER_ANCHOR;
   const x = Math.round(v.x - camX) - A.x;
   if (x + A.w < 0 || x > VIEW.width) return;
-  put1(ctx, pack(v.frame), x, level.floorY - A.y, v.flip);
+  put1(ctx, pack(v.frame), x, level.floorY - STAGE_DECK.h - A.y, v.flip);
 }

@@ -203,10 +203,10 @@ const PLAN = {
     ] as { x: number; words: 'stage' | 'quiet' }[],
     // Mr. Hoyt rehearsing in front of the second curtain bay, past the first flat: from and to are where his hips go, in tiles.
     hoyt: { from: 67.5, to: 77.5 },
-    // The Instructional Playbook presenter (Nick, Dec 18), once in the level: on the open stage past the first wing
-    // steps, his pull-down screen on the wall to his right, between the pendant lamps. In tiles: where his hips stand,
-    // and the centre of the screen.
-    presenter: { spot: 21.5, screen: 26.1 },
+    // The Instructional Playbook presenter, Dr. Riley (Nick, Dec 18 and 19), once in the level: on a low stage in the
+    // first curtain bay, his pull-down screen centred on that curtain behind him. `curtain` is the bay (one of
+    // `curtains`); `spot` is where his hips stand, in tiles, a little left of centre so the slide stays clear of him.
+    presenter: { curtain: 39, spot: 43.75 },
   },
 };
 
@@ -326,7 +326,11 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
       ropes: d.ropes.map(px),
       signs: d.signs.map((s) => ({ x: px(s.x), words: s.words })),
       hoyt: { from: px(d.hoyt.from), to: px(d.hoyt.to) },
-      presenter: { spot: px(d.presenter.spot), screen: px(d.presenter.screen) },
+      presenter: {
+        spot: px(d.presenter.spot),
+        screen: px(d.presenter.curtain) + AUDITORIUM_ANCHORS.curtain.w / 2,
+        stage: { x: px(d.presenter.curtain), w: AUDITORIUM_ANCHORS.curtain.w },
+      },
     },
   };
 }
