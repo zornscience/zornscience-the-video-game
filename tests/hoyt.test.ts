@@ -85,4 +85,20 @@ describe('Mr. Hoyt applauding Mr. Zorn', () => {
     // A new attempt starts the tick again, and the rehearsal with it.
     expect(c.view(stretch.from, stretch.to, 0, far)).toEqual(hoytAt(stretch.from, stretch.to, 0));
   });
+
+  it('off-screen warm-up draws, with their made-up ticks, leave the live applause alone', async () => {
+    const { hoytView, HOYT_APPLAUSE } = await import('../src/hoyt');
+    const level = { ...L, auditorium: { ...L.auditorium!, hoyt: { ...stretch } } };
+    const far = -10000;
+    const before = hoytView(level, 100, far)!;
+    const zorn = before.x - HOYT_APPLAUSE.near + 10;
+    for (let t = 101; t <= 300; t++) {
+      for (const fake of [5000 + t * 37, 90 + t]) expect(hoytView(level, fake, zorn, true)).toEqual(hoytAt(stretch.from, stretch.to, fake));
+      const v = hoytView(level, t, zorn)!;
+      expect(v.frame).toBe('hoyt-clap');
+      expect(v.x).toBe(before.x);
+    }
+    // He leaves: the rehearsal goes on from where it stopped, not from wherever warm-up ticks pushed it.
+    expect(hoytView(level, 301, far)).toEqual(hoytAt(stretch.from, stretch.to, 101));
+  });
 });

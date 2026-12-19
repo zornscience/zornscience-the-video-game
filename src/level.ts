@@ -542,6 +542,7 @@ export interface AuditoriumDecor {
   ropes: number[]; // left edge of each fly rail of ropes and sandbags on the wall
   signs: { x: number; words: 'stage' | 'quiet' }[]; // centre of each sign on the wall
   hoyt?: { from: number; to: number }; // the stretch of stage Mr. Hoyt paces while he rehearses (hoyt.ts): where his hips go
+  presenter?: { spot: number; screen: number }; // the Instructional Playbook presenter (presenter.ts): where his hips stand, and the centre of his screen
 }
 
 /** Scenery for the locker hall. Nothing here can be stood on or touched. */

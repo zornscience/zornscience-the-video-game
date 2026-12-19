@@ -5371,6 +5371,26 @@ async function audArtFails(browser) {
     check('with Mr. Hoyt’s sheet blocked, no console errors but the blocked request', other.length === 0, other.join(' | '));
     await ctx.close();
   }
+
+  // The Instructional Playbook presenter is scenery too: without his sheet the auditorium plays, and his screen still hangs.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const log = { console: [], failed: [], responses: [] };
+    watch(page, log);
+    await page.route(/\/assets\/presenter-sheet-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&autostart&nointro&level=8`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    const h = await waitFor(page, (x) => x.phase === 'play' || x.card === 'loaderror', 5000, 'the auditorium to start or the artwork card');
+    const hc = await cardText(page);
+    check('with only the presenter’s sheet blocked, the auditorium plays and no artwork card opens', h.phase === 'play' && h.levelId === 'auditorium' && h.card === null && !hc.open, `phase ${h.phase}, level ${h.levelId}, card ${h.card}`);
+    // Stand by his spot: the frame draws without him and nothing throws.
+    await page.evaluate(() => window.__zorn.place(22, window.__zorn.level.floorY));
+    await page.waitForTimeout(400);
+    const other = log.console.filter((m) => !/Failed to load resource/.test(m));
+    check('with the presenter’s sheet blocked, no console errors but the blocked request', other.length === 0, other.join(' | '));
+    await ctx.close();
+  }
 }
 
 // ---- Level 8: the Field House ----------------------------------------------------------

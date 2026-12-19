@@ -14,6 +14,7 @@ export const COACH_FRAMES = {
   'coach-whistle': ['coach', 640, 0, 60, 128],
   'coach-cheer': ['coach', 702, 0, 69, 128],
   'coach-hips': ['coach', 773, 0, 66, 126],
+  'coach-ready': ['coach', 841, 0, 79, 124],
 } as const;
 
 /** Sheet px from each frame's left edge to the middle of his body: the point drawn over his x on the track. */
@@ -30,4 +31,5 @@ export const COACH_ANCHORS = {
   'coach-whistle': 32,
   'coach-cheer': 23,
   'coach-hips': 33,
+  'coach-ready': 41,
 } as const;
