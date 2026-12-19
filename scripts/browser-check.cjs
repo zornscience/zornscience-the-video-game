@@ -2586,7 +2586,8 @@ async function hallPhone(browser) {
   await shot(page, 'hall-phone-coffee-dash');
   await restart(page, F);
 
-  // A second pass on the same page.
+  // A second pass on the same page, a few frames after Replay so its first frame has cleared the old run's caption.
+  await sleep(150);
   s = await snap(page);
   check('second pass: the countdown label and the page title are right', s.lang === 'en' && s.hud.timeLabel === F.en.hudBellIn && s.title === F.en.titleHall, `${s.hud.timeLabel}; ${s.title}`);
   const bar = await toolbarFits(page);
@@ -3259,7 +3260,8 @@ async function galleriaPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
-  // A second pass on the same page.
+  // A second pass on the same page, a few frames after Replay so its first frame has cleared the old run's caption.
+  await sleep(150);
   s = await snap(page);
   check('second pass: the page title is right; still no caption', s.lang === 'en' && s.title === F.en.titleGalleria && s.caption === '', `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
@@ -4003,7 +4005,8 @@ async function lunchPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
-  // A second pass on the same page.
+  // A second pass on the same page, a few frames after Replay so its first frame has cleared the old run's caption.
+  await sleep(150);
   s = await snap(page);
   check('second pass: the page title is right; still no caption', s.lang === 'en' && s.title === F.en.titleLunch && s.caption === '', `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
