@@ -399,11 +399,10 @@ describe('the outline’s layout rules', () => {
       // The last stretch ends as painted: hoop, column and curtain.
       expect(full[full.length - 1]).toMatchObject({ sx: c1, w: PANO.w - c1 });
     }
+    // It moves with the room (1:1, like every other level's wall) and reaches the far end with no more than one stretch spare.
     const room = roomPanorama(GYM.width);
-    expect(room.rate).toBeGreaterThanOrEqual(PANO.far);
-    expect(room.rate).toBeLessThanOrEqual(1);
-    // At the far end of the room the wall's far end is at the right edge of the view, not short of it.
-    expect(room.width / 2 - VIEW.width).toBeCloseTo(room.rate * (GYM.width - VIEW.width), 6);
+    expect(room.width / 2).toBeGreaterThanOrEqual(GYM.width);
+    expect(room.width / 2 - GYM.width).toBeLessThan((c1 - c0) / 2);
   });
 
   it('the scenery on the walls is clear of every tier, the track, the launchers, the nets, the pull-outs and each other', () => {

@@ -125,7 +125,6 @@ export const PANO = {
   sky: '#788497', // the painted ceiling's top edge, carried on up to the roof
   // The plain wall that stands in while the panorama is not in (or failed): its colours, block above blue brick.
   plain: { block: '#dfe3e8', mortar: '#c3c9d1', blue: '#1f4fa8', blueLo: '#173d84', gold: '#f2b316', band: 76 },
-  far: 0.5, // at least this many px of wall go by for each px he runs: the wall stays behind the play
   haze: 'rgba(214, 222, 234, 0.22)', // a light haze over it, so the atoms, Staticlings and seats in play stand out
 } as const;
 
@@ -152,13 +151,13 @@ export function panorama(repeats: number): { pieces: PanoPiece[]; width: number 
   return { pieces, width: PANO.w + repeats * span };
 }
 
-/** The panorama for a room `roomW` logical px wide: enough repeats that it slides by at no less than PANO.far of his pace. */
-export function roomPanorama(roomW: number): { pieces: PanoPiece[]; width: number; rate: number } {
-  const need = ((roomW - W) * PANO.far + W) * ART;
+/**
+ * The panorama for a room `roomW` logical px wide: enough repeats to reach the room's far end. It moves with the room,
+ * a px of wall for each px he runs, as every other level's backdrop does, its painted doors at the start.
+ */
+export function roomPanorama(roomW: number): { pieces: PanoPiece[]; width: number } {
   const span = PANO.columns[1] - PANO.columns[0];
-  const pano = panorama(Math.max(0, Math.ceil((need - PANO.w) / span)));
-  const rate = roomW > W ? Math.min(1, (pano.width / ART - W) / (roomW - W)) : 0;
-  return { ...pano, rate };
+  return panorama(Math.max(0, Math.ceil((roomW * ART - PANO.w) / span)));
 }
 
 /**
@@ -202,11 +201,11 @@ export function drawGymWall(ctx: Ctx, level: Level, camX: number, camY = 0): voi
   const floorY = level.floorY;
   const ceil = level.ceiling ?? level.top;
   const roof = Math.min(level.top, ceil);
-  // The back wall slides by slower than the room: it is the far side of the gym, behind everything he can stand on.
+  // The back wall moves with the room, as the other levels' walls do.
   const pano = roomPanorama(level.width);
   const top = floorY - PANO.h / ART;
   if (camY < top) rect(ctx, PANO.sky, 0, roof, W, top - roof);
-  drawPano(ctx, pano.pieces, -Math.round(camX * pano.rate * ART) / ART, floorY);
+  drawPano(ctx, pano.pieces, -Math.round(camX * ART) / ART, floorY);
   rect(ctx, PANO.haze, 0, roof, W, floorY - roof);
 
   // Folded bleacher banks: what the pull-out seats come out of.
