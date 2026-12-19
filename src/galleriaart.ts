@@ -74,6 +74,8 @@ export const GAL_ANCHOR = {
 
 /** The roof truss is this deep. */
 const ROOF = 30;
+/** The shade under the gallery fades in over this many px before the first deck. */
+const SHADE_FADE = 48;
 /** A repeating section of the limestone facade. */
 const BAY = 256;
 const WINDOW_BAYS = [41, 155] as const;
@@ -338,7 +340,6 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
   const G = d.gallery;
   const floorY = level.floorY;
   const top = level.top;
-  const glass = pack('curtain-wall');
   const strip = pack('galleria-upper');
   const bandTop = top + ROOF;
 
@@ -351,12 +352,8 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     || (y < G && y + 52 > G - 63 && x < d.farDoor + 47 && x + WINDOW_W > d.farDoor - 5));
   tile(ctx, strip, 0, top, W, strip.height, d.upper - camX, top, camY);
 
-  // The tall glazed wells meet the roof below the skylights.
-  const glassTop = bandTop + 54;
-  for (const well of d.wells) {
-    const x = well.x - camX;
-    if (on(x, well.w)) tile(ctx, glass, x, glassTop, well.w, floorY - glassTop, x, glassTop, camY);
-  }
+  // The wells keep the same stone and windows as the rest of the wall: no glazed panels, so the
+  // backdrop reads as one building from end to end.
 
   rect(ctx, '#aaa192', 0, floorY - 9, W, 9);
   rect(ctx, '#8b8174', 0, floorY - 9, W, 1);
@@ -372,11 +369,25 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     }
   }
 
-  // Where a gallery is overhead, the concourse wall is in its shade.
-  for (const r of d.rails) {
-    const x0 = Math.max(0, r.x - camX);
-    const x1 = Math.min(W, r.x + r.w - camX);
-    if (x1 > x0) rect(ctx, S.shade, x0, G + 12, x1 - x0, floorY - G - 12);
+  // Under the gallery the concourse wall is in its shade: one even band from where the gallery
+  // starts to its far end, wells included, so the wall does not flicker light and dark as he runs.
+  // It fades in over SHADE_FADE px where the gallery begins.
+  if (d.rails.length > 0 && camY + VIEW.height > G + 12) {
+    const from = Math.min(...d.rails.map((r) => r.x));
+    const to = Math.max(...d.rails.map((r) => r.x + r.w));
+    const y = G + 12;
+    const h = floorY - y;
+    for (let i = 0; i < SHADE_FADE; i += 4) {
+      const x = from - SHADE_FADE + i - camX;
+      if (!on(x, 4)) continue;
+      ctx.save();
+      ctx.globalAlpha = (i + 2) / SHADE_FADE;
+      rect(ctx, S.shade, x, y, 4, h);
+      ctx.restore();
+    }
+    const x0 = Math.max(0, from - camX);
+    const x1 = Math.min(W, to - camX);
+    if (x1 > x0) rect(ctx, S.shade, x0, y, x1 - x0, h);
   }
 
   // The GYMNASIUM entrance, down a passage off the concourse, with its name on a board over the arch.
