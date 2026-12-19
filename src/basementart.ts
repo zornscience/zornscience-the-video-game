@@ -301,6 +301,13 @@ function drawTop(ctx: Ctx, t: TopDef, x: number, floorY: number): void {
     put(ctx, pack('bs-tier'), x, t.y);
     rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   } else if (t.kind === 'catwalk') {
+    // Hung from the ceiling on two iron rods, like the lifts' chains.
+    const X = Math.round(x);
+    for (const rx of [X + 10, X + t.w - 14]) {
+      rect(ctx, K.ink, rx - 1, 0, 6, t.y - A.catwalk.deck + 4);
+      rect(ctx, K.iron, rx, 0, 4, t.y - A.catwalk.deck + 4);
+      rect(ctx, K.ironHi, rx, 0, 1, t.y - A.catwalk.deck + 4);
+    }
     put(ctx, pack('bs-catwalk'), x, t.y - A.catwalk.deck);
     rect(ctx, K.rim, Math.round(x), t.y, t.w, 1);
   }
@@ -396,7 +403,7 @@ function drawKickSpark(ctx: Ctx, x: number, y: number, hit: boolean, t: number):
 /** The Brassman (on its feet, dazed with its stars, or flat out), and the capsule flying loose and lying on the floor. */
 export function drawBsFront(f: Frame): void {
   const { ctx, level, camX, state, alpha, tune } = f;
-  drawSurges(ctx, state, level.floorY, camX, alpha);
+  drawSurges(ctx, state, camX, alpha);
   const def = level.brass;
   const b = state.brass;
   if (!def || !b) return;
@@ -451,21 +458,21 @@ export function drawBsFront(f: Frame): void {
 }
 
 /**
- * The radiation surges: a crackling green bolt running left along the floor,
+ * The radiation surges: a crackling green bolt running left along the floor or a top,
  * its bright head in front and a flickering tail of sparks behind. Drawn in
  * code (no art for it yet).
  */
-function drawSurges(ctx: Ctx, state: SimState, floorY: number, camX: number, alpha: number): void {
+function drawSurges(ctx: Ctx, state: SimState, camX: number, alpha: number): void {
   for (const sg of state.surges) {
     const x = Math.round(sg.prevX + (sg.x - sg.prevX) * alpha - camX);
     if (!on(x - 24, SURGE.w + 48)) continue;
-    const r = surgeRect(floorY, 0);
+    const r = surgeRect(sg.y, 0);
     const y = r.y;
     const h = r.h;
     const mid = y + h / 2;
     const flick = sg.age % 6 < 3;
-    // The glow on the floor under it, and round it.
-    rect(ctx, 'rgba(95, 224, 138, 0.16)', x - 4, floorY - 2, SURGE.w + 20, 2);
+    // The glow on the surface under it, and round it.
+    rect(ctx, 'rgba(95, 224, 138, 0.16)', x - 4, sg.y - 2, SURGE.w + 20, 2);
     rect(ctx, 'rgba(95, 224, 138, 0.22)', x - 3, y - 3, SURGE.w + 8, h + 6);
     rect(ctx, 'rgba(95, 224, 138, 0.35)', x - 1, y - 1, SURGE.w + 2, h + 2);
     // The body: a zigzag of light, its points jumping each few steps.

@@ -11,7 +11,7 @@
 import { capsuleLanded, fightOn } from './brassfight';
 import { surgeHurtRect } from './surges';
 import { LEDGE_SIZE, boomRect, bookCartRect, cartSpeed, ledgeRect, trayRect, type Level, type LevelId, type LiftDef } from './level';
-import { createState, jamCleared, roamerLid, staticlingRect, step, type SimInput, type SimState } from './sim';
+import { NO_INPUT, createState, jamCleared, roamerLid, staticlingRect, step, type SimInput, type SimState } from './sim';
 import { VIEW, gravity, jumpSpeed, type Tunables } from './tunables';
 
 export interface BotRoute {
@@ -70,6 +70,7 @@ export interface BotInput {
 const T = VIEW.tile;
 const FULL = 30; // frames; longer than the rise, so a full jump
 const SURGE_LEAD = 0.12; // s: he jumps a surge when it is this long from reaching him
+const SURGE_SETTLE = 20; // steps after a surge jump lands that the rehearsal goes on, standing still
 const HOP_HOLD = 8; // frames of Jump for a hop off a basement tier that peaks under the catwalk
 const TOP_RISE = 44; // px: the highest table top he jumps up onto
 const HOP_REACH = 64; // px: a little more than a running tap of Jump carries him
@@ -524,12 +525,16 @@ export const AUD_ALL: BotRoute = {
 // Gates are safe floor between Staticling beats, on the landing either side of its vent, on the pipe run either side of
 // its vent, and at the chamber door. Every route rides both lifts; the chamber has its own plan (brassDecide).
 const BS_GATES = tiles([29, 46.5, 54.6, 60.6, 73, 80.5, 91, 108, 121, 130, 141, 155, 170, 186, 196.9, 206, 219]);
-/** Onto the shelves for the gold atoms on the tall ones. */
+/** Onto the shelves and the catwalk for the gold atoms up there. */
 const BS_SHELVES: BotMove[] = [
   { at: 34.1, on: 0, aim: 36.5 }, // onto the low shelf S1
   { at: 38.1, on: 52, aim: 42 }, // S1 to the tall S2
   { at: 54.6, on: 0, aim: 57 }, // onto S3
   { at: 58.6, on: 52, aim: 62.5 }, // S3 to the tall S4
+  { at: 169.6, on: 0, aim: 172 }, // onto the low shelf S5 in the old stone
+  { at: 173.4, on: 52, aim: 177.5 }, // S5 to the catwalk C1
+  { at: 205.6, on: 0, aim: 208 }, // onto the low shelf S6 before the chamber door
+  { at: 209.4, on: 52, aim: 213 }, // S6 to the tall S7
 ];
 
 /** Basement, no atoms, no Coffee: the floor past the hatches, then the bullfight. */
@@ -556,7 +561,7 @@ export const BS_MAIN: BotRoute = {
   skipLifts: ['L2'],
 };
 
-/** Basement, everything: the tall shelves, the pipe run, full jumps for the gold atoms, the Coffee on the catwalk. */
+/** Basement, everything: the tall shelves, the pipe run, the catwalk, the Coffee in the chamber. */
 export const BS_ALL: BotRoute = {
   name: 'basement: all atoms',
   atoms: 'all',
@@ -745,17 +750,20 @@ function decideRaw(
   if (p.grounded) mem.aim = -1;
   else if (mem.aim >= 0) return { dir: steer(centre, mem.aim), jump: false };
 
-  // A radiation surge coming at him along the floor (the basement): jump it. A jump is rehearsed first: carrying
-  // on the way he was going, straight up, or back. The first that nothing hurts in, and that takes no atom this
-  // route leaves alone, is the one he makes. If none will do, he backs off a step and looks again.
-  if (level.surges && p.grounded && !mem.prevJump && Math.abs(feet - level.floorY) < 1) {
+  // A radiation surge coming at him along whatever he stands on (the basement): jump it. A jump is rehearsed first:
+  // carrying on the way he was going, straight up, or back. The first that nothing hurts in, and that takes no atom
+  // this route leaves alone, is the one he makes. If none will do, he backs off a step and looks again.
+  if (level.surges && p.grounded && !mem.prevJump) {
     const closing = Math.max(60, level.surges.speed + p.vx); // px/s
     const near = state.surges.some((sg) => {
-      const gap = surgeHurtRect(level.floorY, sg.x).x - right;
-      return gap >= 0 && gap <= closing * SURGE_LEAD;
+      const r = surgeHurtRect(sg.y, sg.x);
+      const gap = r.x - right;
+      return r.y < feet && r.y + r.h > p.y && gap >= 0 && gap <= closing * SURGE_LEAD;
     });
     if (near) {
-      for (const dx of p.vx > 20 ? [400, 0, -400] : [0, -400, 400]) {
+      // Up on a top (a shelf, the landing, the catwalk, the pipes), straight up first: it keeps him on it.
+      const up = feet < level.floorY - 1;
+      for (const dx of p.vx > 20 && !up ? [400, 0, -400] : [0, -400, 400]) {
         if (!surgeJumpSafe(state, level, tune, route, centre + dx)) continue;
         mem.hold = FULL - 1;
         mem.aim = Math.max(0, centre + dx);
@@ -1219,7 +1227,7 @@ function brassDecide(state: SimState, mem: BotMemory, level: Level, tune: Tunabl
   return go(spot);
 }
 
-/** Rehearse a full jump steering for `aim`: true if nothing hurts him and he takes no atom the route leaves alone. */
+/** Rehearse a full jump steering for `aim`: true if nothing hurts him, he takes no atom the route leaves alone, and (without a climbing plan) he lands at the height he left. */
 function surgeJumpSafe(state: SimState, level: Level, tune: Tunables, route: BotRoute, aim: number): boolean {
   const s = structuredClone(state);
   for (let i = 0; i < 50; i++) {
@@ -1230,7 +1238,17 @@ function surgeJumpSafe(state: SimState, level: Level, tune: Tunables, route: Bot
       if (!s.atoms[k] || state.atoms[k]) continue;
       if (route.atoms === 'none' || (route.atoms === 'main' && level.atoms[k]!.kind !== 'main')) return false;
     }
-    if (i > 4 && s.player.grounded) break;
+    // On a route with no climbing plan he comes down on the surface he jumped from: up on a shelf it has no plan for,
+    // with an atom over its top that the route leaves alone, he could be stuck.
+    if (i > 4 && s.player.grounded) {
+      if (route.moves === undefined && Math.abs(s.player.y - state.player.y) >= 1) return false;
+      // And nothing gets him in the moment after he lands (a Staticling just down from the pipes, the next surge).
+      for (let k = 0; k < SURGE_SETTLE; k++) {
+        step(s, NO_INPUT, level, tune);
+        if (hurtBy(s.events) || s.mode !== 'play') return false;
+      }
+      return true;
+    }
   }
   return true;
 }

@@ -4,10 +4,11 @@
 // in tiles; "on" is how far a surface is above the floor, in px.
 //
 // Shelves, two service lifts, steam vents, two service hatches (the hall's
-// locker door with basement art) and four Staticlings, then fifteen tiles of
-// nothing but stone. All the way to the chamber door, radiation surges shoot
-// along the floor from the right (surges.ts; Nick, Dec 18): jump them. No pits:
-// any fall lands on a floor with a way back up.
+// locker door with basement art) and four Staticlings, then the darker old stone:
+// more shelves and a hanging catwalk to climb (Nick, Dec 18: "it's empty"). All
+// the way to the chamber door, radiation surges shoot in from the right at the
+// height he is moving at (surges.ts; Nick, Dec 18): jump them. No pits: any fall
+// lands on a floor with a way back up.
 //
 // The chamber is the last 30 tiles, exactly one view wide, so the camera stops
 // with all of it on screen. Since Dec 14 it is an arena: Mr. Zorn changes into
@@ -28,6 +29,8 @@ export const SHELF = { low: { on: 52, w: 56 }, tall: { on: 104, w: 108 }, thick:
 export const PIPE = { w: 96, thick: 6, art: BASEMENT_ANCHORS.pipe } as const;
 /** A service lift: 4 tiles of platform. */
 export const LIFT_WIDE = 4;
+/** A catwalk hung from the ceiling: the pack's catwalk, exactly its width, reached from a low shelf, not from the floor. */
+export const CATWALK = { w: 184, on: 96 } as const;
 /** A raised stone landing a lift sets him down on: higher than a jump. */
 export const LANDING = { on: 80 } as const;
 /** A steam vent: the lab's grille and cycle, steam instead of gas. */
@@ -54,7 +57,7 @@ export const CHAMBER = {
 export const CAPSULE = { w: 12, h: 14 } as const;
 
 /** Surfaces, in px above the floor. */
-export const ON = { floor: 0, low: SHELF.low.on, tall: SHELF.tall.on, landing: LANDING.on, pipe: 104, tier: CHAMBER.tier.on } as const;
+export const ON = { floor: 0, low: SHELF.low.on, tall: SHELF.tall.on, landing: LANDING.on, pipe: 104, tier: CHAMBER.tier.on, catwalk: CATWALK.on } as const;
 
 type ShelfPlan = { x: number; tall: boolean };
 
@@ -71,7 +74,13 @@ export const BASEMENT_PLAN = {
     { x: 40, tall: true },
     { x: 55.5, tall: false },
     { x: 60.5, tall: true },
+    // In the old stone (Nick, Dec 18): a low shelf up to the catwalk, and a low and a tall pair before the chamber door.
+    { x: 170.5, tall: false },
+    { x: 206.5, tall: false },
+    { x: 210.5, tall: true }, // clear of the check-in's fuse box on the wall by the door
   ] as ShelfPlan[],
+  // Catwalks: x is the left edge in tiles. Its deck is a one-way top; from the low shelf beside it a jump reaches it.
+  catwalks: [{ x: 175 }] as { x: number }[],
 
   // Service lifts: x is the left edge in tiles, `on` the top stop in px above the floor.
   // L1 sets him down on the stone landing; L2 takes him up to the pipe run. Neither is needed to come back down.
@@ -121,7 +130,7 @@ export const BASEMENT_PLAN = {
     { kind: 'bonus', beat: 2, x: 64.5, on: ON.tall }, // on the second
     { kind: 'main', beat: 2, x: 69, on: ON.floor },
 
-    { kind: 'main', beat: 3, x: 72, on: ON.floor },
+    { kind: 'main', beat: 3, x: 70.4, on: ON.floor },
     { kind: 'main', beat: 3, x: 81, on: ON.landing },
     { kind: 'main', beat: 3, x: 93, on: ON.landing },
     { kind: 'main', beat: 3, x: 102.5, on: ON.floor },
@@ -135,21 +144,21 @@ export const BASEMENT_PLAN = {
     { kind: 'main', beat: 4, x: 162, on: ON.floor },
     { kind: 'main', beat: 4, x: 166, on: ON.floor },
 
-    { kind: 'main', beat: 5, x: 172, on: ON.floor },
-    { kind: 'bonus', beat: 5, x: 176, on: ON.floor, height: HIGH_ATOM },
-    { kind: 'main', beat: 5, x: 180, on: ON.floor },
-    { kind: 'bonus', beat: 5, x: 184, on: ON.floor, height: HIGH_ATOM },
+    { kind: 'main', beat: 5, x: 172, on: ON.floor }, // over the low shelf's top: a hop from the floor, or walked through up there
+    { kind: 'bonus', beat: 5, x: 178.5, on: ON.catwalk }, // up on the catwalk
+    { kind: 'main', beat: 5, x: 174.7, on: ON.floor }, // between the shelf and the catwalk: a hop from the floor, or on the jump up
+    { kind: 'bonus', beat: 5, x: 184, on: ON.catwalk },
     { kind: 'main', beat: 5, x: 197.5, on: ON.floor }, // between Z3 and Z4
-    { kind: 'main', beat: 5, x: 208, on: ON.floor },
-    { kind: 'bonus', beat: 5, x: 213, on: ON.floor, height: HIGH_ATOM },
+    { kind: 'main', beat: 5, x: 208.5, on: ON.floor }, // over the low shelf before the door
+    { kind: 'bonus', beat: 5, x: 215.5, on: ON.tall }, // on the tall one
   ] as { kind: AtomKind; beat: number; x: number; on: number; height?: number }[],
 
   // Radiation surges along the floor (Nick, Dec 18), from just past the stairs to the chamber door. Times in s, speed px/s.
   surges: { fromTile: 12, every: 1.6, first: 1, speed: 170 },
 
-  // No Safety Goggles anywhere in the basement (Nick, Dec 17). A protein bar at the chamber door; the Coffee is in the chamber (CHAMBER.coffee).
+  // No Safety Goggles anywhere in the basement (Nick, Dec 17). A protein bar on the tall shelf by the chamber door; the Coffee is in the chamber (CHAMBER.coffee).
   goggles: [] as { x: number; on: number }[],
-  proteins: [{ x: 216.5, on: ON.floor }],
+  proteins: [{ x: 212, on: ON.tall }], // up on the tall shelf by the door
 
   // Scenery. Nothing here is collision.
   decor: {
@@ -188,6 +197,7 @@ export function buildBasement(plan: BasementPlan = BASEMENT_PLAN): Level {
   const tops: TopDef[] = [
     ...plan.shelves.map((s, i) => ({ id: `S${i + 1}`, kind: 'shelf' as const, x: px(s.x), y: at(shelf(s).on), w: shelf(s).w, h: SHELF.thick })),
     ...plan.pipes.map((x, i) => ({ id: `P${i + 1}`, kind: 'pipe' as const, x: px(x), y: at(ON.pipe), w: PIPE.w, h: PIPE.thick })),
+    ...plan.catwalks.map((c, i) => ({ id: `C${i + 1}`, kind: 'catwalk' as const, x: px(c.x), y: at(CATWALK.on), w: CATWALK.w, h: SHELF.thick })),
     { id: 'TL', kind: 'tier', x: c(CHAMBER.tier.left[0]), y: at(CHAMBER.tier.on), w: CHAMBER.tier.left[1] - CHAMBER.tier.left[0], h: SHELF.thick },
     { id: 'TR', kind: 'tier', x: c(CHAMBER.tier.right[0]), y: at(CHAMBER.tier.on), w: CHAMBER.tier.right[1] - CHAMBER.tier.right[0], h: SHELF.thick },
   ];

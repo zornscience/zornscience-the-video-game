@@ -542,6 +542,83 @@ describe('scripted clears of the basement (rule 11)', () => {
   });
 });
 
+describe('the old stone before the chamber, and surges at his height (Nick, Dec 18)', () => {
+  const T = VIEW.tile;
+  const old = tops.filter((t) => t.x >= 170 * T && t.x < ROOM).sort((a, b) => a.x - b.x);
+  const C1 = tops.find((t) => t.id === 'C1')!;
+  const S5 = tops.find((t) => t.id === 'S5')!;
+
+  it('is no longer empty: a low shelf up to a catwalk, and a low and a tall shelf before the door', () => {
+    expect(old.map((t) => `${t.id}:${t.kind}:${FLOOR - t.y}`)).toEqual(['S5:shelf:52', 'C1:catwalk:96', 'S6:shelf:52', 'S7:shelf:104']);
+    // The catwalk is too high to jump to from the floor, and a jump from the low shelf beside it reaches it.
+    expect(FLOOR - C1.y).toBeGreaterThan(TUNE.jumpHeight);
+    expect(S5.y - C1.y).toBeLessThan(TUNE.jumpHeight - 12);
+    expect(C1.x - (S5.x + S5.w)).toBeLessThanOrEqual(T);
+    // Gold atoms up on the catwalk and the tall shelf; nothing in the old stone is a pit or a wall.
+    const up = L.atoms.filter((a) => a.kind === 'bonus' && a.x > 170 * T && a.x < ROOM);
+    expect(up.map((a) => FLOOR - a.y)).toEqual([96 + 74, 96 + 74, 104 + 74]);
+    expect(L.solids.filter((o) => o.kind !== 'floor' && o.kind !== 'wall' && o.x > 152 * T && o.x < ROOM - 6 * T)).toEqual([]);
+  });
+
+  /** The first surge to start with him standing still at centre x on the surface at y. */
+  function firstSurge(x: number, y: number): { s: SimState; y: number } {
+    const s = createState(L, TUNE);
+    placePlayer(s, L, TUNE, x - W / 2, y);
+    for (let i = 0; i < SIM_HZ * 4; i++) {
+      step(s, NO_INPUT, L, TUNE);
+      if (s.events.includes('surge')) return { s, y: s.surges[s.surges.length - 1]!.y };
+    }
+    throw new Error('no surge');
+  }
+
+  it('a surge runs along the surface he is on: the floor, a shelf top, the landing, the catwalk, the pipe run', () => {
+    expect(firstSurge(160 * T, FLOOR).y).toBe(FLOOR);
+    expect(firstSurge(S5.x + 20, S5.y).y).toBe(S5.y);
+    expect(firstSurge(C1.x + 60, C1.y).y).toBe(C1.y);
+    expect(firstSurge(88 * T, FLOOR - 80).y).toBe(FLOOR - 80);
+    expect(firstSurge(138 * T, FLOOR - 104).y).toBe(FLOOR - 104);
+  });
+
+  it('one along the catwalk hurts him standing on it, and passes over his head on the floor below', () => {
+    for (const [feet, hurts] of [[C1.y, true], [FLOOR, false]] as const) {
+      const { s } = firstSurge(C1.x + 60, C1.y);
+      placePlayer(s, L, TUNE, C1.x + 60 - W / 2, feet, false);
+      let hit = false;
+      for (let i = 0; i < SIM_HZ * 4 && s.surges.some((g) => g.y === C1.y); i++) {
+        step(s, NO_INPUT, L, TUNE);
+        hit ||= hurtIn(s);
+      }
+      expect(hit).toBe(hurts);
+    }
+  });
+
+  it('on a lift a surge keeps to the floor under him', () => {
+    const lift = L.lifts.find((l) => l.id === 'L2')!;
+    const s = createState(L, TUNE);
+    const i = L.lifts.indexOf(lift);
+    placePlayer(s, L, TUNE, lift.x + lift.w / 2 - W / 2, s.lifts[i]!.y);
+    let lane = -1;
+    for (let k = 0; k < SIM_HZ * 4 && lane < 0; k++) {
+      step(s, NO_INPUT, L, TUNE);
+      if (s.lift === i && s.events.includes('surge')) lane = s.surges[s.surges.length - 1]!.y;
+    }
+    expect(s.lift).toBe(i);
+    expect(lane).toBe(FLOOR);
+  });
+
+  it('the route over the shelves, the pipes and the catwalk meets surges up there, and still clears with no hits', () => {
+    const s = createState(L, TUNE);
+    const mem = newBotMemory();
+    const heights = new Set<number>();
+    for (let i = 0; i < 60 * 180 && s.mode === 'play'; i++) {
+      step(s, botStep(s, mem, L, TUNE, ROUTES.basement.all), L, TUNE);
+      if (s.events.includes('surge')) heights.add(FLOOR - s.surges[s.surges.length - 1]!.y);
+    }
+    expect(s.mode).toBe('cleared');
+    expect([...heights].sort((a, b) => a - b)).toEqual(expect.arrayContaining([0, 52, 80, 96, 104]));
+  });
+});
+
 // ---- Words, scenes, art --------------------------------------------------------------
 
 describe('the basement’s words, scenes and art', () => {
