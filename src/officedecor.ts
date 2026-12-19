@@ -1,8 +1,8 @@
 // The staff office as it really looks at Fair Verona (Nick's photos, Dec 17): a pale maple strip floor, a
 // drop ceiling of white tiles with flush light panels, cream walls, and a white
 // brick accent wall in a dark wood frame (an old chalkboard's) with string lights along its top. Against the
-// walls stand oak storage cabinets, the staff fridge with its Staff Menu sign, a wall TV under a Multilingual
-// Services banner and a little Christmas tree; the copiers wear hand-made signs, and the tables are folding
+// walls stand oak storage cabinets, the staff fridge with its Staff Menu sign, a wall TV and a
+// little Christmas tree; the copiers wear hand-made signs, and the tables are folding
 // tables with black rolling chairs tucked under them.
 //
 // All of it is drawn in code for now, at art density (two sprite pixels to a logical pixel), as stand-ins
@@ -59,7 +59,7 @@ export const DECOR = {
   brickTop: 178, // the brick wall's frame, top edge
   brickLedge: 54, // the frame's ledge (an old chalk rail), top edge: just over a copier's lid
   tvTop: 170,
-  noteTop: { subs: 122, thank: 150 },
+  noteTop: { thank: 150 },
   lightEvery: 192,
   ceiling: 12,
 } as const;
@@ -270,43 +270,15 @@ function stringLights(): Sprite {
   });
 }
 
-/** WELCOME, cut out of dark board, standing on a brick wall's ledge. */
-export function drawWelcome(ctx: Ctx, floorY: number, camX: number, xs: readonly number[], words: readonly string[]): void {
-  const word = words[0] ?? '';
-  const art = sprite(`officedecor:welcome:${word}`, () => {
-    const w = textWidth(word, 2) + 4;
-    const g = blank(w, 18);
-    drawText(g, word, 2, 2, '#25272d', 2);
-    drawText(g, word, 1, 1, '#53565f', 2);
-    return g;
-  });
-  for (const cx of xs) {
-    const x = cx - art.width / ART / 2 - camX;
-    if (on(x, art.width / ART)) put(ctx, art, x, floorY - DECOR.brickLedge - art.height / ART + 1);
-  }
-}
-
 // ---- On the walls -------------------------------------------------------------------------
 
-/** The wall TV under its banner, with its cable hanging down: 74 x 70. The banner is the same in either language. */
-export function wallTv(banner: readonly [string, string]): Sprite {
-  return sprite(`officedecor:tv:${banner.join('|')}`, () => {
+/** The wall TV, with its cable hanging down: 74 x 70 (Nick, Dec 18: no Multilingual Services banner over it). */
+export function wallTv(): Sprite {
+  return sprite('officedecor:tv', () => {
     const w = 74 * ART;
     const h = 70 * ART;
     const g = blank(w, h);
-    // The banner: navy, gold edges, a butterfly at each end.
-    const bh = 32;
-    box(g, '#d9b23a', 0, 0, w, bh);
-    box(g, '#1f2f6b', 2, 2, w - 4, bh - 4);
-    box(g, '#2c3f86', 2, 2, w - 4, 2);
-    drawTextCentred(g, banner[0], w / 2, 6, '#f2c230');
-    drawTextCentred(g, banner[1], w / 2, 16, '#ffffff');
-    for (const bx of [6, w - 14]) {
-      box(g, '#f08a2c', bx, 4, 3, 4);
-      box(g, '#f08a2c', bx + 4, 4, 3, 4);
-      box(g, R.ink, bx + 3, 4, 1, 5);
-    }
-    // The TV, hung in front of the banner's lower edge.
+    // The TV, hung where the banner's lower edge used to be, so it stays at the same height.
     const tx = 8;
     const ty = 26;
     const tw = w - 16;
@@ -325,21 +297,15 @@ export function wallTv(banner: readonly [string, string]): Sprite {
   });
 }
 
-/** A small sign on the wall: the yellow Substitute Folders sign, or the black Thank a Teacher print. */
-export function note(kind: 'subs' | 'thank', lines: readonly string[]): Sprite {
+/** A small sign on the wall: the black Thank a Teacher print. */
+export function note(kind: 'thank', lines: readonly string[]): Sprite {
   return sprite(`officedecor:note:${kind}:${lines.join('|')}`, () => {
     const w = Math.max(...lines.map((l) => textWidth(l))) + 12;
     const h = lines.length * 9 + 10;
     const g = blank(w, h);
-    if (kind === 'subs') {
-      box(g, R.ink, 0, 0, w, h);
-      box(g, '#f4d43c', 2, 2, w - 4, h - 4);
-      lines.forEach((l, i) => drawTextCentred(g, l, w / 2, 6 + i * 9, R.ink));
-    } else {
-      box(g, '#e8b6c4', 0, 0, w, h);
-      box(g, '#141418', 3, 3, w - 6, h - 6);
-      lines.forEach((l, i) => drawTextCentred(g, l, w / 2, 6 + i * 9, i === lines.length - 1 ? '#f2d27a' : '#f4f4f4'));
-    }
+    box(g, '#e8b6c4', 0, 0, w, h);
+    box(g, '#141418', 3, 3, w - 6, h - 6);
+    lines.forEach((l, i) => drawTextCentred(g, l, w / 2, 6 + i * 9, i === lines.length - 1 ? '#f2d27a' : '#f4f4f4'));
     box(g, 'rgba(60, 50, 30, 0.2)', 2, h - 1, w - 2, 1);
     return g;
   });

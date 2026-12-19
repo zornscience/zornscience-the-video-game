@@ -1383,7 +1383,7 @@ async function jokesAndArt(browser) {
   await restartFromPause(page, 'click');
   await place(page, 130, F.floorY - 32);
   s = await waitFor(page, (x) => x.gags.physicsSaid, 20000, 'the first bonk');
-  check('the first bonk against furniture in view draws its chalk diagram, with no caption', s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.caption === '', `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}, "${s.caption}"`);
+  check('the first bonk against furniture in view stops the cart, with no caption', s.projectors[0].phase === 'recover' && s.projectors[0].stop === 'wall' && s.caption === '', `cart ${s.projectors[0].phase}, stopped by ${s.projectors[0].stop}, "${s.caption}"`);
   await shot(page, 'cart-chalk');
 
   // INPUT? on a cart from the racks on: its screen still says it.

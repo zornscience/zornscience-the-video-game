@@ -58,7 +58,6 @@ export const ON = { floor: 0, desk: DESK.high, filer: FILER.h, copier: COPIER.h,
 /** The words on the office's walls. A test keeps them inside what the pixel font can draw. */
 export const OFFICE_WORDS = {
   office: ['STAFF OFFICE', 'OFICINA DEL PERSONAL'],
-  jam: ['PAPER JAM', 'ATASCO'],
   school: ['FAIR VERONA HIGH SCHOOL', 'FAIR VERONA HIGH SCHOOL'],
 } as const;
 
@@ -68,23 +67,16 @@ export const OFFICE_NOTES = {
     staffMenu: ['STAFF', 'MENU'],
     color: ['I PRINT', 'B&W +', 'COLOR'],
     bw: ['I PRINT', 'B&W', 'ONLY'],
-    subs: ['SUBSTITUTE', 'FOLDERS', 'HERE'],
     thank: ['IF YOU CAN', 'READ THIS,', 'THANK A', 'TEACHER'],
-    welcome: ['WELCOME'],
   },
   es: {
     staffMenu: ['MENÚ DEL', 'PERSONAL'],
     color: ['IMPRIMO', 'B/N +', 'COLOR'],
     bw: ['IMPRIMO', 'SOLO', 'B/N'],
-    subs: ['CARPETAS', 'PARA', 'SUPLENTES'],
     thank: ['SI PUEDES', 'LEER ESTO,', 'DALE LAS', 'GRACIAS A', 'UN MAESTRO'],
-    welcome: ['BIENVENIDOS'],
   },
 } as const satisfies Record<Lang, Record<string, readonly string[]>>;
 export type OfficeNotes = (typeof OFFICE_NOTES)[Lang];
-
-/** The banner over the wall TV: it is bilingual, so both lines show in either language. */
-export const TV_BANNER = ['MULTILINGUAL SERVICES', 'SERVICIOS MULTILINGÜES'] as const;
 
 /** A poster's lines in a language: its title, then two lines. */
 export function posterLines(lang: Lang): Record<PosterKind, readonly string[]> {
@@ -244,9 +236,8 @@ const PLAN = {
     entry: 2,
     signs: [
       { x: 6, words: 'office' },
-      { x: 358, words: 'jam' },
       { x: 300, words: 'school' },
-    ] as { x: number; words: 'office' | 'jam' | 'school' }[],
+    ] as { x: number; words: 'office' | 'school' }[],
     // Wall pieces sit between the dado and the ceiling. A test keeps every one clear of the others and of anything tall in front of it.
     boards: [36, 101, 186, 244, 313],
     keys: [23, 152, 228],
@@ -264,10 +255,8 @@ const PLAN = {
     cabinets: [{ x: 316, w: 7 }], // behind the last cart's lane, clear of every atom (Nick's review: one by the filing cabinets read as a top to stand on)
     trees: [289],
     notes: [
-      { x: 9, note: 'subs' },
       { x: 254, note: 'thank' },
-    ] as { x: number; note: 'subs' | 'thank' }[],
-    welcome: [272],
+    ] as { x: number; note: 'thank' }[],
     copierSigns: { C1: 'color', C2: 'bw', C3: 'color', C4: 'bw' } as Record<string, 'color' | 'bw'>,
     posters: [
       { x: 15, kind: 'wash' },
@@ -428,7 +417,6 @@ export function buildOffice(plan: typeof PLAN = PLAN): Level {
       cabinets: d.cabinets.map((c) => ({ x: px(c.x), w: px(c.w) })),
       trees: d.trees.map(px),
       notes: d.notes.map((n) => ({ x: px(n.x), note: n.note })),
-      welcome: d.welcome.map(px),
       copierSigns: d.copierSigns,
       posters: d.posters.map((p) => ({ x: px(p.x), kind: p.kind })),
     },

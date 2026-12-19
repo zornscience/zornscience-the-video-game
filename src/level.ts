@@ -282,19 +282,18 @@ export interface CoolZone {
 /** The staff office's scenery (Level 5). Nothing here is collision; x values are px. */
 export interface OfficeDecor {
   entry: number; // centre of the service door he came in by
-  signs: { x: number; words: 'office' | 'jam' | 'school' }[]; // centre of each sign on the wall
+  signs: { x: number; words: 'office' | 'school' }[]; // centre of each sign on the wall
   boards: number[]; // left edge of each bulletin board
   keys: number[]; // left edge of each key rack and PA speaker
   slots: { x: number; w: number }[]; // banks of mail slots on the wall
   posters: { x: number; kind: PosterKind }[]; // centre of each poster: HR notices and not-quite-inspirational ones
   // The look of Fair Verona's real staff office (Nick's photos, Dec 17):
   bricks: { from: number; to: number }[]; // white brick accent walls in dark wood frames, string lights along the top
-  tvs: number[]; // left edge of each wall TV, its Multilingual Services banner above it
+  tvs: number[]; // left edge of each wall TV
   fridges: number[]; // left edge of each staff fridge
   cabinets: { x: number; w: number }[]; // oak storage cabinets standing against the wall
   trees: number[]; // centre of each little Christmas tree
-  notes: { x: number; note: 'subs' | 'thank' }[]; // left edge of each small sign: Substitute Folders, Thank a Teacher
-  welcome: number[]; // centre of each WELCOME cut-out on a brick wall's ledge
+  notes: { x: number; note: 'thank' }[]; // left edge of each small sign: Thank a Teacher
   copierSigns: Record<string, 'color' | 'bw'>; // the hand-made sign taped to each copier
 }
 
