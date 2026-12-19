@@ -14,9 +14,9 @@
 
 import { drawTextCentred, textWidth } from './font';
 import { HR_POSTERS, bookCartRect, type BookCartDef, type Level, type PaperJetDef, type PosterKind, type Solid, type TopDef } from './level';
-import { BIG, COPIER, DESK, OFFICE_NOTES, OFFICE_WORDS, PLATFORM, TV_BANNER, type OfficeNotes } from './office';
+import { BIG, COPIER, DESK, OFFICE_NOTES, OFFICE_WORDS, PLATFORM, type OfficeNotes } from './office';
 import { OFFICE_ANCHORS } from './officepack';
-import { DECOR, cabinets, christmasTree, copierSign, drawBrickWalls, drawCreamWall, drawDropCeiling, drawMapleFloor, drawWelcome, foldingTable, fridge, note, wallTv } from './officedecor';
+import { DECOR, cabinets, christmasTree, copierSign, drawBrickWalls, drawCreamWall, drawDropCeiling, drawMapleFloor, foldingTable, fridge, note, wallTv } from './officedecor';
 import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { blank, put, put1, refit, sprite, trimmed, type Sprite } from './pix';
@@ -281,19 +281,18 @@ function hrIcon(g: Ctx, kind: PosterKind, w: number, two: string): void {
 
 // ---- The room ------------------------------------------------------------------------
 
-export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>, notes: OfficeNotes = OFFICE_NOTES.en): void {
+export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, _tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>, notes: OfficeNotes = OFFICE_NOTES.en): void {
   const d = level.office;
   if (!d) return;
   const floorY = level.floorY;
   // Cream walls to a dark wood baseboard, white brick in its wood frame, and the drop ceiling (Nick's photos, Dec 17).
   drawCreamWall(ctx, floorY, camX);
   drawBrickWalls(ctx, floorY, camX, d.bricks);
-  drawWelcome(ctx, floorY, camX, d.welcome, notes.welcome);
   // No light panel where a ceiling tile breaks for a Staticling: the tile needs its grid cell clear.
   const hole = (x: number, w: number): boolean => level.staticlings.some((z) => z.drop && !z.drop.portal && z.startX + 9 - camX > x - 22 && z.startX + 9 - camX < x + w + 22);
   drawDropCeiling(ctx, camX, hole);
 
-  const tv = wallTv(TV_BANNER);
+  const tv = wallTv();
   for (const x of d.tvs) if (on(x - camX, tv.width / 2)) put(ctx, tv, x - camX, floorY - DECOR.tvTop);
   for (const n of d.notes) {
     const art = note(n.note, notes[n.note]);
@@ -316,12 +315,10 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: numbe
     if (on(x, art.width)) put1(ctx, art, x, floorY - POSTER.top);
   }
   for (const s of d.signs) {
-    const sign = board(OFFICE_WORDS[s.words], s.words === 'jam' ? K.maroon : K.teal);
+    const sign = board(OFFICE_WORDS[s.words], K.teal);
     const x = Math.round(s.x - sign.width / 2 - camX);
     if (!on(x, sign.width)) continue;
-    // PAPER JAM shivers a pixel from side to side until the jam is cleared: a rattle, not a flash.
-    const shiver = s.words === 'jam' ? Math.floor(tick / 6) % 2 : 0;
-    put1(ctx, sign, x + shiver, s.words === 'school' ? 20 : floorY - ROOM.sign);
+    put1(ctx, sign, x, s.words === 'school' ? 20 : floorY - ROOM.sign);
   }
   // Standing against the wall: oak cabinets, the staff fridge, the little tree.
   for (const c of d.cabinets) {
