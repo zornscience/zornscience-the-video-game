@@ -5768,6 +5768,8 @@ async function bsDesktop(browser) {
     ['landing', 88 * 16, B.floorY - 80],
     ['pipes', 140 * 16, B.floorY - 104],
     ['hatches', B.doors[0].x - 50, B.floorY],
+    ['catwalk', top('C1').x + 90, top('C1').y],
+    ['door-shelves', top('S7').x + 50, top('S7').y],
     ['door', room - 60, B.floorY - 52],
   ]) {
     await bsPut(page, x, y);
@@ -5786,6 +5788,14 @@ async function bsDesktop(browser) {
   s = await waitFor(page, (x) => x.surges.length > 0 && x.surges[0].x < x.cameraX + 380, 3000, 'the surge on screen');
   await shot(page, 'bs-desktop-surge');
   check('a radiation surge comes in from the right of the view and runs left along the floor', s.surges.length > 0 && s.surges[0].x < sx0 && sx0 > s.cameraX + 400, `from ${Math.round(sx0 - s.cameraX)} to ${s.surges.length ? Math.round(s.surges[0].x - s.cameraX) : '-'}`);
+  // Up on the catwalk in the old stone, they come along the catwalk at his height (Nick, Dec 18).
+  const C1 = top('C1');
+  await bsPut(page, C1.x + 90, C1.y);
+  await settle(page);
+  await page.evaluate(() => Object.assign(window.__zorn.game.sim, { surges: [], surgeT: -1 }));
+  s = await waitFor(page, (x) => x.surges.length > 0 && x.surges[0].x < x.cameraX + 400, 4000, 'a surge along the catwalk');
+  await shot(page, 'bs-desktop-surge-catwalk');
+  check('up on the catwalk, a surge runs along the catwalk at his height, not the floor', s.surges[0].y === C1.y, `surge on ${B.floorY - s.surges[0].y} px, catwalk ${B.floorY - C1.y} px`);
   // Once he has been through the chamber door (woke) they stop for good.
   await bsPut(page, room - 30, B.floorY - 52, { woke: true });
   await sleep(4000);
