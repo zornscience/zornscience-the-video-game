@@ -133,7 +133,7 @@ function beamY(state: SimState, task: TaskDef): number {
 
 function drawHoist({ ctx, state, level, camX }: Frame, task: TaskDef): void {
   const t = state.tick;
-  // The pit: no floor, a drop to the rebar on the concourse.
+  // The pit: no floor, a drop to the rebar on the concourse. Falling in is a wipeout (sim.ts), rebar or not.
   for (const p of task.pits ?? []) {
     const x = Math.round(p.x - camX);
     if (!on(x, p.w)) continue;
@@ -173,10 +173,11 @@ function drawHoist({ ctx, state, level, camX }: Frame, task: TaskDef): void {
   // Hanging, it turns a little in the draught; lowered, its slings go slack.
   const turn = Math.sin(t / 40);
   const frame = down ? 'beam-slack' : state.task.done ? 'beam-still' : turn > 0.6 ? 'beam-left' : turn < -0.6 ? 'beam-right' : 'beam-still';
-  // Each frame has its own deck anchor; the flat ones are fitted to the bridge exactly, bank to bank.
+  // Each frame has its own deck anchor. Drawn at its own size, one art pixel to one screen pixel, with the flat
+  // ones centred on the bridge: stretching the slack frame to fit (x0.97) dropped columns and made it look jagged.
   const A = CHALLENGE_ANCHORS.beam[frame.slice(5) as keyof typeof CHALLENGE_ANCHORS.beam];
-  const fit = frame === 'beam-slack' || frame === 'beam-still' ? b.w / A.w : 1;
-  const art = drawChallengeArt(ctx, frame, bx, y, A, fit);
+  const ax = frame === 'beam-slack' || frame === 'beam-still' ? bx + (b.w - A.w) / 2 : bx;
+  const art = drawChallengeArt(ctx, frame, ax, y, A);
   const cx = Math.round(art.x + art.w / 2);
   const from = level.top - 10;
   for (let cy = from; cy < art.y + 2; cy += 4) rect(ctx, (cy - from) % 8 === 0 ? '#8a90a0' : '#5d6372', cx - 1, cy, 2, 3);

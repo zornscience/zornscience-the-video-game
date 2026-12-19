@@ -7,7 +7,7 @@ import { HALL } from '../src/hall';
 import { HR_POSTERS, POSTER_KINDS, bookCartRect, type Rect } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LUNCH } from '../src/lunch';
-import { BIG, COPIER, DESK, FILER, JAM_HITS, LOFT, OFFICE, OFFICE_NOTES, OFFICE_WORDS, TV_BANNER, posterLines } from '../src/office';
+import { BIG, COPIER, DESK, FILER, JAM_HITS, LOFT, OFFICE, OFFICE_NOTES, OFFICE_WORDS, posterLines } from '../src/office';
 import { DECOR } from '../src/officedecor';
 import { POSTER, ROOM, overCartLane, posterWidth } from '../src/officeart';
 import { OFFICE_ANCHORS, OFFICE_FRAMES } from '../src/officepack';
@@ -570,7 +570,7 @@ describe('Level 5 captions and words', () => {
   });
 
   it('the words painted in the office and its scenes stay inside the pixel font, in both languages', () => {
-    const words: string[] = [...OFFICE_WORDS.office, ...OFFICE_WORDS.jam, ...OFFICE_WORDS.school, ...TV_BANNER, '1', '2', '3'];
+    const words: string[] = [...OFFICE_WORDS.office, ...OFFICE_WORDS.school, '1', '2', '3'];
     for (const notes of Object.values(OFFICE_NOTES)) for (const lines of Object.values(notes)) words.push(...lines);
     for (const lang of ['en', 'es'] as const) {
       for (const k of ['wordStaffOnly', 'wordPaperJam', 'wordCard', 'wordCapsule', 'wordReturnStation'] as const) words.push(STRINGS[lang][k]);

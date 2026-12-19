@@ -53,7 +53,7 @@ import { drawFileCart, drawJet } from './officeart';
 import { pack } from './pack';
 import { STATIC_ART_HEIGHT, drawPortalArt, drawProteinArt, drawStaticArt, drawTileArt, staticWalk } from './staticart';
 import { GAG, thumbsUp, type GagState } from './gags';
-import { cartOsdRect, drawCartOsd, type ScreenWords } from './labart';
+import { type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
 import { ART, put, put1, type Sprite } from './pix';
 import {
@@ -467,8 +467,6 @@ export function drawProjector(
   tune: Tunables,
   pr: Pick<ProjectorState, 'dir' | 'phase' | 't' | 'stop'>,
   tick: number,
-  screenText: string | null = null, // shown above a recovering cart
-  screenLeft: number | null = null, // left edge of that screen, when furniture pushes it off centre
 ): void {
   const w = tune.projectorWidth;
   const top = floorY - tune.projectorHeight;
@@ -488,44 +486,14 @@ export function drawProjector(
     const bx = d === 1 ? x - 16 : x + w + 3;
     for (let i = 0; i < 3; i++) edged(ctx, C.white, bx + ((tick + i * 3) % 4), top + 5 + i * 8, 12 - i * 3, 1, C.steelLo);
   }
-  if (pr.phase === 'recover') {
-    // Countdown pips: one disappears per quarter of the recovery.
-    const total = frames(tune.projectorRecover);
-    const left = Math.max(1, Math.ceil(((total - pr.t) / total) * 4));
-    if (screenText) {
-      drawCartOsd(ctx, screenLeft ?? cartOsdRect([], x, w, top, screenText).x, top - 2, screenText, left);
-    } else {
-      for (let i = 0; i < left; i++) edged(ctx, C.chalk, x + 3 + i * 6, top - 8, 4, 4);
-    }
-    // Chalk snapshot of the stop, cleared when the recovery ends.
-    if (pr.stop === 'wall') {
-      // Contact force from the obstacle on the cart: a burst at the contact
-      // point and an arrow pointing away from the obstacle.
-      const ex = d === 1 ? x + w + 1 : x - 3;
-      for (const [bx, by] of [[ex, top + 8], [ex - d * 3, top + 3], [ex - d * 3, top + 13], [ex, top + 17]] as const) edged(ctx, C.chalk, bx, by, 2, 2);
-      const ay = screenText ? top - 27 : top - 19;
-      const tail = d === 1 ? x + w - 2 : x + 2; // starts over the contact side
-      const tip = tail - d * 20;
-      rect(ctx, C.outline, Math.min(tail, tip) - H, ay - H, 22, 4);
-      for (let i = 0; i < 4; i++) {
-        rect(ctx, C.outline, tip + d * i * 2 - H, ay - i * 2 - H, 4, 4);
-        rect(ctx, C.outline, tip + d * i * 2 - H, ay + i * 2 - H, 4, 4);
-      }
-      rect(ctx, C.chalk, Math.min(tail, tip), ay, 20, 2);
-      for (let i = 0; i < 4; i++) {
-        rect(ctx, C.chalk, tip + d * i * 2, ay - i * 2, 2, 2);
-        rect(ctx, C.chalk, tip + d * i * 2, ay + i * 2, 2, 2);
-      }
-      // Dashed drop line from the arrow to the contact point.
-      if (!screenText) for (let dy = 12; dy < 24; dy += 4) edged(ctx, C.chalk, tail, ay + dy, 1, 2);
-    } else {
-      // Stopped by itself at the end of its lane: braking marks behind the wheels.
-      ctx.fillStyle = C.steelDark;
-      const sx = d === 1 ? x - 18 : x + w + 2;
-      ctx.fillRect(sx, floorY + 1, 16, 1);
-      ctx.fillRect(sx + (d === 1 ? 0 : 4), floorY + 4, 12, 1);
-      for (let i = 0; i < 3; i++) ctx.fillRect(sx + i * 6, floorY + 7, 3, 1);
-    }
+  // Nick, Dec 18: no chalk pips, contact arrow or burst over a recovering cart, where the riders sit.
+  if (pr.phase === 'recover' && pr.stop !== 'wall') {
+    // Stopped by itself at the end of its lane: braking marks behind the wheels, on the floor.
+    ctx.fillStyle = C.steelDark;
+    const sx = d === 1 ? x - 18 : x + w + 2;
+    ctx.fillRect(sx, floorY + 1, 16, 1);
+    ctx.fillRect(sx + (d === 1 ? 0 : 4), floorY + 4, 12, 1);
+    for (let i = 0; i < 3; i++) ctx.fillRect(sx + i * 6, floorY + 7, 3, 1);
   }
 }
 
@@ -687,7 +655,7 @@ export function render(
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
     // No NO SIGNAL box over a stopped cart (Nick, Dec 17): every cart shows only its arrow and countdown pips.
-    drawProjector(ctx, x, level.floorY, tune, pr, state.tick, null, null);
+    drawProjector(ctx, x, level.floorY, tune, pr, state.tick);
   }
   for (let i = 0; i < state.carts.length; i++) {
     const cs = state.carts[i]!;
