@@ -357,19 +357,43 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
 
 // ---- Launchers, nets, balls -------------------------------------------------------
 
-/** The catch net at the end of each span: a hoop on a post, its ring where the ball comes in at the top of its last arc. Drawn behind the tiers. */
+/**
+ * The catch net at the end of each span: a framed square of ball-stop netting on a post, its middle where the ball
+ * comes in at the top of its last arc. Not a hoop (Nick, Dec 19): the only hoops in the gym are the three to score.
+ * Drawn behind the tiers.
+ */
 export function drawNets(ctx: Ctx, level: Level, tune: Tunables, camX: number): void {
   const floorY = level.floorY;
-  const hoop = pack('basketball-hoop');
   const seen = new Set<number>();
   for (const def of level.launchers ?? []) {
     if (seen.has(def.x)) continue;
     seen.add(def.x);
-    const netX = def.x + def.dir * ballSpan(tune) - camX;
-    if (!on(netX - 60, 120)) continue;
-    post(ctx, netX - 18, floorY - BARREL_UP + 10, floorY);
-    put(ctx, hoop, netX - 51, floorY - BARREL_UP - 29);
+    const netX = Math.round(def.x + def.dir * ballSpan(tune) - camX);
+    if (!on(netX - NET.w, NET.w * 2)) continue;
+    const top = floorY - BARREL_UP - NET.up;
+    post(ctx, netX, top + NET.h, floorY);
+    drawNet(ctx, netX - NET.w / 2, top);
   }
+}
+
+/** The catch net's size and how far its top stands above the launcher mouths' height. */
+export const NET = { w: 30, h: 34, up: 20 } as const;
+
+function drawNet(ctx: Ctx, left: number, top: number): void {
+  const { w, h } = NET;
+  // The mesh: thin pale cord in a square weave, the wall showing through.
+  ctx.fillStyle = 'rgba(236, 240, 246, 0.5)';
+  for (let x = left + 4; x < left + w - 2; x += 4) ctx.fillRect(x, top + 2, 1, h - 4);
+  for (let y = top + 4; y < top + h - 2; y += 4) ctx.fillRect(left + 2, y, w - 4, 1);
+  // The frame: a dark steel square, with a sag along the bottom where caught balls rest.
+  rect(ctx, K.ink, left, top, w, 2);
+  rect(ctx, K.ink, left, top, 2, h);
+  rect(ctx, K.ink, left + w - 2, top, 2, h);
+  rect(ctx, K.ink, left, top + h - 2, w, 2);
+  rect(ctx, K.steel, left + 1, top + 1, w - 2, 1);
+  ctx.fillStyle = 'rgba(236, 240, 246, 0.7)';
+  ctx.fillRect(left + 4, top + h - 4, w - 8, 1);
+  ctx.fillRect(left + 8, top + h - 3, w - 16, 1);
 }
 
 /** The launchers on their stands. */
@@ -418,7 +442,7 @@ export const HOOP_RIM = { x: 52, y: 27 } as const;
 
 /**
  * The hoops he has to score, on the wall at a full jump over the floor: the pack's hoop at full strength (the
- * subdued wall hoops are gone, so every hoop on the wall counts). A scored hoop keeps a ball in its rim.
+ * subdued wall hoops are gone, the catch nets are netting and the panorama's own hoops are painted out, so every hoop in the gym counts). A scored hoop keeps a ball in its rim.
  */
 export function drawHoops({ ctx, state, camX }: Frame, task: TaskDef): void {
   const hoop = pack('basketball-hoop');
@@ -429,6 +453,8 @@ export function drawHoops({ ctx, state, camX }: Frame, task: TaskDef): void {
     if (!on(cx - HOOP_RIM.x, hoop.width / 2)) continue;
     const top = Math.round(r.y) - HOOP_RIM.y;
     const left = cx - HOOP_RIM.x;
+    // A hoop still to score has its backboard lit: a steady gold glow round it, gone once a ball is in.
+    if (!state.task.got[i]) litBackboard(ctx, left + BACKBOARD.x, top + BACKBOARD.y);
     put(ctx, hoop, left, top);
     if (!state.task.got[i]) continue;
     // Scored: a ball drops into the rim and stays there. The net is painted on a wall backing, so the ball goes in
@@ -441,6 +467,25 @@ export function drawHoops({ ctx, state, camX }: Frame, task: TaskDef): void {
     put(ctx, hoop, left, top);
     ctx.restore();
   }
+}
+
+/** The backboard inside the hoop sprite, logical px from its top left. */
+export const BACKBOARD = { x: 17, y: 0, w: 49, h: 38 } as const;
+
+/** The glow round a backboard still to score: two steady gold rings, the inner one brighter. Never flashes. */
+function litBackboard(ctx: Ctx, x: number, y: number): void {
+  const { w, h } = BACKBOARD;
+  ctx.fillStyle = 'rgba(255, 205, 64, 0.35)';
+  ring(ctx, x - 4, y - 4, w + 8, h + 8, 2);
+  ctx.fillStyle = 'rgba(255, 214, 90, 0.85)';
+  ring(ctx, x - 2, y - 2, w + 4, h + 4, 2);
+}
+
+function ring(ctx: Ctx, x: number, y: number, w: number, h: number, t: number): void {
+  ctx.fillRect(x, y, w, t);
+  ctx.fillRect(x, y + h - t, w, t);
+  ctx.fillRect(x, y + t, t, h - 2 * t);
+  ctx.fillRect(x + w - t, y + t, t, h - 2 * t);
 }
 
 // ---- Check-ins and the door ----------------------------------------------------------------------

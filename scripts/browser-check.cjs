@@ -4937,6 +4937,7 @@ async function gymDesktop(browser) {
     await sleep(300);
     s = await snap(page);
     check(`under hoop ${i + 1}, unscored, the caption says how to score it`, s.caption === F.en.hintHoopHere, s.caption);
+    if (i === 1) await shot(page, 'gym-desktop-hoop-lit');
     await page.keyboard.down('Space');
     await sleep(600);
     await page.keyboard.up('Space');
