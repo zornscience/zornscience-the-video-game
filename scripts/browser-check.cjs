@@ -582,6 +582,19 @@ async function titleMenu(browser) {
   check('About opens from the keyboard with the credits visible', await page.isVisible('#title-about-copy') && !(await page.isVisible('#title-start')));
   await page.keyboard.press('Escape');
   check('Escape returns from About and restores focus', await page.isVisible('#title-start') && await page.evaluate(() => document.activeElement?.id === 'title-about'));
+  await page.click('#title-help');
+  const help = await page.evaluate(() => ({
+    focus: document.activeElement?.id,
+    keys: [...document.querySelectorAll('#title-help-panel kbd')].map((k) => k.textContent),
+    pads: ['left', 'right', 'jump'].map((n) => document.getElementById(`title-help-pad-${n}`).textContent),
+    art: document.querySelector('.title-art').offsetParent !== null,
+    sh: document.documentElement.scrollHeight, vh: innerHeight,
+  }));
+  check('How to Play opens with phone pads and every gameplay key listed', help.focus === 'title-help-heading' && ['←', '→', 'A', 'D', 'Space', '↑', 'W', 'P', 'Esc', 'M', 'R'].every((k) => help.keys.includes(k)) && help.pads.join() === 'LEFT,RIGHT,JUMP', JSON.stringify(help));
+  check('How to Play fits the desktop window, the picture set aside', !help.art && help.sh <= help.vh, `page ${help.sh} of ${help.vh}`);
+  await shot(page, 'title-help-desktop');
+  await page.keyboard.press('Escape');
+  check('Escape returns from How to Play and restores focus', await page.isVisible('#title-start') && await page.isVisible('.title-art') && await page.evaluate(() => document.activeElement?.id === 'title-help'));
   await page.click('#title-options');
   await page.click('#title-sound');
   check('Sound can be enabled from Options', await page.getAttribute('#title-sound', 'aria-pressed') === 'true');
@@ -617,6 +630,9 @@ async function titleMenu(browser) {
     return start.width >= 48 && start.height >= 48 && start.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
   });
   check('on a small Spanish phone, Start is visible and touch-sized', fits);
+  await mobile.tap('#title-help');
+  check('How to Play opens in Spanish by touch', await mobile.textContent('#title-help-heading') === 'Cómo jugar' && await mobile.textContent('#title-help-key-space') === 'Espacio');
+  await mobile.tap('#title-help-back');
   await mobile.tap('#title-about');
   await mobile.tap('#title-about-back');
   check('About and Back work by touch', await mobile.isVisible('#title-start'));
@@ -1752,6 +1768,8 @@ async function phoneLandscapeShort(browser) {
         const c = document.getElementById('title-continue');
         c.hidden = false;
         if (!c.textContent) c.textContent = 'Continue: Level 9';
+        // As refreshCampaign() does with a save: Start becomes a plain New Game button.
+        document.getElementById('title-start').classList.remove('title-primary');
       });
       const fits = (last) => page.evaluate((id) => {
         const vh = innerHeight;
@@ -1774,6 +1792,11 @@ async function phoneLandscapeShort(browser) {
       await page.tap('#title-about');
       f = await fits('title-about-back');
       check(`${width}x${height} ${lang}: About fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh, `back ends ${f.bottom.toFixed(0)} of ${f.vh}`);
+      await page.tap('#title-about-back');
+      await page.tap('#title-help');
+      f = await fits('title-help-back');
+      check(`${width}x${height} ${lang}: How to Play fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh && f.smallest >= 40, `back ends ${f.bottom.toFixed(0)} of ${f.vh}`);
+      if (lang === 'es') await shot(page, `landscape-short-help-${width}-es`);
       check(`${width}x${height} ${lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
       await ctx.close();
     }
