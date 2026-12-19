@@ -143,8 +143,7 @@ const PLAN = {
   ] as { id: string; from: number; to: number; start: number; dir: -1 | 1; rider: boolean }[],
 
   // A Staticling walks between tiles `from` and `to` on the surface `on` px up.
-  // The ones in the gaps between tables are why the tops are islands; under
-  // the tables themselves are the students hiding from the food fight.
+  // The ones in the gaps between tables are why the tops are islands.
   // `throws` is the food it lobs at him as he comes.
   staticlings: [
     { id: 'Z1', on: ON.floor, from: 47, to: 54, start: 50, dir: -1 },
@@ -247,20 +246,10 @@ const PLAN = {
     entry: 3,
     shutters: [118.2, 125.7],
     murals: [36, 198, 306],
-    // Students hiding under the tables from the food fight, by table and which side of its leg.
-    hiding: [
-      { table: 'RT1', side: -1, look: 0 },
-      { table: 'LT1', side: 1, look: 1 },
-      { table: 'LT2', side: -1, look: 2 },
-      { table: 'LT2', side: 1, look: 3 },
-      { table: 'RT3', side: 1, look: 1 },
-      { table: 'LT3', side: -1, look: 0 },
-      { table: 'LT4', side: 1, look: 2 },
-      { table: 'RT6', side: -1, look: 3 },
-    ] as { table: string; side: -1 | 1; look: number }[],
     speakers: [21, 100, 152.5, 209, 262, 320, 364],
-    // Derrick, the security guard, chases these Staticlings round their patrols (guard.ts). The ceiling ones he runs in to once they land.
-    guards: ['Z4', 'Z6', 'Z9'],
+    // Derrick, the security guard, chases this Staticling round its patrol about midway through (guard.ts).
+    // Nick, Dec 19: only at his post at the start and here; his runs after Z4 and Z9 are gone.
+    guards: ['Z6'],
     // ...and stands at his post near the entrance, where the first student on a phone stood: he points at Mr. Zorn, then radios it in (Nick, Dec 18).
     post: 15,
   },
@@ -395,12 +384,6 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       shutters: d.shutters.map(px),
       menus: [px(d.shutters[d.shutters.length - 1]!) + 57], // one board, over the second hatch, clear of the atoms on the first
       murals: d.murals.map(px),
-      hiding: d.hiding.map((h) => {
-        const t = plan.tables.find((table) => table.id === h.table)!;
-        const size = TABLE[t.kind];
-        // Round tables stand on one leg in the middle, long ones on two: a student crouches beside the one, between the two.
-        return { x: px(t.x) + size.w / 2 + h.side * (t.kind === 'round' ? 19 : 13), dir: (-h.side) as -1 | 1, look: h.look };
-      }),
       signs: plan.lines.map((line) => px(line.x) + 90),
       speakers: d.speakers.map(px),
       guards: [...d.guards],

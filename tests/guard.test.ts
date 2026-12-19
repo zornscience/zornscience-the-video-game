@@ -12,9 +12,13 @@ import { TUNE } from '../src/tunables';
 const centre = (x: number): number => x + TUNE.staticWidth / 2;
 
 describe('Derrick, the cafeteria security guard', () => {
-  it('chases three floor Staticlings in the cafeteria, and nowhere else', () => {
+  it('chases one floor Staticling about midway through the cafeteria, and nowhere else', () => {
+    // Nick, Dec 19: he appears only at his post at the start and about midway, so no runs after Z4 or Z9.
     const ids = LUNCH.lunch!.guards!;
-    expect(ids).toEqual(['Z4', 'Z6', 'Z9']);
+    expect(ids).toEqual(['Z6']);
+    const mid = LUNCH.staticlings.find((z) => z.id === 'Z6')!.startX / LUNCH.width;
+    expect(mid).toBeGreaterThan(0.4);
+    expect(mid).toBeLessThan(0.7);
     for (const id of ids) expect(LUNCH.staticlings.find((z) => z.id === id)!.y).toBe(LUNCH.floorY);
     for (const level of LEVELS) if (level.level.id !== 'lunch') expect(guardsFor(level.level, TUNE)).toHaveLength(0);
   });
@@ -42,19 +46,6 @@ describe('Derrick, the cafeteria security guard', () => {
     }
     expect(lunges).toBeGreaterThanOrEqual(3);
     expect(furthest).toBeLessThan(GUARD.gap * 2 + 10);
-  });
-
-  it('stays out of sight until a ceiling Staticling has landed', () => {
-    const state = createState(LUNCH, TUNE);
-    const guards = guardsFor(LUNCH, TUNE);
-    const i = LUNCH.staticlings.findIndex((z) => z.id === 'Z4');
-    expect(LUNCH.staticlings[i]!.drop).toBeDefined();
-    const g = guards.find((r) => r.staticling === i)!;
-    for (let t = 0; t < 60 * 5; t++) {
-      step(state, NO_INPUT, LUNCH, TUNE); // he waits at the start, far from Z4: it never drops
-      stepGuard(g, state, LUNCH, TUNE);
-      expect(guardPose(g)).toBeNull();
-    }
   });
 
   it('startles, points at Mr. Zorn, then radios it in once it is landed on', () => {

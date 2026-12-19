@@ -8,7 +8,6 @@ import { HALL } from '../src/hall';
 import { ATOM_HOVER, LEVEL, TRAY_RIDER_SINK, captionAt, coffeeRect, plumeRect, spillRect, trayDue, trayLoop, trayRect, trayRiderRect, type BeltDef, type Level, type Rect, type Solid, type TopDef, type TrayDef } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { BELT, CABINET, HIGH_ATOM, LUNCH, LUNCH_BENCH, LUNCH_WORDS, STACK, STEEL, TABLE } from '../src/lunch';
-import { STUDENT } from '../src/lunchart';
 import { measureJump } from '../src/measure';
 import { frameSize } from '../src/pack';
 import { NO_INPUT, createState, hazardTouched, step, type SimEvent, type SimState } from '../src/sim';
@@ -663,18 +662,8 @@ describe('Level 4 layout', () => {
     }
   });
 
-  it('students hide under the tables that nothing walks or rolls past, and nothing else in the aisle stands behind furniture', () => {
-    const d = L.lunch!;
-    expect(d.hiding.length).toBeGreaterThanOrEqual(6);
-    const lanes = [...floorStatics.map(patrol), ...L.bookCarts.map((c) => ({ x: c.xMin, w: c.xMax - c.xMin }))];
-    for (const k of d.hiding) {
-      const box = { x: k.x - STUDENT.w / 2, w: STUDENT.w };
-      // Under a table top, clear of every patrol, cart lane, spill and grille.
-      expect(tops.some((t) => box.x >= t.x - 8 && box.x + box.w <= t.x + t.w + 8), `${k.x}`).toBe(true);
-      for (const lane of lanes) expect(crosses(box, lane), `${tile(k.x)}`).toBe(false);
-      for (const m of L.spills) expect(crosses(box, spillRect(L, TUNE, m))).toBe(false);
-      for (const v of L.vents) expect(crosses(box, v)).toBe(false);
-    }
+  it('no students hide under the tables (Nick, Dec 19)', () => {
+    expect('hiding' in L.lunch!).toBe(false);
   });
 
   it('three Staticlings start a food fight: a meatball or a cube of jello, lobbed at him as he comes, that a jump clears', () => {
