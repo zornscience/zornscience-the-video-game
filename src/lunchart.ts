@@ -160,16 +160,15 @@ export function steamed(src: Sprite, key: string): Sprite {
   });
 }
 
-/** A sign board with one line in each language. */
-function board(words: readonly [string, string]): Sprite {
-  return sprite(`lunch:board:${words[0]}`, () => {
-    const w = Math.max(textWidth(words[0]), textWidth(words[1])) + 10;
-    const g = blank(w, 23);
-    rect(g, K.ink, 0, 0, w, 23);
-    rect(g, C.signBrown, 1, 1, w - 2, 21);
+/** A one-line sign board. */
+function board(word: string): Sprite {
+  return sprite(`lunch:board:${word}`, () => {
+    const w = textWidth(word) + 10;
+    const g = blank(w, 14);
+    rect(g, K.ink, 0, 0, w, 14);
+    rect(g, C.signBrown, 1, 1, w - 2, 12);
     rect(g, K.railLo, 1, 1, w - 2, 1);
-    drawTextCentred(g, words[0], w / 2, 4, C.signText);
-    drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
+    drawTextCentred(g, word, w / 2, 4, C.signText);
     return g;
   });
 }
@@ -314,8 +313,7 @@ export function drawMenu(ctx: Ctx, cx: number, y: number, scale: number): void {
   if (!on(cx - w / 2, w)) return;
   ctx.drawImage(s, Math.round(cx - w / 2), Math.round(y), w, (s.height / 2) * scale);
   if (scale === 1) {
-    drawTextCentred(ctx, LUNCH_WORDS.special[0], Math.round(cx + 9), Math.round(y + 14), C.signText);
-    drawTextCentred(ctx, LUNCH_WORDS.special[1], Math.round(cx + 9), Math.round(y + 24), C.signTextLo);
+    drawTextCentred(ctx, LUNCH_WORDS.special, Math.round(cx + 9), Math.round(y + 19), C.signText);
   }
 }
 
@@ -489,5 +487,5 @@ export function drawServiceDoor(ctx: Ctx, cx: number, floorY: number): void {
   const door = pack('service-door');
   put(ctx, door, cx - door.width / 4, floorY - door.height / 2);
   const sign = board(LUNCH_WORDS.service);
-  put1(ctx, sign, Math.round(cx - sign.width / 2), floorY - door.height / 2 - 40);
+  put1(ctx, sign, Math.round(cx - sign.width / 2), floorY - door.height / 2 - 31); // its bottom where the old two-line board's was
 }

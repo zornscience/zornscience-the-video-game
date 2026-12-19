@@ -25,14 +25,13 @@ describe('the ending', () => {
     expect(LEVELS[LEVELS.length - 1]!.outro).toBe('ending');
   });
 
-  it('every caption exists and fits in both languages, and the joke is the same joke in both', () => {
-    for (const lang of ['en', 'es'] as const) {
+  it('every caption exists and fits, and the closing joke is there', () => {
+    for (const lang of ['en'] as const) {
       for (const p of SCENES.ending) expect(STRINGS[lang][p.caption].length, `${lang} ${p.caption}`).toBeLessThanOrEqual(90);
       expect(STRINGS[lang].wordTheEnd.length).toBeGreaterThan(0);
       expect(STRINGS[lang].wordHa.length).toBeGreaterThan(0);
     }
     expect(STRINGS.en.ending5).toMatch(/solutions/);
-    expect(STRINGS.es.ending5).toMatch(/soluciones/);
   });
 
   it('starts the moment he takes the capsule, at panel 0', () => {

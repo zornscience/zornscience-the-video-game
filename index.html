@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="ZornScience: The Video Game. Help Mr. Zorn chase the Brassman through Fair Verona High School in a free browser platformer for keyboard and touch, in English and Spanish." />
+    <meta name="description" content="ZornScience: The Video Game. Help Mr. Zorn chase the Brassman through Fair Verona High School in a free browser platformer for keyboard and touch." />
     <meta property="og:title" content="ZornScience: The Video Game" />
-    <meta property="og:description" content="Help Mr. Zorn chase the Brassman through Fair Verona High School. A free browser platformer in English and Spanish." />
+    <meta property="og:description" content="Help Mr. Zorn chase the Brassman through Fair Verona High School. A free browser platformer for keyboard and touch." />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#121a23" />
     <title>ZornScience: The Video Game</title>
@@ -26,6 +26,7 @@
             <div class="title-actions">
               <button id="title-continue" class="title-primary" type="button" hidden></button>
               <button id="title-start" class="title-primary" type="button"></button>
+              <button id="title-help" type="button"></button>
               <button id="title-options" type="button"></button>
               <button id="title-about" type="button"></button>
             </div>
@@ -33,6 +34,46 @@
               <span id="title-quick-sound-label"></span><span id="title-quick-sound-value" aria-hidden="true"></span>
             </button>
           </div>
+
+          <section id="title-help-panel" aria-labelledby="title-help-heading" hidden>
+            <h2 id="title-help-heading" tabindex="-1"></h2>
+            <p id="title-help-goal"></p>
+            <div class="help-ways">
+              <div class="help-way">
+                <h3 id="title-help-touch-heading"></h3>
+                <!-- A phone on its side, as the game lays it out: Left and Right under one thumb, Jump under the other. -->
+                <div class="help-phone" aria-hidden="true">
+                  <span class="help-zone">
+                    <span class="help-pad help-left"><span id="title-help-pad-left"></span></span>
+                    <span class="help-pad help-right"><span id="title-help-pad-right"></span></span>
+                  </span>
+                  <span class="help-screen"><span class="help-floor"></span></span>
+                  <span class="help-zone"><span class="help-pad help-jump"><span id="title-help-pad-jump"></span></span></span>
+                </div>
+                <ul class="help-list">
+                  <li id="title-help-touch-move"></li>
+                  <li id="title-help-touch-jump"></li>
+                  <li id="title-help-touch-turn"></li>
+                </ul>
+              </div>
+              <div class="help-way">
+                <h3 id="title-help-keys-heading"></h3>
+                <dl class="help-keys">
+                  <dt><kbd>←</kbd><kbd>→</kbd> <span id="title-help-or"></span> <kbd>A</kbd><kbd>D</kbd></dt>
+                  <dd id="title-help-keys-move"></dd>
+                  <dt><kbd id="title-help-key-space"></kbd><kbd>↑</kbd><kbd>W</kbd></dt>
+                  <dd id="title-help-keys-jump"></dd>
+                  <dt><kbd>P</kbd><kbd>Esc</kbd></dt>
+                  <dd id="title-help-keys-pause"></dd>
+                  <dt><kbd>M</kbd></dt>
+                  <dd id="title-help-keys-sound"></dd>
+                  <dt><kbd>R</kbd></dt>
+                  <dd id="title-help-keys-restart"></dd>
+                </dl>
+              </div>
+            </div>
+            <button id="title-help-back" class="title-back" type="button"></button>
+          </section>
 
           <section id="title-about-panel" aria-labelledby="title-about-heading" hidden>
             <h2 id="title-about-heading" tabindex="-1"></h2>
@@ -45,9 +86,6 @@
             <div class="title-actions">
               <button id="title-sound" type="button" aria-pressed="false">
                 <span id="title-sound-label"></span><span id="title-sound-value" aria-hidden="true"></span>
-              </button>
-              <button id="title-language" type="button">
-                <span id="title-language-label"></span><span id="title-language-value"></span>
               </button>
               <button id="title-fullscreen" type="button" aria-pressed="false">
                 <span id="title-fullscreen-label"></span><span id="title-fullscreen-value" aria-hidden="true"></span>
@@ -74,7 +112,7 @@
         <span class="logo-word"><span class="logo-zorn">Zorn</span><span class="logo-science">Science</span></span>
       </div>
 
-      <!-- Pause and Mute as symbols; each says what it does to a screen reader. Restart is on the pause card, the language on the title screen. -->
+      <!-- Pause and Mute as symbols; each says what it does to a screen reader. Restart is on the pause card. -->
       <div id="buttons" role="toolbar" aria-label="Game controls">
         <button id="btn-pause" class="icon-button" type="button" aria-pressed="false" aria-label="Pause">
           <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.2" /><rect x="14" y="4" width="5" height="16" rx="1.2" /></svg>

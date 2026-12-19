@@ -58,11 +58,11 @@ export const BEAM = { thick: 8, lower: 1.6, hang: 48 } as const;
 
 /** The few words painted in the galleria. A test keeps them inside what the pixel font can draw. */
 export const GALLERIA_WORDS = {
-  gym: ['GYMNASIUM', 'GIMNASIO'],
-  cafeteria: ['CAFETERIA', 'CAFETERÍA'],
-  signs: ['CAFETERIA >', 'CAFETERÍA >'], // the way to the exit, in both languages
+  gym: 'GYMNASIUM',
+  cafeteria: 'CAFETERIA',
+  sign: 'CAFETERIA >', // the way to the exit
   plaque: ['THE', 'BRASSMAN'],
-  dust: ['PARDON OUR DUST', 'DISCULPA EL POLVO'], // the construction signs
+  dust: 'PARDON OUR DUST', // the construction signs
 } as const;
 
 interface Piece {

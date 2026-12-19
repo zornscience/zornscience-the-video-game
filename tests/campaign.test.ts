@@ -45,9 +45,8 @@ describe('the extra-life cap', () => {
     expect(TUNE.maxLives).toBeGreaterThan(TUNE.startLives);
   });
 
-  it('the toast names the same bonus as the tunable, in both languages', () => {
+  it('the toast names the same bonus as the tunable', () => {
     expect(STRINGS.en.toastLifeBonus).toContain(String(TUNE.lifeBonus));
-    expect(STRINGS.es.toastLifeBonus).toContain(String(TUNE.lifeBonus));
   });
 });
 

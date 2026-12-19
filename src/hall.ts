@@ -47,7 +47,7 @@ export const HALL_WORDS = {
   banner: 'FAIR VERONA HIGH SCHOOL',
   team: 'BRASSMEN',
   motto: ['BUILT TO', 'STAND STILL'],
-  signs: ['GALLERIA >', 'GALERÍA >'], // the way to the exit, in both languages
+  sign: 'GALLERIA >', // the way to the exit
 } as const;
 
 const HALL_PLAN = {

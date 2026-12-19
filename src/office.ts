@@ -21,7 +21,7 @@
 // pack.ts), so what is drawn is what can be stood on or what hurts.
 
 import { ATOM_HOVER, POSTER_KINDS, roomSolids, withDrops, type AtomKind, type Caption, type Level, type PaperJetDef, type RoamerDef, type PosterKind, type Solid, type TopDef } from './level';
-import { STRINGS, type Lang, type StringKey } from './strings';
+import { STRINGS, type StringKey } from './strings';
 import { VIEW } from './tunables';
 
 const T = VIEW.tile;
@@ -57,31 +57,23 @@ export const ON = { floor: 0, desk: DESK.high, filer: FILER.h, copier: COPIER.h,
 
 /** The words on the office's walls. A test keeps them inside what the pixel font can draw. */
 export const OFFICE_WORDS = {
-  office: ['STAFF OFFICE', 'OFICINA DEL PERSONAL'],
-  school: ['FAIR VERONA HIGH SCHOOL', 'FAIR VERONA HIGH SCHOOL'],
+  office: ['STAFF OFFICE'],
+  school: ['FAIR VERONA HIGH SCHOOL'],
 } as const;
 
-/** The hand-made signs and notes in the office, in each language: lines top to bottom. A test keeps them inside the pixel font. */
+/** The hand-made signs and notes in the office: lines top to bottom. A test keeps them inside the pixel font. */
 export const OFFICE_NOTES = {
-  en: {
-    staffMenu: ['STAFF', 'MENU'],
-    color: ['I PRINT', 'B&W +', 'COLOR'],
-    bw: ['I PRINT', 'B&W', 'ONLY'],
-    thank: ['IF YOU CAN', 'READ THIS,', 'THANK A', 'TEACHER'],
-  },
-  es: {
-    staffMenu: ['MENÚ DEL', 'PERSONAL'],
-    color: ['IMPRIMO', 'B/N +', 'COLOR'],
-    bw: ['IMPRIMO', 'SOLO', 'B/N'],
-    thank: ['SI PUEDES', 'LEER ESTO,', 'DALE LAS', 'GRACIAS A', 'UN MAESTRO'],
-  },
-} as const satisfies Record<Lang, Record<string, readonly string[]>>;
-export type OfficeNotes = (typeof OFFICE_NOTES)[Lang];
+  staffMenu: ['STAFF', 'MENU'],
+  color: ['I PRINT', 'B&W +', 'COLOR'],
+  bw: ['I PRINT', 'B&W', 'ONLY'],
+  thank: ['IF YOU CAN', 'READ THIS,', 'THANK A', 'TEACHER'],
+} as const satisfies Record<string, readonly string[]>;
+export type OfficeNotes = typeof OFFICE_NOTES;
 
-/** A poster's lines in a language: its title, then two lines. */
-export function posterLines(lang: Lang): Record<PosterKind, readonly string[]> {
+/** Each poster's lines: its title, then two lines. */
+export function posterLines(): Record<PosterKind, readonly string[]> {
   const out = {} as Record<PosterKind, readonly string[]>;
-  for (const k of POSTER_KINDS) out[k] = STRINGS[lang][`poster${k[0]!.toUpperCase()}${k.slice(1)}` as StringKey].split('|');
+  for (const k of POSTER_KINDS) out[k] = STRINGS.en[`poster${k[0]!.toUpperCase()}${k.slice(1)}` as StringKey].split('|');
   return out;
 }
 

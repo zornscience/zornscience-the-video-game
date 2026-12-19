@@ -70,12 +70,12 @@ export const ON = { floor: 0, low: TIER.low, high: TIER.high, upper: TIER.upper,
 
 /** The words in the gymnasium. A test keeps them inside what the pixel font can draw. */
 export const GYM_WORDS = {
-  gym: ['GYMNASIUM', 'GIMNASIO'],
-  home: ['HOME', 'LOCAL'],
-  guest: ['GUEST', 'VISITA'],
-  school: ['FAIR VERONA', 'FAIR VERONA'],
-  laps: ['8 LAPS = 1 MILE', '8 VUELTAS = 1 MILLA'],
-  track: ['RUNNING TRACK', 'PISTA'],
+  gym: ['GYMNASIUM'],
+  home: ['HOME'],
+  guest: ['GUEST'],
+  school: ['FAIR VERONA'],
+  laps: ['8 LAPS = 1 MILE'],
+  track: ['RUNNING TRACK'],
   pennants: ['FV', '87', 'FV', '94', 'FV'],
 } as const;
 

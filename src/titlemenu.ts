@@ -1,24 +1,23 @@
-import type { Lang, StringKey } from './strings';
+import type { StringKey } from './strings';
 
 interface TitleMenuOptions {
   text: (key: StringKey) => string;
-  language: () => Lang;
   soundOn: () => boolean;
   start: () => void;
   /** The Continue button's words when there is a saved campaign, or null for none. */
   continueText: () => string | null;
   resume: () => void;
   toggleSound: () => void;
-  toggleLanguage: () => void;
 }
 
-type Panel = 'main' | 'about' | 'options';
+type Panel = 'main' | 'help' | 'about' | 'options';
 
 export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   const find = <T extends HTMLElement = HTMLElement>(id: string): T => root.querySelector<T>(`#title-${id}`)!;
-  const panels = { main: find('main'), about: find('about-panel'), options: find('options-panel') };
+  const panels = { main: find('main'), help: find('help-panel'), about: find('about-panel'), options: find('options-panel') };
   const start = find<HTMLButtonElement>('start');
   const resume = find<HTMLButtonElement>('continue');
+  const help = find<HTMLButtonElement>('help');
   const about = find<HTMLButtonElement>('about');
   const settings = find<HTMLButtonElement>('options');
   const sound = find<HTMLButtonElement>('sound');
@@ -34,6 +33,25 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     ferpa: 'menuFerpa',
     options: 'menuOptions',
     about: 'menuAbout',
+    help: 'menuHelp',
+    'help-heading': 'menuHelp',
+    'help-goal': 'menuHelpGoal',
+    'help-touch-heading': 'menuHelpTouch',
+    'help-pad-left': 'padLeft',
+    'help-pad-right': 'padRight',
+    'help-pad-jump': 'padJump',
+    'help-touch-move': 'menuHelpTouchMove',
+    'help-touch-jump': 'menuHelpTouchJump',
+    'help-touch-turn': 'menuHelpTouchTurn',
+    'help-keys-heading': 'menuHelpKeys',
+    'help-or': 'menuHelpOr',
+    'help-key-space': 'menuHelpSpace',
+    'help-keys-move': 'menuHelpKeysMove',
+    'help-keys-jump': 'menuHelpKeysJump',
+    'help-keys-pause': 'menuHelpKeysPause',
+    'help-keys-sound': 'menuHelpKeysSound',
+    'help-keys-restart': 'menuHelpKeysRestart',
+    'help-back': 'menuBack',
     'about-heading': 'menuAbout',
     'about-copy': 'menuAboutCopy',
     'about-back': 'menuBack',
@@ -41,7 +59,6 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     'options-back': 'menuBack',
     'sound-label': 'menuSound',
     'quick-sound-label': 'menuMusic',
-    'language-label': 'menuLanguage',
     'fullscreen-label': 'menuFullscreen',
   } as const satisfies Record<string, StringKey>;
 
@@ -68,9 +85,6 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     refreshCampaign();
     toggle(sound, find('sound-value'), options.soundOn());
     toggle(quickSound, find('quick-sound-value'), options.soundOn());
-    const language = find('language-value');
-    language.textContent = options.language() === 'en' ? 'English' : 'Español';
-    language.lang = options.language();
     const active = Boolean(document.fullscreenElement);
     const supported = document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === 'function';
     fullscreen.disabled = !supported && !active;
@@ -81,21 +95,28 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
 
   function showPanel(next: Panel, focus: HTMLElement): void {
     panel = next;
+    // How to Play needs the room the title picture takes, so it hides the picture while open.
+    root.classList.toggle('title-help-open', next === 'help');
     fullscreenFailed = false;
     for (const name of Object.keys(panels) as Panel[]) panels[name].hidden = name !== next;
     refresh();
     focus.focus({ preventScroll: true });
+    // A panel's heading is above the button that opened it, and on a short or
+    // zoomed window it can start off screen: bring it into view. Back keeps the
+    // menu where it was.
+    if (next !== 'main') focus.scrollIntoView({ block: 'nearest' });
   }
 
   start.addEventListener('click', options.start);
   resume.addEventListener('click', options.resume);
+  help.addEventListener('click', () => showPanel('help', find('help-heading')));
   about.addEventListener('click', () => showPanel('about', find('about-heading')));
   settings.addEventListener('click', () => showPanel('options', find('options-heading')));
+  find('help-back').addEventListener('click', () => showPanel('main', help));
   find('about-back').addEventListener('click', () => showPanel('main', about));
   find('options-back').addEventListener('click', () => showPanel('main', settings));
   sound.addEventListener('click', options.toggleSound);
   quickSound.addEventListener('click', options.toggleSound);
-  find('language').addEventListener('click', options.toggleLanguage);
   fullscreen.addEventListener('click', async () => {
     fullscreenFailed = false;
     try {
@@ -115,7 +136,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === 'Escape' && panel !== 'main' && !document.fullscreenElement) {
       event.preventDefault();
-      showPanel('main', panel === 'about' ? about : settings);
+      showPanel('main', { help, about, options: settings }[panel]);
     }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();

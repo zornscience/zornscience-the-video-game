@@ -472,7 +472,7 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
       }
     }
 
-    // Hanging signs to the galleria, in both languages: brown boards on two rods from the ceiling.
+    // Hanging signs to the galleria: brown boards on two rods from the ceiling.
     for (const centre of d.signs) {
       const x = centre - camX - 34;
       if (!on(x, 68)) continue;
@@ -480,8 +480,7 @@ export function drawHallWall(ctx: Ctx, level: Level, camX: number, tick: number,
       rect(ctx, C.steelLo, x + 59, HALL_CEIL - 1, 1, SIGN_Y - HALL_CEIL + 1);
       rect(ctx, C.walnutLo, x - 1, SIGN_Y - 1, 70, 24);
       rect(ctx, C.signBrown, x, SIGN_Y, 68, 22);
-      drawTextCentred(ctx, HALL_WORDS.signs[0], x + 34, SIGN_Y + 3, C.signText);
-      drawTextCentred(ctx, HALL_WORDS.signs[1], x + 34, SIGN_Y + 12, C.signTextLo);
+      drawTextCentred(ctx, HALL_WORDS.sign, x + 34, SIGN_Y + 8, C.signText);
     }
 
     for (const r of d.recesses) {
