@@ -247,22 +247,12 @@ const PLAN = {
 
   // Scenery. Nothing here is collision. A test keeps each piece clear of the tiers, the track, the launchers, the nets and the doors.
   decor: {
-    entry: 2,
-    hoops: [] as number[], // no scenery hoops: every hoop on the wall is one to score (see `hoops` above)
-    pads: [
-      { x: 0, w: 35 },
-      { x: 85, w: 50 },
-      { x: 200, w: 45 },
-    ],
     banks: [
       { x: 88, w: 2 },
       { x: 99.5, w: 2 },
       { x: 106.5, w: 2 },
     ],
-    scoreboards: [60, 216, 316], // high on the wall, over the track
-    banners: [44, 100, 176, 268, 330], // pennants hanging from the roof beams
     lapSigns: [145, 289], // over the track: how many laps make a mile
-    school: 112, // the FAIR VERONA sign
   },
 };
 
@@ -362,14 +352,8 @@ export function buildGym(plan: typeof PLAN = PLAN): Level {
       room: { from: 0, to: width },
     },
     gym: {
-      entry: px(d.entry),
-      hoops: d.hoops.map(px),
-      pads: d.pads.map((p) => ({ x: px(p.x), w: px(p.w) })),
       banks: d.banks.map((b) => ({ x: px(b.x), w: px(b.w) })),
-      scoreboards: d.scoreboards.map(px),
-      banners: d.banners.map(px),
       lapSigns: d.lapSigns.map(px),
-      school: px(d.school),
     },
   };
 }

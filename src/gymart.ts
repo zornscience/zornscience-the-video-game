@@ -1,14 +1,12 @@
-// The gymnasium (Level 6): a painted block wall over blue wall padding,
-// a hardwood court, bleacher tiers, pull-out seats, the scoreboard balcony,
-// ball launchers, and their catch nets. Nothing on the court or the wall marks where a ball lands. The
-// launchers, ball, rings, tiers, seats, balcony, scoreboard, hoops, padding,
-// floor and backstage door are the Level 6 sprite pack's frames, cut for the
-// game at art density (two sprite pixels to a logical pixel, so they are
-// stamped with put) by scripts/cut-level6.py. What the pack has no art for is
-// drawn in code here, in the pack's colours: the wall, the
-// stands under the nets and launchers, the seat mounts and their lamps, the
-// signs and the scene backdrop. All of it is original art for the fictional
-// Fair Verona High School; no real team, mascot or banner.
+// The gymnasium (Level 6): the back wall, a hardwood court, bleacher tiers, pull-out seats, the scoreboard
+// balcony, ball launchers, and their catch nets. Nothing on the court or the wall marks where a ball lands.
+// The back wall is Nick's Dec 18 panorama of the Fair Verona gym (scripts/cut-gym-wall.py), repeated between
+// its columns and sliding by slower than the room, so it reads as the far side of the gym. The launchers,
+// ball, rings, tiers, seats, balcony, hoops, floor and backstage door are the Level 6 sprite pack's frames,
+// cut for the game at art density (two sprite pixels to a logical pixel, so they are stamped with put) by
+// scripts/cut-level6.py. What the pack has no art for is drawn in code here, in the pack's colours: the
+// stands under the nets and launchers, the seat mounts and their lamps, and the lap signs. All of it is
+// original art for the fictional Fair Verona High School; no real team, mascot or banner.
 
 import { drawTextCentred, textWidth } from './font';
 import { BARREL_UP, GYM_WORDS, TIER } from './gym';
@@ -23,9 +21,9 @@ import {
   type TaskDef,
   type TopDef,
 } from './level';
-import { pack } from './pack';
+import { pack, sheetReady } from './pack';
 import { C, rect, type Ctx } from './palette';
-import { ART, blank, put, put1, sprite, trimmed, wash, type Sprite } from './pix';
+import { ART, blank, put, put1, sprite, trimmed, type Sprite } from './pix';
 import type { Frame } from './render';
 import type { LedgeState } from './sim';
 import { VIEW, type Tunables } from './tunables';
@@ -65,17 +63,10 @@ export const K = {
   lit: '#5fe08a',
 } as const;
 
-/** How the room is set out, in px above the floor unless they say otherwise. */
+/** How the room is set out, in px above the floor. */
 export const ROOM = {
-  padding: 36, // the wall padding's height
-  hoop: 150, // a wall hoop's top
-  scoreboard: 282, // a wall scoreboard's top: high on the wall, over the running track
-  sign: 196,
-  stripe: 232, // the blue and gold band along the wall, over the track's rail
   lapSign: 300, // over the gold atoms on the track
-  pennant: { w: 22, h: 40 }, // hangs from the ceiling
   rail: 24, // the track's rail, over its deck
-  beamEvery: 160,
 } as const;
 
 function on(x: number, w: number): boolean {
@@ -116,17 +107,94 @@ function bank(w: number, h: number): Sprite {
   });
 }
 
-function bluePadding(): Sprite {
-  return sprite('gym:blue-padding', () => {
-    const src = pack('wall-padding');
-    const g = blank(src.width, src.height);
-    g.drawImage(src, 0, 0);
-    wash(g, '#164780', 0.82);
-    return g;
-  });
+// ---- Room ---------------------------------------------------------------------------------
+
+/**
+ * The back wall: Nick's Dec 18 panorama (scripts/cut-gym-wall.py), in sheet px, two to a logical px. The stretch
+ * between its white columns repeats to fill the room, each repeat starting at a column, so the joins hide behind
+ * columns. Above the pipe, a repeat that runs on into another ends with the ceiling from left of the first column
+ * (`patch`), not the half of a folded hoop the next column would cut through. The last repeat ends at the second
+ * column as painted, hoop and curtain and all.
+ */
+export const PANO = {
+  w: 2172,
+  h: 628, // the rear wall meets the court here
+  columns: [300, 1851], // each white column's left edge
+  pipe: 133, // the top of the pipe along the ceiling
+  patch: { at: 1778, from: 227 },
+  sky: '#788497', // the painted ceiling's top edge, carried on up to the roof
+  // The plain wall that stands in while the panorama is not in (or failed): its colours, block above blue brick.
+  plain: { block: '#dfe3e8', mortar: '#c3c9d1', blue: '#1f4fa8', blueLo: '#173d84', gold: '#f2b316', band: 76 },
+  far: 0.5, // at least this many px of wall go by for each px he runs: the wall stays behind the play
+  haze: 'rgba(214, 222, 234, 0.22)', // a light haze over it, so the atoms, Staticlings and seats in play stand out
+} as const;
+
+/** One stretch of the panorama: from sheet x `sx`, `w` wide and `h` high from the top, put at panorama x `dx` (all sheet px). */
+export interface PanoPiece {
+  dx: number;
+  sx: number;
+  w: number;
+  h: number;
 }
 
-// ---- Room ---------------------------------------------------------------------------------
+/** The panorama with `repeats` extra column-to-column stretches, its pieces and its width (sheet px). */
+export function panorama(repeats: number): { pieces: PanoPiece[]; width: number } {
+  const [c0, c1] = PANO.columns;
+  const span = c1 - c0;
+  const pieces: PanoPiece[] = [];
+  const stretch = (dx: number, sx: number, w: number, patched: boolean): void => {
+    pieces.push({ dx, sx, w, h: PANO.h });
+    if (patched) pieces.push({ dx: dx + PANO.patch.at - sx, sx: PANO.patch.from, w: c1 - PANO.patch.at, h: PANO.pipe });
+  };
+  stretch(0, 0, c1, repeats > 0);
+  for (let i = 0; i < repeats; i++) stretch(c1 + i * span, c0, span, i < repeats - 1);
+  pieces.push({ dx: c1 + repeats * span, sx: c1, w: PANO.w - c1, h: PANO.h });
+  return { pieces, width: PANO.w + repeats * span };
+}
+
+/** The panorama for a room `roomW` logical px wide: enough repeats that it slides by at no less than PANO.far of his pace. */
+export function roomPanorama(roomW: number): { pieces: PanoPiece[]; width: number; rate: number } {
+  const need = ((roomW - W) * PANO.far + W) * ART;
+  const span = PANO.columns[1] - PANO.columns[0];
+  const pano = panorama(Math.max(0, Math.ceil((need - PANO.w) / span)));
+  const rate = roomW > W ? Math.min(1, (pano.width / ART - W) / (roomW - W)) : 0;
+  return { ...pano, rate };
+}
+
+/**
+ * The wall without the panorama, from `top` down to the court line: painted block over blue brick with a gold
+ * stripe, as in the panorama. Drawn until its sheet is in, so a panorama that fails to load never stops the gym.
+ */
+function drawPlainWall(ctx: Ctx, left: number, top: number, floorY: number, scale = 1): void {
+  const P = PANO.plain;
+  const band = P.band * scale;
+  rect(ctx, P.block, 0, top, W, floorY - top);
+  const course = 6 * scale;
+  for (let y = floorY - band - course, row = 0; y > top; y -= course, row++) {
+    rect(ctx, P.mortar, 0, y, W, 1);
+    for (let x = -wrap(-left + (row % 2) * 8 * scale, 16 * scale); x < W; x += 16 * scale) rect(ctx, P.mortar, x, y, 1, course);
+  }
+  rect(ctx, P.blue, 0, floorY - band, W, band);
+  for (let y = floorY - band + 8 * scale; y < floorY; y += 8 * scale) rect(ctx, P.blueLo, 0, y, W, 1);
+  rect(ctx, P.gold, 0, floorY - band, W, 4 * scale);
+}
+
+/** Draw the panorama with its left edge at logical x `left` and the court line at `floorY`. `scale` is logical px per sheet px times ART. */
+function drawPano(ctx: Ctx, pieces: readonly PanoPiece[], left: number, floorY: number, scale = 1): void {
+  const k = scale / ART;
+  if (!sheetReady('gymWall')) {
+    drawPlainWall(ctx, left, floorY - PANO.h * k, floorY, k);
+    return;
+  }
+  const img = pack('gym-wall');
+  const top = floorY - PANO.h * k;
+  for (const p of pieces) {
+    const x = left + p.dx * k;
+    const w = p.w * k;
+    if (x > W || x + w < 0) continue;
+    ctx.drawImage(img, p.sx, 0, p.w, p.h, x, top, w, p.h * k);
+  }
+}
 
 export function drawGymWall(ctx: Ctx, level: Level, camX: number, camY = 0): void {
   const d = level.gym;
@@ -134,107 +202,24 @@ export function drawGymWall(ctx: Ctx, level: Level, camX: number, camY = 0): voi
   const floorY = level.floorY;
   const ceil = level.ceiling ?? level.top;
   const roof = Math.min(level.top, ceil);
-  const viewTop = camY;
-  rect(ctx, K.wall, 0, ceil, W, floorY - ceil);
-  // Block courses: a joint every 12 px, the vertical joints staggered every other course. Only the courses in view.
-  for (let y = ceil, row = 0; y < floorY; y += 12, row++) {
-    if (y + 12 < viewTop || y > viewTop + VIEW.height) continue;
-    if (y > ceil) rect(ctx, K.mortar, 0, y, W, 1);
-    for (let x = -wrap(camX + (row % 2) * 16, 32); x < W; x += 32) rect(ctx, K.mortar, x, y, 1, 12);
-  }
-  // A blue and gold band, like the court markings, over the track's rail.
-  rect(ctx, K.courtBlue, 0, floorY - ROOM.stripe, W, 4);
-  rect(ctx, K.courtGold, 0, floorY - ROOM.stripe + 4, W, 2);
-  // The roof: steel beams and high bay lights over the ceiling line.
-  rect(ctx, K.ceiling, 0, roof, W, ceil - roof);
-  rect(ctx, K.ceilingLo, 0, ceil - 2, W, 2);
-  for (let x = -wrap(camX, ROOM.beamEvery) + 40; x < W + 20; x += ROOM.beamEvery) {
-    rect(ctx, K.beam, x - 6, ceil, 12, 4);
-    rect(ctx, '#f6f0d8', x - 4, ceil + 4, 8, 2); // a high bay light
-  }
-  // Pennants hanging from the ceiling.
-  const P = ROOM.pennant;
-  d.banners.forEach((bx, i) => {
-    const sx = Math.round(bx - P.w / 2 - camX);
-    if (!on(sx, P.w)) return;
-    put1(ctx, pennant(GYM_WORDS.pennants[i % GYM_WORDS.pennants.length]!, i % 2 === 0 ? K.courtBlue : K.maroon), sx, ceil + 6);
-  });
+  // The back wall slides by slower than the room: it is the far side of the gym, behind everything he can stand on.
+  const pano = roomPanorama(level.width);
+  const top = floorY - PANO.h / ART;
+  if (camY < top) rect(ctx, PANO.sky, 0, roof, W, top - roof);
+  drawPano(ctx, pano.pieces, -Math.round(camX * pano.rate * ART) / ART, floorY);
+  rect(ctx, PANO.haze, 0, roof, W, floorY - roof);
 
-  // Wall padding along the bottom of the wall, where the plan has it.
-  const pad = bluePadding();
-  const step = pad.width / 2 - 1;
-  for (const p of d.pads) {
-    const left = Math.round(p.x - camX);
-    if (!on(left, p.w)) continue;
-    rect(ctx, K.courtGold, left, floorY - ROOM.padding - 3, p.w, 3);
-    // The run stops square at its end: the last panel is cut to fit, not left hanging past the gold rail.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(left, floorY - ROOM.padding, p.w, ROOM.padding);
-    ctx.clip();
-    for (let x = p.x; x < p.x + p.w; x += step) {
-      const sx = x - camX;
-      if (on(sx, step)) put(ctx, pad, sx, floorY - ROOM.padding);
-    }
-    ctx.restore();
-    // A dark edge closes each end of the run.
-    rect(ctx, K.ink, left, floorY - ROOM.padding - 3, 1, ROOM.padding + 3);
-    rect(ctx, K.ink, left + p.w - 1, floorY - ROOM.padding - 3, 1, ROOM.padding + 3);
-  }
   // Folded bleacher banks: what the pull-out seats come out of.
   for (const b of d.banks) {
     const sx = b.x - camX;
     if (on(sx, b.w)) put1(ctx, bank(b.w, 80), sx, floorY - 80);
   }
-  const hoop = pack('basketball-hoop');
-  ctx.save();
-  ctx.globalAlpha = 0.55; // wall hoops are scenery: subdued, so the catch nets read as the ones that matter
-  for (const x of d.hoops) if (on(x - camX - hoop.width / 4, hoop.width / 2)) put(ctx, hoop, x - camX - hoop.width / 4, floorY - ROOM.hoop);
-  ctx.restore();
-  const score = pack('scoreboard');
-  for (const x of d.scoreboards) if (on(x - camX - score.width / 4, score.width / 2)) put(ctx, score, x - camX - score.width / 4, floorY - ROOM.scoreboard);
-  // Signs.
-  const gym = board(GYM_WORDS.gym, K.courtBlue);
-  const gx = Math.round(d.entry + 80 - gym.width / 2 - camX);
-  if (on(gx, gym.width)) put1(ctx, gym, gx, floorY - ROOM.sign);
-  const school = board(GYM_WORDS.school, K.teal);
-  const sx = Math.round(d.school - school.width / 2 - camX);
-  if (on(sx, school.width)) put1(ctx, school, sx, floorY - ROOM.sign);
+  // How many laps of the track make a mile, over the track.
   const laps = board(GYM_WORDS.laps, K.maroon);
   for (const x of d.lapSigns) {
     const lx = Math.round(x - laps.width / 2 - camX);
     if (on(lx, laps.width)) put1(ctx, laps, lx, floorY - ROOM.lapSign);
   }
-  // The door he came in by: the office's service door, from this side.
-  const door = pack('auditorium-exit');
-  const ex = d.entry - door.width / 4 - camX;
-  if (on(ex, door.width / 2)) {
-    ctx.save();
-    ctx.globalAlpha = 0.8;
-    put(ctx, door, ex, floorY - door.height / 2);
-    ctx.restore();
-  }
-}
-
-/** A pennant: a felt banner with two letters, its point at the bottom. */
-function pennant(text: string, fill: string): Sprite {
-  return sprite(`gym:pennant:${text}:${fill}`, () => {
-    const { w, h } = ROOM.pennant;
-    const g = blank(w, h);
-    const body = h - 12;
-    rect(g, K.ink, 0, 0, w, body);
-    rect(g, fill, 1, 1, w - 2, body - 1);
-    // The point: rows narrowing to the middle.
-    for (let r = 0; r < 12; r++) {
-      const inset = Math.round(((r + 1) * w) / 2 / 12);
-      rect(g, K.ink, inset - 1, body + r, w - 2 * inset + 2, 1);
-      if (w - 2 * inset > 0) rect(g, fill, inset, body + r, w - 2 * inset, 1);
-    }
-    rect(g, K.courtGold, 1, 3, w - 2, 2);
-    drawTextCentred(g, text, w / 2, 9, K.courtGold);
-    rect(g, K.courtGold, 1, body - 5, w - 2, 1);
-    return g;
-  });
 }
 
 /**
@@ -254,12 +239,13 @@ export function drawGymFloor(ctx: Ctx, level: Level, camX: number): void {
   rect(ctx, '#10151c', 0, level.floorY + floor.height / 2, W, VIEW.height);
 }
 
-/** The room behind a scene, with the floor at floorY. */
-export function drawGymBackdrop(ctx: Ctx, floorY: number): void {
-  rect(ctx, K.wall, 0, 0, W, floorY);
-  for (let y = 12; y < floorY; y += 12) rect(ctx, K.mortar, 0, y, W, 1);
-  const pad = bluePadding();
-  for (let x = 0; x < W; x += pad.width / 2 - 1) put(ctx, pad, x, floorY - ROOM.padding);
+/**
+ * The room behind a scene, with the court line at floorY: the panorama at twice play size (scenes draw him three
+ * times over), from sheet x `from`.
+ */
+export function drawGymBackdrop(ctx: Ctx, floorY: number, from = 0): void {
+  rect(ctx, PANO.sky, 0, 0, W, floorY);
+  drawPano(ctx, panorama(0).pieces, -from, floorY, ART);
   const floor = hardwood();
   for (let x = 0; x < W; x += floor.width / 2 - 1) put(ctx, floor, x, floorY);
   rect(ctx, '#10151c', 0, floorY + floor.height / 2, W, VIEW.height);

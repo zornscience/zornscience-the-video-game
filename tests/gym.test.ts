@@ -376,20 +376,44 @@ describe('the outline’s layout rules', () => {
     expect(cp.surfaceY).toBe(bal.y);
   });
 
+  it('the back wall (Nick\'s Dec 18 panorama) spans the whole room, joined only at its columns, never stretched', () => {
+    const { PANO, panorama, roomPanorama } = gymart;
+    const [c0, c1] = PANO.columns;
+    for (const n of [0, 1, 3]) {
+      const { pieces, width } = panorama(n);
+      // The full-height pieces tile the panorama edge to edge, each sheet px used once at its own size.
+      const full = pieces.filter((p) => p.h === PANO.h);
+      let x = 0;
+      for (const p of full) {
+        expect(p.dx).toBe(x);
+        expect(p.sx >= 0 && p.sx + p.w <= PANO.w).toBe(true);
+        x += p.w;
+      }
+      expect(x).toBe(width);
+      // Every join between two stretches lands on a column's left edge in the source, so the column hides it.
+      for (const p of full.slice(1)) expect([c0, c1]).toContain(p.sx);
+      // The ceiling patches stay above the pipe and end where the next column starts.
+      for (const p of pieces.filter((q) => q.h !== PANO.h)) {
+        expect(p.h).toBe(PANO.pipe);
+        expect(full.some((f) => f.sx === c0 && f.dx === p.dx + p.w)).toBe(true);
+      }
+      // The last stretch ends as painted: hoop, column and curtain.
+      expect(full[full.length - 1]).toMatchObject({ sx: c1, w: PANO.w - c1 });
+    }
+    const room = roomPanorama(GYM.width);
+    expect(room.rate).toBeGreaterThanOrEqual(PANO.far);
+    expect(room.rate).toBeLessThanOrEqual(1);
+    // At the far end of the room the wall's far end is at the right edge of the view, not short of it.
+    expect(room.width / 2 - VIEW.width).toBeCloseTo(room.rate * (GYM.width - VIEW.width), 6);
+  });
+
   it('the scenery on the walls is clear of every tier, the track, the launchers, the nets, the pull-outs and each other', () => {
     const d = GYM.gym!;
     const half = (id: keyof typeof GYM_FRAMES): { w: number; h: number } => ({ w: GYM_FRAMES[id][3] / 2, h: GYM_FRAMES[id][4] / 2 });
     const sign = (words: readonly string[]): { w: number; h: number } => ({ w: Math.max(...words.map((w) => textWidth(w))) + 10, h: 23 });
-    const ceil = GYM.ceiling!;
     const hoop = half('basketball-hoop');
-    const score = half('scoreboard');
     const scenery: (Rect & { id: string })[] = [
-      ...d.hoops.map((x, i) => ({ id: `hoop ${i}`, x: x - hoop.w / 2, y: FLOOR - ROOM.hoop, ...hoop })),
-      ...d.scoreboards.map((x, i) => ({ id: `scoreboard ${i}`, x: x - score.w / 2, y: FLOOR - ROOM.scoreboard, ...score })),
-      ...d.banners.map((x, i) => ({ id: `pennant ${i}`, x: x - ROOM.pennant.w / 2, y: ceil + 6, ...ROOM.pennant })),
       ...d.lapSigns.map((x, i) => ({ id: `laps ${i}`, x: x - sign(GYM_WORDS.laps).w / 2, y: FLOOR - ROOM.lapSign, ...sign(GYM_WORDS.laps) })),
-      { id: 'school sign', x: d.school - sign(GYM_WORDS.school).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.school) },
-      { id: 'gym sign', x: d.entry + 80 - sign(GYM_WORDS.gym).w / 2, y: FLOOR - ROOM.sign, ...sign(GYM_WORDS.gym) },
       // The hoops to score: the pack's hoop, its rim on the target.
       ...GYM.task!.targets.map((t) => ({ id: `hoop ${t.id}`, x: t.x + t.w / 2 - HOOP_RIM.x, y: t.y - HOOP_RIM.y, ...hoop })),
     ];

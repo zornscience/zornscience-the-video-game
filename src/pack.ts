@@ -41,6 +41,7 @@ import gymPlayUrl from './assets/gym-play-sheet.png';
 import gymRoomUrl from './assets/gym-room-sheet.png';
 import { GYM_FRAMES } from './gympack';
 import gymExtraUrl from './assets/gym-extra-sheet.png';
+import gymWallUrl from './assets/gym-wall.png';
 import { GYM_EXTRA_FRAMES } from './gymextrapack';
 import audPlayUrl from './assets/auditorium-play-sheet.png';
 import audRoomUrl from './assets/auditorium-room-sheet.png';
@@ -146,6 +147,8 @@ const SHEETS = {
   gymRoom: gymRoomUrl,
   // The bleacher stands and running track (art prompts 19 and 20), cut by scripts/cut-gym-extras.py.
   gymExtra: gymExtraUrl,
+  // The gym's back wall: Nick's Dec 18 panorama, cut by scripts/cut-gym-wall.py (gymart.ts repeats it between its columns). Scenery: never gates the gym.
+  gymWall: gymWallUrl,
   // The Level 7 pack, cut and scaled to twice logical density by scripts/cut-level7.py (see LEVEL-7-NOTES.md).
   audPlay: audPlayUrl,
   audRoom: audRoomUrl,
@@ -347,6 +350,7 @@ const FRAMES = {
   // Level 6, the same way (gympack.ts).
   ...GYM_FRAMES,
   ...GYM_EXTRA_FRAMES,
+  'gym-wall': ['gymWall', 0, 0, 2172, 628],
   ...AUDITORIUM_FRAMES,
   ...FIELDHOUSE_FRAMES,
   ...DOOR_FRAMES,
@@ -396,7 +400,8 @@ const LAB_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(['prep', 'labKit']);
 // Scenery a level draws only once its sheet is in (sheetReady): it loads beside the level's own sheets but is never
 // part of a set, so a failure leaves the figure out and never stops the level. The physics teacher on his lab table;
 // Mr. Hoyt rehearsing on the auditorium stage; the Instructional Playbook presenter there.
-const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], auditorium: ['hoyt', 'presenter'] };
+// The gym's painted back wall too: a plain wall stands in until it is in, so a failed panorama never stops Full Court (gymart.ts).
+const SCENERY: Partial<Record<ArtSet, readonly SheetId[]>> = { lab: ['physTeacher'], gym: ['gymWall'], auditorium: ['hoyt', 'presenter'] };
 const SCENERY_ONLY: ReadonlySet<SheetId> = new Set<SheetId>(Object.values(SCENERY).flat());
 // The opening scene's own sheets, and the later levels' sheets it borrows. None of them is part of any level's
 // set: they load beside Level 1's (loadOpening), and a failure only skips the opening, it never stops the game.

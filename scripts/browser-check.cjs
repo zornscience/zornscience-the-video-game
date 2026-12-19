@@ -5112,6 +5112,35 @@ async function gymArtFails(browser) {
   const s = await snap(direct.page);
   check('Try again starts the gym once the sheet loads', s.card === null && s.levelIndex === 5 && s.phase === 'play');
   await direct.ctx.close();
+
+  // The painted back wall (Nick's Dec 18 panorama) is scenery: with only its sheet blocked, the gym and its scenes play on a plain wall (PR 105 review).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const log = { console: [], failed: [], responses: [] };
+    watch(page, log);
+    await page.route(/\/assets\/gym-wall-[^/]*\.png/, (route) => route.abort());
+    await page.goto(`${PAGE}?debug=1&nostagecard&autostart&allscenes&level=6`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
+    let g = await waitFor(page, (x) => x.phase === 'intro' || x.phase === 'play' || x.card === 'loaderror', 5000, 'the gym to start or the artwork card');
+    const gc = await cardText(page);
+    check('with only the gym wall panorama blocked, the gym opens on its arrival scene and no artwork card opens', g.phase === 'intro' && g.levelId === 'gym' && g.card === null && !gc.open, `phase ${g.phase}, level ${g.levelId}, card ${g.card}`);
+    await sleep(500);
+    await shot(page, 'gym-wall-fails-intro');
+    await page.click('#btn-skip');
+    g = await waitFor(page, (x) => x.phase === 'play', 3000, 'play');
+    check('with the panorama blocked, Skip reaches play in the gym', g.phase === 'play' && g.levelIndex === 5, g.phase);
+    for (const [name, x] of [['start', 48], ['middle', 2700], ['end', 5300]]) {
+      await page.evaluate((px) => window.__zorn.place(px, window.__zorn.level.floorY), x);
+      await sleep(400);
+      await shot(page, `gym-wall-fails-${name}`);
+    }
+    g = await snap(page);
+    check('with the panorama blocked, the gym still plays across the room', g.phase === 'play' && g.card === null, `phase ${g.phase}, card ${g.card}`);
+    const other = log.console.filter((m) => !/Failed to load resource/.test(m));
+    check('with the panorama blocked, no console errors but the blocked request', other.length === 0, other.join(' | '));
+    await ctx.close();
+  }
 }
 
 // ---- Level 7: the auditorium ----------------------------------------------------------
