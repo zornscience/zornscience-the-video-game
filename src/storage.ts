@@ -50,7 +50,6 @@ export const AUDITORIUM_BEST_KEY = 'zornscience.level7.best.v1';
 export const FIELDHOUSE_BEST_KEY = 'zornscience.level8.best.v1';
 export const BASEMENT_BEST_KEY = 'zornscience.level9.best.v1';
 export const OLD_BEST_KEYS = ['zornscience.level1.best.v1', 'zornscience.level2.best.v1'] as const;
-export const LANG_KEY = 'zornscience.lang';
 /** 'on' once the player turns the sound on, 'off' once they turn it off. With neither, the game starts muted. */
 export const SOUND_KEY = 'zornscience.sound';
 

@@ -1099,7 +1099,7 @@ button[aria-pressed='true'] {
 }
 
 /* A small phone held upright (320 x 568 and the like): the full results card,
-   in Spanish and with the no-storage note, has to fit with the system font of
+   with the no-storage note, has to fit with the system font of
    any platform, some of which set wider than others. */
 @media (max-width: 380px) and (max-height: 700px) and (min-height: 461px) {
   #overlay {
@@ -1370,7 +1370,7 @@ button[aria-pressed='true'] {
 
 /* A wide screen: the logo joins the top bar between the status and the buttons.
    It has a column of its own, so the Goggles and challenge chips can never slide
-   under it (they did at 1280 and 1440 wide, in Spanish worst of all). */
+   under it (they did at 1280 and 1440 wide). */
 @media (orientation: landscape) and (min-width: 1220px) {
   #app {
     grid-template-columns: minmax(0, 1fr) auto auto;

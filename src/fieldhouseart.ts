@@ -61,17 +61,17 @@ function wrap(x: number, period: number): number {
 }
 
 /** A sign board with one line in each language. */
-function board(words: readonly [string, string]): Sprite {
+function board(words: readonly string[]): Sprite {
   return sprite(`fh:board:${words[0]}`, () => {
-    const one = words[0] === words[1];
-    const w = Math.max(textWidth(words[0]), textWidth(words[1])) + 10;
+    const one = words.length === 1;
+    const w = Math.max(...words.map((word) => textWidth(word))) + 10;
     const h = one ? 14 : 23;
     const g = blank(w, h);
     rect(g, K.ink, 0, 0, w, h);
     rect(g, K.sign, 1, 1, w - 2, h - 2);
     rect(g, '#d3b16a', 1, 1, w - 2, 1);
-    drawTextCentred(g, words[0], w / 2, 4, C.signText);
-    if (!one) drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
+    drawTextCentred(g, words[0]!, w / 2, 4, C.signText);
+    if (!one) drawTextCentred(g, words[1]!, w / 2, 13, C.signTextLo);
     return g;
   });
 }
@@ -210,7 +210,7 @@ function bleachers(): Sprite {
   });
 }
 
-/** The background architecture, racked equipment and bilingual signs. */
+/** The background architecture, racked equipment and signs. */
 export function drawFhWall(ctx: Ctx, level: Level, camX: number, notice?: readonly string[]): void {
   const d = level.fieldhouse;
   if (!d) return;
@@ -279,9 +279,7 @@ function drawStartLine(ctx: Ctx, line: number, floorY: number, camX: number): vo
     const sx = x + Math.floor(dy / 3) - 2;
     rect(ctx, '#f4f1e8', sx, floorY + dy, 4, 1);
   }
-  const [en, es] = FIELDHOUSE_WORDS.start;
-  drawTextCentred(ctx, en, x - 26, floorY + 8, '#f4f1e8');
-  drawTextCentred(ctx, es, x - 22, floorY + 22, '#f4f1e8');
+  drawTextCentred(ctx, FIELDHOUSE_WORDS.start[0], x - 26, floorY + 8, '#f4f1e8');
 }
 
 function drawTrack(ctx: Ctx, floorY: number, camX: number): void {

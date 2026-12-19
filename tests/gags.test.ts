@@ -49,7 +49,7 @@ describe('Joke of the Day', () => {
     expect(game.gags.joke).toBe(1);
   });
 
-  it('has a caption zone in the safe entry area and a joke in both languages for every slot', () => {
+  it('has a caption zone in the safe entry area and a joke for every slot', () => {
     const zone = LEVEL.captions.find((c) => c.joke);
     expect(zone).toBeDefined();
     expect(zone!.from).toBe(DECOR.jokeZone.from);
@@ -58,7 +58,6 @@ describe('Joke of the Day', () => {
     for (let i = 1; i <= JOKE_COUNT; i++) {
       const key = `joke${i}` as keyof typeof STRINGS.en;
       expect(STRINGS.en[key].length).toBeGreaterThan(10);
-      expect(STRINGS.es[key].length).toBeGreaterThan(10);
     }
   });
 
@@ -280,18 +279,18 @@ describe('wall art placement', () => {
     });
   });
 
-  it('every word on an equipment screen can be drawn by the pixel font, in both languages', () => {
-    for (const lang of ['en', 'es'] as const) {
+  it('every word on an equipment screen can be drawn by the pixel font', () => {
+    for (const lang of ['en'] as const) {
       for (const key of ['osdNoSignal', 'osdAutofocus', 'osdScalp', 'osdInput', 'osdOk'] as const) {
         for (const ch of STRINGS[lang][key]) expect(FONT_CHARS.includes(ch), `${lang} ${key} "${ch}"`).toBe(true);
       }
     }
   });
 
-  it('every word fits the screen it is drawn on, in both languages', () => {
+  it('every word fits the screen it is drawn on', () => {
     // The picture area of the pull-down screen is its width less a 6 px border each side (see drawDecor).
     const picture = DECOR.screen.w - 12;
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       const w = STRINGS[lang];
       expect(textWidth(w.osdNoSignal, 2), `${lang} NO SIGNAL`).toBeLessThanOrEqual(picture - 4);
       expect(textWidth(w.osdAutofocus), `${lang} AUTOFOCUS`).toBeLessThanOrEqual(picture - 4);

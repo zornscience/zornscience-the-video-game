@@ -633,10 +633,10 @@ describe('the basement’s words, scenes and art', () => {
     expect(STRINGS.en.resultsNextAuditorium).toMatch(/basement/i);
   });
 
-  it('its captions fit, in both languages', () => {
+  it('its captions fit', () => {
     const keys: StringKey[] = L.captions.flatMap((c) => [c.keys, c.touch]);
     keys.push('hintBrass2', 'hintBrass3', 'hintCapsule', 'goalBrass', 'hudHits');
-    for (const lang of ['en', 'es'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
+    for (const lang of ['en'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
   });
 
   it('scenes: two to arrive and none at the chamber door (Nick, Dec 14), long enough to read', () => {
@@ -644,7 +644,7 @@ describe('the basement’s words, scenes and art', () => {
     expect(Object.keys(SCENES)).not.toContain('brassAwake');
     for (const p of SCENES.basementIntro) expect(p.seconds).toBeGreaterThanOrEqual(3.5);
     // The device stays in the classroom (Nick, Dec 12): nothing in the basement's words mentions it.
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const k of ['basementIntro1', 'basementIntro2', 'goalBrass', 'hintCapsule', 'canvasLabelBasement'] as const) {
         expect(STRINGS[lang][k], `${lang} ${k}`).not.toMatch(/device|aparato|box|caja|station|estaci/i);
       }

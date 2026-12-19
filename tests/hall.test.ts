@@ -512,7 +512,6 @@ describe('Level 2 layout', () => {
       expect(a.x, a.id).toBeLessThan(HALL.beats[a.beat]!);
     }
     expect(STRINGS.en.resultsGoldHintHall).toContain('35');
-    expect(STRINGS.es.resultsGoldHintHall).toContain('35');
   });
 
   it('every main-route atom floats a short hop above the floor', () => {
@@ -869,9 +868,9 @@ describe('Level 2 captions and words', () => {
     expect(HALL.captions[HALL.captions.length - 1]!.to).toBe(Infinity);
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     for (const key of [...used, ...SCENES.hallOutro.map((p) => p.caption)]) expect(keys).toContain(key);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of used) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
       for (const key of ['toastProtein', 'toastNotice', 'toastRush', 'toastBellLate', 'toastRide'] as const) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
@@ -916,21 +915,19 @@ describe('Level 2 captions and words', () => {
     const seconds = (spill.x - HALL.coffee!.x) / TUNE.coffeeSpeed;
     expect(seconds).toBeLessThan(2); // far less than a message's time in the lane
     expect(STRINGS.en.toastCoffee).toMatch(/No protection/);
-    expect(STRINGS.es.toastCoffee).toMatch(/Sin protección/);
   });
 
-  it('the bell caption for a late player matches the plan’s cue in both languages', () => {
+  it('the bell caption for a late player matches the plan’s cue', () => {
     expect(STRINGS.en.toastBellLate.startsWith(STRINGS.en.toastBell)).toBe(true);
-    expect(STRINGS.es.toastBellLate.startsWith(STRINGS.es.toastBell)).toBe(true);
     expect(STRINGS.en.toastRush.startsWith('[MUSIC]')).toBe(true);
     expect(STRINGS.en.toastNotice.startsWith('[ANNOUNCEMENT]')).toBe(true);
   });
 
-  it('the words on the hall’s walls stay inside the pixel font, accents included', () => {
-    const plate = (['en', 'es'] as const).flatMap((lang) => [STRINGS[lang].championTop, STRINGS[lang].championBottom]); // under the Cardboard Champion
-    const words = [HALL_WORDS.banner, HALL_WORDS.team, ...HALL_WORDS.motto, ...HALL_WORDS.signs, ...plate];
+  it('the words on the hall’s walls stay inside the pixel font', () => {
+    const plate = (['en'] as const).flatMap((lang) => [STRINGS[lang].championTop, STRINGS[lang].championBottom]); // under the Cardboard Champion
+    const words = [HALL_WORDS.banner, HALL_WORDS.team, ...HALL_WORDS.motto, HALL_WORDS.sign, ...plate];
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
-    expect(HALL_WORDS.signs).toHaveLength(2); // English and Spanish
+    expect(HALL_WORDS.sign).toBe('GALLERIA >');
   });
 });
 

@@ -207,10 +207,9 @@ describe('the outline’s layout rules', () => {
     expect(crossings('overhead')).toEqual([]);
   });
 
-  it('the captions teach the overhead cue, in both languages, at the first span and again at the twins', () => {
+  it('the captions teach the overhead cue, at the first span and again at the twins', () => {
     for (const key of ['hintBallBoxes', 'hintTwins'] as const) {
       expect(STRINGS.en[key]).toMatch(/passes over your head/);
-      expect(STRINGS.es[key]).toMatch(/pase sobre tu cabeza/);
       expect(STRINGS.en[key]).not.toMatch(/lands behind/);
     }
   });
@@ -442,7 +441,6 @@ describe('the outline’s layout rules', () => {
       expect(a.beat, a.id).toBe(beat);
     }
     expect(STRINGS.en.resultsGoldHintGym).toContain(String(GYM.atoms.length));
-    expect(STRINGS.es.resultsGoldHintGym).toContain(String(GYM.atoms.length));
   });
 
   it('the art sizes match the sprite pack: ball, ring, tier and balcony', () => {
@@ -524,7 +522,7 @@ describe('the hoops (the unlock challenge, Dec 18)', () => {
       const c = GYM.captions.find((c) => c.from <= t.x + t.w / 2 && c.to > t.x + t.w / 2)!;
       expect(c, t.id).toMatchObject({ locked: 'hintHoopHere', lockedFor: i });
     });
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       expect(STRINGS[lang].hintHoopsLocked).toContain('{list}');
       for (const t of task.targets) expect(STRINGS[lang].goalHoops).toContain(STRINGS[lang][t.where!]);
     }
@@ -579,11 +577,11 @@ describe('Level 6 captions and words', () => {
     expect(new Set(used).size).toBe(used.length);
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     const scenes = [...SCENES.gymIntro, ...SCENES.gymOutro].map((p) => p.caption);
     const more: StringKey[] = ['toastBall', 'titleGym', 'resultsTitleGym', 'resultsGoldGym', 'resultsGoldHintGym', 'resultsNextGym', 'gameOverTextGym'];
     for (const key of [...used, ...scenes, ...more]) expect(keys).toContain(key);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of [...used, ...scenes, 'toastBall' as StringKey]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
@@ -591,9 +589,9 @@ describe('Level 6 captions and words', () => {
     }
   });
 
-  it('the words painted in the gym and its scenes stay inside the pixel font, in both languages', () => {
+  it('the words painted in the gym and its scenes stay inside the pixel font', () => {
     const words: string[] = Object.values(GYM_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordFieldHouse', 'wordLaunchers'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en'] as const) for (const k of ['wordFieldHouse', 'wordLaunchers'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 

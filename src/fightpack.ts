@@ -32,7 +32,6 @@ export const FIGHT_FRAMES = {
   'bs-arena-light': ['bsFight', 864, 348, 32, 32],
   'bs-arena-mat': ['bsFight', 512, 432, 64, 32],
   'bs-fight-en': ['bsFight', 10, 712, 380, 96],
-  'bs-fight-es': ['bsFight', 10, 820, 380, 96],
 } as const;
 
 /** Kick battle frame anchors (art pixels within each 256 × 192 frame). */

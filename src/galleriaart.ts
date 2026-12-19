@@ -134,11 +134,10 @@ function signBoard(): Sprite {
 const SIGN_BOARD_TOP = 10; // logical px from the art's top to the board's
 const SIGN_WIRES = [12, 58] as const; // the art's wires, logical px from its left
 
-/** A hanging sign to the cafeteria, in both languages, its board's top at y. 70 x 24, with the wires above. */
-function drawWaySign(ctx: Ctx, x: number, y: number, words: readonly [string, string]): void {
+/** A hanging sign, its board's top at y. 70 x 24, with the wires above. */
+function drawWaySign(ctx: Ctx, x: number, y: number, word: string): void {
   put(ctx, signBoard(), x, y - SIGN_BOARD_TOP);
-  drawTextCentred(ctx, words[0], x + 35, y + 4, C.signText);
-  drawTextCentred(ctx, words[1], x + 35, y + 13, C.signTextLo);
+  drawTextCentred(ctx, word, x + 35, y + 8, C.signText);
 }
 
 /** The GYMNASIUM entrance, seen down a passage (art 34): an arch, a receding hall and far doors. 96 x 120, at art density. */
@@ -418,7 +417,7 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
     const x = centre - camX - 35;
     if (!on(x, 70)) continue;
     for (const wx of SIGN_WIRES) rect(ctx, S.ink, x + wx, bandTop, 1, G - SIGN_UP - SIGN_BOARD_TOP - bandTop + 2);
-    drawWaySign(ctx, x, G - SIGN_UP, GALLERIA_WORDS.signs);
+    drawWaySign(ctx, x, G - SIGN_UP, GALLERIA_WORDS.sign);
   }
 
   // The tear by the cafeteria doors, and the small Staticling that cannot fit through it.
@@ -713,16 +712,16 @@ export function drawCafeteriaDoors(ctx: Ctx, cx: number, floorY: number, open: b
   put1(ctx, pack(open ? 'upper-exit-open' : 'upper-exit-closed'), cx - A.x * scale, floorY - A.y * scale, false, scale);
 }
 
-/** CAFETERIA in both languages, on a board centred on cx with its top at `by`. */
+/** CAFETERIA on a board centred on cx with its top at `by`. */
 export function drawCafeteriaBoard(ctx: Ctx, cx: number, by: number, scale = 1): void {
   const u = (n: number): number => n * scale;
-  const bw = u(textWidth(GALLERIA_WORDS.cafeteria[1]) + 10);
+  const word = GALLERIA_WORDS.cafeteria;
+  const bw = u(textWidth(word) + 10);
   const bx = Math.round(cx - bw / 2);
-  rect(ctx, S.ink, bx - u(1), by - u(1), bw + u(2), u(23));
-  rect(ctx, C.signBrown, bx, by, bw, u(21));
+  rect(ctx, S.ink, bx - u(1), by - u(1), bw + u(2), u(14));
+  rect(ctx, C.signBrown, bx, by, bw, u(12));
   rect(ctx, S.wood, bx, by, bw, u(1));
-  drawText(ctx, GALLERIA_WORDS.cafeteria[0], Math.round(cx - u(textWidth(GALLERIA_WORDS.cafeteria[0])) / 2), by + u(3), C.signText, scale);
-  drawText(ctx, GALLERIA_WORDS.cafeteria[1], Math.round(cx - u(textWidth(GALLERIA_WORDS.cafeteria[1])) / 2), by + u(12), C.signTextLo, scale);
+  drawText(ctx, word, Math.round(cx - u(textWidth(word)) / 2), by + u(3), C.signText, scale);
 }
 
 /** The end of the gallery as a cutscene backdrop: limestone, glass, a rail, and the landing edge at `floorY`, with nothing scrolling. */

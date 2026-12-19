@@ -567,8 +567,8 @@ function lifeBar(ctx: Ctx, x: number, label: string, segs: number, full: number,
 }
 
 /** FIGHT!, slammed in big and red with a dark outline and a hot top edge, leaning forward. `k` runs 0 to 1 while it shows. */
-function fightTitle(ctx: Ctx, text: string, k: number): void {
-  const art = pack(text === '¡PELEA!' ? 'bs-fight-es' : 'bs-fight-en');
+function fightTitle(ctx: Ctx, k: number): void {
+  const art = pack('bs-fight-en');
   const scale = 1 + (1 - Math.min(1, k / 0.12));
   const w = art.width / ART * scale;
   const h = art.height / ART * scale;
@@ -618,5 +618,5 @@ function drawFightOverlay(f: Frame): void {
   const armor = state.goggles.worn;
   lifeBar(ctx, BAR.edge, words.fight.zorn, tune.health, state.mode === 'play' ? state.hp : 0, false, armor);
   lifeBar(ctx, W - BAR.edge - BAR.w, words.fight.brass, BRASS_HITS, BRASS_HITS - b.hits, true, false);
-  if (b.intro >= b.fightAt && b.intro < b.introLen) fightTitle(ctx, words.fight.fight, (b.intro - b.fightAt) / (b.introLen - b.fightAt));
+  if (b.intro >= b.fightAt && b.intro < b.introLen) fightTitle(ctx, (b.intro - b.fightAt) / (b.introLen - b.fightAt));
 }

@@ -1,15 +1,13 @@
-import type { Lang, StringKey } from './strings';
+import type { StringKey } from './strings';
 
 interface TitleMenuOptions {
   text: (key: StringKey) => string;
-  language: () => Lang;
   soundOn: () => boolean;
   start: () => void;
   /** The Continue button's words when there is a saved campaign, or null for none. */
   continueText: () => string | null;
   resume: () => void;
   toggleSound: () => void;
-  toggleLanguage: () => void;
 }
 
 type Panel = 'main' | 'about' | 'options';
@@ -41,7 +39,6 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     'options-back': 'menuBack',
     'sound-label': 'menuSound',
     'quick-sound-label': 'menuMusic',
-    'language-label': 'menuLanguage',
     'fullscreen-label': 'menuFullscreen',
   } as const satisfies Record<string, StringKey>;
 
@@ -68,9 +65,6 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     refreshCampaign();
     toggle(sound, find('sound-value'), options.soundOn());
     toggle(quickSound, find('quick-sound-value'), options.soundOn());
-    const language = find('language-value');
-    language.textContent = options.language() === 'en' ? 'English' : 'Español';
-    language.lang = options.language();
     const active = Boolean(document.fullscreenElement);
     const supported = document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === 'function';
     fullscreen.disabled = !supported && !active;
@@ -95,7 +89,6 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
   find('options-back').addEventListener('click', () => showPanel('main', settings));
   sound.addEventListener('click', options.toggleSound);
   quickSound.addEventListener('click', options.toggleSound);
-  find('language').addEventListener('click', options.toggleLanguage);
   fullscreen.addEventListener('click', async () => {
     fullscreenFailed = false;
     try {

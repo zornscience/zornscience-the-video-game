@@ -126,15 +126,15 @@ export const AUTO_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(['intro', 'end
 export const AUTO_TAIL = 0.8;
 /**
  * A caption is on screen from the panel's first frame. A long one keeps its
- * panel up for at least this much reading time, per character of the longer of
- * its English and Spanish versions, plus READ_LEAD to find it.
+ * panel up for at least this much reading time, per character, plus READ_LEAD
+ * to find it.
  */
 export const READ_PER_CHAR = 0.05;
 export const READ_LEAD = 1.0;
 
 /** How long a panel of a self-playing scene stays up, in seconds: its animation and a short beat, or its caption's reading time if that is longer. */
 export function autoPanelSeconds(panel: Panel): number {
-  const chars = Math.max(...Object.values(STRINGS).map((t) => t[panel.caption].length));
+  const chars = STRINGS.en[panel.caption].length;
   return Math.max(panel.seconds + AUTO_TAIL, READ_LEAD + chars * READ_PER_CHAR);
 }
 
