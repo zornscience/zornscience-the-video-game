@@ -94,7 +94,7 @@ const LUNCH: LevelLook = {
   furniture: ({ ctx, level, tune, state, camX, gags }) => {
     for (const s of level.solids) drawLunchSolid(ctx, s, level, camX);
     // Derrick, the security guard: behind the tables, the Staticlings and Mr. Zorn.
-    drawGuards(ctx, gags.guards, level, camX, gags.post);
+    drawGuards(ctx, gags.dash, level, camX, gags.post);
     drawLunchTops(ctx, level, camX);
     drawLunchBelts(ctx, level, tune, state.tick, camX, state.trayStomps);
   },

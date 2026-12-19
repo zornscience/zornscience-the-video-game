@@ -247,9 +247,9 @@ const PLAN = {
     shutters: [118.2, 125.7],
     murals: [36, 198, 306],
     speakers: [21, 100, 152.5, 209, 262, 320, 364],
-    // Derrick, the security guard, chases this Staticling round its patrol about midway through (guard.ts).
-    // Nick, Dec 19: only at his post at the start and here; his runs after Z4 and Z9 are gone.
-    guards: ['Z6'],
+    // Derrick, the security guard, runs right to left across the screen as Mr. Zorn reaches here, about midway through (guard.ts).
+    // Nick, Dec 19: this replaced his chase after Z6; he appears only at his post at the start and here.
+    dash: 232,
     // ...and stands at his post near the entrance, where the first student on a phone stood: he points at Mr. Zorn, then radios it in (Nick, Dec 18).
     post: 15,
   },
@@ -386,7 +386,7 @@ export function buildLunch(plan: typeof PLAN = PLAN): Level {
       murals: d.murals.map(px),
       signs: plan.lines.map((line) => px(line.x) + 90),
       speakers: d.speakers.map(px),
-      guards: [...d.guards],
+      dash: px(d.dash),
       post: px(d.post),
     },
   };
