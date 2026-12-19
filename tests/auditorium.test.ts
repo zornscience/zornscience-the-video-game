@@ -287,7 +287,7 @@ describe('the auditorium layout (outline section 6)', () => {
     }
   });
 
-  it('no projection screen and no LOADING DOCK sign: the last spotlight just unlocks the basement door', () => {
+  it('no goal projection screen (the Playbook screen is only scenery) and no LOADING DOCK sign: the last spotlight just unlocks the basement door', () => {
     const d = L.auditorium! as unknown as Record<string, unknown>;
     expect(d.screen).toBeUndefined();
     expect(Object.keys(AUDITORIUM_WORDS)).not.toContain('dock');

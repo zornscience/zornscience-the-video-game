@@ -81,7 +81,7 @@ export function warmStep(job: WarmJob, state: SimState, tune: Tunables, options:
   do {
     const { x, tick } = job.queue.shift()!;
     const camera = { ...state.camera, x, prevX: x };
-    render(ctx, { ...state, camera, tick }, job.level, tune, 1, { ...options, boxes: false });
+    render(ctx, { ...state, camera, tick }, job.level, tune, 1, { ...options, boxes: false, warm: true });
   } while (job.queue.length > 0 && now() - t0 < budgetMs);
   return job.queue.length === 0;
 }

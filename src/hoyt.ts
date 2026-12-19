@@ -118,14 +118,25 @@ export class HoytClock {
 
 const clocks = new WeakMap<Level, HoytClock>();
 
-/** Draw Mr. Hoyt if this level has him and he is on screen. Call it with the room, before anything in play. */
-export function drawHoyt(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number): void {
+/**
+ * What Mr. Hoyt shows this frame in `level`. A live draw goes through the level's HoytClock, so he applauds Mr. Zorn;
+ * `warm` marks an off-screen warm-up draw (warm.ts), whose ticks are made up: it shows his rehearsal at that tick
+ * and leaves the live clock alone.
+ */
+export function hoytView(level: Level, tick: number, zornX: number, warm = false): HoytView | null {
   const stretch = level.auditorium?.hoyt;
-  // His sheet is scenery (pack.ts SCENERY): the auditorium starts without it, and he is left out until it is in.
-  if (!stretch || !sheetReady('hoyt')) return;
+  if (!stretch) return null;
+  if (warm) return hoytAt(stretch.from, stretch.to, tick);
   let clock = clocks.get(level);
   if (!clock) clocks.set(level, (clock = new HoytClock()));
-  const v = clock.view(stretch.from, stretch.to, tick, zornX);
+  return clock.view(stretch.from, stretch.to, tick, zornX);
+}
+
+/** Draw Mr. Hoyt if this level has him and he is on screen. Call it with the room, before anything in play. */
+export function drawHoyt(ctx: Ctx, level: Level, camX: number, tick: number, zornX: number, warm = false): void {
+  // His sheet is scenery (pack.ts SCENERY): the auditorium starts without it, and he is left out until it is in.
+  if (!level.auditorium?.hoyt || !sheetReady('hoyt')) return;
+  const v = hoytView(level, tick, zornX, warm)!;
   const A = HOYT_ANCHOR;
   const x = Math.round(v.x - camX) - A.x;
   if (x + A.w < 0 || x > VIEW.width) return;
