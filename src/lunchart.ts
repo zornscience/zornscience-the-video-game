@@ -5,7 +5,7 @@
 import { drawTextCentred, textWidth } from './font';
 import { TRAY_RIDER_SINK, trayDue, trayRect, trayRiderDown, trayRiderRect, type BeltDef, type Level, type Rect, type Solid } from './level';
 import { BELT, LUNCH_WORDS, STACK, TABLE } from './lunch';
-import { pack, type PackId } from './pack';
+import { pack } from './pack';
 import { C, rect, type Ctx } from './palette';
 import { ART, blank, poly, put, put1, px, sprite, type Sprite } from './pix';
 import { LUNCH_FIGHT_SIZES } from './lunchfightpack';
@@ -196,14 +196,6 @@ function hatch(lit: boolean): Sprite {
     for (let x = 2; x < 10; x += 3) px(g, K.steelLo, x, 11, 2, h - 7);
     return g;
   });
-}
-
-/** A student crouched under a table, knees hugged (art prompt 16): the largest frame's size. Faces right. */
-export const STUDENT = LUNCH_FIGHT_SIZES.student;
-
-/** One of the four students, peeking over their knees or ducking with arms over their head. */
-function student(look: number, cover: boolean): Sprite {
-  return pack(`student-${look % 4}-${cover ? 'cover' : 'peek'}` as PackId);
 }
 
 /**
@@ -435,20 +427,8 @@ export function drawLunchSolid(ctx: Ctx, s: Solid, level: Level, camX: number): 
   }
 }
 
-/**
- * Table tops, and the students hiding under them. He is drawn after them: walking the aisle he passes
- * in front, and standing on one he is on it. The students are only scenery; each trembles, and covers
- * its head while food is flying or a Staticling is close.
- */
-export function drawLunchTops(ctx: Ctx, level: Level, camX: number, tick = 0, near: (x: number) => boolean = () => false): void {
-  for (const k of level.lunch?.hiding ?? []) {
-    const x = k.x - camX;
-    if (!on(x - STUDENT.w / 2, STUDENT.w)) continue;
-    const cover = near(k.x);
-    const shake = cover ? (Math.floor(tick / 3 + k.look) % 2) : Math.floor(tick / 40 + k.look) % 4 === 0 ? 1 : 0;
-    const art = student(k.look, cover);
-    put(ctx, art, Math.round(x - art.width / ART / 2) + shake, level.floorY - art.height / ART, k.dir < 0);
-  }
+/** Table tops. He is drawn after them: walking the aisle he passes in front, and standing on one he is on it. */
+export function drawLunchTops(ctx: Ctx, level: Level, camX: number): void {
   for (const t of level.tops ?? []) {
     if (t.kind !== 'round' && t.kind !== 'long') continue;
     const size = TABLE[t.kind];
