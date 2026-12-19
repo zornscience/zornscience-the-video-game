@@ -486,7 +486,8 @@ export function drawProjector(
     const bx = d === 1 ? x - 16 : x + w + 3;
     for (let i = 0; i < 3; i++) edged(ctx, C.white, bx + ((tick + i * 3) % 4), top + 5 + i * 8, 12 - i * 3, 1, C.steelLo);
   }
-  // Nick, Dec 18: no chalk pips, contact arrow or burst over a recovering cart, where the riders sit.
+  // Nick, Dec 18: no chalk pips, contact arrow or burst over a recovering cart, where the riders sit (superseded in
+  // ZornScience-Revised-Game-Plan.md). Recovery reads from the dark recover pose, the dazed riders and, at a lane's end, braking marks.
   if (pr.phase === 'recover' && pr.stop !== 'wall') {
     // Stopped by itself at the end of its lane: braking marks behind the wheels, on the floor.
     ctx.fillStyle = C.steelDark;
@@ -654,7 +655,7 @@ export function render(
     const pr = state.projectors[i]!;
     const x = Math.round(lerp(pr.prevX, pr.x, alpha)) - camX;
     if (x > VIEW.width + 20 || x + tune.projectorWidth < -20) continue;
-    // No NO SIGNAL box over a stopped cart (Nick, Dec 17): every cart shows only its arrow and countdown pips.
+    // No NO SIGNAL box over a stopped cart (Nick, Dec 17), and no arrow or countdown pips either (Dec 18): only the cart and its riders.
     drawProjector(ctx, x, level.floorY, tune, pr, state.tick);
   }
   for (let i = 0; i < state.carts.length; i++) {
