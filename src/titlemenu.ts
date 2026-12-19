@@ -108,6 +108,10 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     for (const name of Object.keys(panels) as Panel[]) panels[name].hidden = name !== next;
     refresh();
     focus.focus({ preventScroll: true });
+    // A panel's heading is above the button that opened it, and on a short or
+    // zoomed window it can start off screen: bring it into view. Back keeps the
+    // menu where it was.
+    if (next !== 'main') focus.scrollIntoView({ block: 'nearest' });
   }
 
   start.addEventListener('click', options.start);

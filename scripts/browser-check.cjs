@@ -637,6 +637,21 @@ async function titleMenu(browser) {
   await mobile.tap('#title-about-back');
   check('About and Back work by touch', await mobile.isVisible('#title-start'));
   await phone.close();
+
+  // A short or zoomed window (320 x 200 CSS px): opening How to Play from the
+  // keyboard, scrolled down to its button, must bring the focused heading into view.
+  const tiny = await browser.newContext({ viewport: { width: 320, height: 200 } });
+  const small = await tiny.newPage();
+  await small.goto(PAGE);
+  await small.waitForSelector('#title-help', { state: 'visible' });
+  await small.evaluate(() => { const b = document.getElementById('title-help'); b.scrollIntoView({ block: 'end' }); b.focus({ preventScroll: true }); });
+  await small.keyboard.press('Enter');
+  const head = await small.evaluate(() => {
+    const r = document.getElementById('title-help-heading').getBoundingClientRect();
+    return { focus: document.activeElement?.id, top: r.top, bottom: r.bottom, vh: innerHeight };
+  });
+  check('320x200: How to Play from the keyboard shows its focused heading', head.focus === 'title-help-heading' && head.top >= 0 && head.bottom <= head.vh, `heading ${head.top.toFixed(0)} to ${head.bottom.toFixed(0)} of ${head.vh}`);
+  await tiny.close();
 }
 
 // ---- Title theme ----------------------------------------------------------------
