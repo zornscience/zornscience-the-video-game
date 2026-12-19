@@ -243,6 +243,7 @@ export interface SimState {
   brassWoke: boolean; // the awakening scene has played this attempt: a respawn does not play it again
   surges: SurgeState[]; // radiation surges along the basement floor (Level 9), right to left
   surgeT: number; // steps since the surges went live, -1 while they are not
+  surgeLane: number; // the surface a new surge runs along, px: where his feet last stood, the floor while he rides a lift
   dobok: boolean; // he has changed into his taekwondo dobok this attempt: a respawn keeps it on
   latch: number; // landings on the jammed copier so far. Like atoms, they count after a wipeout.
   roamer: RoamerState | null; // the jammed copier (Level 5)
@@ -535,6 +536,7 @@ function resetThreats(state: SimState, level: Level, tune: Tunables): void {
   state.brass = level.brass ? brassStart(level.brass) : null;
   state.surges = [];
   state.surgeT = -1;
+  state.surgeLane = level.floorY;
   state.roamer = level.roamer ? roamerStart(level.roamer, tune, state.wipeouts) : null;
 }
 
@@ -738,6 +740,7 @@ export function createState(level: Level, tune: Tunables, lives: number = tune.s
     brassWoke: false,
     surges: [],
     surgeT: -1,
+    surgeLane: level.floorY,
     dobok: false,
     latch: 0,
     roamer: null,
@@ -1770,13 +1773,16 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
   stepCamera(state, level, tune);
 }
 
-/** Radiation surges (Level 9): along the floor, right to left, until he reaches the chamber door. */
+/** Radiation surges (Level 9): right to left at the height he is moving at, until he reaches the chamber door. */
 function stepSurges(state: SimState, level: Level, tune: Tunables): void {
   const def = level.surges;
   if (!def) return;
   const p = state.player;
+  // A new one runs along whatever he last stood on: the floor, a shelf, the landing, the catwalk, the pipes.
+  // On a lift it would cross his path as he rises, so then it keeps to the floor under him.
+  if (p.grounded) state.surgeLane = state.lift >= 0 ? level.floorY : p.y + tune.playerHeight;
   const live = state.mode === 'play' && surgesLive(def, p.x + tune.playerWidth / 2, state.brassWoke);
-  state.surgeT = stepSurgeList(def, state.surges, state.surgeT, live, p.x + tune.playerWidth, state.camera.x, level.floorY, level.solids);
+  state.surgeT = stepSurgeList(def, state.surges, state.surgeT, live, p.x + tune.playerWidth, state.camera.x, state.surgeLane, level.solids);
   if (state.surges.some((sg) => sg.age === 0)) state.events.push('surge');
   // Through the chamber door: they are over, the ones still in flight too.
   if (state.brassWoke) state.surges.length = 0;
@@ -2007,7 +2013,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
     }
   }
   for (const sg of state.surges) {
-    const r = surgeHurtRect(level.floorY, sg.x);
+    const r = surgeHurtRect(sg.y, sg.x);
     if (overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.booms.length; i++) {

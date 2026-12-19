@@ -834,7 +834,7 @@ export function render(
         return [tray, rider].filter((r) => r !== null);
       }),
     ];
-    hurts.push(...state.surges.map((sg) => surgeHurtRect(level.floorY, sg.x)));
+    hurts.push(...state.surges.map((sg) => surgeHurtRect(sg.y, sg.x)));
     for (const r of hurts) ctx.strokeRect(Math.round(r.x - camX) + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     ctx.strokeStyle = '#3bff8a';
     ctx.strokeRect(level.exit.x - camX + 0.5, level.exit.y + 0.5, level.exit.w - 1, level.exit.h - 1);
