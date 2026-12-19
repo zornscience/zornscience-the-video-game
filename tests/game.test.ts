@@ -87,20 +87,20 @@ describe('stage cards', () => {
     expect(game.dismissStageCard()).toBe(false);
   });
 
-  it('every stage with a challenge or a bell has an objective, in both languages', () => {
+  it('every stage with a challenge or a bell has an objective', () => {
     for (const entry of LEVELS) {
       const key = OBJECTIVES[entry.level.id];
       if (entry.level.task || entry.level.jam || entry.level.countdown) expect(key, entry.level.id).toBeDefined();
-      if (key) for (const lang of ['en', 'es'] as const) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(20);
+      if (key) for (const lang of ['en'] as const) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(20);
     }
   });
 
-  it('an objective card with switches to find names where every one is, in both languages', () => {
+  it('an objective card with switches to find names where every one is', () => {
     for (const entry of LEVELS) {
       const key = OBJECTIVES[entry.level.id];
       const wheres = (entry.level.task?.targets ?? []).flatMap((t) => (t.where ? [t.where] : []));
       if (!key || wheres.length === 0) continue;
-      for (const lang of ['en', 'es'] as const) {
+      for (const lang of ['en'] as const) {
         for (const w of wheres) expect(STRINGS[lang][key], `${lang} ${key} names ${w}`).toContain(STRINGS[lang][w]);
       }
     }
@@ -150,7 +150,7 @@ describe('opening scene', () => {
     expect(SCENES.intro).toHaveLength(10);
     for (const p of SCENES.intro) {
       expect(p.seconds).toBeLessThanOrEqual(7);
-      const chars = Math.max(STRINGS.en[p.caption].length, STRINGS.es[p.caption].length);
+      const chars = STRINGS.en[p.caption].length;
       // The last frame holds 0.8 s, unless the caption needs longer: 1 s to find it plus 50 ms per character.
       expect(autoPanelSeconds(p)).toBeCloseTo(Math.max(p.seconds + AUTO_TAIL, 1 + chars * 0.05), 9);
       expect(autoPanelSeconds(p) - p.seconds).toBeLessThanOrEqual(1.5);
@@ -353,9 +353,8 @@ describe('clearing the level', () => {
     expect(game.sceneCaption()).toEqual({ key: 'outro1', bell: false });
   });
 
-  it('neither language\'s first exit caption mentions the bell by itself', () => {
+  it('the first exit caption does not mention the bell by itself', () => {
     expect(STRINGS.en.outro1).not.toMatch(/bell/i);
-    expect(STRINGS.es.outro1).not.toMatch(/timbre/i);
   });
 
   it('a new attempt forgets the bell cue', () => {

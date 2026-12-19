@@ -45,9 +45,9 @@ export const HIGH_ATOM = 112;
 
 /** The words painted in the cafeteria. A test keeps them inside what the pixel font can draw. */
 export const LUNCH_WORDS = {
-  special: ["TODAY'S SPECIAL", 'ESPECIAL DE HOY'],
-  trayReturn: ['TRAY RETURN', 'CHAROLAS'],
-  service: ['SERVICE', 'SERVICIO'],
+  special: "TODAY'S SPECIAL",
+  trayReturn: 'TRAY RETURN',
+  service: 'SERVICE',
 } as const;
 
 type LinePart =

@@ -58,10 +58,10 @@ export const ON = { floor: 0, stair: STAIR.on, island: ISLAND.h, deck: DECK.on, 
 
 /** The words in the Field House. A test keeps them inside what the pixel font can draw. */
 export const FIELDHOUSE_WORDS = {
-  house: ['FIELD HOUSE', 'PABELLÓN'],
-  track: ['TRACK IN USE', 'PISTA EN USO'],
-  stage: ['AUDITORIUM', 'AUDITORIO'],
-  start: ['START', 'SALIDA'],
+  house: ['FIELD HOUSE'],
+  track: ['TRACK IN USE'],
+  stage: ['AUDITORIUM'],
+  start: ['START'],
 } as const;
 
 type DeckPlan = { id: string; x: number; to: number; on: number };

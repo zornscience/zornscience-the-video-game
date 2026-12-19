@@ -44,11 +44,11 @@ export const ON = { floor: 0, riser: RISER.on, steps: STEPS.up, catwalk: CATWALK
 
 /** The words in the auditorium. A test keeps them inside what the pixel font can draw. */
 export const AUDITORIUM_WORDS = {
-  stage: ['STAGE LEFT', 'IZQUIERDA'],
-  quiet: ['QUIET PLEASE', 'SILENCIO'],
-  school: ['FAIR VERONA', 'FAIR VERONA'],
-  check: ['TECH CHECK', 'PRUEBA'],
-  basement: ['BASEMENT', 'SÓTANO'], // on the old door's tag; never a wall sign
+  stage: ['STAGE LEFT'],
+  quiet: ['QUIET PLEASE'],
+  school: ['FAIR VERONA'],
+  check: ['TECH CHECK'],
+  basement: ['BASEMENT'], // on the old door's tag; never a wall sign
 } as const;
 
 type SurfacePlan = { id: string; x: number; on: number };

@@ -288,8 +288,8 @@ export function drawWelcome(ctx: Ctx, floorY: number, camX: number, xs: readonly
 
 // ---- On the walls -------------------------------------------------------------------------
 
-/** The wall TV under its banner, with its cable hanging down: 74 x 70. The banner is the same in either language. */
-export function wallTv(banner: readonly [string, string]): Sprite {
+/** The wall TV under its banner (one or two lines), with its cable hanging down: 74 x 70. */
+export function wallTv(banner: readonly string[]): Sprite {
   return sprite(`officedecor:tv:${banner.join('|')}`, () => {
     const w = 74 * ART;
     const h = 70 * ART;
@@ -299,8 +299,11 @@ export function wallTv(banner: readonly [string, string]): Sprite {
     box(g, '#d9b23a', 0, 0, w, bh);
     box(g, '#1f2f6b', 2, 2, w - 4, bh - 4);
     box(g, '#2c3f86', 2, 2, w - 4, 2);
-    drawTextCentred(g, banner[0], w / 2, 6, '#f2c230');
-    drawTextCentred(g, banner[1], w / 2, 16, '#ffffff');
+    if (banner.length === 1) drawTextCentred(g, banner[0]!, w / 2, 11, '#f2c230');
+    else {
+      drawTextCentred(g, banner[0]!, w / 2, 6, '#f2c230');
+      drawTextCentred(g, banner[1]!, w / 2, 16, '#ffffff');
+    }
     for (const bx of [6, w - 14]) {
       box(g, '#f08a2c', bx, 4, 3, 4);
       box(g, '#f08a2c', bx + 4, 4, 3, 4);

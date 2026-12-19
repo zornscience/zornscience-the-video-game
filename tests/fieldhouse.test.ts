@@ -418,9 +418,8 @@ describe('the far door and the no-food notices (Dec 17)', () => {
     }
   });
 
-  it('say no food or drink is permitted in the Field House, in both languages, inside the pixel font', () => {
+  it('say no food or drink is permitted in the Field House, inside the pixel font', () => {
     expect([STRINGS.en.noFood1, STRINGS.en.noFood2, STRINGS.en.noFood3].join(' ')).toBe('NO FOOD OR DRINK IS PERMITTED IN THE FIELD HOUSE');
-    expect([STRINGS.es.noFood1, STRINGS.es.noFood2, STRINGS.es.noFood3].join(' ')).toMatch(/PROHIBIDO COMER Y BEBER/);
   });
 });
 
@@ -516,7 +515,7 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
 
   it('the stage card states the race, and the coach’s art is cut at about his height', () => {
     expect(OBJECTIVES.fieldhouse).toBe('goalRace');
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       expect(STRINGS[lang].hudRaceLead).toContain('{s}');
       expect(STRINGS[lang].hudRaceBehind).toContain('{s}');
     }
@@ -541,10 +540,10 @@ describe('the Field House’s words', () => {
     for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.from).toBe(sorted[i - 1]!.to);
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     const scenes = [...SCENES.fieldIntro, ...SCENES.fieldOutro].map((p) => p.caption);
     const extra: StringKey[] = ['goalRace', 'hudRaceStart', 'hudRaceLead', 'hudRaceBehind', 'hudRaceTie', 'raceLostTitle', 'raceLostText', 'raceLostRetry', 'toastRaceLost'];
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of [...keys, ...scenes, ...extra]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
@@ -552,9 +551,9 @@ describe('the Field House’s words', () => {
     }
   });
 
-  it('the words painted in the Field House stay inside the pixel font, in both languages', () => {
+  it('the words painted in the Field House stay inside the pixel font', () => {
     const words: string[] = Object.values(FIELDHOUSE_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordLapTimer', 'wordAuditorium', 'noFoodTitle', 'noFood1', 'noFood2', 'noFood3'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en'] as const) for (const k of ['wordLapTimer', 'wordAuditorium', 'noFoodTitle', 'noFood1', 'noFood2', 'noFood3'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 
@@ -573,7 +572,7 @@ describe('the Field House’s words', () => {
     const all = Object.values(STRINGS.en).filter((v) => /basement under the basement/i.test(v));
     expect(all).toHaveLength(1);
     expect(STRINGS.en.basementIntro1).toMatch(/basement under the basement/i);
-    for (const lang of ['en', 'es'] as const) for (const k of ['hintFhExit', 'toastRaceLost', 'fieldOutro1', 'fieldOutro2'] as const) expect(STRINGS[lang][k]).not.toMatch(/hatch|trampilla|basement|sótano/i);
+    for (const lang of ['en'] as const) for (const k of ['hintFhExit', 'toastRaceLost', 'fieldOutro1', 'fieldOutro2'] as const) expect(STRINGS[lang][k]).not.toMatch(/hatch|trampilla|basement|sótano/i);
   });
 
   it('two arrival panels and two exit panels, long enough to read', () => {

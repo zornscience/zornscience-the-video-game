@@ -201,7 +201,7 @@ function drawScaffold(ctx: Ctx, s: Rect, camX: number): void {
 }
 
 /** Site dressing across the galleria: cones, barrels, dust sheets, tape and signs. Behind everything in play. */
-export function drawConstructionDecor(ctx: Ctx, level: Level, camX: number, words: { sign: readonly [string, string] }): void {
+export function drawConstructionDecor(ctx: Ctx, level: Level, camX: number, words: { sign: string }): void {
   const d = level.galleria?.construction;
   if (!d) return;
   for (const sh of d.sheets) {
@@ -221,17 +221,15 @@ export function drawConstructionDecor(ctx: Ctx, level: Level, camX: number, word
   for (const sg of d.signs) {
     const x = Math.round(sg.x - camX);
     if (!on(x - 60, 120)) continue;
-    const [a, b] = words.sign;
-    const w = Math.max(textWidth(a), textWidth(b)) + 10;
+    const w = textWidth(words.sign) + 10;
     const left = Math.round(x - w / 2);
     // Hung on two wires from the roof truss, like the CAFETERIA signs.
     const roof = level.top + 30;
     rect(ctx, INK, left + 6, roof, 1, sg.y - roof);
     rect(ctx, INK, left + w - 7, roof, 1, sg.y - roof);
-    boxed(ctx, '#f08a24', left, sg.y, w, 24);
+    boxed(ctx, '#f08a24', left, sg.y, w, 15);
     rect(ctx, '#ffb060', left, sg.y, w, 1);
-    drawTextCentred(ctx, a, x, sg.y + 4, INK);
-    drawTextCentred(ctx, b, x, sg.y + 14, INK);
+    drawTextCentred(ctx, words.sign, x, sg.y + 4, INK);
   }
   for (const lamp of d.lamps) {
     const x = Math.round(lamp.x - camX);

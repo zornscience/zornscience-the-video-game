@@ -75,17 +75,17 @@ function wrap(x: number, period: number): number {
 // ---- Pieces drawn in code -----------------------------------------------------------
 
 /** A sign board with one line in each language. */
-function board(words: readonly [string, string], fill: string = K.teal): Sprite {
+function board(words: readonly string[], fill: string = K.teal): Sprite {
   return sprite(`office:board:${words[0]}:${fill}`, () => {
-    const one = words[0] === words[1];
-    const w = Math.max(textWidth(words[0]), textWidth(words[1])) + 10;
+    const one = words.length === 1;
+    const w = Math.max(...words.map((word) => textWidth(word))) + 10;
     const h = one ? 14 : 23;
     const g = blank(w, h);
     rect(g, K.ink, 0, 0, w, h);
     rect(g, fill, 1, 1, w - 2, h - 2);
     rect(g, K.tealHi, 1, 1, w - 2, 1);
-    drawTextCentred(g, words[0], w / 2, 4, C.signText);
-    if (!one) drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
+    drawTextCentred(g, words[0]!, w / 2, 4, C.signText);
+    if (!one) drawTextCentred(g, words[1]!, w / 2, 13, C.signTextLo);
     return g;
   });
 }
@@ -281,7 +281,7 @@ function hrIcon(g: Ctx, kind: PosterKind, w: number, two: string): void {
 
 // ---- The room ------------------------------------------------------------------------
 
-export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>, notes: OfficeNotes = OFFICE_NOTES.en): void {
+export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, tick: number, posters?: Partial<Record<PosterKind, readonly string[]>>, notes: OfficeNotes = OFFICE_NOTES): void {
   const d = level.office;
   if (!d) return;
   const floorY = level.floorY;
@@ -378,7 +378,7 @@ export function drawCopier(ctx: Ctx, x: number, floorY: number, big: boolean, po
   put(ctx, art, x + w / 2 - (a.left + a.w / 2) + shiver, floorY - art.height / 2);
 }
 
-export function drawOfficeSolid(ctx: Ctx, s: Solid, level: Level, state: SimState, camX: number, tick: number, notes: OfficeNotes = OFFICE_NOTES.en): void {
+export function drawOfficeSolid(ctx: Ctx, s: Solid, level: Level, state: SimState, camX: number, tick: number, notes: OfficeNotes = OFFICE_NOTES): void {
   const x = s.x - camX;
   if (x > W + 60 || x + s.w < -60) return;
   if (s.kind === 'copier') {

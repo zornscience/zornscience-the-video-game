@@ -78,17 +78,17 @@ function wrap(x: number, period: number): number {
 }
 
 /** A sign board with one line in each language. */
-function board(words: readonly [string, string], fill: string = K.teal): Sprite {
+function board(words: readonly string[], fill: string = K.teal): Sprite {
   return sprite(`gym:board:${words[0]}:${fill}`, () => {
-    const one = words[0] === words[1];
-    const w = Math.max(textWidth(words[0]), textWidth(words[1])) + 10;
+    const one = words.length === 1;
+    const w = Math.max(...words.map((word) => textWidth(word))) + 10;
     const h = one ? 14 : 23;
     const g = blank(w, h);
     rect(g, K.ink, 0, 0, w, h);
     rect(g, fill, 1, 1, w - 2, h - 2);
     rect(g, K.tealHi, 1, 1, w - 2, 1);
-    drawTextCentred(g, words[0], w / 2, 4, C.signText);
-    if (!one) drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
+    drawTextCentred(g, words[0]!, w / 2, 4, C.signText);
+    if (!one) drawTextCentred(g, words[1]!, w / 2, 13, C.signTextLo);
     return g;
   });
 }

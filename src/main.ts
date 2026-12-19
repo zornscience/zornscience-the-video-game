@@ -22,8 +22,8 @@ import { BRASS_HITS } from './brassfight';
 import { raceLead } from './race';
 import { atomCounter, bellTicks, exitLocked, jamCleared, placePlayer, trayRiderLive } from './sim';
 import { drawScene } from './sceneart';
-import { CAMPAIGN_KEY, LANG_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
-import { STRINGS, chooseLang, type Lang, type StringKey } from './strings';
+import { CAMPAIGN_KEY, SOUND_KEY, browserStorage, readCampaignState, readSetting, writeSetting, type CampaignSnapshot } from './storage';
+import { STRINGS, type StringKey } from './strings';
 import { OFFICE_NOTES, posterLines } from './office';
 import { ToastLane, type Toast } from './toasts';
 import { goalTargets } from './goals';
@@ -138,7 +138,8 @@ const game = new Game(LEVELS, TUNE, storage, {
   betweenScenes: BETWEEN_LEVEL_SCENES || params.has('allscenes'),
 });
 
-let lang: Lang = chooseLang(params.get('lang'), readSetting(storage, LANG_KEY), navigator.language);
+// The game is English only (Nick, Dec 18). Kept as a name for number formatting and the test snapshot.
+const lang = 'en';
 let paused = false;
 let touchSeen = false;
 // Which wording the captions use. Starts from the device type, then follows
@@ -160,12 +161,11 @@ const CARD_LOCKOUT_MS = 500; // results and Game Over ignore presses this long a
 const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card covers it
 const TOAST_MS = 2600;
 
-const t = (key: StringKey): string => STRINGS[lang][key];
+const t = (key: StringKey): string => STRINGS.en[key];
 let screenWords: ScreenWords; // filled by applyLang()
 let titleCampaign: CampaignSnapshot | undefined;
 const titleMenu = setupTitleMenu(titleScreen, {
   text: t,
-  language: () => lang,
   soundOn: () => !sfx.muted,
   start: () => startGame(false),
   resume: () => startGame(true),
@@ -175,10 +175,9 @@ const titleMenu = setupTitleMenu(titleScreen, {
     return save ? t('menuContinue').replace('{n}', String(save.level + 1)) : null;
   },
   toggleSound: () => setMuted(!sfx.muted),
-  toggleLanguage: () => setLang(lang === 'en' ? 'es' : 'en'),
 });
 
-// ---- Language ---------------------------------------------------------------
+// ---- Words on the page ------------------------------------------------------
 
 function applyLang(): void {
   document.documentElement.lang = lang;
@@ -218,8 +217,8 @@ function applyLang(): void {
       card: t('wordCard'),
       capsule: t('wordCapsule'),
       station: t('wordReturnStation'),
-      posters: posterLines(lang),
-      notes: OFFICE_NOTES[lang],
+      posters: posterLines(),
+      notes: OFFICE_NOTES,
     },
     gym: { fieldHouse: t('wordFieldHouse'), launchers: t('wordLaunchers') },
     auditorium: { rehearsal: t('wordRehearsal'), seeScreen: t('wordSeeScreen'), survey: t('wordSurvey'), stage: t('wordStage'), basement: t('wordBasement') },
@@ -234,12 +233,6 @@ function applyLang(): void {
   lastHealth = '';
   lastTimeLabel = '';
   bellSecond = -1;
-}
-
-function setLang(next: Lang): void {
-  lang = next;
-  writeSetting(storage, LANG_KEY, lang);
-  applyLang();
 }
 
 // ---- Cards: pause, results, Game Over ---------------------------------------
@@ -269,20 +262,14 @@ function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
   cardBack.removeAttribute('aria-label'); // only the pause card's Restart carries a longer spoken label
   if (kind === 'loaderror') {
-    // This card can open before the player has had a chance to pick a language,
-    // and the Language button is behind it, so it says everything in both.
-    const other: Lang = lang === 'en' ? 'es' : 'en';
     cardNext.hidden = true;
     // When it is the next level that will not load, the level just cleared can still be played.
     cardBack.hidden = artFor !== 'next';
-    cardBack.textContent = `${t('replay')} · ${STRINGS[other].replay}`;
+    cardBack.textContent = t('replay');
     cardTitle.textContent = t('loadErrorTitle');
     cardBody.append(node('p', t('loadErrorText')));
-    const second = node('p', `${STRINGS[other].loadErrorTitle}. ${STRINGS[other].loadErrorText}`, 'fine');
-    second.lang = other;
-    cardBody.append(second);
     const key: StringKey = artLoading ? 'loadBusy' : 'loadRetry';
-    cardButton.textContent = `${t(key)} · ${STRINGS[other][key]}`;
+    cardButton.textContent = t(key);
     cardButton.setAttribute('aria-disabled', String(artLoading));
     return;
   }
@@ -1348,7 +1335,7 @@ function setLevelMusic(track: LoopTrack | null): void {
 // The game starts once the artwork of its first level has loaded. If a sheet
 // is missing it does not start: a level drawn without Mr. Zorn, or with a cart
 // that hits but cannot be seen, is not playable. The player gets a card that
-// says so in both languages, and its button asks again for whatever is missing.
+// says so, and its button asks again for whatever is missing.
 //
 // Level 1 does not wait for Level 2's sheets. Those are fetched behind play,
 // and checked again at the step into Level 2: if they are not in by then, the
@@ -1690,8 +1677,6 @@ if (DEBUG_HOOK) {
        * Start a fresh attempt with the scripted player in control from its
        * first step, so the run can be compared step for step with dryRun().
        */
-      // The language button left the in-game toolbar (Nick, Dec 11); checks switch it here, as the title screen's Options do.
-      toggleLanguage: () => setLang(lang === 'en' ? 'es' : 'en'),
       runBot: (name: RouteName, mode: 'keys' | 'touch') => {
         const chosen = route(name);
         const mem = bot.newBotMemory();

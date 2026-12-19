@@ -774,10 +774,10 @@ describe('Level 4 captions and words', () => {
     for (const c of LUNCH.captions) expect(c.touch).toBe(c.keys); // nothing here names a key or a button
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     const scenes = [...SCENES.lunchIntro, ...SCENES.lunchOutro].map((p) => p.caption);
     for (const key of [...used, 'toastBelt' as const, ...scenes]) expect(keys).toContain(key);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of [...used, 'toastBelt' as const, ...scenes]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
@@ -809,9 +809,6 @@ describe('Level 4 captions and words', () => {
       expect(STRINGS.en[key], key).toMatch(/tray/);
       expect(STRINGS.en[key], key).toMatch(/jump/i);
       expect(STRINGS.en[key], key).toMatch(/lamp/);
-      expect(STRINGS.es[key], key).toMatch(/charola/);
-      expect(STRINGS.es[key], key).toMatch(/s[aá]lta/i);
-      expect(STRINGS.es[key], key).toMatch(/luz/);
     }
     expect(STRINGS.en.hintTrayAhead).toMatch(/runs against you/);
     expect(startOf('hintBeltAgainst')).toBeLessThanOrEqual(belts[1]!.x + T);
@@ -885,15 +882,11 @@ describe('Level 4 captions and words', () => {
     expect(STRINGS.en.hintTrayPast).toMatch(/do not move/);
     expect(STRINGS.en.hintLunchCheckpoint2).not.toMatch(/is full|refill/i); // a check-in does not touch the life bar
     expect(STRINGS.en.resultsGoldHintLunch).toContain(String(LUNCH.atoms.length));
-    expect(STRINGS.es.resultsGoldHintLunch).toContain(String(LUNCH.atoms.length));
   });
 
-  it('the words painted in the cafeteria stay inside the pixel font, in both languages', () => {
-    const words = [...LUNCH_WORDS.special, ...LUNCH_WORDS.trayReturn, ...LUNCH_WORDS.service];
+  it('the words painted in the cafeteria stay inside the pixel font', () => {
+    const words = [LUNCH_WORDS.special, LUNCH_WORDS.trayReturn, LUNCH_WORDS.service];
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
-    expect(LUNCH_WORDS.special).toHaveLength(2);
-    expect(LUNCH_WORDS.trayReturn).toHaveLength(2);
-    expect(LUNCH_WORDS.service).toHaveLength(2);
   });
 
   it('its page title, results and Game Over have their own lines, and the galleria now points to it', () => {

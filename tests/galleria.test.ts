@@ -653,7 +653,7 @@ describe('Level 3 layout', () => {
       const floors = [...GALLERIA.solids.filter((s) => s.kind !== 'wall' && a.x >= s.x && a.x <= s.x + s.w).map((s) => s.y), ...GALLERIA.lifts.filter((l) => a.x >= l.x && a.x <= l.x + l.w).map((l) => l.top)];
       expect(floors, a.id).toContain(a.y + ATOM_HOVER);
     }
-    for (const lang of ['en', 'es'] as const) expect(STRINGS[lang].resultsGoldHintGalleria).toContain('41');
+    for (const lang of ['en'] as const) expect(STRINGS[lang].resultsGoldHintGalleria).toContain('41');
   });
 
   it('the cafeteria doors are on the gallery at the far end, with the tear beside them', () => {
@@ -664,7 +664,7 @@ describe('Level 3 layout', () => {
     expect(d.tear.x).toBeLessThan(e.x);
     expect(e.x - d.tear.x).toBeLessThan(5 * T);
     expect(d.tear.y).toBeLessThan(G);
-    // Signs point the way along the gallery, in both languages.
+    // Signs point the way along the gallery.
     expect(d.signs.length).toBeGreaterThanOrEqual(3);
     for (const x of d.signs) expect(d.rails.some((r) => x > r.x && x < r.x + r.w)).toBe(true);
   });
@@ -683,10 +683,10 @@ describe('Level 3 captions and words', () => {
     expect(new Set(used).size).toBe(used.length);
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     const toasts = ['toastLift'] as const;
     for (const key of [...used, ...toasts, ...SCENES.galleriaOutro.map((p) => p.caption)]) expect(keys).toContain(key);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of [...used, ...toasts]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
@@ -700,8 +700,7 @@ describe('Level 3 captions and words', () => {
     expect(hint.keys).toBe('hintGalCheckpoint2');
     expect(hint.from).toBeLessThan(stop.x); // it is read before the stamp, with the bar as it was
     expect(STRINGS.en.hintGalCheckpoint2).not.toMatch(/is full|refilled/i);
-    expect(STRINGS.es.hintGalCheckpoint2).not.toMatch(/está llena|rellenada/i);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const [key, text] of Object.entries(STRINGS[lang])) {
         if (/Checkpoint2?$/.test(key)) expect(text, key).not.toMatch(/refill|rellen/i);
       }
@@ -727,7 +726,7 @@ describe('Level 3 captions and words', () => {
     expect(captionAt(GALLERIA, GALLERIA.checkpoints[1]!.x - 24, FLOOR)!.keys).toBe('hintWellFloor');
     // The entry concourse is the route itself.
     expect(captionAt(GALLERIA, 20 * T, FLOOR)!.keys).toBe('hintGalDetour');
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       expect(STRINGS[lang].hintWellFloor.length).toBeGreaterThan(0);
       expect(STRINGS[lang].hintWellFloor.length).toBeLessThanOrEqual(90);
     }
@@ -786,12 +785,11 @@ describe('Level 3 captions and words', () => {
     expect(STRINGS.en.hintAtrium).toMatch(/fall only costs time/i);
   });
 
-  it('the words painted in the galleria stay inside the pixel font, in both languages', () => {
-    const words = [...GALLERIA_WORDS.gym, ...GALLERIA_WORDS.cafeteria, ...GALLERIA_WORDS.signs, ...GALLERIA_WORDS.plaque];
+  it('the words painted in the galleria stay inside the pixel font', () => {
+    const words = [GALLERIA_WORDS.gym, GALLERIA_WORDS.cafeteria, GALLERIA_WORDS.sign, GALLERIA_WORDS.dust, ...GALLERIA_WORDS.plaque];
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
-    expect(GALLERIA_WORDS.gym).toEqual(['GYMNASIUM', 'GIMNASIO']);
-    expect(GALLERIA_WORDS.cafeteria).toHaveLength(2);
-    expect(GALLERIA_WORDS.signs).toHaveLength(2);
+    expect(GALLERIA_WORDS.gym).toBe('GYMNASIUM');
+    expect(GALLERIA_WORDS.sign).toBe('CAFETERIA >');
   });
 
   it('its page title, results and Game Over have their own lines', () => {
@@ -1071,8 +1069,8 @@ describe('the construction zone: the beam gap first, the switch below', () => {
     }
   });
 
-  it('the yard’s hint and the new objective fit the caption lane in both languages', () => {
-    for (const lang of ['en', 'es'] as const) {
+  it('the yard’s hint and the new objective fit the caption lane', () => {
+    for (const lang of ['en'] as const) {
       for (const key of ['hintYard', 'hintHoist', 'hintHoistLocked', 'hintPallet'] as const) expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
     }
     expect(STRINGS.en.goalHoist).toMatch(/below/);

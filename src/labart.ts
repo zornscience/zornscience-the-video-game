@@ -335,7 +335,7 @@ export function drawDecor(ctx: Ctx, level: Level, gags: GagState, words: ScreenW
         rect(ctx, C.outline, pxl - h, py - h, pw + 1, ph + 1);
         rect(ctx, C.osd, pxl, py, pw, ph);
         rect(ctx, C.osdBar, pxl, py, pw, 4);
-        // The readout runs the full width, so the longer Spanish word fits; the close-up sits under it.
+        // The readout runs the full width; the close-up sits under it.
         drawText(ctx, words.autofocus, pxl + Math.floor((pw - textWidth(words.autofocus)) / 2), py + 6, C.osdAmber);
         // A close-up of the top of his head, with focus brackets closing in.
         const hx = pxl + 12;

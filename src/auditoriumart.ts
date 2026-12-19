@@ -62,17 +62,17 @@ function wrap(x: number, period: number): number {
 }
 
 /** A sign board with one line in each language. */
-function board(words: readonly [string, string]): Sprite {
+function board(words: readonly string[]): Sprite {
   return sprite(`aud:board:${words[0]}`, () => {
-    const one = words[0] === words[1];
-    const w = Math.max(textWidth(words[0]), textWidth(words[1])) + 10;
+    const one = words.length === 1;
+    const w = Math.max(...words.map((word) => textWidth(word))) + 10;
     const h = one ? 14 : 23;
     const g = blank(w, h);
     rect(g, K.ink, 0, 0, w, h);
     rect(g, K.sign, 1, 1, w - 2, h - 2);
     rect(g, K.steelHi, 1, 1, w - 2, 1);
-    drawTextCentred(g, words[0], w / 2, 4, C.signText);
-    if (!one) drawTextCentred(g, words[1], w / 2, 13, C.signTextLo);
+    drawTextCentred(g, words[0]!, w / 2, 4, C.signText);
+    if (!one) drawTextCentred(g, words[1]!, w / 2, 13, C.signTextLo);
     return g;
   });
 }
@@ -586,14 +586,13 @@ function creepyDoor(locked: boolean, open: boolean): Sprite {
       rect(g, '#101008', gx + 5, dy + 9, 1, 2);
       rect(g, '#101008', gx + 12, dy + 9, 1, 2);
       for (let x = gx + 2; x < gx + 18; x += 5) rect(g, '#6a6460', x, dy + 5, 2, 10);
-      // A crooked cardboard tag on a nail, in both languages.
-      const [en, es] = AUDITORIUM_WORDS.basement;
-      const tw = Math.max(textWidth(en), textWidth(es)) + 6;
+      // A crooked cardboard tag on a nail.
+      const [word] = AUDITORIUM_WORDS.basement;
+      const tw = textWidth(word) + 6;
       const tag = blank(tw, 20);
       rect(tag, '#1a120c', 0, 0, tw, 20);
       rect(tag, '#c9b48a', 1, 1, tw - 2, 18);
-      drawTextCentred(tag, en, tw / 2, 2, '#5a1712');
-      drawTextCentred(tag, es, tw / 2, 11, '#5a1712');
+      drawTextCentred(tag, word, tw / 2, 6, '#5a1712');
       // Hung a pixel lower on its right end: crooked, but the words stay crisp.
       const tx = Math.round(w / 2 - tw / 2);
       g.drawImage(tag.canvas, 0, 0, tw / 2, 20, tx, dy + 28, tw / 2, 20);
@@ -638,17 +637,16 @@ function creepyDoor(locked: boolean, open: boolean): Sprite {
 /** Where the art's blank tag hangs on the door, logical px from the frame's top left: its centre x and its top. */
 const TAG_AT = { x: 37, y: 47 } as const;
 
-/** The BASEMENT / SÓTANO card laid over the art's tag, a little larger so both words fit. */
+/** The BASEMENT card laid over the art's blank tag. */
 function basementTag(): Sprite {
   return sprite('aud:basement-tag', () => {
-    const [en, es] = AUDITORIUM_WORDS.basement;
-    const tw = Math.max(textWidth(en), textWidth(es)) + 6;
+    const [word] = AUDITORIUM_WORDS.basement;
+    const tw = textWidth(word) + 6;
     const g = blank(tw, 20);
     rect(g, '#3a2414', 0, 0, tw, 20);
     rect(g, '#d2a46a', 1, 1, tw - 2, 18);
     rect(g, '#b8864e', 1, 17, tw - 2, 2);
-    drawTextCentred(g, en, tw / 2, 2, '#4a120e');
-    drawTextCentred(g, es, tw / 2, 11, '#4a120e');
+    drawTextCentred(g, word, tw / 2, 6, '#4a120e');
     return g;
   });
 }
@@ -671,7 +669,7 @@ function cageBulb(lit: number): Sprite {
 export function drawAudDoor(ctx: Ctx, cx: number, floorY: number, locked: boolean, open = false, tick = 0): void {
   let left: number;
   if (frameReady('aud-basement-shut')) {
-    // Nick's art (prompt 48), with the BASEMENT / SÓTANO words drawn over its blank tag, in both languages.
+    // Nick's art (prompt 48), with BASEMENT drawn over its blank tag.
     const shown = locked ? 'aud-basement-locked' : open ? 'aud-basement-open' : 'aud-basement-shut';
     const art = pack(shown);
     const w = art.width / ART;

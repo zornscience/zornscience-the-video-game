@@ -140,7 +140,6 @@ function levelFacts(page) {
       w: Z.tune.playerWidth,
       h: Z.tune.playerHeight,
       en: Z.strings.en,
-      es: Z.strings.es,
     };
   });
 }
@@ -367,11 +366,6 @@ async function restartFromPause(page, how = 'click') {
   await press('#card-back');
 }
 
-/** The language, as the title screen's Options switch it; the in-game toolbar no longer has a button for it. */
-function toggleLang(page) {
-  return page.evaluate(() => window.__zorn.toggleLanguage());
-}
-
 function toolbarFits(page) {
   return page.evaluate(() =>
     [...document.querySelectorAll('#buttons button')].map((b) => ({ id: b.id, text: b.getAttribute('aria-label'), clipped: b.scrollWidth > b.clientWidth + 0.5, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })),
@@ -476,33 +470,33 @@ async function stageCards(browser) {
   const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
   try {
     const page = await phone.newPage();
-    await page.goto(`${PAGE}?level=3&nointro&lang=es`);
+    await page.goto(`${PAGE}?level=3&nointro`);
     await page.waitForSelector('#stage-card', { state: 'visible' });
     const fit = await page.evaluate(() => {
       const card = document.querySelector('#stage-card').getBoundingClientRect();
       const title = document.querySelector('#stage-name').getBoundingClientRect();
       return title.left >= card.left && title.right <= card.right && title.top >= card.top && title.bottom <= card.bottom;
     });
-    check('the full Spanish title fits on a small phone with HUD and pads hidden', fit &&
-      (await page.textContent('#stage-number')) === 'Nivel 3' && (await page.textContent('#stage-name')) === '¿La galería tiene segundo piso?' &&
+    check('the full title fits on a small phone with HUD and pads hidden', fit &&
+      (await page.textContent('#stage-number')) === 'Stage 3' && (await page.textContent('#stage-name')) === S.en.titleGalleria.replace(/^ZornScience: /, '') &&
       !(await page.isVisible('#status')) && !(await page.isVisible('#pad-jump')));
     const goalFit = await page.evaluate(() => {
       const r = document.querySelector('.stage-card-label').getBoundingClientRect();
       const g = document.querySelector('#stage-goal-start').getBoundingClientRect();
       return r.top >= 0 && r.bottom <= innerHeight && g.bottom <= r.bottom && g.right <= innerWidth;
     });
-    check('the Spanish objective and its tap prompt fit on a small phone', goalFit &&
-      (await page.textContent('#stage-goal-text')) === S.es.goalHoist && (await page.textContent('#stage-goal-start')) === S.es.goalStartTouch);
-    await shot(page, 'stage-card-phone-es');
+    check('the objective and its tap prompt fit on a small phone', goalFit &&
+      (await page.textContent('#stage-goal-text')) === S.en.goalHoist && (await page.textContent('#stage-goal-start')) === S.en.goalStartTouch);
+    await shot(page, 'stage-card-phone');
     await sleep(3500);
     check('the objective card waits for the player', await page.isVisible('#stage-card'));
-    const startButton = await page.getByRole('button', { name: S.es.goalStartTouch }).count();
+    const startButton = await page.getByRole('button', { name: S.en.goalStartTouch }).count();
     check('the card has a real Start button with an accessible name', startButton === 1);
     // Assistive input can activate a button with a click and no pointer press at all.
     await page.$eval('#stage-goal-start', (b) => b.click());
     await page.waitForSelector('#stage-card', { state: 'hidden', timeout: 2000 });
     check('a click on Start alone, with no pointer press, starts the stage, and the touchscreen controls appear', await page.isVisible('#pad-jump'));
-    await shot(page, 'touch-pads-phone-es');
+    await shot(page, 'touch-pads-phone-2');
   } finally {
     await phone.close();
   }
@@ -541,14 +535,14 @@ async function stageCards(browser) {
 
 // ---- Title menu -----------------------------------------------------------------
 
-/** The NOT FERPA APPROVED! stamp sits on the title picture, whatever the layout and language (Nick, Dec 17). */
+/** The NOT FERPA APPROVED! stamp sits on the title picture, whatever the layout (Nick, Dec 17). */
 async function titleStamp(browser) {
   const check = checker('title stamp');
   for (const [width, height, touch] of [[1280, 800, false], [700, 650, false], [915, 350, true], [568, 320, true], [390, 844, true], [320, 568, true]]) {
-    for (const lang of ['en', 'es']) {
+    for (const lang of ['en']) {
       const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
       const page = await ctx.newPage();
-      await page.goto(`${PAGE}?lang=${lang}`, { waitUntil: 'load' });
+      await page.goto(PAGE, { waitUntil: 'load' });
       await page.waitForSelector('#title-ferpa');
       const r = await page.evaluate(() => {
         const box = (el) => el.getBoundingClientRect();
@@ -560,7 +554,7 @@ async function titleStamp(browser) {
       const [il, it, ir, ib] = r.img;
       const [sl, st, sr, sb] = r.s;
       check(`${width}x${height} ${lang}: the stamp is on the picture`, r.text.length > 0 && sl >= il && sr <= ir && st >= it && sb <= ib, `img ${r.img.map(Math.round)}, stamp ${r.s.map(Math.round)}`);
-      if (lang === 'es' && width === 700) await shot(page, 'title-stamp-700x650-es');
+      if (width === 700) await shot(page, 'title-stamp-700x650');
       await ctx.close();
     }
   }
@@ -585,8 +579,7 @@ async function titleMenu(browser) {
   await page.click('#title-options');
   await page.click('#title-sound');
   check('Sound can be enabled from Options', await page.getAttribute('#title-sound', 'aria-pressed') === 'true');
-  await page.click('#title-language');
-  check('language switches the whole menu', await page.getAttribute('html', 'lang') === 'es' && await page.textContent('#title-options-heading') === 'Opciones');
+  check('Options has no language setting: the game is English only', !(await page.$('#title-language')) && await page.getAttribute('html', 'lang') === 'en');
   if (await page.isEnabled('#title-fullscreen')) {
     await page.click('#title-fullscreen');
     await page.waitForFunction(() => document.fullscreenElement || !document.getElementById('title-fullscreen-status').hidden);
@@ -604,19 +597,19 @@ async function titleMenu(browser) {
   await page.click('#title-start');
   await page.waitForFunction(() => window.__zorn);
   const ready = await snap(page);
-  check('Start Game opens the intro with the chosen settings', ready.phase === 'intro' && ready.lang === 'es' && !ready.muted && !(await page.isVisible('#title-screen')));
+  check('Start Game opens the intro with the chosen settings', ready.phase === 'intro' && ready.lang === 'en' && !ready.muted && !(await page.isVisible('#title-screen')));
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
   const phone = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   const mobile = await phone.newPage();
-  await mobile.goto(`${PAGE}?lang=es`);
+  await mobile.goto(PAGE);
   await shot(mobile, 'title-phone');
   const fits = await mobile.evaluate(() => {
     const start = document.getElementById('title-start').getBoundingClientRect();
     return start.width >= 48 && start.height >= 48 && start.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
   });
-  check('on a small Spanish phone, Start is visible and touch-sized', fits);
+  check('on a small phone, Start is visible and touch-sized', fits);
   await mobile.tap('#title-about');
   await mobile.tap('#title-about-back');
   check('About and Back work by touch', await mobile.isVisible('#title-start'));
@@ -1177,19 +1170,10 @@ async function desktopRules(browser) {
   const outsideStallMs = s.nowMs - before.nowMs - 1500;
   check('a 1.5 s stall is not caught up', s.tick - before.tick <= stepsIn(outsideStallMs, 12) && s.maxStepsInFrame <= 6, `${s.tick - before.tick} steps with ${outsideStallMs.toFixed(0)} ms outside the stall, max ${s.maxStepsInFrame} in one frame`);
 
-  // Language.
-  await toggleLang(page);
-  await sleep(80); // the caption lane is redrawn on the next frame
-  s = await snap(page);
-  check('switching the language turns the page Spanish, the toolbar’s spoken names too', s.lang === 'es' && (await page.evaluate(() => document.documentElement.lang)) === 'es' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.es.pause && s.caption === '', s.caption);
-  await page.reload({ waitUntil: 'load' });
+  // English only: an old ?lang=es link still opens in English.
+  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&` + 'lang=es', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__zorn);
-  check('the language choice is remembered after a reload', (await snap(page)).lang === 'es');
-  await toggleLang(page);
-  check('and switches back to English', (await snap(page)).lang === 'en' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.en.pause);
-  await page.goto(`${PAGE}?debug=1&nostagecard&allscenes&nointro&lang=es`, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__zorn);
-  check('?lang=es opens in Spanish', (await snap(page)).lang === 'es');
+  check('?lang=es is ignored: the page stays English', (await snap(page)).lang === 'en' && (await page.evaluate(() => document.documentElement.lang)) === 'en' && (await page.getAttribute('#btn-pause', 'aria-label')) === F.en.pause);
 
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
@@ -1307,9 +1291,7 @@ async function storageBlocked(browser) {
       check('a slower second clear keeps the first clear\'s time as the best so far', !s.outcome.isNew.time && s.outcome.bests.timeTicks < s.result.timeTicks, JSON.stringify(s.outcome));
       for (const [w, h] of [[320, 568], [360, 740], [740, 360]]) {
         await page.setViewportSize({ width: w, height: h });
-        for (const lang of ['es', 'en']) {
-          await toggleLang(page);
-          await sleep(80);
+        for (const lang of ['en']) {
           const z = await snap(page);
           const cg = await cardGeometry(page);
           check(`${w} x ${h}, ${lang}: the results card fits without scrolling`, z.lang === lang && cardReachable(cg), `card ${cg.card.y.toFixed(0)}..${cg.card.bottom.toFixed(0)} of ${cg.vh}, scrolls ${cg.scrolls}`);
@@ -1327,8 +1309,6 @@ async function storageBlocked(browser) {
       await page.keyboard.up('ArrowRight');
     }
   }
-  await toggleLang(page);
-  check('the language button still works', (await snap(page)).lang === 'es');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 }
@@ -1394,11 +1374,6 @@ async function jokesAndArt(browser) {
   await shot(page, 'cart-input');
   const seen = await capStop(page);
   check('nothing from the jokes, the screen, the station or the carts was written in the caption', seen.length === 0, JSON.stringify(seen));
-
-  // The wider Spanish label also keeps the table edge clear.
-  await toggleLang(page);
-  await shot(page, 'cart-input-right-es');
-  await toggleLang(page);
 
   // Stills with the colour removed, for a look at shape-only cues. Saved, not judged here.
   await page.addStyleTag({ content: '#game { filter: grayscale(1); }' });
@@ -1615,13 +1590,6 @@ async function phonePortrait(browser) {
   await page.tap('#btn-mute');
   check('Mute toggles by touch', (await snap(page)).muted === false);
   await page.tap('#btn-mute');
-  await toggleLang(page);
-  bar = await toolbarFits(page);
-  s = await snap(page);
-  check('language switches by touch; no Spanish toolbar label is clipped', s.lang === 'es' && bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
-  g = await pageGeometry(page);
-  check('Spanish: page still fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh);
-  await toggleLang(page);
   await restartFromPause(page, 'tap');
   s = await snap(page);
   check('Restart works by touch', s.runTicks === 0 && Math.abs(s.x - F.spawnX) <= 1);
@@ -1674,21 +1642,21 @@ async function phonePortrait(browser) {
   await ctx.close();
 }
 
-async function phoneSmallSpanish(browser) {
-  const check = checker('phone 320x568 es');
-  const { ctx, page, log } = await openPage(browser, { width: 320, height: 568, touch: true, query: '&lang=es' });
+async function phoneSmall(browser) {
+  const check = checker('phone 320x568');
+  const { ctx, page, log } = await openPage(browser, { width: 320, height: 568, touch: true });
   const F = await levelFacts(page);
 
   let g = await pageGeometry(page);
   let s = await snap(page);
-  check('opens in Spanish on the opening scene', s.lang === 'es' && s.caption === F.es.intro1 && (await page.textContent('#btn-skip')) === F.es.skip, s.caption);
+  check('opens on the opening scene', s.lang === 'en' && s.caption === F.en.intro1 && (await page.textContent('#btn-skip')) === F.en.skip, s.caption);
   check('opening scene: page fits with no scrolling', g.sw <= g.vw && g.sh <= g.vh, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   check('Skip is at least 48 CSS px', Math.min(g.skip.w, g.skip.h) >= 48, `${g.skip.w.toFixed(0)} x ${g.skip.h.toFixed(0)}`);
   await turnPage(page); // show the longest caption (panel 2)
   await sleep(100);
   g = await pageGeometry(page);
-  check('the longest Spanish story caption fits its lane', !g.captionClipped, (await snap(page)).caption);
-  check('the Spanish Skip button clears the artwork and touch deck', g.skip.y >= g.canvas.bottom && g.skip.bottom <= g.zoneMove.y && g.skip.right <= g.vw);
+  check('the longest story caption fits its lane', !g.captionClipped, (await snap(page)).caption);
+  check('the Skip button clears the artwork and touch deck', g.skip.y >= g.canvas.bottom && g.skip.bottom <= g.zoneMove.y && g.skip.right <= g.vw);
   await shot(page, 'phone-320-intro');
   await page.tap('#btn-skip');
   s = await snap(page);
@@ -1699,7 +1667,7 @@ async function phoneSmallSpanish(browser) {
   g = await pageGeometry(page);
   const bar = await toolbarFits(page);
   check('page fits the viewport with no scrolling', g.sw <= g.vw && g.sh <= g.vh, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
-  check('toolbar buttons are at least 48 CSS px and no Spanish label is clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  check('toolbar buttons are at least 48 CSS px and no label is clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   const minPad = Math.min(g.left.w, g.left.h, g.right.w, g.right.h, g.jump.w, g.jump.h);
   check('pads are at least 48 CSS px, below the playfield, inside the viewport', minPad >= 48 && g.left.y > g.canvas.bottom && g.left.bottom <= g.vh - 8 && g.jump.right <= g.vw, `smallest side ${minPad.toFixed(0)} px`);
   check('playfield spans the width at 16:9', Math.abs(g.canvas.w - g.vw) <= 1 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.canvas.w} x ${g.canvas.h}`);
@@ -1708,12 +1676,12 @@ async function phoneSmallSpanish(browser) {
   const want = await dryRun(page, 'zero');
   const run = await botToExit(page, 'zero', 'touch');
   s = await snap(page);
-  check('exit scene caption is Spanish and carries the bell cue on an early clear', s.caption === `${F.es.toastBell} ${F.es.outro1}` && s.bellIcon, s.caption);
+  check('exit scene caption carries the bell cue on an early clear', s.caption === `${F.en.toastBell} ${F.en.outro1}` && s.bellIcon, s.caption);
   await readOut(page);
   s = await waitFor(page, (x) => x.card === 'results', 3000, 'the exit scene to be read to its end');
   check('bot, touch pads: zero-atom clear', s.result.atoms === 0 && s.result.score === 0 && s.result.timeTicks === want.timeTicks && sameResult(s.result, run.atExit.result), secs(s.result.timeTicks));
   let cg = await cardGeometry(page);
-  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitle, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  check('second pass: results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.resultsTitle, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'phone-320-results');
   await sleep(600);
   await page.tap('#card-button');
@@ -1723,9 +1691,9 @@ async function phoneSmallSpanish(browser) {
   await page.evaluate(() => { window.__zorn.game.sim.lives = 0; });
   s = await wipeoutOnVent(page, F);
   s = await waitFor(page, (x) => x.card === 'gameover', 2500, 'the Game Over card');
-  check('Spanish Game Over caption', s.caption === F.es.toastGameOver, s.caption);
+  check('Game Over caption', s.caption === F.en.toastGameOver, s.caption);
   cg = await cardGeometry(page);
-  check('Spanish Game Over card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.gameOverTitle && (await page.textContent('#card-button')) === F.es.retry, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  check('Game Over card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.retry, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'phone-320-gameover');
   await sleep(600);
   await page.tap('#card-button');
@@ -1740,12 +1708,12 @@ async function phoneSmallSpanish(browser) {
 async function phoneLandscapeShort(browser) {
   const check = checker('phone landscape, short');
   for (const [width, height] of [[915, 350], [568, 320]]) {
-    for (const lang of ['en', 'es']) {
+    for (const lang of ['en']) {
       const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
       const page = await ctx.newPage();
       const log = { console: [], failed: [], responses: [] };
       watch(page, log);
-      await page.goto(`${PAGE}?debug=1&lang=${lang}`);
+      await page.goto(`${PAGE}?debug=1`);
       await page.waitForSelector('#title-start', { state: 'visible' });
       // The longest menu: a saved run adds Continue above Start Game.
       await page.evaluate(() => {
@@ -1852,7 +1820,7 @@ function hallFacts(page) {
       id: L.id, floorY: L.floorY, doors: L.doors, carts: L.bookCarts, coffee: L.coffee, proteins: L.proteins, spills: L.spills, exit: L.exit, total: L.atoms.length,
       doorWidth: Z.tune.doorWidth, cartW: Z.tune.bookCartWidth, cartSpeed: Z.tune.bookCartSpeed,
       bell: L.bellTime ?? Z.tune.bellTime, rushTime: L.rushTime ?? Z.tune.rushTime, w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -2618,29 +2586,27 @@ async function hallPhone(browser) {
   await shot(page, 'hall-phone-coffee-dash');
   await restart(page, F);
 
-  // Spanish.
-  await toggleLang(page);
-  await sleep(150);
+  // A second pass on the same page.
   s = await snap(page);
-  check('Spanish: the countdown label and the page title change', s.lang === 'es' && s.hud.timeLabel === F.es.hudBellIn && s.title === F.es.titleHall, `${s.hud.timeLabel}; ${s.title}`);
+  check('second pass: the countdown label and the page title are right', s.lang === 'en' && s.hud.timeLabel === F.en.hudBellIn && s.title === F.en.titleHall, `${s.hud.timeLabel}; ${s.title}`);
   const bar = await toolbarFits(page);
-  check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  check('second pass: toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   dash = await coffeeToWetFloor(page, F, thumb, jumpPad);
-  check('Spanish: the same hurried run, nothing written either', silent(dash), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
+  check('second pass: the same hurried run, nothing written either', silent(dash), [...new Set(dash.between.map((r) => r.caption))].join(' | '));
   await restart(page, F);
   await page.evaluate(() => { const sim = window.__zorn.game.sim; sim.coffee.timer = 300; sim.goggles.worn = true; });
   await sleep(120);
   g = await pageGeometry(page);
   s = await snap(page);
-  check('Spanish: with the Goggles and Coffee chips showing the page still fits', g.sw <= g.vw && g.sh <= g.vh && s.hud.chips.length === 2, s.hud.chips.join(' | '));
-  await shot(page, 'hall-phone-es');
+  check('second pass: with the Goggles and Coffee chips showing the page still fits', g.sw <= g.vw && g.sh <= g.vh && s.hud.chips.length === 2, s.hud.chips.join(' | '));
+  await shot(page, 'hall-phone-2');
   await reachExit(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
   await page.tap('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(page);
-  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleHall, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
-  await shot(page, 'hall-phone-results-es');
+  check('second pass: results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.resultsTitleHall, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'hall-phone-results-2');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -2771,8 +2737,8 @@ async function hallArtFails(browser) {
   await page.keyboard.press('Enter');
   s = await waitFor(page, (x) => x.card === 'loaderror', 3000, 'the artwork card at the step into Level 2');
   c = await cardText(page);
-  check('Next level does not start the hall without its sheet: the artwork card opens, in both languages', s.levelIndex === 0 && c.open && c.title === L1.en.loadErrorTitle && c.body.length === 2 && c.body[1].lang === 'es' && c.button === `${L1.en.loadRetry} · ${L1.es.loadRetry}`, `${c.title} / ${c.button}`);
-  check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === `${L1.en.replay} · ${L1.es.replay}` && asked.length === 1 && /hall-scenery-sheet-[^/]*\.png\?retry=\d+$/.test(asked[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
+  check('Next level does not start the hall without its sheet: the artwork card opens, in English only', s.levelIndex === 0 && c.open && c.title === L1.en.loadErrorTitle && c.body.length === 1 && c.button === L1.en.loadRetry, `${c.title} / ${c.button}`);
+  check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && (await page.textContent('#card-back')) === L1.en.replay && asked.length === 1 && /hall-scenery-sheet-[^/]*\.png\?retry=\d+$/.test(asked[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
   const tabs = await tabBothWays(page);
   check('Tab stays on the card’s two buttons; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   await shot(page, 'hall-art-fails');
@@ -2848,7 +2814,7 @@ function galleriaFacts(page) {
       captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch, locked: c.locked })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, liftSpeed: Z.tune.liftSpeed, staticWidth: Z.tune.staticWidth,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -3293,13 +3259,11 @@ async function galleriaPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
-  // Spanish.
-  await toggleLang(page);
-  await sleep(150);
+  // A second pass on the same page.
   s = await snap(page);
-  check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleGalleria && s.caption === '', `${s.title}; ${s.caption}`);
+  check('second pass: the page title is right; still no caption', s.lang === 'en' && s.title === F.en.titleGalleria && s.caption === '', `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
-  check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  check('second pass: toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   // Every caption of the level, shown in turn by holding him in the air over its stretch.
   const lanes = await page.evaluate(async ([spots, y]) => {
     const Z = window.__zorn;
@@ -3317,26 +3281,26 @@ async function galleriaPhone(browser) {
     Z.place(4, Z.level.floorY);
     return out;
   }, [F.captions, F.top + 90]);
-  const wrong = lanes.filter((l) => l.text !== '' && !(l.locked && /Locked$/.test(l.locked) && l.text === F.es[l.locked]));
+  const wrong = lanes.filter((l) => l.text !== '' && !(l.locked && /Locked$/.test(l.locked) && l.text === F.en[l.locked]));
   const clipped = lanes.filter((l) => l.clipped);
-  check(`Spanish: over all ${lanes.length} hint stretches nothing is written but a locked-way message, which fits at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  check(`second pass: over all ${lanes.length} hint stretches nothing is written but a locked-way message, which fits at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
   // The hint for the floor of a well is not on the route above, so the sweep does not show it.
   await waitFor(page, (x) => !x.toast, 8000, 'the caption lane to clear');
   await stand(page, F.checkpoints[1].x - 24, F.floorY);
   await sleep(250);
   g = await pageGeometry(page);
   s = await snap(page);
-  check('Spanish: on the floor of a well nothing is written', s.caption === '', s.caption);
+  check('second pass: on the floor of a well nothing is written', s.caption === '', s.caption);
   await stand(page, F.solids.PL.x - 30, F.gallery);
   await settle(page);
-  await shot(page, 'galleria-phone-es');
+  await shot(page, 'galleria-phone-2');
   await reachCafeteria(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
   await page.tap('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(page);
-  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleGalleria, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
-  await shot(page, 'galleria-phone-results-es');
+  check('second pass: results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.resultsTitleGalleria, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'galleria-phone-results-2');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
@@ -3430,7 +3394,7 @@ async function galleriaArtFails(browser) {
   await page.keyboard.press('Enter');
   s = await waitFor(page, (x) => x.card === 'loaderror', 3000, 'the artwork card at the step into Level 3');
   c = await cardText(page);
-  check('Next level does not start the galleria without its sheet: the artwork card opens, in both languages', s.levelIndex === 1 && c.open && c.title === H.en.loadErrorTitle && c.body.length === 2 && c.body[1].lang === 'es' && c.button === `${H.en.loadRetry} · ${H.es.loadRetry}`, `${c.title} / ${c.button}`);
+  check('Next level does not start the galleria without its sheet: the artwork card opens, in English only', s.levelIndex === 1 && c.open && c.title === H.en.loadErrorTitle && c.body.length === 1 && c.button === H.en.loadRetry, `${c.title} / ${c.button}`);
   check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && asked.length === 1 && /galleria-upper-[^/]*\.png\?retry=\d+$/.test(asked[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
   await shot(page, 'galleria-art-fails');
 
@@ -3513,7 +3477,7 @@ function lunchFacts(page) {
       captions: L.captions.map((c) => ({ at: Number.isFinite(c.from) ? (Number.isFinite(c.to) ? (c.from + c.to) / 2 : c.from + 16) : c.to - 16, keys: c.keys, touch: c.touch, locked: c.locked })),
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health, beltSpeed: Z.tune.beltSpeed, trayWidth: Z.tune.trayWidth, trayHeight: Z.tune.trayHeight, staticWidth: Z.tune.staticWidth,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -4039,13 +4003,11 @@ async function lunchPhone(browser) {
   await page.tap('#card-button');
   await waitFor(page, (x) => x.phase === 'play' && x.card === null, 2000, 'Replay');
 
-  // Spanish.
-  await toggleLang(page);
-  await sleep(150);
+  // A second pass on the same page.
   s = await snap(page);
-  check('Spanish: the page title changes; still no caption', s.lang === 'es' && s.title === F.es.titleLunch && s.caption === '', `${s.title}; ${s.caption}`);
+  check('second pass: the page title is right; still no caption', s.lang === 'en' && s.title === F.en.titleLunch && s.caption === '', `${s.title}; ${s.caption}`);
   const bar = await toolbarFits(page);
-  check('Spanish toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
+  check('second pass: toolbar labels are not clipped', bar.every((b) => !b.clipped && Math.min(b.w, b.h) >= 48), bar.map((b) => `${b.text} ${b.w.toFixed(0)}`).join(', '));
   // Every caption of the level, shown in turn by holding him in the air over its stretch.
   const lanes = await page.evaluate(async ([spots, y]) => {
     const Z = window.__zorn;
@@ -4063,41 +4025,41 @@ async function lunchPhone(browser) {
     Z.place(4, Z.level.floorY);
     return out;
   }, [F.captions, 96]);
-  const wrong = lanes.filter((l) => l.text !== '' && !(l.locked && /Locked$/.test(l.locked) && l.text === F.es[l.locked]));
+  const wrong = lanes.filter((l) => l.text !== '' && !(l.locked && /Locked$/.test(l.locked) && l.text === F.en[l.locked]));
   const clipped = lanes.filter((l) => l.clipped);
-  check(`Spanish: over all ${lanes.length} hint stretches nothing is written but a locked-way message, which fits at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
+  check(`second pass: over all ${lanes.length} hint stretches nothing is written but a locked-way message, which fits at 360 px`, lanes.length === F.captions.length && wrong.length === 0 && clipped.length === 0, [...wrong.map((l) => `wrong ${l.key}`), ...clipped.map((l) => `clipped ${l.key}`)].join(', '));
   await waitFor(page, (x) => !x.toast && x.mode === 'play', 8000, 'the caption lane to clear');
   await stand(page, F.solids.SC1.x - 40, F.floorY);
   await settle(page);
-  await shot(page, 'lunch-phone-es');
+  await shot(page, 'lunch-phone-2');
   await reachService(page, F, thumb.hold, thumb.release);
   await pastLockout(page);
   await page.tap('#btn-skip');
   await waitFor(page, (x) => x.card === 'results', 1500, 'results');
   cg = await cardGeometry(page);
-  check('Spanish results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.es.resultsTitleLunch, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
-  await shot(page, 'lunch-phone-results-es');
+  check('second pass: results card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.resultsTitleLunch, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  await shot(page, 'lunch-phone-results-2');
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
-  // The first tray on a phone, in Spanish, approached without a stop on a page that has not ridden a belt yet.
-  const first = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=4&lang=es' });
+  // The first tray on a phone, approached without a stop on a page that has not ridden a belt yet.
+  const first = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=4' });
   const rig1 = await touchRig(first.page);
   const R1 = await rig1.centre('pad-right');
-  const met = await approachFirstTray(first.page, F, F.es, () => rig1.down(1, R1), () => rig1.up(1));
+  const met = await approachFirstTray(first.page, F, F.en, () => rig1.down(1, R1), () => rig1.up(1));
   g = await pageGeometry(first.page);
-  check('multi-touch, Spanish, RIGHT held from the first belt on: he rides it, and nothing is written all the way to the tray', met.rode && met.silent, met.said.join(' | '));
-  await shot(first.page, 'lunch-phone-first-tray-es');
+  check('multi-touch, RIGHT held from the first belt on: he rides it, and nothing is written all the way to the tray', met.rode && met.silent, met.said.join(' | '));
+  await shot(first.page, 'lunch-phone-first-tray-2');
   check('first tray: no console errors or warnings', first.log.console.length === 0, first.log.console.join(' | '));
   await first.ctx.close();
 
-  // The arrival scene on a phone, in Spanish from the start.
-  const scene = await openPage(browser, { width: 360, height: 740, touch: true, query: '&level=4&lang=es' });
+  // The arrival scene on a phone.
+  const scene = await openPage(browser, { width: 360, height: 740, touch: true, query: '&level=4' });
   s = await snap(scene.page);
   g = await pageGeometry(scene.page);
-  check('the arrival scene fits a 360 px phone in Spanish: its caption is not clipped and nothing scrolls', s.phase === 'intro' && s.caption.includes(F.es.lunchIntro1) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, s.caption);
+  check('the arrival scene fits a 360 px phone: its caption is not clipped and nothing scrolls', s.phase === 'intro' && s.caption.includes(F.en.lunchIntro1) && !g.captionClipped && g.sw <= g.vw && g.sh <= g.vh, s.caption);
   await sleep(2400);
-  await shot(scene.page, 'lunch-phone-intro-es');
+  await shot(scene.page, 'lunch-phone-intro-2');
   await scene.page.tap('#btn-skip');
   s = await waitFor(scene.page, (x) => x.phase === 'play', 3000, 'play after the scene');
   check('a tap on Skip starts the level', s.levelIndex === 3 && s.scene === null);
@@ -4181,7 +4143,7 @@ async function lunchArtFails(browser) {
   await page.keyboard.press('Enter');
   s = await waitFor(page, (x) => x.card === 'loaderror', 3000, 'the artwork card at the step into Level 4');
   c = await cardText(page);
-  check('Next level does not start the cafeteria without its sheet: the artwork card opens, in both languages', s.levelIndex === 2 && c.open && c.title === G.en.loadErrorTitle && c.body.length === 2 && c.body[1].lang === 'es' && c.button === `${G.en.loadRetry} · ${G.es.loadRetry}`, `${c.title} / ${c.button}`);
+  check('Next level does not start the cafeteria without its sheet: the artwork card opens, in English only', s.levelIndex === 2 && c.open && c.title === G.en.loadErrorTitle && c.body.length === 1 && c.button === G.en.loadRetry, `${c.title} / ${c.button}`);
   const retried = asked.filter((u) => /retry=\d+$/.test(u));
   check('the card offers Try again and Replay, and asked again for the missing sheet only', s.cardButtons.join() === 'card-button,card-back' && retried.length === 1 && /lunch-cafeteria-[^/]*\.png\?retry=\d+$/.test(retried[0]), `${s.cardButtons.join()}; ${asked.join(' ')}`);
   await shot(page, 'lunch-art-fails');
@@ -4218,7 +4180,7 @@ async function lunchArtFails(browser) {
 
 // ---- A sprite sheet that does not load -------------------------------------------
 // The request for one sheet is aborted in the browser. The game must not start
-// with that art missing; it shows a card in both languages with a retry button.
+// with that art missing; it shows a card with a retry button.
 
 function cardText(page) {
   return page.evaluate(() => ({
@@ -4316,8 +4278,8 @@ async function artFails(browser) {
   await installRecorder(page);
   const F = await levelFacts(page);
   let s = await snap(page);
-  check('the card was in English first, with the Spanish under it', first.title === F.en.loadErrorTitle && first.body.length === 2 && first.body[0].text === F.en.loadErrorText && first.body[1].text === `${F.es.loadErrorTitle}. ${F.es.loadErrorText}` && first.body[1].lang === 'es' && first.button === `${F.en.loadRetry} · ${F.es.loadRetry}`, `${first.title} / ${first.button}`);
-  check('while a retry is loading the button says so and cannot be pressed twice', busy.busy && busy.button === `${F.en.loadBusy} · ${F.es.loadBusy}`, busy.button);
+  check('the card is in English only', first.title === F.en.loadErrorTitle && first.body.length === 1 && first.body[0].text === F.en.loadErrorText && first.button === F.en.loadRetry, `${first.title} / ${first.button}`);
+  check('while a retry is loading the button says so and cannot be pressed twice', busy.busy && busy.button === F.en.loadBusy, busy.button);
   check('keys: Enter on Try again starts the game at the entrance once the sheet loads', s.card === null && s.phase === 'play' && Math.abs(s.x - F.spawnX) <= 1 && s.runTicks < 30 && !s.behindInert && s.focus === 'game', `x ${s.x}, focus ${s.focus}`);
   const inked = await page.evaluate(() => {
     const scratch = document.createElement('canvas');
@@ -4340,22 +4302,22 @@ async function artFails(browser) {
   check('the only console errors are the two blocked requests', noise.length === 0 && log.console.length === 2, log.console.join(' | '));
   await ctx.close();
 
-  // Small phone, Spanish, opening scene: the prop sheet (atoms, cart, vents) is blocked.
-  check = checker('art fails to load, phone 320x568 es');
-  ({ ctx, page, log, asked, unblock } = await openBlocked(browser, { width: 320, height: 568, touch: true, query: '&lang=es', sheet: 'prop-sheet' }));
+  // Small phone, opening scene: the prop sheet (atoms, cart, vents) is blocked.
+  check = checker('art fails to load, phone 320x568');
+  ({ ctx, page, log, asked, unblock } = await openBlocked(browser, { width: 320, height: 568, touch: true, sheet: 'prop-sheet' }));
   const es = await cardText(page);
   const cg = await cardGeometry(page);
-  check('with the prop sheet blocked, the card opens before the opening scene', es.open && es.hook === 'undefined' && es.blank && es.docLang === 'es');
+  check('with the prop sheet blocked, the card opens before the opening scene', es.open && es.hook === 'undefined' && es.blank && es.docLang === 'en');
   check('the card fits on screen without scrolling', cardReachable(cg), `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
-  await shot(page, 'art-fail-phone-es');
+  await shot(page, 'art-fail-phone');
   await unblock();
   await page.tap('#card-button');
   await page.waitForFunction(() => window.__zorn, null, { timeout: 5000 });
   await installRecorder(page);
   const G = await levelFacts(page);
   s = await snap(page);
-  check('the card was in Spanish first, with the English under it', es.title === G.es.loadErrorTitle && es.body[0].text === G.es.loadErrorText && es.body[1].text === `${G.en.loadErrorTitle}. ${G.en.loadErrorText}` && es.body[1].lang === 'en' && es.button === `${G.es.loadRetry} · ${G.en.loadRetry}`, `${es.title} / ${es.button}`);
-  check('touch: Reintentar starts the opening scene, in Spanish, with Skip showing', s.card === null && s.phase === 'intro' && s.caption === G.es.intro1 && (await page.isVisible('#btn-skip')), `${s.phase}: ${s.caption}`);
+  check('the card is in English', es.title === G.en.loadErrorTitle && es.body[0].text === G.en.loadErrorText && es.body.length === 1 && es.button === G.en.loadRetry, `${es.title} / ${es.button}`);
+  check('touch: Try again starts the opening scene, with Skip showing', s.card === null && s.phase === 'intro' && s.caption === G.en.intro1 && (await page.isVisible('#btn-skip')), `${s.phase}: ${s.caption}`);
   check('the only console error is the blocked request', log.console.length === 1 && /Failed to load resource/.test(log.console[0]), log.console.join(' | '));
   await ctx.close();
 }
@@ -4577,8 +4539,8 @@ async function lifeAndThreats(browser) {
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
-  // The bar on the smallest phone, in Spanish, with both chips showing.
-  const small = await openPage(browser, { width: 320, height: 568, touch: true, query: '&nointro&lang=es' });
+  // The bar on the smallest phone, with both chips showing.
+  const small = await openPage(browser, { width: 320, height: 568, touch: true, query: '&nointro' });
   await small.page.evaluate(() => {
     const g = window.__zorn.game.sim;
     g.goggles.worn = true;
@@ -4595,9 +4557,9 @@ async function lifeAndThreats(browser) {
       canvasTop: document.getElementById('game').getBoundingClientRect().y,
     };
   });
-  checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 4 && fit.label === F.es.hudLife, JSON.stringify(fit));
-  await shot(small.page, 'phone-320-lifebar-es');
-  walk = await runStationToSpill(small.page, F, L, F.es);
+  checker('phone 320x568 es')('life bar with goggles and both chips fits the status rows without moving the playfield', fit.right <= fit.vw && fit.bottom <= fit.box + 0.5 && fit.sw <= fit.vw && fit.sh <= fit.vh && fit.segs === 4 && fit.label === F.en.hudLife, JSON.stringify(fit));
+  await shot(small.page, 'phone-320-lifebar-2');
+  walk = await runStationToSpill(small.page, F, L, F.en);
   checker('phone 320x568 es')('Right held from the second station into the first puddle: nothing is written in the caption', walk.silent);
   await small.ctx.close();
 }
@@ -4612,7 +4574,7 @@ function officeFacts(page) {
       id: L.id, floorY: L.floorY, jets: L.jets, roamer: L.roamer, jam: L.jam, tops: L.tops, carts: L.bookCarts, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       solids: Object.fromEntries(L.solids.map((b) => [b.id, b])),
       w: Z.tune.playerWidth, h: Z.tune.playerHeight, hp: Z.tune.health,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -4894,7 +4856,7 @@ function gymFacts(page) {
       id: L.id, floorY: L.floorY, launchers: L.launchers, tops: L.tops, hoops: L.task ? L.task.targets : [], ledges: L.ledges, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
       mains: L.atoms.filter((a) => a.kind === 'main').length, boxes, span: T.ballSpeed * T.ballPeriod,
       w: T.playerWidth, h: T.playerHeight, hp: T.health,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -5154,7 +5116,7 @@ function audFacts(page) {
       id: L.id, floorY: L.floorY, flats: L.flats, booms: L.booms, tops: L.tops, task: L.task, checkpoints: L.checkpoints, exit: L.exit,
       total: L.atoms.length, mains: L.atoms.filter((a) => a.kind === 'main').length,
       flatW: T.flatWidth, cycle: T.flatCycle.reduce((a, b) => a + b, 0), w: T.playerWidth, h: T.playerHeight, hp: T.health,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -5300,12 +5262,12 @@ async function audDesktop(browser) {
 
 async function audPhone(browser) {
   const check = checker('auditorium phone 360x740');
-  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=8&lang=es' });
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=8' });
   const F = await audFacts(page);
   const g = await pageGeometry(page);
   check('the auditorium fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   const s0 = await snap(page);
-  check('in Spanish too, play opens with no caption', s0.caption === '', s0.caption);
+  check('on a phone too, play opens with no caption', s0.caption === '', s0.caption);
   await settle(page);
   await shot(page, 'aud-phone-opening');
 
@@ -5404,7 +5366,7 @@ function fhFacts(page) {
       id: L.id, floorY: L.floorY, carts: L.bookCarts, vents: L.vents, tops: L.tops, islands: L.solids.filter((x) => x.kind === 'island'), race: L.race, raceTicks: Math.round(L.race.seconds * 60), spawnX: L.spawn.x, checkpoints: L.checkpoints, exit: L.exit,
       total: L.atoms.length, mains: L.atoms.filter((a) => a.kind === 'main').length,
       w: T.playerWidth, h: T.playerHeight, hp: T.health,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -5593,12 +5555,12 @@ async function fhDesktop(browser) {
 
 async function fhPhone(browser) {
   const check = checker('field house phone 360x740');
-  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7&lang=es' });
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=7' });
   const F = await fhFacts(page);
   const g = await pageGeometry(page);
   check('the Field House fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   const s0 = await snap(page);
-  check('in Spanish too, play opens with no caption', s0.caption === '', s0.caption);
+  check('on a phone too, play opens with no caption', s0.caption === '', s0.caption);
   await settle(page);
   await shot(page, 'fh-phone-opening');
 
@@ -5633,11 +5595,11 @@ async function fhPhone(browser) {
 }
 
 // Review of PR 93: in a short landscape phone the status is a narrow side column, and the race chip's
-// longest lines (Spanish) were cut off at its edge. Each race line must show in full, wrapped inside the column.
+// longest lines were cut off at its edge. Each race line must show in full, wrapped inside the column.
 async function fhRaceChipLandscape(browser) {
   const check = checker('field house race chip, landscape 568x320 es');
-  const { ctx, page, log } = await openPage(browser, { width: 568, height: 320, touch: true, query: '&nointro&level=7&lang=es' });
-  const S = await page.evaluate(() => window.__zorn.strings.es);
+  const { ctx, page, log } = await openPage(browser, { width: 568, height: 320, touch: true, query: '&nointro&level=7' });
+  const S = await page.evaluate(() => window.__zorn.strings.en);
   for (const key of ['hudRaceStart', 'hudRaceTie', 'hudRaceLead', 'hudRaceBehind']) {
     const text = S[key].replace('{s}', '12');
     const m = await page.evaluate((t) => {
@@ -5689,7 +5651,7 @@ function bsFacts(page) {
       id: L.id, floorY: L.floorY, width: L.width, tops: L.tops, lifts: L.lifts, vents: L.vents, doors: L.doors, checkpoints: L.checkpoints, exit: L.exit, brass: L.brass,
       total: L.atoms.length, mains: L.atoms.filter((a) => a.kind === 'main').length,
       w: T.playerWidth, h: T.playerHeight, hp: T.health,
-      en: Z.strings.en, es: Z.strings.es,
+      en: Z.strings.en,
     };
   });
 }
@@ -5954,12 +5916,12 @@ async function bsDesktop(browser) {
 
 async function bsPhone(browser) {
   const check = checker('basement phone 360x740');
-  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=9&lang=es' });
+  const { ctx, page, log } = await openPage(browser, { width: 360, height: 740, touch: true, query: '&nointro&level=9' });
   const B = await bsFacts(page);
   const g = await pageGeometry(page);
   check('the basement fits a 360 px wide phone with no scrolling; playfield at 16:9', g.sw <= g.vw && g.sh <= g.vh && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.01, `${g.sw}x${g.sh} in ${g.vw}x${g.vh}`);
   const s0 = await snap(page);
-  check('in Spanish too, play opens with no caption', s0.caption === '', s0.caption);
+  check('on a phone too, play opens with no caption', s0.caption === '', s0.caption);
   await settle(page);
   await shot(page, 'bs-phone-opening');
   const TL = B.tops.find((t) => t.id === 'TL');
@@ -5968,7 +5930,7 @@ async function bsPhone(browser) {
   await sleep(600);
   await shot(page, 'bs-phone-chamber');
 
-  // The ending in Spanish on the phone: every caption whole, nothing scrolls, then the title screen.
+  // The ending on the phone: every caption whole, nothing scrolls, then the title screen.
   await takeCapsule(page, B);
   const clipped = [];
   for (let k = 1; k <= 6; k++) {
@@ -5976,12 +5938,12 @@ async function bsPhone(browser) {
     if (!s.scene) break;
     await sleep(200);
     const pg = await pageGeometry(page);
-    if (pg.captionClipped || pg.sw > pg.vw || pg.sh > pg.vh || !s.caption.includes(B.es[`ending${k}`])) clipped.push(`${k}: ${s.caption}`);
+    if (pg.captionClipped || pg.sw > pg.vw || pg.sh > pg.vh || !s.caption.includes(B.en[`ending${k}`])) clipped.push(`${k}: ${s.caption}`);
     if (k === 1 || k === 5) await shot(page, `bs-phone-ending-${k}`);
     await nearPanelEnd(page);
   }
   const back = await waitFor(page, (x) => x.onTitle, 12000, 'the title screen');
-  check('the ending in Spanish on a 360 px phone: six captions, none clipped, nothing scrolls, then the title', clipped.length === 0 && back.onTitle, clipped.join(' | '));
+  check('the ending on a 360 px phone: six captions, none clipped, nothing scrolls, then the title', clipped.length === 0 && back.onTitle, clipped.join(' | '));
   await shot(page, 'bs-phone-title-after');
 
   // The scripted player by touch, the main route.
@@ -6053,8 +6015,8 @@ async function bsArtFails(browser) {
 
 async function hdmiMissing(browser) {
   const check = checker('hdmi missed');
-  for (const v of [{ width: 360, height: 740, touch: true, lang: 'en' }, { width: 1280, height: 800, touch: false, lang: 'es' }]) {
-    const { ctx, page, log } = await openPage(browser, { width: v.width, height: v.height, touch: v.touch, query: `&nointro&lang=${v.lang}` });
+  for (const v of [{ width: 360, height: 740, touch: true, lang: 'en' }, { width: 1280, height: 800, touch: false, lang: 'en' }]) {
+    const { ctx, page, log } = await openPage(browser, { width: v.width, height: v.height, touch: v.touch, query: '&nointro' });
     const F = await levelFacts(page);
     const S = F[v.lang];
     const at = async (tile) => {
@@ -6389,9 +6351,9 @@ async function betweenScenesOff(browser) {
 // ---- Scene page-turn cue -----------------------------------------------------------
 
 async function sceneReadyCue(browser) {
-  for (const [w, h, touch, lang] of [[320, 568, true, 'es'], [360, 740, true, 'en'], [1280, 800, false, 'en']]) {
+  for (const [w, h, touch, lang] of [[320, 568, true, 'en'], [360, 740, true, 'en'], [1280, 800, false, 'en']]) {
     const check = checker(`page-turn cue ${w}x${h} ${lang}`);
-    const { ctx, page, go } = await openPage(browser, { width: w, height: h, touch, query: `&lang=${lang}` });
+    const { ctx, page, go } = await openPage(browser, { width: w, height: h, touch, query: '' });
     const cue = () => page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, h: b.height }; };
       const ready = document.getElementById('scene-ready');
@@ -6415,7 +6377,7 @@ async function sceneReadyCue(browser) {
     c = await cue();
     check('still hidden on the opening\'s ninth panel after its drawing has played', !c.visible && (await snap(page)).phase === 'intro');
     // A scene the reader pages through: the staff office's arrival, whose first caption runs to more than one line on a phone.
-    await go(`&lang=${lang}&level=5`);
+    await go('&level=5');
     await waitFor(page, (x) => x.scene && x.scene.id === 'officeIntro', 3000, 'the office arrival scene');
     c = await cue();
     check('hidden while the new panel ignores presses', !c.visible);
@@ -6510,18 +6472,18 @@ async function resultsTally(browser) {
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
 
-  // The smallest phone in Spanish, mid-count and stamped: the card still fits.
-  const small = await openPage(browser, { width: 320, height: 568, touch: true, query: '&nointro&lang=es', motion: 'no-preference' });
+  // The smallest phone, mid-count and stamped: the card still fits.
+  const small = await openPage(browser, { width: 320, height: 568, touch: true, query: '&nointro', motion: 'no-preference' });
   await clearWithAtoms(small.page, 40);
   await waitFor(small.page, (x) => x.tally && x.tally.counted > 10, 3000, 'the count to be under way');
   let cg = await cardGeometry(small.page);
   const mid = cardReachable(cg);
-  await shot(small.page, 'phone-320-tally-es');
+  await shot(small.page, 'phone-320-tally-2');
   await waitFor(small.page, (x) => x.tally && x.tally.done, 5000, 'the count to finish');
   await sleep(800);
   cg = await cardGeometry(small.page);
   t = await tallyText(small.page);
-  check('320 x 568, Spanish, all 40 atoms: the card fits without scrolling while counting and once stamped', mid && cardReachable(cg) && t.score === (4000).toLocaleString('es') && t.done, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}; ${t.score}`);
+  check('320 x 568, all 40 atoms: the card fits without scrolling while counting and once stamped', mid && cardReachable(cg) && t.score === (4000).toLocaleString('en') && t.done, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}; ${t.score}`);
   await shot(small.page, 'phone-320-tally-es-done');
   await small.ctx.close();
 }
@@ -6618,11 +6580,11 @@ async function rotateHint(browser) {
     const shown = getComputedStyle(h).display !== 'none' && getComputedStyle(h).visibility === 'visible' && r.height > 0;
     return { shown, text: h.textContent, top: r.top, bottom: r.bottom, canvasBottom: c.bottom, padsTop: Math.min(...pads.map((p) => p.top)), events: getComputedStyle(h).pointerEvents };
   });
-  for (const [w, h, lang] of [[360, 740, 'en'], [412, 915, 'es']]) {
-    const { ctx, page, log } = await openPage(browser, { width: w, height: h, touch: true, query: `&nointro&lang=${lang}` });
+  for (const [w, h, lang] of [[360, 740, 'en'], [412, 915, 'en']]) {
+    const { ctx, page, log } = await openPage(browser, { width: w, height: h, touch: true, query: '&nointro' });
     await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
     const b = await box(page);
-    const words = lang === 'es' ? 'Gira el teléfono' : 'Turn your phone sideways';
+    const words = 'Turn your phone sideways';
     check(`${w}x${h} ${lang}: upright, the hint shows between the picture and the pads`, b.shown && b.text.startsWith(words) && b.top >= b.canvasBottom && b.bottom <= b.padsTop, JSON.stringify(b));
     check(`${w}x${h} ${lang}: the hint lets touches through to the zones`, b.events === 'none', b.events);
     if (w === 412) await shot(page, 'rotate-hint-412');
@@ -6636,7 +6598,7 @@ async function rotateHint(browser) {
   // A squarer upright screen (Nick's review, Dec 16): at 615 x 640 the hint covered the top of Jump. It stays away there,
   // and at the narrowest shape that still shows it, the hall's bell clock and the pads stay clear of it.
   {
-    const { ctx, page, log } = await openPage(browser, { width: 615, height: 640, touch: true, query: '&nointro&level=2&lang=es' });
+    const { ctx, page, log } = await openPage(browser, { width: 615, height: 640, touch: true, query: '&nointro&level=2' });
     await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
     const b = await box(page);
     check('615x640 es, the hall: no rotate hint on a squarer upright screen, so nothing covers Jump', !b.shown, JSON.stringify(b));
@@ -6644,7 +6606,7 @@ async function rotateHint(browser) {
     await ctx.close();
   }
   {
-    const { ctx, page, log } = await openPage(browser, { width: 360, height: 640, touch: true, query: '&nointro&level=2&lang=es' });
+    const { ctx, page, log } = await openPage(browser, { width: 360, height: 640, touch: true, query: '&nointro&level=2' });
     await waitFor(page, (x) => x.phase === 'play', 4000, 'play');
     const b = await box(page);
     const clock = await page.evaluate(() => document.getElementById('bell-clock').getBoundingClientRect().bottom);
@@ -6675,7 +6637,7 @@ async function rotateHint(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmallSpanish, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

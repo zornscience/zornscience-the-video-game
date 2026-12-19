@@ -13,7 +13,7 @@ Like the staff office's paper jam, most levels lock their exit behind a challeng
 
 ## Level 1: The Demo Went Fine
 
-The complete opening level with a first pass of classroom art: eight lab beats, 40 atoms, a three-segment life bar, floor vents, the Runaway Projector cart, Staticlings, Bunsen burners, floor spills, Safety Goggles, one Coffee, two attendance stations, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English and Spanish.
+The complete opening level with a first pass of classroom art: eight lab beats, 40 atoms, a three-segment life bar, floor vents, the Runaway Projector cart, Staticlings, Bunsen burners, floor spills, Safety Goggles, one Coffee, two attendance stations, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English.
 
 ### Run it
 
@@ -27,7 +27,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control sound, language, and browser fullscreen. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control sound and browser fullscreen. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -72,7 +72,6 @@ npm run preview:lan
 
 | Add to the address | Effect |
 | --- | --- |
-| `?lang=es` or `?lang=en` | Open in that language. Otherwise the last choice on this device, then the browser language |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
 | `?level=2` to `?level=9` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the Field House, Level 8, the auditorium, or Level 9, the basement, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
@@ -85,7 +84,7 @@ Combine them with `&`, for example `?nointro&boxes`.
 
 - `src/tunables.ts` holds speed, jump, the life bar, vent, cart, burner and Staticling timing, goggles, Coffee and ceiling-drop times, lives, and points.
 - `src/level.ts` holds the Level 1 layout in 16 px tiles: furniture, vents, cart lanes, burners, Staticlings, spills, atoms, pickups, both attendance stations, captions. `src/hall.ts` holds Level 2 the same way: lockers, book-cart lanes, wet floors, benches, shelves, the Coffee, goggles and protein bar, the check-in. Each level file names its ceiling Staticlings in its `withDrops` call. `src/galleria.ts` holds Level 3: floors, decks, piers, lifts, bleachers, the Cardboard Champion, grilles, Staticlings, both check-ins. `src/lunch.ts` holds Level 4: tables, benches, the serving counter, chair stacks, tray belts and their trays, grilles, milk, Staticlings, both check-ins. `src/office.ts` holds Level 5: desks, copiers and their paper bursts, filing cabinets, stop-start file carts, the shared copier's latches, Staticlings, both check-ins. `src/gym.ts` holds Level 6: bleacher tiers, the scoreboard balcony, pull-out bleachers, ball launchers, Staticlings, both check-ins. `src/auditorium.ts` holds Level 8: wing steps, risers, catwalks, drop flats, lighting booms, spotlights, Staticlings, both check-ins. `src/fieldhouse.ts` holds Level 7: stairs, mezzanine decks, hurdle islands, equipment carts, floor vents, volley zones, keys, Staticlings, both check-ins. `src/basement.ts` holds Level 9: shelves, service lifts, the stone landing, the pipe run, hatches, vents, Staticlings, both check-ins and the Brassman's chamber; `src/brassfight.ts` runs the Brassman.
-- `src/strings.ts` holds every line of text in both languages, the jokes included.
+- `src/strings.ts` holds every line of text, the jokes included.
 - `src/gags.ts` holds the joke and gag timing. `src/pack.ts` loads the sprite packs; `src/zorn.ts`, `src/props.ts`, `src/labart.ts`, `src/hallart.ts`, `src/galleriaart.ts`, `src/lunchart.ts`, and `src/palette.ts` hold the character, the things in play, the lab, the hall, the galleria, the cafeteria, and the colours.
 - `npm run measure` prints jump heights and reach from the real 60 Hz simulation and compares them with the jumps the level uses.
 
@@ -246,7 +245,7 @@ Each of these is required; the type checker stops the build when one of the firs
 2. `src/levels.ts`: its entry, with its scenes, its best-score key (`src/storage.ts`) and its card words.
 3. `src/looks.ts`: how it draws its room (backdrop, furniture, check-in, exit). Anything left out falls back to the lab's drawing; `src/render.ts` needs no change.
 4. `src/bot.ts`: zero, main-route and all-atom routes, which the unit and browser checks run.
-5. `src/game.ts` `SCENES` and `src/sceneart.ts` for its arrival and exit scenes; `src/strings.ts` for every word in English and Spanish; `src/pack.ts` for its sheets.
+5. `src/game.ts` `SCENES` and `src/sceneart.ts` for its arrival and exit scenes; `src/strings.ts` for every word; `src/pack.ts` for its sheets.
 6. A new hazard goes in `src/sim.ts` (stepping and `hazardTouched`) with its timing in `src/tunables.ts`.
 
 ## License

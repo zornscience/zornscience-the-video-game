@@ -291,7 +291,7 @@ describe('the auditorium layout (outline section 6)', () => {
     const d = L.auditorium! as unknown as Record<string, unknown>;
     expect(d.screen).toBeUndefined();
     expect(Object.keys(AUDITORIUM_WORDS)).not.toContain('dock');
-    for (const lang of ['en', 'es'] as const) expect(STRINGS[lang].goalSpot).toMatch(lang === 'en' ? /basement door/ : /puerta del sótano/);
+    for (const lang of ['en'] as const) expect(STRINGS[lang].goalSpot).toMatch(lang === 'en' ? /basement door/ : /puerta del sótano/);
   });
 });
 
@@ -597,7 +597,7 @@ describe('the spotlights (the unlock challenge)', () => {
     expect(OBJECTIVES.auditorium).toBe('goalSpot');
     const last = L.captions[L.captions.length - 1]!;
     expect(last).toMatchObject({ locked: 'hintSpotLocked', missing: true });
-    for (const lang of ['en', 'es'] as const) expect(STRINGS[lang].hintSpotLocked).toContain('{list}');
+    for (const lang of ['en'] as const) expect(STRINGS[lang].hintSpotLocked).toContain('{list}');
     expect(task.targets.map((t) => t.where)).toEqual(['whereSpotRigging', 'whereSpotScene', 'whereSpotCurtain']);
   });
 });
@@ -611,10 +611,10 @@ describe('the auditorium’s words', () => {
     for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.from).toBe(sorted[i - 1]!.to);
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     const scenes = [...SCENES.auditoriumIntro, ...SCENES.auditoriumOutro].map((p) => p.caption);
     const extra: StringKey[] = ['toastSpotStep', 'toastSpotDone', 'hudSpot', 'hudSpotStart', 'whereSpotRigging', 'whereSpotScene', 'whereSpotCurtain'];
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of [...keys, ...scenes, ...extra]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
@@ -622,9 +622,9 @@ describe('the auditorium’s words', () => {
     }
   });
 
-  it('the words painted on the stage and in its scenes stay inside the pixel font, in both languages', () => {
+  it('the words painted on the stage and in its scenes stay inside the pixel font', () => {
     const words: string[] = Object.values(AUDITORIUM_WORDS).flat();
-    for (const lang of ['en', 'es'] as const) for (const k of ['wordRehearsal', 'wordSeeScreen', 'wordSurvey', 'wordFieldHouse', 'wordBasement'] as const) words.push(STRINGS[lang][k]);
+    for (const lang of ['en'] as const) for (const k of ['wordRehearsal', 'wordSeeScreen', 'wordSurvey', 'wordFieldHouse', 'wordBasement'] as const) words.push(STRINGS[lang][k]);
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 

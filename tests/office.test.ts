@@ -537,7 +537,6 @@ describe('Level 5 layout', () => {
     expect(OFFICE.atoms.filter((a) => a.kind === 'main')).toHaveLength(36);
     expect(OFFICE.atoms.filter((a) => a.kind === 'bonus')).toHaveLength(13);
     expect(STRINGS.en.resultsGoldHintOffice).toContain(String(OFFICE.atoms.length));
-    expect(STRINGS.es.resultsGoldHintOffice).toContain(String(OFFICE.atoms.length));
   });
 });
 
@@ -555,11 +554,11 @@ describe('Level 5 captions and words', () => {
     expect(OFFICE.captions.filter((c) => c.locked).map((c) => c.keys)).toEqual(['hintJamPast', 'hintOfficeExit']);
   });
 
-  it('exist in both languages and fit the caption lane', () => {
+  it('exist and fit the caption lane', () => {
     const scenes = [...SCENES.officeIntro, ...SCENES.officeOutro].map((p) => p.caption);
     const toasts: StringKey[] = ['toastBurst', 'toastCart', 'toastJam', 'hintJamLocked', 'goalJam'];
     for (const key of [...used, ...toasts, ...scenes]) expect(keys).toContain(key);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const key of [...used, ...toasts, ...scenes]) {
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeLessThanOrEqual(90);
         expect(STRINGS[lang][key].length, `${lang} ${key}`).toBeGreaterThan(0);
@@ -569,19 +568,19 @@ describe('Level 5 captions and words', () => {
     }
   });
 
-  it('the words painted in the office and its scenes stay inside the pixel font, in both languages', () => {
+  it('the words painted in the office and its scenes stay inside the pixel font', () => {
     const words: string[] = [...OFFICE_WORDS.office, ...OFFICE_WORDS.jam, ...OFFICE_WORDS.school, ...TV_BANNER, '1', '2', '3'];
-    for (const notes of Object.values(OFFICE_NOTES)) for (const lines of Object.values(notes)) words.push(...lines);
-    for (const lang of ['en', 'es'] as const) {
+    for (const lines of Object.values(OFFICE_NOTES)) words.push(...lines);
+    for (const lang of ['en'] as const) {
       for (const k of ['wordStaffOnly', 'wordPaperJam', 'wordCard', 'wordCapsule', 'wordReturnStation'] as const) words.push(STRINGS[lang][k]);
     }
     for (const word of words) for (const ch of word) expect(FONT_CHARS.includes(ch), `${word} "${ch}"`).toBe(true);
   });
 
-  it('every poster has a title and two lines in both languages, inside the pixel font, and half are HR notices', () => {
+  it('every poster has a title and two lines, inside the pixel font, and half are HR notices', () => {
     expect(HR_POSTERS).toHaveLength(POSTER_KINDS.length / 2);
-    for (const lang of ['en', 'es'] as const) {
-      const lines = posterLines(lang);
+    for (const lang of ['en'] as const) {
+      const lines = posterLines();
       for (const k of POSTER_KINDS) {
         expect(lines[k], `${lang} ${k}`).toHaveLength(3);
         for (const line of lines[k]) for (const ch of line) expect(FONT_CHARS.includes(ch), `${lang} ${k} "${line}" "${ch}"`).toBe(true);
@@ -592,20 +591,20 @@ describe('Level 5 captions and words', () => {
     for (const k of POSTER_KINDS) expect(OFFICE.office!.posters.some((p) => p.kind === k), k).toBe(true);
   });
 
-  it('nothing on the walls overlaps anything else on the walls, in either language, or the tall machines and the door in front of them', () => {
+  it('nothing on the walls overlaps anything else on the walls, or the tall machines and the door in front of them', () => {
     const d = OFFICE.office!;
     const half = (id: keyof typeof OFFICE_FRAMES): { w: number; h: number } => ({ w: OFFICE_FRAMES[id][3] / 2, h: OFFICE_FRAMES[id][4] / 2 });
     const board = half('bulletin-board');
     const keys = half('keys-and-pa-speaker');
-    for (const lang of ['en', 'es'] as const) {
-      const lines = posterLines(lang);
+    for (const lang of ['en'] as const) {
+      const lines = posterLines();
       const pieces: (Rect & { id: string })[] = [
         ...d.boards.map((x, i) => ({ id: `board ${i}`, x, y: FLOOR - ROOM.board, ...board })),
         ...d.keys.map((x, i) => ({ id: `keys ${i}`, x, y: FLOOR - ROOM.keys, ...keys })),
         ...d.slots.map((s, i) => ({ id: `slots ${i}`, x: s.x, y: FLOOR - ROOM.slots.top, w: Math.floor((s.w - 2) / ROOM.slotCol) * ROOM.slotCol + 2, h: ROOM.slots.rows * ROOM.slotRow + 5 })),
         ...d.tvs.map((x, i) => ({ id: `tv ${i}`, x, y: FLOOR - DECOR.tvTop, w: 74, h: 70 })),
         ...d.notes.map((n, i) => {
-          const note = OFFICE_NOTES[lang][n.note];
+          const note = OFFICE_NOTES[n.note];
           return { id: `note ${i} ${n.note}`, x: n.x, y: FLOOR - DECOR.noteTop[n.note], w: (Math.max(...note.map((l) => textWidth(l))) + 12) / 2, h: (note.length * 9 + 10) / 2 };
         }),
         // Standing against the wall, under everything hung on it.

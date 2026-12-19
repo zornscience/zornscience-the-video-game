@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BEST_KEY, GALLERIA_BEST_KEY, HALL_BEST_KEY, LUNCH_BEST_KEY, BestStore, OLD_BEST_KEYS, readSetting, writeSetting } from '../src/storage';
-import { STRINGS, chooseLang, type StringKey } from '../src/strings';
+import { STRINGS, type StringKey } from '../src/strings';
 import { LEVEL } from '../src/level';
 import { SCENES } from '../src/game';
 import { blockedStorage, memoryStorage } from './helpers';
@@ -139,20 +139,20 @@ describe('local bests', () => {
   });
 });
 
-describe('English and Spanish text', () => {
+describe('The game’s text', () => {
   const keys = Object.keys(STRINGS.en) as StringKey[];
 
-  it('both languages have every line, none empty', () => {
-    expect(Object.keys(STRINGS.es).sort()).toEqual([...keys].sort());
-    for (const key of keys) {
-      expect(STRINGS.en[key].trim(), key).not.toBe('');
-      expect(STRINGS.es[key].trim(), key).not.toBe('');
-    }
+  it('has every line, none empty', () => {
+    for (const key of keys) expect(STRINGS.en[key].trim(), key).not.toBe('');
   });
 
-  it('the bell caption matches the plan in both languages', () => {
+  it('is English only: no Spanish table, no language setting', () => {
+    expect(Object.keys(STRINGS)).toEqual(['en']);
+    for (const key of keys) expect(STRINGS.en[key], key).not.toMatch(/[áéíóúñ¿¡]/i);
+  });
+
+  it('the bell caption matches the plan', () => {
     expect(STRINGS.en.toastBell).toBe('[TARDY BELL]');
-    expect(STRINGS.es.toastBell).toBe('[TIMBRE DE ENTRADA]');
   });
 
   it('every caption the level and the scenes use exists', () => {
@@ -164,19 +164,11 @@ describe('English and Spanish text', () => {
   });
 
   it('captions stay short enough for the caption lane', () => {
-    for (const lang of ['en', 'es'] as const) {
+    for (const lang of ['en'] as const) {
       for (const c of LEVEL.captions) {
         expect(STRINGS[lang][c.keys].length, `${lang} ${c.keys}`).toBeLessThanOrEqual(90);
         expect(STRINGS[lang][c.touch].length, `${lang} ${c.touch}`).toBeLessThanOrEqual(90);
       }
     }
-  });
-
-  it('the starting language follows an explicit choice, then the saved one, then the browser', () => {
-    expect(chooseLang('es', 'en', 'en-US')).toBe('es');
-    expect(chooseLang(null, 'es', 'en-US')).toBe('es');
-    expect(chooseLang('fr', 'bogus', 'es-MX')).toBe('es');
-    expect(chooseLang(null, null, 'en-GB')).toBe('en');
-    expect(chooseLang(null, null, undefined)).toBe('en');
   });
 });
