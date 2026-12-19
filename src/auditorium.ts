@@ -201,8 +201,11 @@ const PLAN = {
       { x: 7, words: 'stage' },
       { x: 33, words: 'quiet' },
     ] as { x: number; words: 'stage' | 'quiet' }[],
-    // Mr. Hoyt rehearsing in front of the second curtain bay, past the first flat: from and to are where his hips go, in tiles.
-    hoyt: { from: 67.5, to: 77.5 },
+    // Mr. Hoyt rehearsing near the end of the level (Nick, Dec 19: later than the second curtain bay, where he was):
+    // on the open stage under the far end of the third catwalk, past its boom's run, into the last curtain bay and
+    // short of the last Staticling. He is well under the deck (it is 104 px up), and applauds Mr. Zorn as he
+    // lights the last spotlight overhead. from and to are where his hips go, in tiles.
+    hoyt: { from: 302.5, to: 312.5 },
     // The Instructional Playbook presenter, Dr. Riley (Nick, Dec 18 and 19), once in the level: on a low stage in the
     // first curtain bay, his pull-down screen centred on that curtain behind him. `curtain` is the bay (one of
     // `curtains`); `spot` is where his hips stand, in tiles, a little left of centre so the slide stays clear of him.

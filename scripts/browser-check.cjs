@@ -5370,7 +5370,7 @@ async function audArtFails(browser) {
     const hc = await cardText(page);
     check('with only Mr. Hoyt’s sheet blocked, the auditorium plays and no artwork card opens', h.phase === 'play' && h.levelId === 'auditorium' && h.card === null && !hc.open, `phase ${h.phase}, level ${h.levelId}, card ${h.card}`);
     // Stand on his stretch of stage: the frame draws without him and nothing throws.
-    await page.evaluate(() => window.__zorn.place(72, window.__zorn.level.floorY));
+    await page.evaluate(() => window.__zorn.place(307, window.__zorn.level.floorY));
     await page.waitForTimeout(400);
     const other = log.console.filter((m) => !/Failed to load resource/.test(m));
     check('with Mr. Hoyt’s sheet blocked, no console errors but the blocked request', other.length === 0, other.join(' | '));
