@@ -15,6 +15,7 @@ import {
   PresenterClock,
   SCREEN,
   STAGE_DECK,
+  STAGE_DECK_COLOURS,
   playbookFits,
   presenterAt,
   presenterView,
@@ -84,6 +85,14 @@ describe('the Instructional Playbook presenter', () => {
     expect(P.spot + PRESENTER_REACH).toBeGreaterThan(P.screen - SCREEN.w / 2);
     expect(STAGE_DECK.h).toBeGreaterThan(0);
     expect(STAGE_DECK.h).toBeLessThan(TUNE.playerHeight / 3);
+  });
+
+  it('his stage has no bright edge: bright edges mark what Mr. Zorn can stand on, and this stage is only scenery', () => {
+    const lum = (hex: string): number => {
+      const n = parseInt(hex.slice(1), 16);
+      return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    };
+    for (const k of ['edge', 'edgeLo', 'top', 'face', 'faceHi'] as const) expect(lum(STAGE_DECK_COLOURS[k]), k).toBeLessThan(0.4);
   });
 
   it('runs his talk in place: walks the way he faces, and loops without a jump', () => {

@@ -208,12 +208,13 @@ function screenArt(): Sprite {
 /** The low stage he stands on: how high its top is above the auditorium floor, in logical px. */
 export const STAGE_DECK = { h: 12 } as const;
 
-const D = {
-  edge: '#f0c068',
-  edgeLo: '#b9853c',
-  top: '#8a6040',
-  face: '#5e3f2a',
-  faceHi: '#704c33',
+// Muted on purpose: bright gold edges mark what Mr. Zorn can stand on, and this stage is only scenery behind him.
+export const STAGE_DECK_COLOURS = {
+  edge: '#6f5440',
+  edgeLo: '#4a3628',
+  top: '#3a2a1f',
+  face: '#4b3424',
+  faceHi: '#5a3e2b',
   seam: '#3c281b',
   base: '#24170f',
   lamp: '#2b2a30',
@@ -225,23 +226,24 @@ function stageArt(w: number): Sprite {
     const h = STAGE_DECK.h;
     const g = blank(w * ART, h * ART);
     g.scale(ART, ART);
-    // The lit lip of the deck, the line he stands on, like the main stage's gold edge.
-    rect(g, D.edge, 0, 0, w, 1);
-    rect(g, D.edgeLo, 0, 1, w, 1);
-    rect(g, D.top, 0, 2, w, 1);
+    // The deck's top, seen from in front and set back in shadow: a dull back edge, then the dark boards toward the
+    // front. No bright lip, so it never reads as a platform.
+    rect(g, STAGE_DECK_COLOURS.edge, 0, 0, w, 1);
+    rect(g, STAGE_DECK_COLOURS.top, 0, 1, w, 1);
+    rect(g, STAGE_DECK_COLOURS.edgeLo, 0, 2, w, 1);
     // The front: dark boards with seams, a lighter rail across the top and a shadow at the floor.
-    rect(g, D.face, 0, 3, w, h - 3);
-    rect(g, D.faceHi, 0, 3, w, 1);
-    for (let x = 16; x < w; x += 16) rect(g, D.seam, x, 4, 1, h - 5);
-    rect(g, D.base, 0, h - 1, w, 1);
+    rect(g, STAGE_DECK_COLOURS.face, 0, 3, w, h - 3);
+    rect(g, STAGE_DECK_COLOURS.faceHi, 0, 3, w, 1);
+    for (let x = 16; x < w; x += 16) rect(g, STAGE_DECK_COLOURS.seam, x, 4, 1, h - 5);
+    rect(g, STAGE_DECK_COLOURS.base, 0, h - 1, w, 1);
     // Footlights along the front: small hoods with a steady warm glow (no flicker).
     for (let x = 24; x < w - 16; x += 40) {
-      rect(g, D.lamp, x - 3, 4, 6, 3);
-      rect(g, D.glow, x - 1, 5, 2, 1);
+      rect(g, STAGE_DECK_COLOURS.lamp, x - 3, 4, 6, 3);
+      rect(g, STAGE_DECK_COLOURS.glow, x - 1, 5, 2, 1);
     }
     // Square ends.
-    rect(g, D.seam, 0, 3, 1, h - 3);
-    rect(g, D.seam, w - 1, 3, 1, h - 3);
+    rect(g, STAGE_DECK_COLOURS.seam, 0, 3, 1, h - 3);
+    rect(g, STAGE_DECK_COLOURS.seam, w - 1, 3, 1, h - 3);
     return g;
   });
 }
