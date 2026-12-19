@@ -1,5 +1,5 @@
-// Mr. Hoyt rehearses in the auditorium: on his stretch of open stage in front of a curtain bay, clear of
-// everything in play, and he runs through every pose Nick drew.
+// Mr. Hoyt rehearses in the auditorium: on his stretch of open stage late in the level, reaching into a curtain bay,
+// clear of everything in play, and he runs through every pose Nick drew.
 import { describe, expect, it } from 'vitest';
 import { AUDITORIUM } from '../src/auditorium';
 import { HOYT_SCRIPT, HOYT_WALK, hoytAt } from '../src/hoyt';
@@ -27,16 +27,29 @@ describe('Mr. Hoyt rehearsing', () => {
     for (const { level } of LEVELS) expect(Boolean(level.auditorium?.hoyt), level.id).toBe(level.id === 'auditorium');
   });
 
-  it('stays on his stretch, in front of a curtain bay, clear of the flats, steps, risers, catwalks, Staticlings and check-ins', () => {
+  it('is late in the level (Nick, Dec 19), past the last flat and the Playbook presenter', () => {
+    const lastFlat = Math.max(...(L.flats ?? []).map((f) => f.x + TUNE.flatWidth));
+    expect(stretch.from).toBeGreaterThan(lastFlat);
+    expect(stretch.from).toBeGreaterThan(L.width * 0.8);
+    const p = L.auditorium!.presenter!;
+    expect(stretch.from).toBeGreaterThan(p.stage.x + p.stage.w);
+  });
+
+  it('stays on his stretch, reaching into a curtain bay, clear of the flats, steps, risers, booms, Staticlings and check-ins', () => {
     const reach = HOYT_ANCHOR.w / 2; // his widest pose, the presenting arm, stays inside the frame
     const a = stretch.from - reach;
     const b = stretch.to + reach;
-    const bay = L.auditorium!.curtains.find((c) => c <= stretch.from && stretch.to <= c + 208);
-    expect(bay, 'a curtain bay behind him').toBeDefined();
+    const bay = L.auditorium!.curtains.find((c) => c < stretch.to && stretch.from < c + 208);
+    expect(bay, 'a curtain bay behind part of his stretch').toBeDefined();
     const clear = (x0: number, x1: number, what: string): void => expect(x1 <= a || x0 >= b, `${what} [${x0}, ${x1}] vs Hoyt [${a}, ${b}]`).toBe(true);
     for (const f of L.flats ?? []) clear(f.x, f.x + TUNE.flatWidth, `flat ${f.id}`);
     for (const s of L.solids) if (s.kind !== 'floor' && s.kind !== 'wall') clear(s.x, s.x + s.w, `solid ${s.id}`);
-    for (const t of L.tops ?? []) clear(t.x, t.x + t.w, `top ${t.id}`);
+    // A catwalk may hang over him, well clear of his head; a riser may not.
+    for (const t of L.tops ?? []) {
+      if (t.kind === 'catwalk') expect(L.floorY - (t.y + t.h), `catwalk ${t.id} over him`).toBeGreaterThan(HOYT_ANCHOR.h + 30);
+      else clear(t.x, t.x + t.w, `top ${t.id}`);
+    }
+    for (const m of L.booms ?? []) clear(m.xMin, m.xMax, `boom ${m.id}'s run`);
     for (const z of L.staticlings) clear(z.xMin - 24, z.xMax + 40, `Staticling ${z.id}`);
     for (const c of L.checkpoints) clear(c.x - 48, c.x + 160, 'check-in booth');
     for (let t = 0; t < loop * 2; t += 7) {
