@@ -218,6 +218,12 @@ export class Game {
    * False on Level 1, a stand-alone replay, a run that does not save, or when the save could not be written.
    */
   continueAfterGameOver = false;
+  /**
+   * Where Continue picks up after a Game Over that could not be saved because storage is
+   * unavailable: kept for this visit only, so the title can still offer the level again.
+   * Never set when another tab's newer save stopped this run from saving.
+   */
+  sessionCheckpoint: CampaignSave | null = null;
   /** The campaign score when this level was entered. */
   bankedAtEntry = 0;
   private prevDir: -1 | 0 | 1 = 0;
@@ -414,15 +420,15 @@ export class Game {
   }
 
   /** Save the campaign, unless another tab has saved over the revision this run holds. Returns true when it was written. */
-  private saveProgress(save: Omit<CampaignSave, 'rev'> | null): boolean {
+  private saveProgress(save: Omit<CampaignSave, 'rev'> | null): 'saved' | 'stale' | 'failed' {
     const stored = campaignRev(this.storage);
-    if (this.saveRev !== null && stored !== this.saveRev) {
+    if (this.saveRev === -1 || (this.saveRev !== null && stored !== this.saveRev)) {
       this.saveRev = -1; // stale for good: this run never saves again
-      return false;
+      return 'stale';
     }
     const rev = writeCampaign(this.storage, save, stored);
     if (rev !== null) this.saveRev = rev;
-    return rev !== null;
+    return rev !== null ? 'saved' : 'failed';
   }
 
   /**
@@ -436,14 +442,18 @@ export class Game {
     this.continueAfterGameOver = false;
     if (this.standalone || !this.saves || this.levelIndex === 0) return;
     const cleared = this.levels.slice(this.levelIndex + 1).map((e) => e.level.id).filter((id) => this.cleared.has(id));
-    this.continueAfterGameOver = this.saveProgress({
+    const save = {
       level: this.levelIndex,
       order: CAMPAIGN_ORDER,
       ...(cleared.length ? { cleared } : {}),
       banked: this.bankedAtEntry,
       carry: Math.max(this.entryLives, this.tune.startLives),
       atoms: this.campaign.atoms,
-    });
+    };
+    const saved = this.saveProgress(save);
+    // Storage blocked or full: keep the retry for this visit, so Game Over never costs more than the level.
+    if (saved === 'failed') this.sessionCheckpoint = { ...save, rev: 0 };
+    this.continueAfterGameOver = saved !== 'stale';
   }
 
   /**
@@ -451,6 +461,7 @@ export class Game {
    * explicit New Game can set aside an existing checkpoint.
    */
   newCampaign({ rev, save }: CampaignSnapshot): boolean {
+    this.sessionCheckpoint = null; // New Game sets a this-visit retry aside too
     if (!this.saves) return true; // a direct launch (?level=), back on the title after the ending: it plays on, never saving
     if (campaignRev(this.storage) !== rev) return false;
     this.saveRev = save ? (writeCampaign(this.storage, null, rev) ?? rev) : rev;
@@ -459,6 +470,7 @@ export class Game {
 
   /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */
   resumeCampaign(save: CampaignSave): void {
+    this.sessionCheckpoint = null; // used up; a later Game Over sets it again if storage still fails
     this.saveRev = save.rev ?? 0;
     this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
     this.cleared = new Set(save.cleared ?? []);
@@ -530,6 +542,7 @@ export class Game {
     const s = this.sim;
     const countdown = this.level.countdown;
     if (!this.standalone) {
+      this.sessionCheckpoint = null; // the campaign has moved past it
       // The level's points are banked once, here, and its unused extra lives go on to the next level.
       this.campaign.banked = this.bankedAtEntry + s.score;
       this.campaign.carry = s.lives;

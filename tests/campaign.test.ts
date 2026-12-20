@@ -241,6 +241,29 @@ describe('Game Over and the save (Nick, Dec 20: GAME OVER, then the title)', () 
     expect(storage.data.get(CAMPAIGN_KEY)).toBe(saved);
   });
 
+  it('with storage blocked, Game Over on Level 2 keeps a this-visit checkpoint that Continue resumes', () => {
+    const game = new Game(LEVELS, TUNE, blockedStorage(), { intro: false, saveCampaign: true });
+    expect(game.newCampaign({ rev: 0, save: null })).toBe(true);
+    botClear(game, 'main');
+    expect(game.nextLevel()).toBe(true);
+    const banked = game.campaign.banked;
+    expect(banked).toBeGreaterThan(0);
+    outOfLives(game);
+    expect(game.continueAfterGameOver).toBe(true);
+    expect(game.sessionCheckpoint).toMatchObject({ level: 1, banked, carry: TUNE.startLives });
+    game.resetForTitle(); // back on the title: the checkpoint stays
+    expect(game.sessionCheckpoint).not.toBeNull();
+    game.resumeCampaign(game.sessionCheckpoint!);
+    expect(game.levelIndex).toBe(1);
+    expect(game.shownScore).toBe(banked);
+    expect(game.sim.lives).toBe(TUNE.startLives);
+    expect(game.sessionCheckpoint).toBeNull();
+    outOfLives(game);
+    expect(game.sessionCheckpoint).not.toBeNull();
+    game.newCampaign({ rev: 0, save: null }); // New Game sets it aside
+    expect(game.sessionCheckpoint).toBeNull();
+  });
+
   it('a stale tab does not write over a newer save at Game Over', () => {
     const storage = memoryStorage();
     writeCampaign(storage, { level: 2, banked: 6700, carry: 0 });
@@ -249,6 +272,7 @@ describe('Game Over and the save (Nick, Dec 20: GAME OVER, then the title)', () 
     writeCampaign(storage, { level: 5, banked: 20000, carry: 4 }); // another tab went on
     outOfLives(game);
     expect(game.continueAfterGameOver).toBe(false);
+    expect(game.sessionCheckpoint).toBeNull();
     expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 5, banked: 20000 });
   });
 });

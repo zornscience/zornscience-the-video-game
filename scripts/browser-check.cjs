@@ -1352,6 +1352,41 @@ async function storageBlocked(browser) {
     }
   }
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+
+  // A campaign from the title with storage blocked: Game Over on Level 2 still lets the title Continue it (this visit only).
+  const camp = await ctx.newPage();
+  const campLog = { console: [], failed: [], responses: [] };
+  watch(camp, campLog);
+  await camp.goto(`${PAGE}?debug=1&nostagecard&allscenes`, { waitUntil: 'load' });
+  await camp.click('#title-start');
+  await camp.waitForFunction(() => window.__zorn);
+  await installRecorder(camp);
+  await camp.click('#btn-skip');
+  await waitFor(camp, (x) => x.phase === 'play', 2000, 'play');
+  const exit = await camp.evaluate(() => ({ x: window.__zorn.level.exit.x, floorY: window.__zorn.level.floorY }));
+  await stand(camp, exit.x - 40, exit.floorY);
+  await camp.evaluate(() => { window.__zorn.game.sim.score = 500; }); // something banked to carry through Continue
+  await camp.keyboard.down('ArrowRight');
+  await waitFor(camp, (x) => x.phase === 'outro', 5000, 'the lab exit');
+  await camp.keyboard.up('ArrowRight');
+  await pastLockout(camp);
+  await camp.click('#btn-skip');
+  await waitFor(camp, (x) => x.card === 'results', 1500, 'results');
+  await sleep(600);
+  await camp.click('#card-next');
+  s = await waitFor(camp, (x) => x.levelIndex === 1 && x.phase !== 'results', 15000, 'Level 2');
+  const banked = s.campaign.banked;
+  await camp.evaluate(() => { window.__zorn.game.sim.mode = 'gameover'; }); // the sim's own last wipeout is checked in desktop rules
+  await waitFor(camp, (x) => x.card === 'gameover', 3000, 'the GAME OVER screen');
+  check('GAME OVER on Level 2 still offers Continue', (await camp.textContent('#card-body')).includes(F.en.gameOverContinue));
+  await sleep(600);
+  await camp.click('#card-button');
+  await camp.waitForSelector('#title-continue', { state: 'visible', timeout: 3000 }).catch(() => {});
+  check('after GAME OVER the title offers Continue at Stage 2', (await camp.isVisible('#title-continue')) && (await camp.textContent('#title-continue')) === 'Continue: Stage 2');
+  await camp.click('#title-continue');
+  s = await waitFor(camp, (x) => x.levelIndex === 1 && (x.phase === 'play' || x.phase === 'intro'), 15000, 'Level 2 again');
+  check('Continue restarts Level 2 with the 500 banked points and 3 extra lives', s.levelIndex === 1 && banked === 500 && s.campaign.banked === banked && s.lives === 3, `level ${s.levelIndex}, banked ${s.campaign.banked} of ${banked}, lives ${s.lives}`);
+  check('campaign from the title: no console errors or warnings', campLog.console.length === 0, campLog.console.join(' | '));
   await ctx.close();
 }
 

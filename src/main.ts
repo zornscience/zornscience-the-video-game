@@ -172,7 +172,7 @@ const titleMenu = setupTitleMenu(titleScreen, {
   resume: () => startGame(true),
   continueText: () => {
     titleCampaign = readCampaignState(storage, LEVELS.length);
-    const { save } = titleCampaign;
+    const save = titleCampaign.save ?? game.sessionCheckpoint;
     return save ? t('menuContinue').replace('{n}', String(save.level + 1)) : null;
   },
   toggleSound: () => setMuted(!sfx.muted),
@@ -1440,8 +1440,10 @@ function startGame(resume: boolean): void {
     return;
   }
   if (resume) {
-    if (!current.save) return;
-    game.resumeCampaign(current.save);
+    // With nothing stored (storage blocked), a Game Over earlier this visit can still be continued.
+    const save = current.save ?? game.sessionCheckpoint;
+    if (!save) return;
+    game.resumeCampaign(save);
   } else if (!game.newCampaign(current)) {
     titleMenu.refreshCampaign();
     return;
