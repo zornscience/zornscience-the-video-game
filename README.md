@@ -227,7 +227,7 @@ Down the steps behind the auditorium's basement door, to the Brassman's chamber:
 ### Rules that are new here
 
 - The Brassman telegraphs its charge. Get onto a side tier before it hits the wall. While stunned, approach from behind to kick automatically; touching its front remains dangerous.
-- Challenge: land three kicks to knock it down, collect the capsule and bring it to the station. The station does nothing without it.
+- Challenge: land four kicks to knock it down, collect the capsule and bring it to the station. The station does nothing without it.
 - A wipeout in the chamber starts the fight over (no kicks, capsule back in its chest). The awakening scene plays once.
 - 22 blue atoms on the main route and 8 gold. All 30 in one run earns the Gold Capsule Stamp.
 - The final stage ends with the ending cinematic, then returns to the title screen. A cleared stage is available for practice from the title menu.

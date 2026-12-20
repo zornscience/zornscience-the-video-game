@@ -1361,8 +1361,10 @@ async function storageBlocked(browser) {
   await camp.click('#title-start');
   await camp.waitForFunction(() => window.__zorn);
   await installRecorder(camp);
+  check('the opening hides the life bar, score and clock (Nick, Dec 20)', await camp.evaluate(() => getComputedStyle(document.getElementById('status')).visibility === 'hidden'));
   await camp.click('#btn-skip');
   await waitFor(camp, (x) => x.phase === 'play', 2000, 'play');
+  check('in play the status line shows again', await camp.evaluate(() => getComputedStyle(document.getElementById('status')).visibility === 'visible'));
   const exit = await camp.evaluate(() => ({ x: window.__zorn.level.exit.x, floorY: window.__zorn.level.floorY }));
   await stand(camp, exit.x - 40, exit.floorY);
   await camp.evaluate(() => { window.__zorn.game.sim.score = 500; }); // something banked to carry through Continue
@@ -1378,7 +1380,10 @@ async function storageBlocked(browser) {
   const banked = s.campaign.banked;
   await camp.evaluate(() => { window.__zorn.game.sim.mode = 'gameover'; }); // the sim's own last wipeout is checked in desktop rules
   await waitFor(camp, (x) => x.card === 'gameover', 3000, 'the GAME OVER screen');
-  check('GAME OVER on Level 2 still offers Continue', (await camp.textContent('#card-body')).includes(F.en.gameOverContinue));
+  const overText = await camp.textContent('#card-body');
+  check('GAME OVER on Level 2 still offers Continue', overText.includes(F.en.gameOverContinue.replace('{n}', '2')), overText);
+  // Nick, Dec 20: the score shown is the one Continue picks up with, not the lost stage's.
+  check('GAME OVER shows the score Continue keeps', (await camp.textContent('.gameover-score b')) === (500).toLocaleString('en'), await camp.textContent('.gameover-score b'));
   await sleep(600);
   await camp.click('#card-button');
   await camp.waitForSelector('#title-continue', { state: 'visible', timeout: 3000 }).catch(() => {});
