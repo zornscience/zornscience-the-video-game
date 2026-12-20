@@ -24,7 +24,7 @@ import { drawText, textWidth } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
 import { rect, type Ctx } from './palette';
-import { ART, put, put1 } from './pix';
+import { ART, blank, put, put1, sprite } from './pix';
 import type { Frame } from './render';
 import type { SimState, VentState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
@@ -45,10 +45,8 @@ export const K = {
   ironHi: '#7b808c',
   ink: '#120d0a',
   copper: '#c27a3a',
-  lamp: 'rgba(255, 196, 110, 0.16)',
   green: '#5fe08a',
   amber: '#f0b040',
-  glow: 'rgba(255, 236, 140, 0.35)',
 } as const;
 
 function on(x: number, w: number): boolean {
@@ -76,6 +74,31 @@ function stoneBlock(ctx: Ctx, x: number, y: number, w: number, h: number): void 
   rect(ctx, K.rim, X, y, w, 2);
 }
 
+/** A cached, pixel-stepped elliptical light pool. Its alpha tapers to zero
+ * at the edge rather than lighting a rectangular patch of the wall or hazard.
+ * The same bitmap is reused at every fixture and on every frame. */
+function lightPool(ctx: Ctx, x: number, y: number, rx: number, ry: number, rgb: string, peak: number): void {
+  const art = sprite(`basement:glow:${rx}:${ry}:${rgb}:${peak}`, () => {
+    const g = blank(rx * 2 + 1, ry * 2 + 1);
+    for (let dy = -ry; dy <= ry; dy++) {
+      for (let dx = -rx; dx <= rx; dx++) {
+        const d = Math.hypot(dx / rx, dy / ry);
+        if (d >= 1) continue;
+        // Eight discrete levels, with a broad centre and a transparent outer ring.
+        const band = Math.round(8 * (1 - d) ** 1.35);
+        if (band > 0) rect(g, `rgba(${rgb}, ${(peak * band / 8).toFixed(3)})`, dx + rx, dy + ry, 1, 1);
+      }
+    }
+    return g;
+  });
+  put1(ctx, art, Math.round(x) - rx, Math.round(y) - ry);
+}
+
+/** Warm pool for both the game wall and the cellar cutscene. */
+export function drawCellarGlow(ctx: Ctx, x: number, y: number, scale = 1): void {
+  lightPool(ctx, x, y, Math.round(40 * scale), Math.round(45 * scale), '255, 196, 110', 0.34);
+}
+
 // ---- Room ---------------------------------------------------------------------------------
 
 /** The stone walls, lamps, the stairs he came down, the shelves behind play, and the chamber's back wall and arch. */
@@ -97,8 +120,7 @@ export function drawBsWall(f: Frame): void {
   for (const lx of d.lamps) {
     const x = lx - camX;
     if (!on(x - 40, 80)) continue;
-    rect(ctx, K.lamp, Math.round(x - 30), 30, 60, 70);
-    rect(ctx, K.lamp, Math.round(x - 18), 40, 36, 50);
+    drawCellarGlow(ctx, x, 64);
     put(ctx, lamp, x - lamp.width / ART / 2, 44);
   }
   // The chamber: its back wall, the arena's stands and lights, the arch, and the wall with the doorway in it.
@@ -452,7 +474,7 @@ export function drawBsFront(f: Frame): void {
       const fromY = floorY - 44;
       px = fromX + (px - fromX) * k;
       py = fromY + (py - fromY) * k - Math.sin(k * Math.PI) * 30;
-    } else rect(ctx, K.glow, Math.round(px - 4), r.y - 4, r.w + 8, r.h + 6);
+    } else lightPool(ctx, px + r.w / 2, r.y + r.h / 2, 15, 16, '255, 236, 140', 0.5);
     put(ctx, cap, px, py);
   }
 }
@@ -472,9 +494,8 @@ function drawSurges(ctx: Ctx, state: SimState, camX: number, alpha: number): voi
     const mid = y + h / 2;
     const flick = sg.age % 6 < 3;
     // The glow on the surface under it, and round it.
-    rect(ctx, 'rgba(95, 224, 138, 0.16)', x - 4, sg.y - 2, SURGE.w + 20, 2);
-    rect(ctx, 'rgba(95, 224, 138, 0.22)', x - 3, y - 3, SURGE.w + 8, h + 6);
-    rect(ctx, 'rgba(95, 224, 138, 0.35)', x - 1, y - 1, SURGE.w + 2, h + 2);
+    lightPool(ctx, x + SURGE.w / 2, sg.y - 1, 23, 3, '95, 224, 138', 0.30);
+    lightPool(ctx, x + SURGE.w / 2, mid, 22, 12, '95, 224, 138', 0.48);
     // The body: a zigzag of light, its points jumping each few steps.
     for (let i = 0; i < SURGE.w; i += 3) {
       const k = (i / 3 + Math.floor(sg.age / 3)) % 4;

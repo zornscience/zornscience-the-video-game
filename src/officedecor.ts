@@ -5,11 +5,12 @@
 // little Christmas tree; the copiers wear hand-made signs, and the tables are folding
 // tables with black rolling chairs tucked under them.
 //
-// All of it is drawn in code for now, at art density (two sprite pixels to a logical pixel), as stand-ins
-// until ChatGPT redraws it (art-prompts/dec17-office-photos-prompts.md). Nothing here is solid: every piece
+// Most of it is drawn in code, at art density (two sprite pixels to a logical pixel), as stand-ins
+// with the folding table now using a dedicated bitmap. Nothing here is solid: every piece
 // standing on the floor is scenery he walks in front of. No real people, and no school logo or branding.
 
 import { drawText, drawTextCentred, textWidth } from './font';
+import { pack } from './pack';
 import { ART, blank, put, sprite, type Sprite } from './pix';
 import type { Ctx } from './palette';
 import { VIEW } from './tunables';
@@ -475,44 +476,15 @@ export function copierSign(kind: 'color' | 'bw', lines: readonly string[]): Spri
 }
 
 /**
- * A folding table, the size of the pack's staff desk (62 x 34): a woodgrain top with a pale edge band on two beige
- * T-legs, and a black rolling chair tucked under it, below the top he stands on.
+ * A woodgrain folding table with beige T-legs and a black rolling chair.
+ * The new bitmap occupies the original staff-desk atlas cell. Extend its
+ * one-pixel-short source to the exact existing 124 x 68 drawing size so the
+ * standing surface, wall-counter clip and feet stay where they were.
  */
 export function foldingTable(): Sprite {
   return sprite('officedecor:table', () => {
-    const w = 124;
-    const h = 68;
-    const g = blank(w, h);
-    // The chair, behind the legs.
-    const cx = 62;
-    box(g, R.chair, cx - 14, 16, 28, 20); // its back, under the top
-    box(g, R.chairHi, cx - 12, 18, 24, 2);
-    box(g, R.chair, cx - 16, 36, 32, 7); // the seat
-    box(g, R.chairHi, cx - 15, 37, 30, 1);
-    box(g, '#2a2b31', cx - 2, 43, 4, 14); // the gas column
-    box(g, R.chair, cx - 22, 57, 44, 3); // the star base
-    for (const wx of [cx - 22, cx - 4, cx + 16]) {
-      box(g, R.chair, wx, 60, 6, 5);
-      box(g, '#3a3c44', wx + 1, 61, 2, 2);
-    }
-    // The legs: a pole each end, a foot along the floor.
-    for (const lx of [14, w - 20]) {
-      box(g, R.ink, lx - 1, 12, 8, h - 16);
-      box(g, R.tableLeg, lx, 12, 6, h - 16);
-      box(g, R.tableLegLo, lx + 4, 12, 2, h - 16);
-      box(g, R.ink, lx - 9, h - 6, 24, 5);
-      box(g, R.tableLeg, lx - 8, h - 5, 22, 3);
-      box(g, '#2a2b31', lx - 8, h - 2, 4, 2);
-      box(g, '#2a2b31', lx + 10, h - 2, 4, 2);
-    }
-    // The top: outline, woodgrain, and the pale edge band along its front.
-    box(g, R.ink, 0, 0, w, 13);
-    box(g, R.tableTop, 1, 1, w - 2, 7);
-    box(g, R.tableTopHi, 1, 1, w - 2, 1);
-    const rnd = seeded(0x7ab1e);
-    for (let i = 0; i < 12; i++) box(g, '#8f5226', 2 + Math.floor(rnd() * (w - 30)), 3 + Math.floor(rnd() * 4), 14 + Math.floor(rnd() * 20), 1);
-    box(g, R.tableEdge, 1, 8, w - 2, 4);
-    box(g, '#bfae86', 1, 11, w - 2, 1);
+    const g = blank(124, 68);
+    g.drawImage(pack('staff-desk'), 0, 0, 124, 68);
     return g;
   });
 }

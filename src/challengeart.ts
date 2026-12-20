@@ -139,13 +139,34 @@ function drawHoist({ ctx, state, level, camX }: Frame, task: TaskDef): void {
     if (!on(x, p.w)) continue;
     const top = (task.bridge?.y ?? p.y) - 1;
     rect(ctx, '#17120f', x, top, p.w, level.floorY - top);
-    rect(ctx, '#2b221b', x, top, p.w, 14);
-    // Rebar standing up out of the concrete at the bottom.
-    for (let rx = x + 4; rx < x + p.w - 2; rx += 7) {
-      rect(ctx, '#b4532a', rx, level.floorY - 18 - ((rx * 7) % 9), 2, 18 + ((rx * 7) % 9));
-      rect(ctx, '#e07a42', rx, level.floorY - 18 - ((rx * 7) % 9), 1, 2);
+    // Subtle recessed wall courses and side shadows establish depth without
+    // adding a bright horizontal edge that could be mistaken for a platform.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, top, p.w, level.floorY - top);
+    ctx.clip();
+    for (let dy = 0; top + dy < level.floorY; dy += 14) {
+      const shade = dy < 28 ? '#392e25' : dy < 70 ? '#29211c' : '#1f1916';
+      rect(ctx, shade, x, top + dy, p.w, 13);
+      for (let dx = (dy / 14 % 2) * 18; dx < p.w; dx += 36) {
+        rect(ctx, '#17120f', x + dx, top + dy, 1, 13);
+      }
     }
-    rect(ctx, '#6b6158', x, level.floorY - 3, p.w, 3);
+    rect(ctx, 'rgba(10, 7, 5, 0.62)', x, top, 6, level.floorY - top);
+    rect(ctx, 'rgba(10, 7, 5, 0.62)', x + p.w - 6, top, 6, level.floorY - top);
+    // Rebar is anchored to the pit, not the camera. Previously its height
+    // changed with screen x, so it flickered as the view scrolled.
+    for (let dx = 4, i = 0; dx < p.w - 2; dx += 7, i++) {
+      const h = 18 + ((i * 7) % 9);
+      const rx = x + dx;
+      const y = level.floorY - h;
+      rect(ctx, '#402116', rx + 2, y + 1, 2, h);
+      rect(ctx, '#b4532a', rx, y, 2, h);
+      rect(ctx, '#e07a42', rx, y, 1, 2);
+      for (let rib = 5; rib < h; rib += 5) rect(ctx, '#733b26', rx, y + rib, 2, 1);
+    }
+    rect(ctx, '#51453b', x, level.floorY - 3, p.w, 3);
+    ctx.restore();
     // Caution stripes on the cut edges of the gallery floor, and a sawhorse each side.
     caution(ctx, x - 12, top + 1, 12, 4);
     caution(ctx, x + p.w, top + 1, 12, 4);
