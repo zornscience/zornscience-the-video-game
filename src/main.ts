@@ -301,8 +301,11 @@ function fillCard(kind: CardKind): void {
     // Nick, Dec 20: out of lives is a GAME OVER screen, then the title screen (by itself after a few seconds, or on a press).
     cardTitle.textContent = t('gameOverTitle');
     const score = node('p', '', 'gameover-score');
-    score.append(node('span', t('gameOverScore')), node('b', game.shownScore.toLocaleString(lang)));
-    cardBody.append(score, node('p', t(game.continueAfterGameOver ? 'gameOverContinue' : 'gameOverNewGame')));
+    // With a Continue, the score shown is the one it picks up with (this stage's points are gone); without one, the run's final score.
+    const shown = game.continueAfterGameOver ? game.bankedAtEntry : game.shownScore;
+    score.append(node('span', t('gameOverScore')), node('b', shown.toLocaleString(lang)));
+    const next = game.continueAfterGameOver ? t('gameOverContinue').replace('{n}', String(game.levelIndex + 1)) : t('gameOverNewGame');
+    cardBody.append(score, node('p', next));
     cardButton.textContent = t('gameOverToTitle');
     return;
   }
@@ -594,6 +597,8 @@ function syncScene(): void {
   const inScene = game.scene !== null;
   // The caption always sits over the picture: a bar along its foot in a scene, a small banner over its top in play.
   captionEl.classList.toggle('play', !inScene);
+  // Nick, Dec 20: the story scenes are not play, so the life bar, score and clock stay out of them.
+  app.classList.toggle('scene-showing', inScene);
   if (inScene === !sceneControls.hidden) return;
   sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);

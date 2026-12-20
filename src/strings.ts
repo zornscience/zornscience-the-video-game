@@ -39,7 +39,7 @@ const en = {
   toolbarLabel: 'Game controls',
 
   restart: 'Restart',
-  restartLabel: 'Restart the level from the entrance',
+  restartLabel: 'Restart the stage from the entrance',
   pause: 'Pause',
   resume: 'Resume',
   muted: 'Muted',
@@ -73,7 +73,7 @@ const en = {
   hintVentTables: 'Same vent, between two tables. Wait on the table, then jump across.',
   hintDetour: 'The upper shelf is a detour. Missing it drops you back on the main route.',
   hintCheckpoint: 'Attendance station. After a wipeout you restart here.',
-  hintGoggles: 'Safety Goggles: a blue segment on the life bar. It takes the next hit. One pair per level.',
+  hintGoggles: 'Safety Goggles: a blue segment on the life bar. It takes the next hit. One pair per stage.',
   hintProjector: "The arrows show where the cart will charge. Jump over it or wait for it to stall.",
   hintCoffee: 'Coffee: 6 seconds of extra speed. No protection. Hop for it, or leave it.',
   hintRacks: 'Watch the cart and both grilles below. Hold Jump across the first shelf gap.',
@@ -180,10 +180,10 @@ const en = {
 
   gameOverTitle: 'GAME OVER',
   gameOverScore: 'Score',
-  gameOverContinue: 'Continue on the title screen starts this level again with at least 3 extra lives.',
+  // The score is the one Continue picks up with: this stage's points are lost with it.
+  gameOverContinue: 'Choose Continue on the title screen to try Stage {n} again.',
   gameOverNewGame: 'Choose New Game on the title screen to try again.',
   gameOverToTitle: 'Title Screen',
-  retry: 'Retry Level',
 
   loadErrorTitle: 'Artwork did not load',
   loadErrorText: 'The game cannot start without its pictures. Check your connection, then try again.',
@@ -239,8 +239,8 @@ const en = {
   resultsGoldHintHall: 'Collect all 35 atoms in one run for the Gold Hall Stamp.',
   resultsNextHall: 'Next: the galleria, and the Brassman’s empty pedestal.',
   resultsReplayNote: 'Replay is a stand-alone run. It adds nothing to the campaign score or extra lives.',
-  nextLevel: 'Next level',
-  backToLab: 'Back to Level 1',
+  nextLevel: 'Next stage',
+  backToLab: 'Back to Stage 1',
   // ---- Level 3: The Galleria Has a Second Floor? ----
   titleGalleria: 'ZornScience: The Galleria Has a Second Floor?',
   canvasLabelGalleria: 'The Galleria Has a Second Floor? Run, jump and ride the lifts up to the cafeteria doors on the gallery.',
@@ -393,7 +393,7 @@ const en = {
   hintGymStart: 'The gymnasium. Someone left the ball launchers running.',
   hintTier: 'Bleacher tiers hold you from above. Jump up through one; walk off the end to get down.',
   hintGymStatic: 'A Staticling on the court. Jump over it, or land on it to ground it.',
-  hintBall: 'Ball launcher. The ball bounces three times along the floor, then drops into the net.',
+  hintBall: 'Ball launcher. The ball bounces three times along the floor, then drops into a ball bin.',
   hintBallBoxes: 'Wait between bounces. Go the moment the ball passes over your head.',
   hintBallPast: 'Its amber triangle lights before each shot. Pass under the launcher between shots.',
   hintBleacher: 'These seats slide out and back. Wait for them.',

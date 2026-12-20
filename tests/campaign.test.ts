@@ -241,6 +241,19 @@ describe('Game Over and the save (Nick, Dec 20: GAME OVER, then the title)', () 
     expect(storage.data.get(CAMPAIGN_KEY)).toBe(saved);
   });
 
+  it('after a Game Over, a New Game from the title skips the opening it has already played this visit (Nick, Dec 20)', () => {
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: true, saveCampaign: true });
+    expect(game.phase).toBe('intro'); // the opening plays on the first New Game
+    game.skipScene();
+    outOfLives(game);
+    game.resetForTitle(); // the GAME OVER screen goes back to the title
+    expect(game.newCampaign(readCampaignState(storage, LEVELS.length))).toBe(true);
+    expect(game.levelIndex).toBe(0);
+    expect(game.scene).toBeNull();
+    expect(game.phase).not.toBe('intro');
+  });
+
   it('with storage blocked, Game Over on Level 2 keeps a this-visit checkpoint that Continue resumes', () => {
     const game = new Game(LEVELS, TUNE, blockedStorage(), { intro: false, saveCampaign: true });
     expect(game.newCampaign({ rev: 0, save: null })).toBe(true);
