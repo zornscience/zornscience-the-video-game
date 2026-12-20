@@ -78,8 +78,6 @@ const ROOF = 30;
 const SHADE_FADE = 48;
 /** A repeating section of the limestone facade. */
 const BAY = 256;
-const WINDOW_BAYS = [41, 155] as const;
-const WINDOW_W = 68;
 /** The pulleys hang this far above the gallery floor. */
 const PULLEY_UP = 124;
 /** The pipe drips from this far above the Champion's foot. */
@@ -175,12 +173,6 @@ function tear(size: number): Sprite {
   });
 }
 
-/** A stone sill under a run of glass. */
-function sill(ctx: Ctx, x: number, y: number, w: number): void {
-  rect(ctx, '#9a8e7a', x - 2, y, w + 4, 4);
-  rect(ctx, '#d4c8af', x - 2, y, w + 4, 2);
-}
-
 // ---- The room -------------------------------------------------------------------
 
 /** The distant limestone is pale under the skylights. */
@@ -248,29 +240,12 @@ function concoursePiers(ctx: Ctx, camX: number, top: number, floorY: number, cam
   }
 }
 
-/** Recessed paired windows in the masonry behind the steel frame. */
-function facadeWindow(): Sprite {
-  return sprite('gal:facade-window', () => {
-    const g = blank(WINDOW_W, 52);
-    rect(g, '#8b8377', 0, 0, 68, 52);
-    rect(g, '#c2b8a4', 1, 1, 66, 50);
-    rect(g, '#777c78', 4, 3, 60, 46);
-    for (const x of [6, 35]) {
-      rect(g, '#748a8d', x, 5, 27, 42);
-      rect(g, '#9aafb0', x, 5, 27, 13);
-      rect(g, '#899e9f', x, 20, 27, 9);
-      rect(g, '#657c81', x, 36, 27, 11);
-      rect(g, '#b4bdb7', x, 19, 27, 1);
-      rect(g, '#a5b1ad', x, 6, 1, 41);
-      rect(g, '#c9cebe', x + 6, 9, 13, 1);
-    }
-    sill(g, 3, 48, 62);
-    return g;
-  });
-}
-
-function drawFacade(ctx: Ctx, camX: number, camY: number, top: number, bottom: number, rows: readonly number[],
-  blocked: (x: number, y: number) => boolean): void {
+/**
+ * The masonry behind the steel frame: a pilaster every bay and a stone string course under each
+ * floor line. No windows: the only glass on the back wall is the clerestory under the roof, so the
+ * wall reads as the inside of one building rather than an office block's outside.
+ */
+function drawFacade(ctx: Ctx, camX: number, camY: number, top: number, bottom: number, rows: readonly number[]): void {
   for (let x = -wrap(camX, BAY); x < W; x += BAY) {
     rect(ctx, '#bcb09c', x + 4, top, 24, bottom - top);
     rect(ctx, '#d2c7b2', x + 4, top, 4, bottom - top);
@@ -279,10 +254,6 @@ function drawFacade(ctx: Ctx, camX: number, camY: number, top: number, bottom: n
       if (y + 56 < camY || y > camY + VIEW.height) continue;
       rect(ctx, '#b0a591', x, y + 59, BAY, 4);
       rect(ctx, '#d9ceba', x, y + 59, BAY, 1);
-      for (const dx of WINDOW_BAYS) {
-        const left = x + dx;
-        if (!blocked(left + camX, y)) put1(ctx, facadeWindow(), left, y);
-      }
     }
   }
 }
@@ -348,11 +319,10 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
 
   drawFacade(ctx, camX, camY, bandTop, floorY, [
     Math.max(top + strip.height + 8, G - 82), floorY - 143, floorY - 65,
-  ], (x, y) => (y + 52 > floorY - 120 && x < d.gym + 53 && x + WINDOW_W > d.gym - 53)
-    || (y < G && y + 52 > G - 63 && x < d.farDoor + 47 && x + WINDOW_W > d.farDoor - 5));
+  ]);
   tile(ctx, strip, 0, top, W, strip.height, d.upper - camX, top, camY);
 
-  // The wells keep the same stone and windows as the rest of the wall: no glazed panels, so the
+  // The wells keep the same stone as the rest of the wall: no glazed panels, so the
   // backdrop reads as one building from end to end.
 
   rect(ctx, '#aaa192', 0, floorY - 9, W, 9);
@@ -735,10 +705,10 @@ export function drawCafeteriaBoard(ctx: Ctx, cx: number, by: number, scale = 1):
   drawText(ctx, word, Math.round(cx - u(textWidth(word)) / 2), by + u(3), C.signText, scale);
 }
 
-/** The end of the gallery as a cutscene backdrop: limestone, glass, a rail, and the landing edge at `floorY`, with nothing scrolling. */
+/** The end of the gallery as a cutscene backdrop: limestone, a rail, and the landing edge at `floorY`, with nothing scrolling. */
 export function drawGalleriaBackdrop(ctx: Ctx, floorY: number, concourse = false): void {
   tile(ctx, litLimestone(), 0, 0, W, VIEW.height, 0, floorY, 0);
-  drawFacade(ctx, 0, 0, 0, floorY, [floorY - 132, floorY - 63], () => false);
+  drawFacade(ctx, 0, 0, 0, floorY, [floorY - 132, floorY - 63]);
   concoursePiers(ctx, 32, -33, floorY, 0);
   if (concourse) {
     put(ctx, bistroSet(), 382, floorY - bistroSet().height / ART - 4);
