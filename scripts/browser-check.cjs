@@ -5551,19 +5551,38 @@ async function fhDesktop(browser) {
     await stand(page, deck('M3').x + deck('M3').w - 70, deck('M3').y);
     await safeFor(page, 6);
     await settle(page);
-    const force = (phase, t = 0) => page.evaluate(([n, p, t]) => new Promise((done) => {
+    // Set the vent, wait for it to be drawn, and read the boxes in that same frame: read in a later call, a slow
+    // runner let the ball fly on out of its start box first (26% changed, Dec 19 and Dec 20 full runs).
+    const force = (phase, t = 0, boxes = []) => page.evaluate(([n, p, t, boxes]) => new Promise((done) => {
       window.__zorn.game.sim.vents[n] = { phase: p, t };
-      requestAnimationFrame(() => requestAnimationFrame(() => done(window.__zorn.game.sim.vents[n])));
-    }), [i, phase, t]);
-    await force('safe');
-    const topSafe = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
-    const machine = await blockAt(page, v.x - 12, v.baseY - 4, 14, 8);
-    const now = await force('active');
-    const topActive = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
+      const read = ([x, y, bw, bh]) => {
+        const z = window.__zorn.snapshot();
+        const cv = document.getElementById('game');
+        const copy = document.createElement('canvas');
+        copy.width = cv.width;
+        copy.height = cv.height;
+        const g = copy.getContext('2d', { willReadFrequently: true });
+        g.drawImage(cv, 0, 0);
+        const k = cv.width / 480;
+        const out = [];
+        for (let j = 0; j < bh; j++) {
+          for (let q = 0; q < bw; q++) {
+            const px = g.getImageData(Math.floor((x + q - Math.round(z.cameraX) + 0.5) * k), Math.floor((y + j - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+            out.push(`${px[0]},${px[1]},${px[2]}`);
+          }
+        }
+        return out;
+      };
+      requestAnimationFrame(() => requestAnimationFrame(() => done({ vent: { ...window.__zorn.game.sim.vents[n] }, px: boxes.map(read) })));
+    }), [i, phase, t, boxes]);
+    const top = [zone.x + 4, zone.y + 2, zone.w - 8, 4];
     const ball = { x: v.x + 4, y: v.baseY - 22 }; // where the ball's flight starts: volleyBallAt(v, base, 0)
-    const ballSafe = await force('safe').then(() => blockAt(page, ball.x + 6, ball.y + 6, 10, 10));
-    await force('active');
-    const ballActive = await blockAt(page, ball.x + 6, ball.y + 6, 10, 10);
+    const ballBox = [ball.x + 6, ball.y + 6, 10, 10];
+    const safe = await force('safe', 0, [top, [v.x - 12, v.baseY - 4, 14, 8], ballBox]);
+    const [topSafe, machine, ballSafe] = safe.px;
+    const active = await force('active', 0, [top, ballBox]);
+    const now = active.vent;
+    const [topActive, ballActive] = active.px;
     const diff = (a, b) => a.filter((c, j) => c !== b[j]).length / a.length;
     const kinds = new Set(machine).size;
     check('Z1: the ball machine is drawn at the left lip while it is not firing', kinds >= 3, `${kinds} colours`);
