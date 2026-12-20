@@ -1811,6 +1811,38 @@ async function phoneLandscapeShort(browser) {
   await ctx.close();
 }
 
+// A player's report (Dec 20): on an iPhone the touch pads went missing after turning the phone on its side.
+// Safari settles the new size in steps after a turn and can keep a stale 100dvh, so the page must follow the
+// window's real height and refit the picture on every resize, not only on orientationchange.
+async function phoneTurn(browser) {
+  const check = checker('phone turned on its side');
+  const { ctx, page, log } = await openPage(browser, { width: 390, height: 664, touch: true, query: '&nointro' });
+  const geo = () => page.evaluate(() => {
+    const r = (id) => document.getElementById(id).getBoundingClientRect();
+    const hit = (id) => { const b = r(id); const t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return t?.closest('.zone')?.id ?? t?.id ?? ''; };
+    const c = r('game'), s = r('stage'), a = r('app');
+    return { vw: innerWidth, vh: innerHeight, app: a.height, canvas: { x: c.x, y: c.y, w: c.width, h: c.height, right: c.right, bottom: c.bottom }, stage: { w: s.width, h: s.height }, pads: ['pad-left', 'pad-right', 'pad-jump'].map((id) => r(id).bottom), hitL: hit('pad-left'), hitR: hit('pad-right'), hitJ: hit('pad-jump') };
+  });
+  const turn = () => page.evaluate(() => dispatchEvent(new Event('orientationchange')));
+  const cases = [
+    ['in steps, the event first', async () => { await turn(); await page.setViewportSize({ width: 664, height: 390 }); await sleep(100); await page.setViewportSize({ width: 844, height: 340 }); }],
+    ['taller first, then the toolbar comes back', async () => { await page.setViewportSize({ width: 844, height: 390 }); await turn(); await sleep(200); await page.setViewportSize({ width: 844, height: 320 }); }],
+  ];
+  for (const [name, go] of cases) {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await sleep(500);
+    await go();
+    await sleep(500);
+    const g = await geo();
+    check(`${name}: the page is exactly as tall as the window`, Math.abs(g.app - g.vh) < 1, `${g.app.toFixed(0)} in ${g.vh}`);
+    check(`${name}: the picture is refitted to the space beside the pads`, g.canvas.y >= -0.5 && g.canvas.bottom <= g.vh + 0.5 && (Math.abs(g.canvas.w - g.stage.w) < 2 || Math.abs(g.canvas.h - g.stage.h) < 2), `${g.canvas.w.toFixed(0)}x${g.canvas.h.toFixed(0)} in stage ${g.stage.w.toFixed(0)}x${g.stage.h.toFixed(0)}`);
+    check(`${name}: Left, Right and Jump are on screen and take touches`, g.pads.every((b) => b <= g.vh + 0.5) && g.hitL === 'zone-move' && g.hitR === 'zone-move' && g.hitJ === 'zone-jump', `pads end ${g.pads.map((b) => b.toFixed(0)).join(',')} of ${g.vh}; ${g.hitL},${g.hitR},${g.hitJ}`);
+  }
+  await shot(page, 'phone-turned');
+  check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+  await ctx.close();
+}
+
 async function phoneLandscape(browser) {
   const check = checker('phone landscape 740x360');
   const { ctx, page, log } = await openPage(browser, { width: 740, height: 360, touch: true, query: '&nointro' });
@@ -5519,19 +5551,38 @@ async function fhDesktop(browser) {
     await stand(page, deck('M3').x + deck('M3').w - 70, deck('M3').y);
     await safeFor(page, 6);
     await settle(page);
-    const force = (phase, t = 0) => page.evaluate(([n, p, t]) => new Promise((done) => {
+    // Set the vent, wait for it to be drawn, and read the boxes in that same frame: read in a later call, a slow
+    // runner let the ball fly on out of its start box first (26% changed, Dec 19 and Dec 20 full runs).
+    const force = (phase, t = 0, boxes = []) => page.evaluate(([n, p, t, boxes]) => new Promise((done) => {
       window.__zorn.game.sim.vents[n] = { phase: p, t };
-      requestAnimationFrame(() => requestAnimationFrame(() => done(window.__zorn.game.sim.vents[n])));
-    }), [i, phase, t]);
-    await force('safe');
-    const topSafe = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
-    const machine = await blockAt(page, v.x - 12, v.baseY - 4, 14, 8);
-    const now = await force('active');
-    const topActive = await blockAt(page, zone.x + 4, zone.y + 2, zone.w - 8, 4);
+      const read = ([x, y, bw, bh]) => {
+        const z = window.__zorn.snapshot();
+        const cv = document.getElementById('game');
+        const copy = document.createElement('canvas');
+        copy.width = cv.width;
+        copy.height = cv.height;
+        const g = copy.getContext('2d', { willReadFrequently: true });
+        g.drawImage(cv, 0, 0);
+        const k = cv.width / 480;
+        const out = [];
+        for (let j = 0; j < bh; j++) {
+          for (let q = 0; q < bw; q++) {
+            const px = g.getImageData(Math.floor((x + q - Math.round(z.cameraX) + 0.5) * k), Math.floor((y + j - Math.round(z.cameraY) + 0.5) * k), 1, 1).data;
+            out.push(`${px[0]},${px[1]},${px[2]}`);
+          }
+        }
+        return out;
+      };
+      requestAnimationFrame(() => requestAnimationFrame(() => done({ vent: { ...window.__zorn.game.sim.vents[n] }, px: boxes.map(read) })));
+    }), [i, phase, t, boxes]);
+    const top = [zone.x + 4, zone.y + 2, zone.w - 8, 4];
     const ball = { x: v.x + 4, y: v.baseY - 22 }; // where the ball's flight starts: volleyBallAt(v, base, 0)
-    const ballSafe = await force('safe').then(() => blockAt(page, ball.x + 6, ball.y + 6, 10, 10));
-    await force('active');
-    const ballActive = await blockAt(page, ball.x + 6, ball.y + 6, 10, 10);
+    const ballBox = [ball.x + 6, ball.y + 6, 10, 10];
+    const safe = await force('safe', 0, [top, [v.x - 12, v.baseY - 4, 14, 8], ballBox]);
+    const [topSafe, machine, ballSafe] = safe.px;
+    const active = await force('active', 0, [top, ballBox]);
+    const now = active.vent;
+    const [topActive, ballActive] = active.px;
     const diff = (a, b) => a.filter((c, j) => c !== b[j]).length / a.length;
     const kinds = new Set(machine).size;
     check('Z1: the ball machine is drawn at the left lip while it is not firing', kinds >= 3, `${kinds} colours`);
@@ -6690,7 +6741,7 @@ async function rotateHint(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, phoneTurn, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

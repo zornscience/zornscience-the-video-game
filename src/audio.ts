@@ -66,6 +66,22 @@ export const SAMPLES: Partial<Record<SampleCue, SampleDef>> = {
 
 type AudioCtor = typeof AudioContext;
 
+/**
+ * Tell Safari (iOS 17 and later) how the game's sound should behave. Web Audio is "ambient" there by default, so
+ * the iPhone's silent switch mutes it: a player with the switch on heard nothing with the game's sound on (Dec 20
+ * audit). While the sound is on in the game it plays as "playback", like a video, which sounds through the switch
+ * (and pauses the player's own music, as a video would); with the sound off it goes back to "ambient", so a muted
+ * game never interrupts anything. Other browsers have no audioSession and skip this.
+ */
+function audioSession(type: 'playback' | 'ambient'): void {
+  try {
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== type) session.type = type;
+  } catch {
+    // Not settable here: the default stays.
+  }
+}
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
@@ -83,6 +99,7 @@ export class Sfx {
   /** Call from a click or key press so the browser allows audio to start. */
   setMuted(muted: boolean, click = true): void {
     this.muted = muted;
+    audioSession(muted ? 'ambient' : 'playback');
     try {
       if (!muted && !this.ctx) {
         const Ctor: AudioCtor | undefined =

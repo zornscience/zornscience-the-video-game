@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLES, Sfx, type SampleCue } from '../src/audio';
 
 /** A stand-in AudioContext that counts the sounds started on it. */
@@ -92,6 +92,31 @@ describe('sound effects', () => {
     await flush();
     return { sfx, ctx };
   }
+
+  it('on Safari the sound plays through the silent switch while on, and stops interrupting other apps when off', async () => {
+    const session = { type: 'auto' };
+    vi.stubGlobal('navigator', { audioSession: session });
+    try {
+      const { sfx } = await soundOn();
+      expect(session.type).toBe('playback');
+      sfx.setMuted(true);
+      expect(session.type).toBe('ambient');
+      sfx.setMuted(false);
+      expect(session.type).toBe('playback');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a browser without an audio session still turns the sound on', async () => {
+    vi.stubGlobal('navigator', {});
+    try {
+      const { sfx, ctx } = await soundOn();
+      expect(sfx.context).toBe(ctx);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('every cue with a sample still makes a sound when its file is missing', async () => {
     const { sfx, ctx } = await soundOn();

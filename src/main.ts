@@ -955,9 +955,45 @@ function layout(): void {
   bellBox = undefined;
 }
 
-new ResizeObserver(layout).observe(play);
-window.addEventListener('orientationchange', layout);
-layout();
+/**
+ * The page is as tall as the window really is. 100dvh alone is not enough on an
+ * iPhone: after turning the phone on its side, Safari can keep the upright
+ * height for a while, so the page stays taller than the screen and the touch
+ * pads, which sit at the bottom of their columns, end up below it (a player's
+ * report, Dec 20). innerHeight is read again on every resize and a few times
+ * after a turn, when Safari has settled.
+ */
+function fitPage(): void {
+  const h = Math.round(window.innerHeight);
+  if (h > 0) document.documentElement.style.setProperty('--page-h', `${h}px`);
+}
+
+function relayout(): void {
+  fitPage();
+  layout();
+}
+
+// On a phone on its side #play has no box of its own (display: contents), so
+// watching it alone misses every resize there: #stage is watched too, and the
+// window, so the picture is refitted whenever the space for it changes.
+const resizeWatch = new ResizeObserver(relayout);
+resizeWatch.observe(play);
+resizeWatch.observe(stage);
+window.addEventListener('resize', relayout);
+window.visualViewport?.addEventListener('resize', relayout);
+window.addEventListener('orientationchange', () => {
+  relayout();
+  // Safari reports the new size late: look again once it has settled, and put
+  // back any scroll the turn left behind.
+  requestAnimationFrame(relayout);
+  for (const ms of [150, 400, 800]) {
+    setTimeout(() => {
+      relayout();
+      if (!app.hidden) window.scrollTo(0, 0);
+    }, ms);
+  }
+});
+relayout();
 
 // ---- Per-frame page updates ---------------------------------------------------
 
