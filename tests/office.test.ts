@@ -489,6 +489,16 @@ describe('Level 5 layout', () => {
     }
   });
 
+  it('Staticlings are thick from the start (Nick, Dec 20): two in the opening view, eleven in all, none in a cart lane or a copier', () => {
+    expect(OFFICE.staticlings.length).toBe(11);
+    expect(OFFICE.staticlings.filter((z) => z.startX < VIEW.width).length).toBe(2);
+    expect(OFFICE.staticlings.filter((z) => z.xMin < 160 * 16).length).toBe(5);
+    for (const z of OFFICE.staticlings) {
+      for (const c of OFFICE.bookCarts) expect(z.xMin >= c.xMax || z.xMax <= c.xMin, `${z.id} ${c.id}`).toBe(true);
+      for (const s of copiers) expect(z.xMin >= s.x + s.w + COPIER.tray || z.xMax <= s.x - COPIER.tray, `${z.id} ${s.id}`).toBe(true);
+    }
+  });
+
   it('every check-in restart is on open floor: no burst, cart lane or Staticling beat under it', () => {
     for (const cp of OFFICE.checkpoints) {
       const b = body(cp.spawnX, FLOOR);
