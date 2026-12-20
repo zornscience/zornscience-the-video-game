@@ -578,7 +578,7 @@ describe('Level 6 captions and words', () => {
 
   it('exist and fit the caption lane', () => {
     const scenes = [...SCENES.gymIntro, ...SCENES.gymOutro].map((p) => p.caption);
-    const more: StringKey[] = ['toastBall', 'titleGym', 'resultsTitleGym', 'resultsGoldGym', 'resultsGoldHintGym', 'resultsNextGym', 'gameOverTextGym'];
+    const more: StringKey[] = ['toastBall', 'titleGym', 'resultsTitleGym', 'resultsGoldGym', 'resultsGoldHintGym', 'resultsNextGym'];
     for (const key of [...used, ...scenes, ...more]) expect(keys).toContain(key);
     for (const lang of ['en'] as const) {
       for (const key of [...used, ...scenes, 'toastBall' as StringKey]) {

@@ -213,6 +213,11 @@ export class Game {
   private cleared: ReadonlySet<string> = new Set();
   /** Extra lives this level was entered with. Restart goes back to these; Retry after Game Over gives the starting three. */
   entryLives: number;
+  /**
+   * Set at Game Over: the save now holds this level, so the title's Continue starts it again.
+   * False on Level 1, a stand-alone replay, a run that does not save, or when the save could not be written.
+   */
+  continueAfterGameOver = false;
   /** The campaign score when this level was entered. */
   bankedAtEntry = 0;
   private prevDir: -1 | 0 | 1 = 0;
@@ -307,7 +312,7 @@ export class Game {
       stepSim(this.sim, input, this.level, this.tune);
       this.events = [...this.sim.events, ...stepGags(this.gags, this.sim, this.level, this.tune, this.sim.events)];
       if (this.sim.mode === 'cleared') this.onClear();
-      else if (this.sim.mode === 'gameover') this.phase = 'gameover';
+      else if (this.sim.mode === 'gameover') this.onGameOver();
       else if (this.sim.mode === 'tardy') this.phase = 'tardy';
     }
     this.prevDir = input.dir;
@@ -408,15 +413,37 @@ export class Game {
     this.arrive();
   }
 
-  /** Save the campaign, unless another tab has saved over the revision this run holds. */
-  private saveProgress(save: Omit<CampaignSave, 'rev'> | null): void {
+  /** Save the campaign, unless another tab has saved over the revision this run holds. Returns true when it was written. */
+  private saveProgress(save: Omit<CampaignSave, 'rev'> | null): boolean {
     const stored = campaignRev(this.storage);
     if (this.saveRev !== null && stored !== this.saveRev) {
       this.saveRev = -1; // stale for good: this run never saves again
-      return;
+      return false;
     }
     const rev = writeCampaign(this.storage, save, stored);
     if (rev !== null) this.saveRev = rev;
+    return rev !== null;
+  }
+
+  /**
+   * Out of lives (Nick, Dec 20): the Game Over screen, then the title. The save is pointed at
+   * the start of this level, as it was entered, with at least the starting extra lives, so
+   * Continue keeps the promise Retry Level used to make. Level 1 is never saved: New Game is
+   * the same thing there.
+   */
+  private onGameOver(): void {
+    this.phase = 'gameover';
+    this.continueAfterGameOver = false;
+    if (this.standalone || !this.saves || this.levelIndex === 0) return;
+    const cleared = this.levels.slice(this.levelIndex + 1).map((e) => e.level.id).filter((id) => this.cleared.has(id));
+    this.continueAfterGameOver = this.saveProgress({
+      level: this.levelIndex,
+      order: CAMPAIGN_ORDER,
+      ...(cleared.length ? { cleared } : {}),
+      banked: this.bankedAtEntry,
+      carry: Math.max(this.entryLives, this.tune.startLives),
+      atoms: this.campaign.atoms,
+    });
   }
 
   /**
@@ -482,6 +509,7 @@ export class Game {
   }
 
   private begin(): void {
+    this.continueAfterGameOver = false;
     // A replay of a cleared level counts its atoms from 0 and adds nothing to the campaign's counter.
     this.sim = createState(this.level, this.tune, this.entryLives, this.standalone ? 0 : this.campaign.atoms);
     this.phase = 'play';

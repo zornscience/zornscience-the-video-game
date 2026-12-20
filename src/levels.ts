@@ -29,7 +29,6 @@ export interface LevelEntry {
     gold: StringKey; // the stamp for every atom in one run
     goldHint: StringKey; // how to earn the gold stamp
     next: StringKey; // the next objective, on the results card
-    gameOver: StringKey;
   };
 }
 
@@ -54,7 +53,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGold',
       goldHint: 'resultsGoldHint',
       next: 'resultsNext',
-      gameOver: 'gameOverText',
     },
   },
   {
@@ -70,7 +68,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldHall',
       goldHint: 'resultsGoldHintHall',
       next: 'resultsNextHall',
-      gameOver: 'gameOverTextHall',
     },
   },
   {
@@ -86,7 +83,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldGalleria',
       goldHint: 'resultsGoldHintGalleria',
       next: 'resultsNextGalleria',
-      gameOver: 'gameOverTextGalleria',
     },
   },
   {
@@ -102,7 +98,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldLunch',
       goldHint: 'resultsGoldHintLunch',
       next: 'resultsNextLunch',
-      gameOver: 'gameOverTextLunch',
     },
   },
   {
@@ -118,7 +113,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldOffice',
       goldHint: 'resultsGoldHintOffice',
       next: 'resultsNextOffice',
-      gameOver: 'gameOverTextOffice',
     },
   },
   {
@@ -134,7 +128,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldGym',
       goldHint: 'resultsGoldHintGym',
       next: 'resultsNextGym',
-      gameOver: 'gameOverTextGym',
     },
   },
   {
@@ -150,7 +143,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldFieldhouse',
       goldHint: 'resultsGoldHintFieldhouse',
       next: 'resultsNextFieldhouse',
-      gameOver: 'gameOverTextFieldhouse',
     },
   },
   {
@@ -166,7 +158,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldAuditorium',
       goldHint: 'resultsGoldHintAuditorium',
       next: 'resultsNextAuditorium',
-      gameOver: 'gameOverTextAuditorium',
     },
   },
   {
@@ -182,7 +173,6 @@ export const LEVELS: readonly LevelEntry[] = [
       gold: 'resultsGoldBasement',
       goldHint: 'resultsGoldHintBasement',
       next: 'resultsNextBasement',
-      gameOver: 'gameOverTextBasement',
     },
   },
 ];
