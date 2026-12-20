@@ -190,7 +190,11 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const offset = event.key === 'ArrowDown' ? 1 : -1;
     const next = index < 0 ? (offset > 0 ? 0 : buttons.length - 1) : (index + offset + buttons.length) % buttons.length;
-    buttons[next]?.focus({ preventScroll: true });
+    const target = buttons[next];
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    // A long list (Replay Stages) scrolls inside itself: keep the focused entry in view.
+    target.scrollIntoView({ block: 'nearest' });
   });
 
   return {

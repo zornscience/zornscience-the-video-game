@@ -6816,6 +6816,33 @@ async function releasePolish(browser) {
   await page.waitForFunction(() => window.__zorn);
   check('fractional stage URL safely starts Stage 1', await page.evaluate(() => window.__zorn.level.id === 'lab'));
   await ctx.close();
+
+  // All nine stages done on a short phone held sideways: the list scrolls, and keyboard focus stays in view.
+  const small = await browser.newContext({ viewport: { width: 568, height: 320 } });
+  const sp = await small.newPage();
+  await sp.goto(PAGE);
+  await sp.evaluate(() => {
+    const keys = ['level1.best.v4', 'level2.best.v3', 'level3.best.v3', 'level4.best.v2', 'level5.best.v1', 'level6.best.v1', 'level7.best.v1', 'level8.best.v1', 'level9.best.v1'];
+    for (const key of keys) localStorage.setItem(`zornscience.${key}`, JSON.stringify({ score: 100, atoms: 1, timeTicks: 60 }));
+  });
+  await sp.goto(PAGE);
+  await sp.focus('#title-replay');
+  await sp.keyboard.press('Enter');
+  await sp.waitForSelector('#title-replay-list button');
+  const count = await sp.locator('#title-replay-list button').count();
+  let hidden = [];
+  for (let i = 0; i < count; i += 1) {
+    await sp.keyboard.press('ArrowDown');
+    const v = await sp.evaluate(() => {
+      const list = document.getElementById('title-replay-list').getBoundingClientRect();
+      const f = document.activeElement.getBoundingClientRect();
+      return { text: document.activeElement.textContent, ok: f.top >= list.top - 1 && f.bottom <= list.bottom + 1 && f.bottom <= innerHeight };
+    });
+    if (!v.ok) hidden.push(v.text);
+  }
+  const last = await sp.evaluate(() => document.activeElement.textContent);
+  check('568x320, nine stages done: Replay Stages offers all nine and Down keeps each focused stage in view', count === 9 && /^Stage 9/.test(last) && hidden.length === 0, `${count} stages, focus ${last}, out of view: ${hidden.join(' | ') || 'none'}`);
+  await small.close();
 }
 
 // ---- Run ------------------------------------------------------------------------
