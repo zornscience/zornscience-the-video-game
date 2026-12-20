@@ -522,6 +522,32 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     expect(leadNow).toBeCloseTo(leadDown - RACE_WIPEOUT_COST, 1);
   });
 
+  it('a wipeout that straddles the coach’s finish is decided after the rewind, not during the respawn', () => {
+    const s = createState(L, TUNE);
+    for (let i = 0; i < 120 && s.race.t < 0; i++) step(s, RUN, L, TUNE);
+    s.checkpointAt = 1; // the second check-in
+    s.race.t = raceTicks(L.race!) - 10; // ten steps before the coach would finish
+    // Down far ahead of the coach, just short of the door: the state a wipeout leaves (sim.ts wipeout()).
+    const downX = L.race!.to - 6 * 16;
+    placePlayer(s, L, TUNE, downX, FLOOR);
+    s.hitAt = { x: downX, y: s.player.y };
+    s.lives -= 1;
+    s.mode = 'hit';
+    s.hitTimer = frames(TUNE.respawnDelay);
+    let lost = false;
+    expect(s.mode).toBe('hit');
+    for (let i = 0; i < 400 && s.mode === 'hit'; i++) {
+      step(s, NO_INPUT, L, TUNE);
+      if (s.events.includes('raceLost')) lost = true;
+    }
+    expect(lost).toBe(false);
+    expect(s.mode).toBe('play');
+    expect(s.player.x).toBe(L.checkpoints[1]!.spawnX);
+    step(s, NO_INPUT, L, TUNE);
+    expect(s.mode).toBe('play');
+    expect(s.race.t).toBeLessThan(raceTicks(L.race!));
+  });
+
   it('a wipeout never winds the coach forward, and the race still runs out', () => {
     const clock = { t: 600 };
     rewindRace(L.race!, clock, 100, 3000, 30, RACE_WIPEOUT_COST);

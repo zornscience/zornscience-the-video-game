@@ -1350,7 +1350,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
   }
 
-  if (level.race && stepRace(level.race, state.race, p.x + tune.playerWidth / 2)) {
+  // While a wipeout's respawn is pending the race is not decided: the respawn winds the coach back
+  // (rewindRace), and the finish is checked on the next step against that clock.
+  if (level.race && stepRace(level.race, state.race, p.x + tune.playerWidth / 2) && state.mode !== 'hit') {
     // The coach got to the far door first: the race starts over from the start line.
     state.mode = 'tardy';
     state.events.push('raceLost');
