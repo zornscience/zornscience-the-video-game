@@ -39,6 +39,8 @@ body {
 #app {
   height: 100vh;
   height: 100dvh;
+  /* The window's real height, from main.ts (fitPage): Safari can keep a stale 100dvh after the phone turns. */
+  height: var(--page-h, 100dvh);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto minmax(0, 1fr);
