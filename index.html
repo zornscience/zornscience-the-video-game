@@ -7,6 +7,8 @@
     <meta property="og:title" content="ZornScience: The Video Game" />
     <meta property="og:description" content="Help Mr. Zorn chase the Brassman through Fair Verona High School. A free browser platformer for keyboard and touch." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://zornscience.github.io/zornscience-the-video-game/social-preview.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#121a23" />
     <title>ZornScience: The Video Game</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -29,6 +31,7 @@
               <button id="title-help" type="button"></button>
               <button id="title-options" type="button"></button>
               <button id="title-about" type="button"></button>
+              <button id="title-replay" type="button" hidden></button>
             </div>
             <button id="title-quick-sound" class="title-quick" type="button" aria-pressed="false">
               <span id="title-quick-sound-label"></span><span id="title-quick-sound-value" aria-hidden="true"></span>
@@ -38,6 +41,7 @@
           <section id="title-help-panel" aria-labelledby="title-help-heading" hidden>
             <h2 id="title-help-heading" tabindex="-1"></h2>
             <p id="title-help-goal"></p>
+            <p id="title-help-pickups" class="help-pickups"></p>
             <div class="help-ways">
               <div class="help-way">
                 <h3 id="title-help-touch-heading"></h3>
@@ -78,15 +82,30 @@
           <section id="title-about-panel" aria-labelledby="title-about-heading" hidden>
             <h2 id="title-about-heading" tabindex="-1"></h2>
             <p id="title-about-copy"></p>
+            <p class="about-links"><a href="./sfx/CREDITS.md" target="_blank" rel="noopener">Sound credits</a> · <a href="https://github.com/zornscience/zornscience-the-video-game" target="_blank" rel="noopener">Source and licenses</a></p>
             <button id="title-about-back" class="title-back" type="button"></button>
           </section>
 
+          <section id="title-confirm-panel" aria-labelledby="title-confirm-heading" hidden>
+            <h2 id="title-confirm-heading" tabindex="-1"></h2>
+            <p id="title-confirm-copy"></p>
+            <div class="title-actions"><button id="title-confirm-cancel" class="title-primary" type="button"></button><button id="title-confirm-yes" type="button"></button></div>
+          </section>
+          <section id="title-replay-panel" aria-labelledby="title-replay-heading" hidden>
+            <h2 id="title-replay-heading" tabindex="-1"></h2>
+            <p id="title-replay-copy"></p>
+            <div class="title-actions" id="title-replay-list"></div>
+            <button id="title-replay-back" class="title-back" type="button"></button>
+          </section>
           <section id="title-options-panel" aria-labelledby="title-options-heading" hidden>
             <h2 id="title-options-heading" tabindex="-1"></h2>
             <div class="title-actions">
               <button id="title-sound" type="button" aria-pressed="false">
                 <span id="title-sound-label"></span><span id="title-sound-value" aria-hidden="true"></span>
               </button>
+              <button id="title-music" type="button" aria-pressed="true"><span id="title-music-label"></span><span id="title-music-value" aria-hidden="true"></span></button>
+              <button id="title-effects" type="button" aria-pressed="true"><span id="title-effects-label"></span><span id="title-effects-value" aria-hidden="true"></span></button>
+              <button id="title-reduced" type="button" aria-pressed="false"><span id="title-reduced-label"></span><span id="title-reduced-value" aria-hidden="true"></span></button>
               <button id="title-fullscreen" type="button" aria-pressed="false">
                 <span id="title-fullscreen-label"></span><span id="title-fullscreen-value" aria-hidden="true"></span>
               </button>
@@ -184,6 +203,7 @@
         <p id="rotate-hint" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="7" y="2.5" width="10" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20.5 13a8.5 8.5 0 0 1-6 8.1M14.5 21.1l1.9-2.6M14.5 21.1l2.9 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="rotate-hint-text"></span></p>
       </main>
 
+      <div id="loading-screen" role="status" aria-live="polite" hidden><div><strong id="loading-title">LOADING…</strong><p>Preparing the stage and artwork.</p><span class="loading-track" aria-hidden="true"></span></div></div>
       <div id="overlay" hidden>
         <div id="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
           <h1 id="card-title"></h1>
@@ -192,6 +212,7 @@
             <button id="card-next" type="button" hidden></button>
             <button id="card-button" type="button"></button>
             <button id="card-back" type="button" hidden></button>
+            <button id="card-menu" type="button" hidden></button>
           </div>
         </div>
       </div>

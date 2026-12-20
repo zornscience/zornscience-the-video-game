@@ -1598,3 +1598,64 @@ button[aria-pressed='true'] {
     animation: none;
   }
 }
+
+/* Release menus: the title screen's dark ink, purple edge, hard arcade styling. */
+body.scene #status { visibility: hidden; }
+#overlay:not(.gameover) #card {
+  background: #21192c;
+  border: 2px solid #806492;
+  border-radius: 2px;
+  box-shadow: 5px 5px 0 #0c0b14;
+}
+#overlay:not(.gameover) #card h1 {
+  font-family: ui-monospace, monospace;
+  color: #c9f7a3;
+  letter-spacing: .035em;
+}
+#overlay:not(.gameover) #card button {
+  border-radius: 2px;
+  background: #2c223c;
+  border: 2px solid #806492;
+  font-family: ui-monospace, monospace;
+  color: #fff3d9;
+}
+#overlay:not(.gameover) #card-actions button:first-of-type:not([hidden]),
+#overlay[data-kind="pause"] #card-button,
+#overlay[data-kind="quitconfirm"] #card-button {
+  background: #c9f7a3;
+  color: #152415;
+  border-color: #c9f7a3;
+}
+#stage-goal-start[aria-disabled="true"] {
+  opacity: .45;
+  animation: none;
+  cursor: wait;
+  border-style: dashed;
+}
+#stage-goal-start[aria-disabled="false"] { opacity: 1; }
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #161322;
+  text-align: center;
+  color: #fff3d9;
+  font: 600 16px/1.5 ui-monospace, monospace;
+}
+#loading-screen[hidden] { display: none; }
+#loading-screen strong { color: #c9f7a3; font-size: clamp(20px, 5vw, 34px); letter-spacing: .1em; }
+.loading-track {
+  display: block;
+  width: min(240px, 65vw);
+  height: 10px;
+  border: 1px solid #806492;
+  margin: 24px auto 0;
+  background: repeating-linear-gradient(90deg, #c9f7a3 0 20px, #2c223c 20px 30px);
+  animation: loading-track 1s linear infinite;
+}
+@keyframes loading-track { to { background-position: 30px 0; } }
+body.reduced-effects :is(.logo-atom, #bell-clock, #bell-clock *, #stage-goal-start, #scene-ready, .tally-score, #stat-lives, #overlay, .loading-track) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .loading-track { animation: none; } }

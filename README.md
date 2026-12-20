@@ -2,6 +2,10 @@
 
 A browser platformer starring Mr. Zorn at Fair Verona High School. A 1958 science demonstrator opens a portal, the Brassman takes the sealed plutonium capsule, and Mr. Zorn has to get it back and send the Staticlings home.
 
+**Version 1.0.0 release candidate:** all nine stages, opening and ending cinematics, local campaign checkpoints, and completed-stage practice. No account is required.
+
+[Play the browser game](https://zornscience.github.io/zornscience-the-video-game/)
+
 ## Unlock challenges
 
 Like the staff office's paper jam, most levels lock their exit behind a challenge (`task` in the level files, drawn by `src/challengeart.ts` until their sprite sheets arrive):
@@ -13,7 +17,7 @@ Like the staff office's paper jam, most levels lock their exit behind a challeng
 
 ## Level 1: The Demo Went Fine
 
-The complete opening level with a first pass of classroom art: eight lab beats, 40 atoms, a three-segment life bar, floor vents, the Runaway Projector cart, Staticlings, Bunsen burners, floor spills, Safety Goggles, one Coffee, two attendance stations, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English.
+The opening level: eight lab beats, 40 atoms, a three-segment life bar, floor vents, the Runaway Projector cart, Staticlings, Bunsen burners, floor spills, Safety Goggles, one Coffee, two attendance stations, a short opening scene and exit scene, results and Game Over cards, a Joke of the Day board, and a few running gags. The character, props, and classroom come from the Level 1 sprite pack in `src/assets/`; the joke props and a few fixtures are drawn in code. Left, Right, and variable-height Jump are the only gameplay actions. Text is in English.
 
 ### Run it
 
@@ -27,7 +31,7 @@ npm install
 npm run play
 ```
 
-Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control sound and browser fullscreen. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
+Then open http://127.0.0.1:4173/zornscience/level-1/ on the same computer and select **Start Game**. The title-screen Options control master sound, music, effects, reduced visual effects, and browser fullscreen. Settings are remembered on the device. `npm run play` builds the static folder (`dist/`) and serves it from that nested path, loopback only. Level 2 follows Level 1 from its results card (Next level), or opens directly at http://127.0.0.1:4173/zornscience/level-1/?level=2.
 
 To try it on a phone on the same Wi-Fi, build once and use the LAN preview. It prints the address to type into the phone.
 
@@ -45,19 +49,19 @@ npm run preview:lan
 | --- | --- | --- |
 | Move | Arrow keys or A / D | LEFT and RIGHT pads (slide between them with one thumb) |
 | Jump | Space, W, or Up. Tap for a short hop, hold for a higher jump | JUMP pad |
-| Story scenes | Jump or Right turns to the next panel; nothing turns by itself. Only the Skip button (⏭) ends a scene early | JUMP or RIGHT pad turns the page; tap Skip to end early |
+| Story scenes | Opening and ending advance automatically; optional between-stage scenes advance with Jump or Right. Skip (⏭) ends a scene early | JUMP or RIGHT advances optional between-stage scenes; tap Skip to end early |
 | Restart the level | Pause, then Restart, or R | Pause, then Restart |
 | Pause | Pause button (⏸), P, or Esc | Pause button (⏸) |
 | Sound | Mute button (speaker) or M (M also works on the title screen). The game starts muted and remembers the choice | Mute button, or ♪ Sound on the title screen |
-| Language | Title screen: Options, then Language | Title screen: Options, then Language |
+| Return to title | Pause, Main Menu, then confirm | Pause, Main Menu, then confirm |
 
 ### Rules in short
 
 - 25 small blue atoms mark the main route and 15 larger gold atoms sit on optional detours. Each is worth 100 points. The atom counter is a running total across the levels of a campaign: every 100 atoms adds an extra life and the counter starts again from 0 (it is saved with Continue; a replay of a cleared level counts on its own). Extra lives cap at 9 in reserve; at 9, the milestone pays 500 points instead. All 40 in one run earns the Gold Lab Stamp. The exit works with any atom count.
 - The life bar has three segments. A hit costs one segment, knocks you back, and nothing can hurt you for the next 1.5 seconds. The hit that empties the bar is a wipeout.
 - Some yellow Staticlings hold up a prop and grin before tossing it. In the lab they lob rubber stoppers. In the hall they glide paper planes down the corridor. They only throw at a player who has not passed them yet. Jump over the throw, or land on the Staticling to stop it.
-- Each level cleared in the campaign is saved on the device: the title screen then leads with Continue (the next level, with the score and extra lives carried), and Start becomes New Game, which sets the old save aside as soon as it is chosen. Clearing the last level ends the save. Only a run begun from the title screen writes it: a link that skips the title (`?autostart`, `?nointro`, `?level=`) leaves it alone.
-- You start with 3 extra lives. A wipeout spends one, refills the bar, and puts you back at the entrance or at the last attendance station you stamped. With none left, the next wipeout is Game Over, and Retry Level starts the level over.
+- Each level cleared in the campaign is saved on the device: the title screen then leads with Continue (the next level, with the score and extra lives carried), and Start becomes New Game, which asks before replacing the old save. Quitting a stage leaves the latest completed-stage checkpoint intact. Replay Completed Stages offers previously cleared stages without changing the campaign. Clearing the last level ends the save. Direct-launch links (`?autostart`, `?nointro`, `?level=`) leave the campaign alone unless you return to the title and explicitly choose New Game or Continue.
+- You start with 3 extra lives. A wipeout spends one, refills the bar, and puts you back at the entrance or at the last attendance station you stamped. With none left, the next wipeout is Game Over, then the title returns; Continue restarts the saved stage with at least the starting reserve of lives.
 - There are two attendance stations. Walking past one stamps it, refills the life bar, and makes it the place you come back to.
 - Safety Goggles show as a fourth, round segment on the life bar and take the next hit. Every level has two or three pairs; one pair is worn at a time, and a spare stays where it is until you need it.
 - Coffee gives 6 seconds of extra speed (210 px/s instead of 160) and no protection, once per attempt. A wipeout ends it.
@@ -74,7 +78,9 @@ npm run preview:lan
 | --- | --- |
 | `?autostart` | Bypass the title screen and show the opening scene |
 | `?nointro` | Bypass the title screen and opening scene |
-| `?level=2` to `?level=9` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the Field House, Level 8, the auditorium, or Level 9, the basement, as a stand-alone run that does not touch the saved campaign. There is no level select yet |
+| `?level=2` to `?level=9` | Start in Level 2, the locker hall, Level 3, the galleria, Level 4, the cafeteria, Level 5, the staff office, Level 6, the gymnasium, Level 7, the Field House, Level 8, the auditorium, or Level 9, the basement, as a stand-alone run that does not touch the saved campaign. Invalid or fractional stage numbers fall back to Stage 1 |
+| `?allscenes` | Enable optional between-stage scenes (off by default) |
+| `?fps` | Show the frame-rate display |
 | `?boxes` | Draw the collision and hazard boxes over the art |
 | `?debug=1` | Inspection hook used by the browser check script. It exists only in the check's own build (`npm run build:check`), never in `npm run build` |
 
@@ -152,13 +158,13 @@ The cafeteria after lunch, from its doors to the SERVICE door: eight beats, 46 a
 - Dish steam is the lab's vent with the same timing and no warning, drawn pale.
 - There is no bell and no countdown: the clock counts up.
 - 32 blue atoms mark the main route and 14 gold atoms sit over the tables and over the jump between the last two belts. All 46 in one run earns the Gold Lunch Stamp.
-- Arriving from Level 3 carries the extra lives and the score over and plays a short arrival scene. Its results card offers Next level into the staff office.
+- Arriving from Level 3 carries the extra lives and score over; an arrival scene is available with `?allscenes`. Its results card offers Next level into the staff office.
 
 [LEVEL-4-NOTES.md](LEVEL-4-NOTES.md) has the choices made, what departs from the plan and from the sprite pack, how its density compares with Level 3, what was verified and how, and the device checklist.
 
 ## Level 5: The Staff Office
 
-The office behind the cafeteria's service door, to the door that looks onto the gymnasium: eight beats, 49 atoms, 17 desks, 4 copiers and the shared copier, 9 paper bursts, 7 file carts, 4 filing cabinets, 6 Staticlings, two check-ins, one Coffee. One screen high. Desks, copiers, carts, cabinets, the time clock, the door, the carpet and the board come from the Level 5 sprite pack (cut by `python3 -I scripts/cut-level5.py`); the latches, lamps, chevrons and signs are drawn in code.
+The office behind the cafeteria's service door, to the door that looks onto the gymnasium: eight beats, 49 atoms, 17 desks, 4 copiers and the shared copier, 9 paper bursts, 7 file carts, 4 filing cabinets, 11 Staticlings, two check-ins, one Coffee. One screen high. Desks, copiers, carts, cabinets, the time clock, the door, the carpet and the board come from the Level 5 sprite pack (cut by `python3 -I scripts/cut-level5.py`); the latches, lamps, chevrons and signs are drawn in code.
 
 ### Rules that are new here
 
@@ -177,7 +183,7 @@ The gymnasium past the office, to the backstage door: seven beats, 44 atoms, 5 b
 
 ### Rules that are new here
 
-- A ball launcher fires along the floor toward him every 3 s. The ball touches the floor three times, 128 px apart, then drops into the catch net. Its amber triangle lights before each shot, and each ring on the floor lights before the ball lands there.
+- A ball launcher fires along the floor toward him every 3 s. The ball touches the floor three times, 128 px apart, then drops into the catch bin. Its amber triangle lights before each shot, and each ring on the floor lights before the ball lands there.
 - The painted boxes between the rings are safe: the ball is always over his head there. Wait in one while the ball passes, and go as it lands behind you.
 - Tiers hold him from above. He walks past in front of them and jumps up through them. The top tiers are over the highest a ball goes, so they are a high road over a span.
 - 32 blue atoms on the main route and 12 gold. All 44 in one run earns the Gold Court Stamp.
@@ -220,11 +226,11 @@ Down the steps behind the auditorium's basement door, to the Brassman's chamber:
 
 ### Rules that are new here
 
-- The Brassman stands in its chamber: a bullfight. While he is on the floor it lowers its head (1.2 s), then charges (300 px/s) all the way to the wall on his side and slams into the stone face of that side tier. It cannot be jumped: jump up onto the tier before it hits. Dazed for 2 s after each crash. On a side tier or the catwalk it never reaches him, and it waits while he is up there.
-- Challenge: three crashes knock it out cold on the floor and the capsule falls out of its chest; take it to the station by the door. The station does nothing without it.
-- A wipeout in the chamber starts the fight over (no crashes, capsule back in its chest). The awakening scene plays once.
+- The Brassman telegraphs its charge. Get onto a side tier before it hits the wall. While stunned, approach from behind to kick automatically; touching its front remains dangerous.
+- Challenge: land three kicks to knock it down, collect the capsule and bring it to the station. The station does nothing without it.
+- A wipeout in the chamber starts the fight over (no kicks, capsule back in its chest). The awakening scene plays once.
 - 22 blue atoms on the main route and 8 gold. All 30 in one run earns the Gold Capsule Stamp.
-- This is the last level built: its results card offers Replay and Back to Level 1. The ending scene comes in a later milestone.
+- The final stage ends with the ending cinematic, then returns to the title screen. A cleared stage is available for practice from the title menu.
 
 [LEVEL-9-NOTES.md](LEVEL-9-NOTES.md) has where this departs from the outline, the choices made, what was verified and how, and what needs a real device.
 
@@ -235,7 +241,7 @@ Down the steps behind the auditorium's basement door, to the Brassman's chamber:
 - [Level 1 polish brief](ZornScience-Level-1-Polish-Brief.md) covers readability, animation, cues, and playtests.
 - [Readability mockup](ZornScience-Level-1-Readability-Mockup.png) compares the logical game view and a narrow portrait view.
 
-Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Levels 2, 3 and 4 were built ahead of the student playtest the plan puts before them. Final audio and the later levels are separately requested milestones. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
+Prompt 1 produced the movement test (gate 1). Prompt 4 produced Level 1 (gate 2). The art and comedy pass is a first cut of gate 3. Levels 2, 3 and 4 were built ahead of the student playtest the plan puts before them. The complete campaign includes music, effects, all nine stages and the ending. Every push to `main` publishes the test page through `.github/workflows/pages.yml`.
 
 ### Adding a level
 

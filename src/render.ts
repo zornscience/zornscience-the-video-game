@@ -92,6 +92,7 @@ export interface RenderOptions {
   gags: GagState; // jokes and small effects for this attempt
   words: ScreenWords; // equipment screen text in the player's language
   look: LevelLook; // how this level draws its own room (see looks.ts)
+  reducedEffects?: boolean; // player preference: keep meaningful cues, reduce decorative motion
   warm?: boolean; // an off-screen warm-up draw (warm.ts): its ticks are made up, so nothing that keeps time across frames may advance
 }
 
@@ -733,7 +734,7 @@ export function render(
     else if (pose === 'kick' && fight) frame = Number(fight.kick <= frames(BRASS_TIME.kickPose) - 2);
     else if (running) frame = Math.floor(Math.abs(p.x) / 16) & 3;
     else if (pose === 'idle') frame = Math.floor(state.tick / 36) & 1;
-    if (fast && Math.abs(p.vx) > tune.maxSpeed * 0.75) {
+    if (!options.reducedEffects && fast && Math.abs(p.vx) > tune.maxSpeed * 0.75) {
       // Speed lines trail behind him for as long as the Coffee lasts. They thin out in its last two seconds.
       const back = p.facing === 1 ? x - 4 : x + tune.playerWidth + 4;
       const count = state.coffee.timer <= 120 ? 2 : 4;
@@ -745,7 +746,7 @@ export function render(
       }
     }
     // The Coffee: a warm glow round him instead of a mug and pips; it blinks and fades in its last 1.5 s.
-    drawZornGlow(ctx, x, y, facing, pose, frame, COFFEE_GLOW_COLOR, coffeeGlowAlpha(state.coffee.timer, state.tick), state.dobok);
+    drawZornGlow(ctx, x, y, facing, pose, frame, COFFEE_GLOW_COLOR, options.reducedEffects ? Math.min(0.85, state.coffee.timer / 60) : coffeeGlowAlpha(state.coffee.timer, state.tick), state.dobok);
     const rim = state.shieldTimer > 0 ? C.shield : undefined;
     drawZorn(ctx, x, y, facing, pose, frame, state.goggles.worn, rim, state.dobok);
     if (gags.scalp === 'found' && gags.scalpT < frames(GAG.shineTime)) {
@@ -765,7 +766,7 @@ export function render(
   }
 
   look.over?.(f);
-  if (state.mode === 'play') drawGoalPointers(ctx, state, level, camX, camY);
+  if (state.mode === 'play') drawGoalPointers(ctx, state, level, camX, camY, options.reducedEffects);
 
   if (options.boxes) {
     ctx.lineWidth = 1;
@@ -862,12 +863,14 @@ const POINTER_LIFT: Partial<Record<string, number>> = { spot: 8, keys: 6, hoist:
 const POINTER_SIDE: Partial<Record<string, number>> = { hdmi: 19 };
 
 /** How big the pointers are drawn: over a goal, and at the view's edge (Nick, Dec 14: bigger and easier to spot). */
-const POINTER_SCALE = 1.6;
-const EDGE_SCALE = 2;
-const POINTER_BADGE = 'rgba(12, 16, 24, 0.55)';
+const POINTER_SCALE = 1.2;
+const EDGE_SCALE = 1.35;
+const POINTER_BADGE = 'rgba(12, 16, 24, 0.36)';
 
 /** A solid arrow, outlined, with its tip at (x, y), pointing down, up, left or right, `scale` times the base size. */
 function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'right', scale = POINTER_SCALE, badge = false): void {
+  ctx.save();
+  ctx.globalAlpha *= 0.92;
   // Drawn pointing down from (0, 0), then turned: a head 14 wide and 7 tall on a shaft 6 wide and 7 tall, times scale.
   const base: [number, number][] = [[0, 0], [7, -7], [3, -7], [3, -14], [-3, -14], [-3, -7], [-7, -7]];
   const pts = base.map(([px, py]): [number, number] => [px * scale, py * scale]);
@@ -907,12 +910,13 @@ function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'ri
   ctx.moveTo(ax, ay);
   ctx.lineTo(bx, by);
   ctx.stroke();
+  ctx.restore();
 }
 
-function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number, camY: number): void {
+function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number, camY: number, reduced = false): void {
   const goals = goalTargets(state, level);
   if (goals.length === 0) return;
-  const bob = Math.round(Math.sin(state.tick / 9) * 3);
+  const bob = reduced ? 0 : Math.round(Math.sin(state.tick / 9) * 2);
   const lift = POINTER_LIFT[level.task?.kind ?? ''] ?? 6;
   let shown = false;
   for (const g of goals) {

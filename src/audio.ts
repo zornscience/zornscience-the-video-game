@@ -88,6 +88,7 @@ export class Sfx {
   private samples = new Map<string, AudioBuffer>();
   private loading = false;
   muted = true;
+  effectsMuted = false;
   /** Called when the sound is turned on or off and when the system suspends or resumes it (music.ts listens). */
   onChange: () => void = () => {};
 
@@ -110,7 +111,7 @@ export class Sfx {
         }
       }
       // Before the first press the browser refuses resume(); wake() asks again on the next one.
-      if (!muted) this.loadSamples();
+      if (!muted && !this.effectsMuted) this.loadSamples();
       const ctx = this.ctx;
       if (ctx && muted) void ctx.suspend().catch(() => {});
       else if (ctx) {
@@ -128,6 +129,11 @@ export class Sfx {
       this.ctx = null; // Audio unavailable: stay silent, keep playing.
     }
     this.onChange();
+  }
+
+  setEffectsMuted(muted: boolean): void {
+    this.effectsMuted = muted;
+    if (!muted && !this.muted) this.loadSamples();
   }
 
   /** The page went away: hold the sound until wake(). */
@@ -206,26 +212,26 @@ export class Sfx {
 
   /** A menu or overlay button was pressed. */
   menu(): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.effectsMuted || !this.ctx || this.ctx.state !== 'running') return;
     if (!this.sample('menu')) this.tone('square', 880, 880, 0.03, 0.03);
   }
 
   /** One atom counted on the results card: a blip that climbs as the count goes on. */
   tallyTick(n: number): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.effectsMuted || !this.ctx || this.ctx.state !== 'running') return;
     const f = 660 + Math.min(n, 50) * 14;
     this.tone('sine', f, f * 1.25, 0.05, 0.035);
   }
 
   /** The count is done and the score is stamped. */
   tallyDone(): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.effectsMuted || !this.ctx || this.ctx.state !== 'running') return;
     this.tone('square', 523, 523, 0.09, 0.04);
     this.tone('square', 784, 784, 0.16, 0.04, 0.09);
   }
 
   play(event: GameEvent): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.effectsMuted || !this.ctx || this.ctx.state !== 'running') return;
     if (event === 'stomp') {
       // Every stomp, the same sound: a springy pop, with the crackle on top once the sample is loaded.
       this.tone('square', 260, 780, 0.07, 0.05);
@@ -440,7 +446,7 @@ export class Sfx {
 
   /** The hall's clock, once a second: a tick, a louder tick-tock in the last thirty seconds, an alarm in the last ten. */
   clockTick(secondsLeft: number): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.effectsMuted || !this.ctx || this.ctx.state !== 'running') return;
     if (secondsLeft <= 10) {
       this.tone('square', 1046, 1046, 0.07, 0.07);
       this.tone('square', 1046, 1046, 0.07, 0.07, 0.14);

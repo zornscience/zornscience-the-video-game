@@ -6325,6 +6325,11 @@ async function continueSave(browser) {
   check('the title offers Continue: Stage 4', (await tabB.textContent('#title-continue')) === 'Continue: Stage 4');
   // New Game sets the old campaign aside at once: a reload before any clear offers no Continue.
   await tabB.click('#title-start');
+  check('New Game asks for confirmation', await tabB.isVisible('#title-confirm-panel'));
+  await tabB.click('#title-confirm-cancel');
+  check('Cancel keeps the campaign', (await stage(tabB)) === 4);
+  await tabB.click('#title-start');
+  await tabB.click('#title-confirm-yes');
   await tabB.goto(PAGE, { waitUntil: 'load' });
   check('after New Game, a reload offers Start Game and no Continue', !(await tabB.isVisible('#title-continue')) && (await tabB.textContent('#title-start')) === 'Start Game');
 
@@ -6769,6 +6774,45 @@ async function rotateHint(browser) {
   await ctx.close();
 }
 
+async function releasePolish(browser) {
+  const check = checker('release polish');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto(PAGE);
+  const original = JSON.stringify({ level: 3, banked: 4000, carry: 4, rev: 1, order: 2 });
+  await page.evaluate((save) => {
+    localStorage.setItem('zornscience.campaign.v1', save);
+    localStorage.setItem('zornscience.level1.best.v4', JSON.stringify({ score: 100, atoms: 1, timeTicks: 60 }));
+  }, original);
+  await page.goto(PAGE);
+  await page.click('#title-options');
+  await page.click('#title-music');
+  await page.click('#title-effects');
+  const reduced = await page.getAttribute('#title-reduced', 'aria-pressed');
+  await page.click('#title-reduced');
+  await page.reload();
+  await page.click('#title-options');
+  check('independent audio and effects settings persist', await page.getAttribute('#title-music', 'aria-pressed') === 'false' && await page.getAttribute('#title-effects', 'aria-pressed') === 'false' && (await page.getAttribute('#title-reduced', 'aria-pressed')) !== reduced);
+  await page.click('#title-options-back');
+  await page.click('#title-replay');
+  check('only completed stages are offered', await page.locator('#title-replay-list button').count() === 1);
+  await page.locator('#title-replay-list button').first().click();
+  await page.waitForSelector('#stage-goal-start[aria-disabled="false"]');
+  await page.click('#stage-goal-start');
+  await page.click('#btn-pause');
+  await page.click('#card-menu');
+  check('the quit prompt warns that current stage progress is lost', (await page.textContent('#card-body')).includes('lost'));
+  await page.click('#card-button');
+  check('Cancel returns to the pause menu', await page.isVisible('#card-menu'));
+  await page.click('#card-menu');
+  await page.click('#card-back');
+  check('quit returns to title and leaves the checkpoint intact', await page.isVisible('#title-continue') && await page.evaluate((save) => localStorage.getItem('zornscience.campaign.v1') === save, original));
+  await page.goto(PAGE + '?level=2.5&nointro&debug=1');
+  await page.waitForFunction(() => window.__zorn);
+  check('fractional stage URL safely starts Stage 1', await page.evaluate(() => window.__zorn.level.id === 'lab'));
+  await ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -6780,13 +6824,13 @@ async function rotateHint(browser) {
   const outside = await fetch(ORIGIN + '/').then((r) => r.status);
   checker('delivery')('server gives 404 outside the nested path, so root-relative assets would fail', outside === 404, `GET / -> ${outside}`);
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || undefined });
   // Pages ask for reduced motion unless a section says otherwise, so the
   // results card shows its final numbers at once and its buttons answer the
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, phoneTurn, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, releasePolish, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, phoneTurn, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];
