@@ -7,7 +7,7 @@ import { BOARD_UP, drawCafeteriaBoard, drawCafeteriaDoors, drawGalleriaCheckpoin
 import { drawBsCheckpoint, drawBsFloor, drawBsFront, drawBsFurniture, drawBsHatch, drawBsOver, drawBsWall } from './basementart';
 import { drawFhCart, drawFhCheckpoint, drawFhDoor, drawFhFloor, drawFhFurniture, drawFhVent, drawFhWall } from './fieldhouseart';
 import { drawAudCheckpoint, drawAudDoor, drawAudFloor, drawAudFurniture, drawAudWall, drawBooms, drawFlats } from './auditoriumart';
-import { drawBalls, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawNets } from './gymart';
+import { drawBalls, drawGymCheckpoint, drawGymDoor, drawGymFloor, drawGymPulls, drawGymTops, drawGymWall, drawLaunchers, drawBins } from './gymart';
 import { ANCHOR, drawHallFloor, drawHallStudents, drawHallWall } from './hallart';
 import { drawDecor, drawFloorTiles, drawWall } from './labart';
 import type { LevelId } from './level';
@@ -127,7 +127,7 @@ const GYM: LevelLook = {
     drawGymFloor(ctx, level, camX);
   },
   furniture: ({ ctx, level, tune, state, camX }) => {
-    drawNets(ctx, level, tune, camX);
+    drawBins(ctx, level, tune, camX);
     drawGymTops(ctx, level, camX);
     drawGymPulls(ctx, level, state.ledges, camX);
     drawLaunchers(ctx, level, tune, camX, state.tick);

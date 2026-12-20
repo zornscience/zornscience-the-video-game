@@ -307,7 +307,7 @@ export const HR_POSTERS: readonly PosterKind[] = ['wash', 'bcn', 'jam', 'lift', 
  * A ball launcher (Level 6). It is mounted on the wall with its barrel's mouth
  * at x and fires along the floor in direction dir. Its ball leaves the barrel
  * at the top of an arc, touches the floor three times, and drops into the
- * catch net 384 px away just as the next one leaves. Where the ball is, and
+ * ball bin 384 px away just as the next one leaves. Where the ball is, and
  * whether the warning or a reticle is lit, is a formula of the clock alone.
  */
 export interface BallLauncherDef {
@@ -339,7 +339,7 @@ export function ballAge(def: BallLauncherDef, tune: BallTune, tick: number): num
   return ((((tick / 60 + def.offset) % p) + p) % p);
 }
 
-/** Its ball's hurt box at step `tick`. One ball is always in the air: it leaves the barrel as the last one drops into the net. */
+/** Its ball's hurt box at step `tick`. One ball is always in the air: it leaves the barrel as the last one drops into its bin. */
 export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect {
   const tl = ballAge(def, tune, tick);
   const cx = def.x + def.dir * tune.ballSpeed * tl;
@@ -349,7 +349,7 @@ export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, t
   return { x: cx - s / 2, y: floorY - lower - s, w: s, h: s };
 }
 
-/** How far the ball travels in one shot, barrel to net. */
+/** How far the ball travels in one shot, barrel to ball bin. */
 export function ballSpan(tune: BallTune): number {
   return tune.ballSpeed * tune.ballPeriod;
 }

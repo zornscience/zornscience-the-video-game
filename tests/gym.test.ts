@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GYM_TRACK, ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
-import { HOOP_RIM, ROOM } from '../src/gymart';
+import { BIN, HOOP_RIM, ROOM, binCentre, binDrop, droppingBall } from '../src/gymart';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
 import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, RUNNER, SAFE_BOX, SPAN_TILES, TIER, TRACK } from '../src/gym';
@@ -87,6 +87,34 @@ describe('the ball launcher', () => {
     for (let tick = 0; tick < PERIOD; tick++) {
       expect(centre(tick)).toBeLessThanOrEqual(def.x);
       expect(centre(tick)).toBeGreaterThanOrEqual(def.x - ballSpan(TUNE));
+    }
+  });
+
+  it('the last ball drops from the top of its arc into a blue bin on the floor, past the span, as the next one leaves', () => {
+    const last = ballRect(def, TUNE, FLOOR, PERIOD - 1);
+    const first = droppingBall(def, TUNE, FLOOR, 0)!;
+    expect(Math.abs(first.x - last.x)).toBeLessThan(3);
+    expect(Math.abs(first.y - last.y)).toBeLessThan(1);
+    const drop = binDrop(TUNE);
+    expect(drop).toBeGreaterThan(0.3);
+    expect(drop).toBeLessThan(TUNE.ballBounce);
+    const end = droppingBall(def, TUNE, FLOOR, drop - 1e-6)!;
+    // By the end its top is under the rim, inside the bin's sides; then it is gone.
+    const cx = binCentre(def, TUNE);
+    expect(end.y).toBeGreaterThanOrEqual(FLOOR - BIN.h - 1);
+    expect(end.x).toBeGreaterThan(cx - BIN.w / 2);
+    expect(end.x + end.w).toBeLessThan(cx + BIN.w / 2);
+    expect(droppingBall(def, TUNE, FLOOR, drop)).toBeNull();
+    // It never goes back toward the span, and the bin stands past the span's end, where no ball hurts.
+    for (let t = 0; t < drop; t += 0.02) expect(droppingBall(def, TUNE, FLOOR, t)!.x + TUNE.ballSize / 2).toBeLessThanOrEqual(def.x - ballSpan(TUNE));
+    expect(cx).toBeLessThan(def.x - ballSpan(TUNE));
+  });
+
+  it('every bin stands on bare floor, with no bleacher or balcony over it', () => {
+    for (const l of launchers) {
+      const cx = binCentre(l, TUNE);
+      const bin = { x: cx - BIN.w / 2, y: FLOOR - BIN.h - 120, w: BIN.w, h: BIN.h + 120 };
+      for (const t of tops.filter((t) => t.kind === 'tier' || t.kind === 'balcony')) expect(overlaps(bin, { x: t.x, y: t.y, w: t.w, h: FLOOR - t.y }), `${l.id} bin under ${t.id}`).toBe(false);
     }
   });
 
@@ -405,7 +433,7 @@ describe('the outline’s layout rules', () => {
     expect(room.width / 2 - GYM.width).toBeLessThan((c1 - c0) / 2);
   });
 
-  it('the scenery on the walls is clear of every tier, the track, the launchers, the nets, the pull-outs and each other', () => {
+  it('the scenery on the walls is clear of every tier, the track, the launchers, the ball bins, the pull-outs and each other', () => {
     const d = GYM.gym!;
     const half = (id: keyof typeof GYM_FRAMES): { w: number; h: number } => ({ w: GYM_FRAMES[id][3] / 2, h: GYM_FRAMES[id][4] / 2 });
     const sign = (words: readonly string[]): { w: number; h: number } => ({ w: Math.max(...words.map((w) => textWidth(w))) + 10, h: 23 });
@@ -418,14 +446,13 @@ describe('the outline’s layout rules', () => {
     for (let i = 0; i < scenery.length; i++) {
       for (let j = i + 1; j < scenery.length; j++) expect(overlaps(scenery[i]!, scenery[j]!), `${scenery[i]!.id} and ${scenery[j]!.id}`).toBe(false);
     }
-    const net = half('basketball-hoop');
     const things: (Rect & { id: string })[] = [
       // A bleacher row stands on its grandstand, down to the floor; the track has its rail over it and its gussets under it.
       ...tops.filter((t) => t.kind === 'tier').map((t) => ({ id: t.id, x: t.x, y: t.y, w: t.w, h: FLOOR - t.y })),
       ...tops.filter((t) => t.kind === 'track').map((t) => ({ id: t.id, x: t.x, y: t.y - ROOM.rail - 3, w: t.w, h: ROOM.rail + 3 + 24 })),
       ...tops.filter((t) => t.kind === 'balcony').map((t) => ({ id: t.id, x: t.x, y: t.y - 60, w: t.w, h: FLOOR - t.y + 60 })),
       ...[...new Set(launchers.map((l) => l.x))].map((x) => ({ id: `launcher ${x / T}`, x, y: FLOOR - 160, w: 62, h: 160 })),
-      ...[...new Set(launchers.map((l) => l.x + l.dir * SPAN_TILES * T))].map((x) => ({ id: `net ${x / T}`, x: x - 51, y: FLOOR - 160, w: net.w, h: 160 })),
+      ...[...new Set(launchers.map((l) => binCentre(l, TUNE)))].map((x) => ({ id: `bin ${x / T}`, x: x - BIN.w / 2 - 12, y: FLOOR - 160, w: BIN.w + 24, h: 160 })),
       ...GYM.ledges.map((l) => ({ id: l.id, x: l.x - 12, y: l.y - 12, w: 76, h: 40 })),
       { id: 'exit', ...GYM.exit },
     ];

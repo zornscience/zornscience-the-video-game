@@ -1,11 +1,11 @@
 // The gymnasium (Level 6): the back wall, a hardwood court, bleacher tiers, pull-out seats, the scoreboard
-// balcony, ball launchers, and their catch nets. Nothing on the court or the wall marks where a ball lands.
+// balcony, ball launchers, and the blue bins their balls drop into. Nothing on the court or the wall marks where a ball lands.
 // The back wall is Nick's Dec 18 panorama of the Fair Verona gym (scripts/cut-gym-wall.py), repeated between
 // its columns and sliding by slower than the room, so it reads as the far side of the gym. The launchers,
 // ball, rings, tiers, seats, balcony, hoops, floor and backstage door are the Level 6 sprite pack's frames,
 // cut for the game at art density (two sprite pixels to a logical pixel, so they are stamped with put) by
 // scripts/cut-level6.py. What the pack has no art for is drawn in code here, in the pack's colours: the
-// stands under the nets and launchers, the seat mounts and their lamps, and the lap signs. All of it is
+// ball bins, the stands under the launchers, the seat mounts and their lamps, and the lap signs. All of it is
 // original art for the fictional Fair Verona High School; no real team, mascot or banner.
 
 import { drawTextCentred, textWidth } from './font';
@@ -13,11 +13,13 @@ import { BARREL_UP, GYM_WORDS, TIER } from './gym';
 import { GYM_EXTRA_ANCHORS } from './gymextrapack';
 import { GYM_ANCHORS } from './gympack';
 import {
+  ballAge,
   ballRect,
   ballSpan,
   ledgeRect,
   type BallLauncherDef,
   type Level,
+  type Rect,
   type TaskDef,
   type TopDef,
 } from './level';
@@ -354,45 +356,85 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
   }
 }
 
-// ---- Launchers, nets, balls -------------------------------------------------------
+// ---- Launchers, ball bins, balls -------------------------------------------------------
 
 /**
- * The catch net at the end of each span: a framed square of ball-stop netting on a post, its middle where the ball
- * comes in at the top of its last arc. Not a hoop (Nick, Dec 19): the only hoops in the gym are the three to score.
- * Drawn behind the tiers.
+ * The ball bin at the end of each span: a blue plastic bin standing on the floor, two balls showing over its rim.
+ * The ball reaches the end of its span at the top of an arc and drops into it (drawBalls draws the drop). It
+ * replaced the catch net (Nick, Dec 20: a ball touching a net and vanishing made no sense). Drawn behind the tiers.
  */
-export function drawNets(ctx: Ctx, level: Level, tune: Tunables, camX: number): void {
+export function drawBins(ctx: Ctx, level: Level, tune: Tunables, camX: number): void {
   const floorY = level.floorY;
   const seen = new Set<number>();
   for (const def of level.launchers ?? []) {
-    if (seen.has(def.x)) continue;
-    seen.add(def.x);
-    const netX = Math.round(def.x + def.dir * ballSpan(tune) - camX);
-    if (!on(netX - NET.w, NET.w * 2)) continue;
-    const top = floorY - BARREL_UP - NET.up;
-    post(ctx, netX, top + NET.h, floorY);
-    drawNet(ctx, netX - NET.w / 2, top);
+    const end = def.x + def.dir * ballSpan(tune);
+    if (seen.has(end)) continue;
+    seen.add(end);
+    const cx = Math.round(binCentre(def, tune) - camX);
+    if (!on(cx - BIN.w, BIN.w * 2)) continue;
+    drawBin(ctx, cx - BIN.w / 2, floorY - BIN.h);
   }
 }
 
-/** The catch net's size and how far its top stands above the launcher mouths' height. */
-export const NET = { w: 30, h: 34, up: 20 } as const;
+/** The ball bin's size, logical px. */
+export const BIN = { w: 36, h: 28 } as const;
 
-function drawNet(ctx: Ctx, left: number, top: number): void {
-  const { w, h } = NET;
-  // The mesh: thin pale cord in a square weave, the wall showing through.
-  ctx.fillStyle = 'rgba(236, 240, 246, 0.5)';
-  for (let x = left + 4; x < left + w - 2; x += 4) ctx.fillRect(x, top + 2, 1, h - 4);
-  for (let y = top + 4; y < top + h - 2; y += 4) ctx.fillRect(left + 2, y, w - 4, 1);
-  // The frame: a dark steel square, with a sag along the bottom where caught balls rest.
-  rect(ctx, K.ink, left, top, w, 2);
-  rect(ctx, K.ink, left, top, 2, h);
-  rect(ctx, K.ink, left + w - 2, top, 2, h);
-  rect(ctx, K.ink, left, top + h - 2, w, 2);
-  rect(ctx, K.steel, left + 1, top + 1, w - 2, 1);
-  ctx.fillStyle = 'rgba(236, 240, 246, 0.7)';
-  ctx.fillRect(left + 4, top + h - 4, w - 8, 1);
-  ctx.fillRect(left + 8, top + h - 3, w - 16, 1);
+/** How far the ball drifts on along its line while it drops into the bin, as a share of its speed. */
+const DROP_DRIFT = 0.25;
+
+/** The seconds the ball takes to drop from the top of its last arc to below the bin's rim, falling as it does in an arc. */
+export function binDrop(tune: Tunables): number {
+  const g = (8 * tune.ballHeight) / (tune.ballBounce * tune.ballBounce);
+  const fall = tune.ballHeight + tune.ballSize - BIN.h + 2; // until its top is under the rim
+  return Math.sqrt((2 * fall) / g);
+}
+
+/** The middle of the bin for launcher `def`, px: past the span's end by half the drop's drift. */
+export function binCentre(def: BallLauncherDef, tune: Tunables): number {
+  return def.x + def.dir * (ballSpan(tune) + (tune.ballSpeed * DROP_DRIFT * binDrop(tune)) / 2);
+}
+
+/**
+ * Where the last ball is while it drops into the bin, `t` s into the next shot, or null once it is in. Only drawn:
+ * it is past the span's end and hurts nobody (the span, and so the play, is as it was with the net).
+ */
+export function droppingBall(def: BallLauncherDef, tune: Tunables, floorY: number, t: number): Rect | null {
+  const drop = binDrop(tune);
+  if (t < 0 || t >= drop) return null;
+  const g = (8 * tune.ballHeight) / (tune.ballBounce * tune.ballBounce);
+  const cx = def.x + def.dir * (ballSpan(tune) + tune.ballSpeed * DROP_DRIFT * t);
+  const lower = tune.ballHeight - (g * t * t) / 2;
+  const s = tune.ballSize;
+  return { x: cx - s / 2, y: floorY - lower - s, w: s, h: s };
+}
+
+/** Blue plastic ball bins: the body, the rim, the moulded ribs. */
+const BLUE = { lo: '#1c5fc0', body: '#2f8ef0', hi: '#7cc0ff', rim: '#bfe2ff' } as const;
+
+function drawBin(ctx: Ctx, left: number, top: number): void {
+  const { w, h } = BIN;
+  const ball = pack('ball');
+  // Two balls resting in it, showing over the rim (the bin's front is drawn over their lower halves).
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top - 20, w, 22);
+  ctx.clip();
+  put(ctx, ball, left + 4, top - 7);
+  put(ctx, ball, left + w - 20, top - 5);
+  ctx.restore();
+  // Its shadow on the court, then the body: a little narrower at the foot, outlined in ink.
+  rect(ctx, K.shade, left - 2, top + h - 1, w + 4, 2);
+  for (let y = 0; y < h; y++) {
+    const inset = Math.round((y / h) * 3);
+    rect(ctx, K.ink, left + inset, top + y, w - inset * 2, 1);
+    rect(ctx, y < 4 ? BLUE.hi : BLUE.body, left + inset + 1, top + y, w - inset * 2 - 2, 1);
+  }
+  // Ribs down the front, a shade low along the foot, and the thick rolled rim.
+  for (let x = left + 7; x < left + w - 5; x += 7) rect(ctx, BLUE.lo, x, top + 6, 2, h - 10);
+  rect(ctx, BLUE.lo, left + 4, top + h - 4, w - 8, 3);
+  rect(ctx, K.ink, left - 1, top - 1, w + 2, 5);
+  rect(ctx, BLUE.rim, left, top, w, 3);
+  rect(ctx, BLUE.hi, left, top + 2, w, 1);
 }
 
 /** The launchers on their stands. */
@@ -432,6 +474,21 @@ export function drawBalls(ctx: Ctx, level: Level, tune: Tunables, camX: number, 
     rect(ctx, K.shade, x + r.w / 2 - sw / 2, floorY - 1, sw, 2);
     put(ctx, ball, x, Math.round(r.y));
   }
+  // The last ball, dropping into its bin as the next one leaves the barrel. It is drawn down to the bin's rim and
+  // no further, so it goes in.
+  const rimY = floorY - BIN.h + 1;
+  for (const def of level.launchers ?? []) {
+    const r = droppingBall(def, tune, floorY, ballAge(def, tune, tick));
+    if (!r) continue;
+    const x = Math.round(r.x - camX);
+    if (!on(x, r.w)) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 2, 0, r.w + 4, rimY);
+    ctx.clip();
+    put(ctx, ball, x, Math.round(r.y));
+    ctx.restore();
+  }
 }
 
 // ---- The challenge: three hoops to score ------------------------------------------------
@@ -441,7 +498,7 @@ export const HOOP_RIM = { x: 52, y: 27 } as const;
 
 /**
  * The hoops he has to score, on the wall at a full jump over the floor: the pack's hoop at full strength (the
- * subdued wall hoops are gone, the catch nets are netting and the panorama's own hoops are painted out, so every hoop in the gym counts). A scored hoop keeps a ball in its rim.
+ * subdued wall hoops are gone, the balls end in blue floor bins and the panorama's own hoops are painted out, so every hoop in the gym counts). A scored hoop keeps a ball in its rim.
  */
 export function drawHoops({ ctx, state, camX }: Frame, task: TaskDef): void {
   const hoop = pack('basketball-hoop');
