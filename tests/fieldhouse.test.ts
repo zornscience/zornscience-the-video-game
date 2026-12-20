@@ -9,7 +9,7 @@ import { LEVELS } from '../src/levels';
 import { OBJECTIVES } from '../src/objectives';
 import { COACH_ANCHORS, COACH_FRAMES } from '../src/coachpack';
 import { COACH_READY, coachPose } from '../src/fieldhouseart';
-import { coachX, raceSpeed, raceTicks } from '../src/race';
+import { RACE_WIPEOUT_COST, coachX, raceLead, raceSpeed, raceTicks, rewindRace } from '../src/race';
 import { NO_INPUT, cartDwell, cartLoop, createState, exitLocked, hazardTouched, placePlayer, step, ventFrames, type SimEvent, type SimState } from '../src/sim';
 import { FIELDHOUSE_BEST_KEY } from '../src/storage';
 import { STRINGS, type StringKey } from '../src/strings';
@@ -496,10 +496,12 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
     expect(coachPose(race, game.sim.race.t, true, race.to)).toBe('coach-cheer');
   });
 
-  it('a wipeout does not stop him: the clock keeps running', () => {
+  it('a wipeout costs 2 s against the coach, not the walk back from the check-in (Nick, Dec 20)', () => {
     const s = createState(L, TUNE);
     for (let i = 0; i < 120 && s.race.t < 0; i++) step(s, RUN, L, TUNE);
-    const before = s.race.t;
+    // Past the first check-in, with the coach well into his run but still behind.
+    s.checkpointAt = 0;
+    s.race.t = Math.round(raceTicks(L.race!) * 0.4);
     s.hp = 1;
     s.shieldTimer = 0;
     s.goggles.worn = false;
@@ -507,10 +509,53 @@ describe('the race against the coach (the challenge, Nick, Dec 18)', () => {
       placePlayer(s, L, TUNE, s.carts[1]!.x + 6, FLOOR);
       step(s, NO_INPUT, L, TUNE);
     }
+    expect(s.mode).toBe('hit');
+    const half = TUNE.playerWidth / 2;
+    const leadDown = raceLead(L, s, s.hitAt.x + half)!;
     const hitAt = s.race.t;
     for (let i = 0; i < 400 && s.mode === 'hit'; i++) step(s, NO_INPUT, L, TUNE);
-    expect(s.race.t).toBeGreaterThan(hitAt);
-    expect(s.race.t).toBeGreaterThan(before);
+    expect(s.mode).toBe('play');
+    // The coach was wound back: he is behind where he was when Mr. Zorn went down.
+    expect(s.race.t).toBeLessThan(hitAt);
+    // He keeps the gap he had, less the 2 s the stumble costs (within a step).
+    const leadNow = raceLead(L, s, s.player.x + half)!;
+    expect(leadNow).toBeCloseTo(leadDown - RACE_WIPEOUT_COST, 1);
+  });
+
+  it('a wipeout that straddles the coach’s finish is decided after the rewind, not during the respawn', () => {
+    const s = createState(L, TUNE);
+    for (let i = 0; i < 120 && s.race.t < 0; i++) step(s, RUN, L, TUNE);
+    s.checkpointAt = 1; // the second check-in
+    s.race.t = raceTicks(L.race!) - 10; // ten steps before the coach would finish
+    // Down far ahead of the coach, just short of the door: the state a wipeout leaves (sim.ts wipeout()).
+    const downX = L.race!.to - 6 * 16;
+    placePlayer(s, L, TUNE, downX, FLOOR);
+    s.hitAt = { x: downX, y: s.player.y };
+    s.lives -= 1;
+    s.mode = 'hit';
+    s.hitTimer = frames(TUNE.respawnDelay);
+    let lost = false;
+    expect(s.mode).toBe('hit');
+    for (let i = 0; i < 400 && s.mode === 'hit'; i++) {
+      step(s, NO_INPUT, L, TUNE);
+      if (s.events.includes('raceLost')) lost = true;
+    }
+    expect(lost).toBe(false);
+    expect(s.mode).toBe('play');
+    expect(s.player.x).toBe(L.checkpoints[1]!.spawnX);
+    step(s, NO_INPUT, L, TUNE);
+    expect(s.mode).toBe('play');
+    expect(s.race.t).toBeLessThan(raceTicks(L.race!));
+  });
+
+  it('a wipeout never winds the coach forward, and the race still runs out', () => {
+    const clock = { t: 600 };
+    rewindRace(L.race!, clock, 100, 3000, 30, RACE_WIPEOUT_COST);
+    expect(clock.t).toBe(600);
+    const back = { t: 600 };
+    rewindRace(L.race!, back, 3000, 100, 30, RACE_WIPEOUT_COST);
+    expect(back.t).toBeGreaterThanOrEqual(0);
+    expect(back.t).toBeLessThan(600);
   });
 
   it('the stage card states the race, and the coach’s art is cut at about his height', () => {

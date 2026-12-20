@@ -275,7 +275,7 @@ export const TUNE: Tunables = {
   flatWidth: 80,
   flatHeight: 41.5,
   flatUp: 96,
-  boomSpeed: 60,
+  boomSpeed: 80,
   boomWidth: 54,
   boomHeight: 32,
 

@@ -148,10 +148,10 @@ const PLAN = {
     { id: 'Z6', on: ON.floor, from: 18.5, to: 22.5, start: 21, dir: -1 }, // in sight from the start: two in the first room
     { id: 'Z1', on: ON.floor, from: 23.5, to: 29, start: 26, dir: -1 },
     { id: 'Z7', on: ON.floor, from: 73.25, to: 77, start: 75, dir: -1 }, // just past the first copier
-    { id: 'Z8', on: ON.floor, from: 121, to: 125, start: 123, dir: 1 }, // off the end of the carts, before the check-in
-    { id: 'Z9', on: ON.floor, from: 140, to: 144, start: 142, dir: -1 }, // under the Coffee desk
+    // Z8 (off the end of the carts) and Z9 (under the Coffee desk) came out again later on Dec 20: on top of the carts
+    // and the copier room they made the office harder than the basement. The two at the start stay.
     { id: 'Z10', on: ON.floor, from: 254, to: 258, start: 256, dir: -1 }, // the way into copy alley
-    { id: 'Z11', on: ON.floor, from: 330, to: 334, start: 332, dir: -1 }, // the last stretch before the jammed copier
+    { id: 'Z11', on: ON.floor, from: 330, to: 334, start: 332, dir: 1 }, // the last stretch before the jammed copier
     { id: 'Z2', on: ON.floor, from: 205.5, to: 210.75, start: 207.5, dir: 1 }, // in the gap under a desk between two cabinets
     { id: 'Z3', on: ON.floor, from: 213, to: 218.25, start: 216, dir: -1 },
     { id: 'Z4', on: ON.floor, from: 230, to: 236, start: 233, dir: -1 },

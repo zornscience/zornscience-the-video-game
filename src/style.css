@@ -603,6 +603,11 @@ button[aria-pressed='true'] {
   position: relative;
 }
 
+/* The story scenes (the opening, the ending) are not play: no life bar, score or clock over them. Hidden, not removed, so nothing moves. */
+.scene-showing #status {
+  visibility: hidden;
+}
+
 /* Keep the playfield in place while the arcade card covers its opening frame. */
 .stage-card-showing :is(#buttons, #status, #caption, .zone) {
   visibility: hidden;

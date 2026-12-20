@@ -10,7 +10,7 @@
 import type { BookCartDef, Level, LiftDef, PaperJetDef, ProjectorDef, Rect, RoamerDef, StaticlingDef, StaticlingThrow, TimedLedgeDef, VentDef } from './level';
 import { BOOM_RIDER_PART, boomHurtRects, cartSize, cartSpeed, flatHurts, flatRect, type BoomDef, type DropFlatDef } from './level';
 import { ballAge, ballLandings, ballRect, ballSpan, launcherWarning, trayRect, trayRiderDown, trayRiderRect, bookCartRect, coffeeRect, doorRect, flameRect, gogglesRect, ledgeRect, liftRect, plumeRect, proteinRect, riderRect, spillRect, crewRects, volleyBallRect } from './level';
-import { stepRace } from './race';
+import { RACE_WIPEOUT_COST, rewindRace, stepRace } from './race';
 import { DT, SIM_HZ, VIEW, frames, gravity, jumpSpeed, type Tunables } from './tunables';
 import { brassBodyHurts, brassRect, brassStart, fightIntro, fistRect, kickBrass, pickUpCapsule, stepBrass, type BrassState } from './brassfight';
 import { stepSurgeList, surgeHurtRect, surgesLive, type SurgeState } from './surges';
@@ -1350,7 +1350,9 @@ export function step(state: SimState, input: SimInput, level: Level, tune: Tunab
     }
   }
 
-  if (level.race && stepRace(level.race, state.race, p.x + tune.playerWidth / 2)) {
+  // While a wipeout's respawn is pending the race is not decided: the respawn winds the coach back
+  // (rewindRace), and the finish is checked on the next step against that clock.
+  if (level.race && stepRace(level.race, state.race, p.x + tune.playerWidth / 2) && state.mode !== 'hit') {
     // The coach got to the far door first: the race starts over from the start line.
     state.mode = 'tardy';
     state.events.push('raceLost');
@@ -2089,6 +2091,10 @@ export function respawnX(state: SimState, level: Level): number {
 }
 
 function respawn(state: SimState, level: Level, tune: Tunables): void {
+  if (level.race) {
+    const half = tune.playerWidth / 2;
+    rewindRace(level.race, state.race, state.hitAt.x + half, respawnX(state, level) + half, frames(tune.respawnDelay), RACE_WIPEOUT_COST);
+  }
   placePlayer(state, level, tune, respawnX(state, level), level.checkpoints[state.checkpointAt]?.surfaceY ?? level.floorY);
   // Hazards, the goggles and the protein bars go back to their starting state
   // and the life bar is full again. Atoms, score, extra lives already earned,

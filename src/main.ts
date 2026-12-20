@@ -161,6 +161,8 @@ const CARD_LOCKOUT_MS = 500; // results and Game Over ignore presses this long a
 const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card covers it
 const GAME_OVER_HOLD_MS = 6000; // the GAME OVER screen goes back to the title by itself after this long
 const TOAST_MS = 2600;
+/** What each kick that does not finish the Brassman says: after the first, the second, the third. */
+const BRASS_KICK_TOASTS: readonly StringKey[] = ['hintBrass2', 'hintBrass3', 'hintBrass4'];
 
 const t = (key: StringKey): string => STRINGS.en[key];
 let screenWords: ScreenWords; // filled by applyLang()
@@ -299,8 +301,11 @@ function fillCard(kind: CardKind): void {
     // Nick, Dec 20: out of lives is a GAME OVER screen, then the title screen (by itself after a few seconds, or on a press).
     cardTitle.textContent = t('gameOverTitle');
     const score = node('p', '', 'gameover-score');
-    score.append(node('span', t('gameOverScore')), node('b', game.shownScore.toLocaleString(lang)));
-    cardBody.append(score, node('p', t(game.continueAfterGameOver ? 'gameOverContinue' : 'gameOverNewGame')));
+    // With a Continue, the score shown is the one it picks up with (this stage's points are gone); without one, the run's final score.
+    const shown = game.continueAfterGameOver ? game.bankedAtEntry : game.shownScore;
+    score.append(node('span', t('gameOverScore')), node('b', shown.toLocaleString(lang)));
+    const next = game.continueAfterGameOver ? t('gameOverContinue').replace('{n}', String(game.levelIndex + 1)) : t('gameOverNewGame');
+    cardBody.append(score, node('p', next));
     cardButton.textContent = t('gameOverToTitle');
     return;
   }
@@ -592,6 +597,8 @@ function syncScene(): void {
   const inScene = game.scene !== null;
   // The caption always sits over the picture: a bar along its foot in a scene, a small banner over its top in play.
   captionEl.classList.toggle('play', !inScene);
+  // Nick, Dec 20: the story scenes are not play, so the life bar, score and clock stay out of them.
+  app.classList.toggle('scene-showing', inScene);
   if (inScene === !sceneControls.hidden) return;
   sceneControls.hidden = !inScene;
   document.body.classList.toggle('scene', inScene);
@@ -678,7 +685,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   bell: { key: 'toastBell', rank: 8 },
   jamCleared: { key: 'toastJam', rank: 7 },
   // The Brassman's chamber: what to do next, at the moment it becomes true.
-  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3'] },
+  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3', 'hintBrass4'] },
 };
 /** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
 const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
@@ -710,7 +717,7 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
           ? TASK_TOASTS[game.level.task.kind][event]
           : event === 'kick' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
-            ? { key: game.sim.brass.hits === 1 ? 'hintBrass2' : 'hintBrass3', rank: 6, cancels: ['hintBrass2'] } // the third kick's news is the capsule
+            ? { key: BRASS_KICK_TOASTS[game.sim.brass.hits - 1] ?? 'hintBrass4', rank: 6, cancels: ['hintBrass2', 'hintBrass3'] } // the last kick's news is the capsule
             : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();

@@ -8,6 +8,9 @@ import type { Level, RaceDef } from './level';
 import { SIM_HZ } from './tunables';
 import type { SimState } from './sim';
 
+/** Seconds a wipeout gives the coach: he waits while Mr. Zorn walks back from the check-in, but not for free. */
+export const RACE_WIPEOUT_COST = 2;
+
 /** Steps of the race clock at which the coach reaches the finish. */
 export function raceTicks(race: RaceDef): number {
   return Math.round(race.seconds * SIM_HZ);
@@ -39,6 +42,24 @@ export function raceLead(level: Level, state: SimState, centreX: number): number
   if (state.race.t < 0) return null;
   const coachAt = ((Math.min(race.to, Math.max(race.from, centreX)) - race.from) / raceSpeed(race)) * SIM_HZ;
   return (coachAt - state.race.t) / SIM_HZ;
+}
+
+/** Steps of the race clock at which the coach's centre is at x. */
+function coachTicksAt(race: RaceDef, x: number): number {
+  return ((Math.min(race.to, Math.max(race.from, x)) - race.from) / raceSpeed(race)) * SIM_HZ;
+}
+
+/**
+ * A wipeout in the race (Nick, Dec 20): the coach waits while Mr. Zorn walks back from the
+ * check-in. When he is put back at `toX`, the race clock is wound back so the coach keeps the
+ * same gap he had when Mr. Zorn went down at `fromX`, plus `costSeconds` for the stumble.
+ * `downSteps` is how long ago that was. The clock is never wound forward.
+ */
+export function rewindRace(race: RaceDef, clock: { t: number }, fromX: number, toX: number, downSteps: number, costSeconds: number): void {
+  if (clock.t < 0) return;
+  const lead = coachTicksAt(race, fromX) - (clock.t - downSteps);
+  const t = Math.max(0, Math.round(coachTicksAt(race, toX) - lead + costSeconds * SIM_HZ));
+  clock.t = Math.min(clock.t, t);
 }
 
 /**
