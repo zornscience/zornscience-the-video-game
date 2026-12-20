@@ -125,6 +125,7 @@ export function setupTitleMenu(root: HTMLElement, options: TitleMenuOptions) {
     panel = next;
     // How to Play needs the room the title picture takes, so it hides the picture while open.
     root.classList.toggle('title-help-open', next === 'help');
+    root.classList.toggle('title-about-open', next === 'about');
     fullscreenFailed = false;
     for (const name of Object.keys(panels) as Panel[]) panels[name].hidden = name !== next;
     refresh();
