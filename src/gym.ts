@@ -6,7 +6,7 @@
 // What is new here is the ball launcher. It hangs on the wall with its barrel
 // 120 px up and fires along the floor toward him. Each ball leaves the barrel
 // at the top of an arc, touches the floor three times 128 px apart, and drops
-// into a catch net 384 px away as the next one leaves. Its place is a formula
+// into a blue ball bin on the floor 384 px away as the next one leaves. Its place is a formula
 // of the clock. The launcher shows an amber triangle before each shot. Midway
 // between two landings the ball is over his head: those are the safe spots,
 // and nothing marks them.
@@ -42,7 +42,7 @@ export const BALCONY = { w: 96, high: 52 } as const;
 export const PULL = { low: 52, top: TRACK.on } as const;
 /** A ball launcher hangs with its barrel's centre line this high, so its ball leaves at the top of an arc. */
 export const BARREL_UP = 120;
-/** A launcher's span, in tiles: barrel to net. */
+/** A launcher's span, in tiles: barrel to ball bin. */
 export const SPAN_TILES = 24;
 /** A runner on the track, px/s: nearly three times a walker, a little slower than he runs. */
 export const RUNNER = 96;
@@ -88,7 +88,7 @@ const PLAN = {
   spawnTile: 3,
   beatStarts: [0, 35, 85, 135, 200, 245, 295],
 
-  // Launchers: x is the barrel's mouth in tiles. All fire toward him. Each span's net is
+  // Launchers: x is the barrel's mouth in tiles. All fire toward him. Each span's ball bin is
   // SPAN_TILES to the left; its rings are 4, 12 and 20 tiles from the barrel, its boxes 8 and 16.
   launchers: [
     { id: 'B1', x: 76, offset: 0 }, // beat 2: alone
@@ -245,7 +245,7 @@ const PLAN = {
   // The backstage door, on the floor at the far end.
   exit: { x: 340, on: ON.floor, wide: 3, high: 6 },
 
-  // Scenery. Nothing here is collision. A test keeps each piece clear of the tiers, the track, the launchers, the nets and the doors.
+  // Scenery. Nothing here is collision. A test keeps each piece clear of the tiers, the track, the launchers, the ball bins and the doors.
   decor: {
     banks: [
       { x: 88, w: 2 },
