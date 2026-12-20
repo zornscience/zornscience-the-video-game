@@ -90,3 +90,24 @@ Every Dec 12 sheet is an exact nearest-neighbour enlargement with hard alpha, an
 | `level-5/sheets/office-extras.png` | 35 | copier idle and happy hop, corridor window, mail slots, wall shelf |
 | `level-8/sheets/fieldhouse-extras.png` | 36 | stair flight (stretched to the game's landing), ball machine (drawn at 1.5x), key hooks, padlocks, closed hatch |
 | `level-9/sheets/basement-extras.png` | 37 | knocked-out Brassman and twitch, lift platform and chain, fuse box off/on |
+
+## Dec 20 pre-release cafeteria polish
+
+Two original sprite sheets refresh the gameplay-plane furniture to match the
+character art's crisp, dark blue-gray outlines and warm/cool highlights:
+`level-4/cafeteria-furniture-polish.png` (round table, long table, bench,
+serving cabinet) and `level-4/cafeteria-service-polish.png` (steel counter,
+two tray-cart frames). Run `bash scripts/cut-lunch-furniture.sh` (ImageMagick)
+to repack their seven cells into `src/assets/lunch-gameplay-sheet.png`.
+The cutter preserves every original frame rectangle and visible bounding box,
+uses hard alpha, and leaves the belt, tray, and direction-arrow pixels untouched.
+The cabinet is still one pixel below its cell top; the carts retain their
+identical four-pixel side margins and one-pixel top margin. No level geometry,
+sprite manifest, physics, or timing has changed.
+
+Audit: all runtime atlas sheets were inspected; all nine level starts were
+rendered in headless Chromium. The new cafeteria furniture, cabinet, cart,
+and counter were inspected in desktop and emulated 360px portrait previews.
+The lighter/faded backdrop art was intentionally retained for gameplay contrast.
+Real-device testing and an end-to-end campaign playthrough remain separate
+release checks.
