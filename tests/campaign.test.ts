@@ -186,6 +186,97 @@ describe('the campaign save', () => {
   });
 });
 
+describe('Game Over and the save (Nick, Dec 20: GAME OVER, then the title)', () => {
+  const outOfLives = (game: Game): void => {
+    game.sim.mode = 'gameover'; // the sim's own last wipeout is covered in rules.test.ts
+    game.step(NO_INPUT);
+    expect(game.phase).toBe('gameover');
+  };
+
+  it('points the save at the start of the level lost, topped up to the starting extra lives, so Continue tries it again', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 2, banked: 6700, carry: 0, atoms: 40 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    game.sim.score = 900; // points from the lost attempt are not banked
+    outOfLives(game);
+    expect(game.continueAfterGameOver).toBe(true);
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 2, banked: 6700, carry: TUNE.startLives, atoms: 40 });
+    const again = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    again.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    expect(again.levelIndex).toBe(2);
+    expect(again.sim.lives).toBe(TUNE.startLives);
+    expect(again.shownScore).toBe(6700);
+  });
+
+  it('keeps more extra lives than the starting ones if the level was entered with them', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 1, banked: 100, carry: 7 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    outOfLives(game);
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 1, carry: 7 });
+  });
+
+  it('on Level 1, a stand-alone replay or a tester launch, nothing is saved and Continue is not offered', () => {
+    const fresh = memoryStorage();
+    const first = new Game(LEVELS, TUNE, fresh, { intro: false, saveCampaign: true });
+    outOfLives(first);
+    expect(first.continueAfterGameOver).toBe(false);
+    expect(fresh.data.has(CAMPAIGN_KEY)).toBe(false);
+
+    const tester = memoryStorage();
+    const launch = new Game(LEVELS, TUNE, tester, { intro: false, start: 3, saveCampaign: false });
+    outOfLives(launch);
+    expect(launch.continueAfterGameOver).toBe(false);
+    expect(tester.data.has(CAMPAIGN_KEY)).toBe(false);
+
+    const storage = memoryStorage();
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    botClear(game, 'main');
+    const saved = storage.data.get(CAMPAIGN_KEY);
+    game.newAttempt(); // Replay from the results card
+    outOfLives(game);
+    expect(game.continueAfterGameOver).toBe(false);
+    expect(storage.data.get(CAMPAIGN_KEY)).toBe(saved);
+  });
+
+  it('with storage blocked, Game Over on Level 2 keeps a this-visit checkpoint that Continue resumes', () => {
+    const game = new Game(LEVELS, TUNE, blockedStorage(), { intro: false, saveCampaign: true });
+    expect(game.newCampaign({ rev: 0, save: null })).toBe(true);
+    botClear(game, 'main');
+    expect(game.nextLevel()).toBe(true);
+    const banked = game.campaign.banked;
+    expect(banked).toBeGreaterThan(0);
+    outOfLives(game);
+    expect(game.continueAfterGameOver).toBe(true);
+    expect(game.sessionCheckpoint).toMatchObject({ level: 1, banked, carry: TUNE.startLives });
+    game.resetForTitle(); // back on the title: the checkpoint stays
+    expect(game.sessionCheckpoint).not.toBeNull();
+    game.resumeCampaign(game.sessionCheckpoint!);
+    expect(game.levelIndex).toBe(1);
+    expect(game.shownScore).toBe(banked);
+    expect(game.sim.lives).toBe(TUNE.startLives);
+    expect(game.sessionCheckpoint).toBeNull();
+    outOfLives(game);
+    expect(game.sessionCheckpoint).not.toBeNull();
+    game.newCampaign({ rev: 0, save: null }); // New Game sets it aside
+    expect(game.sessionCheckpoint).toBeNull();
+  });
+
+  it('a stale tab does not write over a newer save at Game Over', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 2, banked: 6700, carry: 0 });
+    const game = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    game.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    writeCampaign(storage, { level: 5, banked: 20000, carry: 4 }); // another tab went on
+    outOfLives(game);
+    expect(game.continueAfterGameOver).toBe(false);
+    expect(game.sessionCheckpoint).toBeNull();
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 5, banked: 20000 });
+  });
+});
+
 describe('the bell time', () => {
   it('is the shared tunable unless a level sets its own', () => {
     const level = rig({});

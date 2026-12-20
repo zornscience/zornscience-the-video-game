@@ -1553,3 +1553,48 @@ button[aria-pressed='true'] {
     padding-top: 0;
   }
 }
+
+/* GAME OVER (Nick, Dec 20): a screen of its own, not a card, before the title screen comes back. */
+#overlay.gameover {
+  background: rgba(4, 6, 9, 0.94);
+  animation: gameover-in 0.5s ease-out;
+}
+
+#overlay.gameover #card {
+  width: min(100%, 560px);
+  background: none;
+  border: 0;
+}
+
+#overlay.gameover #card h1 {
+  margin: 0 0 14px;
+  font-family: Impact, 'Arial Black', system-ui, sans-serif;
+  font-size: clamp(34px, 11vw, 72px);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  line-height: 1;
+  color: #ff5a4f;
+  text-shadow: 0 4px 0 #6b1712, 0 0 24px rgba(255, 90, 79, 0.35);
+}
+
+#overlay.gameover .gameover-score {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+#overlay.gameover .gameover-score b {
+  color: var(--gold);
+}
+
+@keyframes gameover-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #overlay.gameover {
+    animation: none;
+  }
+}

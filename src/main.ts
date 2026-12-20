@@ -159,6 +159,7 @@ let gameOverAtMs = 0;
 const PORTRAIT_DECK_MIN = 132; // CSS px kept for the touch deck under the playfield
 const CARD_LOCKOUT_MS = 500; // results and Game Over ignore presses this long after appearing
 const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card covers it
+const GAME_OVER_HOLD_MS = 6000; // the GAME OVER screen goes back to the title by itself after this long
 const TOAST_MS = 2600;
 
 const t = (key: StringKey): string => STRINGS.en[key];
@@ -171,7 +172,7 @@ const titleMenu = setupTitleMenu(titleScreen, {
   resume: () => startGame(true),
   continueText: () => {
     titleCampaign = readCampaignState(storage, LEVELS.length);
-    const { save } = titleCampaign;
+    const save = titleCampaign.save ?? game.sessionCheckpoint;
     return save ? t('menuContinue').replace('{n}', String(save.level + 1)) : null;
   },
   toggleSound: () => setMuted(!sfx.muted),
@@ -295,9 +296,12 @@ function fillCard(kind: CardKind): void {
     return;
   }
   if (kind === 'gameover') {
+    // Nick, Dec 20: out of lives is a GAME OVER screen, then the title screen (by itself after a few seconds, or on a press).
     cardTitle.textContent = t('gameOverTitle');
-    cardBody.append(node('p', t(game.entry.text.gameOver)));
-    cardButton.textContent = t('retry');
+    const score = node('p', '', 'gameover-score');
+    score.append(node('span', t('gameOverScore')), node('b', game.shownScore.toLocaleString(lang)));
+    cardBody.append(score, node('p', t(game.continueAfterGameOver ? 'gameOverContinue' : 'gameOverNewGame')));
+    cardButton.textContent = t('gameOverToTitle');
     return;
   }
   const r = game.result;
@@ -464,6 +468,7 @@ function showCard(kind: CardKind): void {
     returnFocus = keep ? active : null;
   }
   card = kind;
+  overlay.classList.toggle('gameover', kind === 'gameover');
   cardShownAtMs = performance.now();
   if (kind === 'results' && game.result) startTally(game.result, cardShownAtMs);
   else tally = null;
@@ -778,7 +783,9 @@ onButton(cardButton, () => {
   else if (card === 'pause') setPaused(false);
   // Results and Game Over take focus the moment they appear. Ignore presses
   // for a moment so a Jump still in progress cannot restart by accident.
-  else if (cardOpenLongEnough() && !finishTally()) newAttempt();
+  else if (card === 'gameover') {
+    if (cardOpenLongEnough()) backToTitle();
+  } else if (cardOpenLongEnough() && !finishTally()) newAttempt();
 });
 // While the results card is still counting, a press finishes the count: the score is always seen before moving on.
 onButton(cardNext, () => {
@@ -827,8 +834,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.repeat || !started) return;
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
-  // R is Replay or Retry on the results and Game Over cards, under the same lockout as their buttons.
-  else if (e.code === 'KeyR' && (card === null || card === 'pause' || (cardOpenLongEnough() && !finishTally()))) newAttempt();
+  // R is Replay on the results card, under the same lockout as its buttons. Game Over goes only to the title.
+  else if (e.code === 'KeyR' && card !== 'gameover' && (card === null || card === 'pause' || (cardOpenLongEnough() && !finishTally()))) newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
 });
 
@@ -1289,6 +1296,10 @@ function frameWork(nowMs: number): void {
     clock.reset();
     input.dropQueuedJump();
     if (game.phase === 'gameover' && card !== 'gameover' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('gameover');
+    else if (card === 'gameover' && performance.now() - cardShownAtMs > GAME_OVER_HOLD_MS) {
+      backToTitle();
+      return;
+    }
     if (game.phase === 'tardy' && card !== 'tardy' && nowMs - gameOverAtMs > GAME_OVER_DELAY_MS) showCard('tardy');
   } else {
     const steps = clock.advance(nowMs);
@@ -1429,8 +1440,10 @@ function startGame(resume: boolean): void {
     return;
   }
   if (resume) {
-    if (!current.save) return;
-    game.resumeCampaign(current.save);
+    // With nothing stored (storage blocked), a Game Over earlier this visit can still be continued.
+    const save = current.save ?? game.sessionCheckpoint;
+    if (!save) return;
+    game.resumeCampaign(save);
   } else if (!game.newCampaign(current)) {
     titleMenu.refreshCampaign();
     return;

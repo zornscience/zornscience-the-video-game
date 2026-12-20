@@ -178,8 +178,11 @@ const en = {
   resultsSignoff: '“Make smart choices.”',
   replay: 'Replay',
 
-  gameOverTitle: 'Game Over',
-  gameOverText: 'No extra lives left. Retry starts at the lab entrance with 3 extra lives, and this level’s atoms and score start over.',
+  gameOverTitle: 'GAME OVER',
+  gameOverScore: 'Score',
+  gameOverContinue: 'Continue on the title screen starts this level again with at least 3 extra lives.',
+  gameOverNewGame: 'Choose New Game on the title screen to try again.',
+  gameOverToTitle: 'Title Screen',
   retry: 'Retry Level',
 
   loadErrorTitle: 'Artwork did not load',
@@ -238,7 +241,6 @@ const en = {
   resultsReplayNote: 'Replay is a stand-alone run. It adds nothing to the campaign score or extra lives.',
   nextLevel: 'Next level',
   backToLab: 'Back to Level 1',
-  gameOverTextHall: 'No extra lives left. Retry starts at the hall entrance with 3 extra lives, and this level’s atoms and score start over.',
   // ---- Level 3: The Galleria Has a Second Floor? ----
   titleGalleria: 'ZornScience: The Galleria Has a Second Floor?',
   canvasLabelGalleria: 'The Galleria Has a Second Floor? Run, jump and ride the lifts up to the cafeteria doors on the gallery.',
@@ -274,7 +276,6 @@ const en = {
   resultsGoldGalleria: 'GOLD GALLERIA STAMP',
   resultsGoldHintGalleria: 'Collect all 41 atoms in one run for the Gold Galleria Stamp.',
   resultsNextGalleria: 'Next: the cafeteria. Lunch is over, but the tray return is still running.',
-  gameOverTextGalleria: 'No extra lives left. Retry starts at the galleria entrance with 3 extra lives, and this level’s atoms and score start over.',
   // ---- Level 4: Lunch Rush ----
   titleLunch: 'ZornScience: Lunch Rush',
   canvasLabelLunch: 'Lunch Rush. Run and jump through the cafeteria, over the tables and the tray belts, to the service door.',
@@ -321,7 +322,6 @@ const en = {
   resultsGoldLunch: 'GOLD LUNCH STAMP',
   resultsGoldHintLunch: 'Collect all 46 atoms in one run for the Gold Lunch Stamp.',
   resultsNextLunch: 'Next: the staff office, and an archive from 1958.',
-  gameOverTextLunch: 'No extra lives left. Retry starts at the cafeteria doors with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Level 5: The Staff Office ----
   titleOffice: 'ZornScience: The Staff Office',
@@ -386,7 +386,6 @@ const en = {
   resultsGoldOffice: 'GOLD OFFICE STAMP',
   resultsGoldHintOffice: 'Collect all 49 atoms in one run for the Gold Office Stamp.',
   resultsNextOffice: 'Next: the gymnasium, where the Brassman went.',
-  gameOverTextOffice: 'No extra lives left. Retry starts at the office door with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Level 6: Full Court (the gymnasium) ----
   titleGym: 'ZornScience: Full Court',
@@ -436,7 +435,6 @@ const en = {
   resultsGoldGym: 'GOLD COURT STAMP',
   resultsGoldHintGym: 'Collect all 44 atoms in one run for the Gold Court Stamp.',
   resultsNextGym: 'Next: the Field House, where the boot prints lead.',
-  gameOverTextGym: 'No extra lives left. Retry starts at the gym doors with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Level 8: Cue the Chaos (the auditorium) ----
   titleAuditorium: 'ZornScience: Cue the Chaos',
@@ -488,7 +486,6 @@ const en = {
   resultsGoldAuditorium: 'GOLD CURTAIN CALL',
   resultsGoldHintAuditorium: 'Collect all 44 atoms in one run for the Gold Curtain Call.',
   resultsNextAuditorium: 'Next: the basement below, and whatever is pacing down there.',
-  gameOverTextAuditorium: 'No extra lives left. Retry starts at the backstage door with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Level 7: Field House (the indoor track) ----
   titleFieldhouse: 'ZornScience: Field House Race',
@@ -539,7 +536,6 @@ const en = {
   resultsGoldFieldhouse: 'GOLD LAP STAMP',
   resultsGoldHintFieldhouse: 'Collect all 44 atoms in one run for the Gold Lap Stamp.',
   resultsNextFieldhouse: 'Next: the auditorium, where the boot prints lead.',
-  gameOverTextFieldhouse: 'No extra lives left. Retry starts at the Field House doors with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Level 9: the basement below ----
   titleBasement: 'ZornScience: The Basement Below',
@@ -581,7 +577,6 @@ const en = {
   resultsGoldBasement: 'GOLD CAPSULE STAMP',
   resultsGoldHintBasement: 'Collect all 30 atoms in one run for the Gold Capsule Stamp.',
   resultsNextBasement: 'That was the last stage.',
-  gameOverTextBasement: 'No extra lives left. Retry starts at the foot of the basement stairs with 3 extra lives, and this level’s atoms and score start over.',
 
   // ---- Unlock challenges and the tardy restart ----
   tardyTitle: 'TARDY!',

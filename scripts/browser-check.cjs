@@ -834,7 +834,7 @@ async function desktopIntro(browser) {
 
 async function desktopRules(browser) {
   const check = checker('desktop rules');
-  const { ctx, page, log } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
+  const { ctx, page, log, go } = await openPage(browser, { width: 1280, height: 800, query: '&nointro' });
   const F = await levelFacts(page);
   let s = await snap(page);
   check('HUD shows score, atoms and three extra lives', s.hud.score === '0' && s.hud.atoms === '0' && s.hud.lives === '3' && s.hud.time === '0:00.0', JSON.stringify(s.hud));
@@ -1005,19 +1005,29 @@ async function desktopRules(browser) {
   check('fourth wipeout with no atoms (so no bonus lives) is Game Over', s.mode === 'gameover' && s.atomCount === 0 && s.wipeouts === 4, `mode ${s.mode}, wipeouts ${s.wipeouts}`);
   s = await waitFor(page, (x) => x.card === 'gameover', 2000, 'the Game Over card');
   check('the last wipeout is captioned as Game Over, not as a life spent', s.caption === F.en.toastGameOver && s.hud.lives === '0', s.caption);
-  check('Game Over card appears with focus on Retry Level', (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.retry && s.focus === 'card-button');
+  // Nick, Dec 20: out of lives is a GAME OVER screen, then the title screen.
+  check('GAME OVER screen appears with the score and focus on Title Screen', (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.gameOverToTitle && s.focus === 'card-button' && (await page.textContent('.gameover-score b')) === s.hud.score && await page.evaluate(() => document.getElementById('overlay').classList.contains('gameover')));
+  check('a tester launch (no save) points to New Game, not Continue', (await page.textContent('#card-body')).includes(F.en.gameOverNewGame));
   await shot(page, 'desktop-gameover');
   tabs = await tabBothWays(page);
-  check('Game Over card: Tab and Shift+Tab stay on Retry Level; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
+  check('GAME OVER screen: Tab and Shift+Tab stay on Title Screen; nothing behind is focusable', tabs.stays && tabs.inert && tabs.reachable.length === 0, tabs.seen);
   let earlyCard = await earlyCardPressIgnored(page, 'gameover');
-  check('a press in the first half second of the Game Over card does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
+  check('a press in the first half second of the GAME OVER screen does nothing (dispatched click on its first frame)', earlyCard.ok, earlyCard.detail);
   await waitFor(page, (x) => x.cardAgeMs > 520, 3000, 'the card lockout to pass');
-  const attemptBefore = s.attempt;
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('KeyR');
   s = await snap(page);
-  check('keys: Retry Level is a full restart at the entrance', s.attempt === attemptBefore + 1 && s.phase === 'play' && s.lives === 3 && s.score === 0 && s.atomCount === 0 && s.wipeouts === 0 && s.runTicks < 5 && Math.abs(s.x - F.spawnX) <= 1, `lives ${s.lives}, x ${s.x.toFixed(0)}`);
-  check('Retry Level clears the checkpoint flag', s.checkpoint === false);
-  check('after Retry, focus is on the playfield and the card is gone', s.focus === 'game' && s.card === null && !(await page.isVisible('#overlay')), s.focus);
+  check('R does not retry from the GAME OVER screen', s.card === 'gameover' && s.phase === 'gameover');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#title-start', { state: 'visible', timeout: 3000 });
+  check('keys: Title Screen goes back to the title screen', (await page.isVisible('#title-start')) && !(await page.isVisible('#overlay')) && !(await page.isVisible('#game')));
+  // On its own: the screen goes back to the title after a few seconds.
+  await go();
+  await page.evaluate(() => { window.__zorn.game.sim.lives = 0; });
+  s = await wipeoutOnVent(page, F);
+  s = await waitFor(page, (x) => x.card === 'gameover', 2500, 'the GAME OVER screen');
+  await page.waitForSelector('#title-start', { state: 'visible', timeout: 9000 }).catch(() => {});
+  check('left alone, the GAME OVER screen goes back to the title within 7 s', await page.isVisible('#title-start'));
+  await go();
 
   // Goggles, Coffee, pause and hidden tab, protected contact, expiry, shield.
   await place(page, F.gogglesTile, F.gogglesFeet);
@@ -1342,6 +1352,41 @@ async function storageBlocked(browser) {
     }
   }
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
+
+  // A campaign from the title with storage blocked: Game Over on Level 2 still lets the title Continue it (this visit only).
+  const camp = await ctx.newPage();
+  const campLog = { console: [], failed: [], responses: [] };
+  watch(camp, campLog);
+  await camp.goto(`${PAGE}?debug=1&nostagecard&allscenes`, { waitUntil: 'load' });
+  await camp.click('#title-start');
+  await camp.waitForFunction(() => window.__zorn);
+  await installRecorder(camp);
+  await camp.click('#btn-skip');
+  await waitFor(camp, (x) => x.phase === 'play', 2000, 'play');
+  const exit = await camp.evaluate(() => ({ x: window.__zorn.level.exit.x, floorY: window.__zorn.level.floorY }));
+  await stand(camp, exit.x - 40, exit.floorY);
+  await camp.evaluate(() => { window.__zorn.game.sim.score = 500; }); // something banked to carry through Continue
+  await camp.keyboard.down('ArrowRight');
+  await waitFor(camp, (x) => x.phase === 'outro', 5000, 'the lab exit');
+  await camp.keyboard.up('ArrowRight');
+  await pastLockout(camp);
+  await camp.click('#btn-skip');
+  await waitFor(camp, (x) => x.card === 'results', 1500, 'results');
+  await sleep(600);
+  await camp.click('#card-next');
+  s = await waitFor(camp, (x) => x.levelIndex === 1 && x.phase !== 'results', 15000, 'Level 2');
+  const banked = s.campaign.banked;
+  await camp.evaluate(() => { window.__zorn.game.sim.mode = 'gameover'; }); // the sim's own last wipeout is checked in desktop rules
+  await waitFor(camp, (x) => x.card === 'gameover', 3000, 'the GAME OVER screen');
+  check('GAME OVER on Level 2 still offers Continue', (await camp.textContent('#card-body')).includes(F.en.gameOverContinue));
+  await sleep(600);
+  await camp.click('#card-button');
+  await camp.waitForSelector('#title-continue', { state: 'visible', timeout: 3000 }).catch(() => {});
+  check('after GAME OVER the title offers Continue at Stage 2', (await camp.isVisible('#title-continue')) && (await camp.textContent('#title-continue')) === 'Continue: Stage 2');
+  await camp.click('#title-continue');
+  s = await waitFor(camp, (x) => x.levelIndex === 1 && (x.phase === 'play' || x.phase === 'intro'), 15000, 'Level 2 again');
+  check('Continue restarts Level 2 with the 500 banked points and 3 extra lives', s.levelIndex === 1 && banked === 500 && s.campaign.banked === banked && s.lives === 3, `level ${s.levelIndex}, banked ${s.campaign.banked} of ${banked}, lives ${s.lives}`);
+  check('campaign from the title: no console errors or warnings', campLog.console.length === 0, campLog.console.join(' | '));
   await ctx.close();
 }
 
@@ -1725,12 +1770,12 @@ async function phoneSmall(browser) {
   s = await waitFor(page, (x) => x.card === 'gameover', 2500, 'the Game Over card');
   check('Game Over caption', s.caption === F.en.toastGameOver, s.caption);
   cg = await cardGeometry(page);
-  check('Game Over card fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.retry, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
+  check('GAME OVER screen fits on screen without scrolling', cardReachable(cg) && (await page.textContent('#card-title')) === F.en.gameOverTitle && (await page.textContent('#card-button')) === F.en.gameOverToTitle, `card ${cg.card.w.toFixed(0)} x ${cg.card.h.toFixed(0)} in ${cg.vw} x ${cg.vh}${cg.scrolls ? ', scrolls' : ''}`);
   await shot(page, 'phone-320-gameover');
   await sleep(600);
   await page.tap('#card-button');
-  s = await snap(page);
-  check('touch: Retry Level restarts at the entrance with 3 extra lives', s.phase === 'play' && s.lives === 3 && s.runTicks < 5 && !s.checkpoint);
+  await page.waitForSelector('#title-start', { state: 'visible', timeout: 3000 }).catch(() => {});
+  check('touch: Title Screen goes back to the title screen', await page.isVisible('#title-start'));
 
   check('no console errors or warnings', log.console.length === 0, log.console.join(' | '));
   await ctx.close();
