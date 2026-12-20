@@ -9,7 +9,7 @@ import { drawFloorTiles, drawOkSlide, drawRoom, drawWindow, type ScreenWords } f
 import { K as GYM_K, drawGymBackdrop } from './gymart';
 import { drawAudBackdrop, drawAudSeat } from './auditoriumart';
 import { drawFhBackdrop, drawFhDoor } from './fieldhouseart';
-import { drawBsBackdrop } from './basementart';
+import { drawBsBackdrop, drawCellarGlow } from './basementart';
 import { K as LUNCH_K, drawLunchBackdrop, drawMenu } from './lunchart';
 import { drawCopier, drawOfficeBackdrop } from './officeart';
 import { pack } from './pack';
@@ -1161,7 +1161,7 @@ const FH_OUTRO: PanelArt[] = [
 
 /** A cellar lamp on the wall, with its warm pool. */
 function cellarLamp(ctx: Ctx, x: number, y: number): void {
-  rect(ctx, 'rgba(255, 196, 110, 0.16)', x - 34, y - 14, 68, 80);
+  drawCellarGlow(ctx, x, y + 24, 1.15);
   big(ctx, 'bs-lamp', x - 16, y, 2);
 }
 
