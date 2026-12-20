@@ -115,6 +115,10 @@ const PLAN = {
     { id: 'Z5', on: ON.floor, from: 217.5, to: 221.5, start: 219, dir: -1 },
     { id: 'Z6', on: ON.floor, from: 223, to: 228, start: 225, dir: 1 }, // under P3
     { id: 'Z7', on: ON.floor, from: 316, to: 321, start: 318, dir: -1 },
+    // Nick, Dec 20: the auditorium comes eighth but was the second easiest level. Three more on the open stage.
+    { id: 'Z8', on: ON.floor, from: 33, to: 38, start: 35, dir: -1 }, // past Z1, before the first flat
+    { id: 'Z9', on: ON.floor, from: 170, to: 175, start: 172, dir: 1 }, // the open stage before the prop room
+    { id: 'Z10', on: ON.floor, from: 285, to: 290, start: 287, dir: -1 }, // after the row of flats
   ] as { id: string; on: number; from: number; to: number; start: number; dir: -1 | 1 }[],
 
   // Check-ins: the stage manager's booth, twice. The booth is about 8 tiles wide: the second sits in the bay between F4 and F5.
@@ -339,4 +343,4 @@ export function buildAuditorium(plan: AuditoriumPlan = PLAN): Level {
 }
 
 // Two of the floor Staticlings come down through the fly loft as he nears them.
-export const AUDITORIUM: Level = withDrops(buildAuditorium(), { Z4: 9, Z7: 9 });
+export const AUDITORIUM: Level = withDrops(buildAuditorium(), { Z4: 9, Z7: 9, Z9: 9, Z10: 9 });

@@ -224,6 +224,11 @@ export class Game {
    * Never set when another tab's newer save stopped this run from saving.
    */
   sessionCheckpoint: CampaignSave | null = null;
+  /**
+   * Set at Game Over (Nick, Dec 20): the player has already seen the opening this visit, so a
+   * New Game from the title goes straight to Level 1's stage card instead of 59 s of story again.
+   */
+  openingSeen = false;
   /** The campaign score when this level was entered. */
   bankedAtEntry = 0;
   private prevDir: -1 | 0 | 1 = 0;
@@ -440,6 +445,7 @@ export class Game {
   private onGameOver(): void {
     this.phase = 'gameover';
     this.continueAfterGameOver = false;
+    this.openingSeen = true;
     if (this.standalone || !this.saves || this.levelIndex === 0) return;
     const cleared = this.levels.slice(this.levelIndex + 1).map((e) => e.level.id).filter((id) => this.cleared.has(id));
     const save = {
@@ -484,7 +490,8 @@ export class Game {
 
   /** The opening before the first level, and the arrival scenes between levels when those are switched on. */
   private get arrivalScene(): SceneId | null {
-    return this.levelIndex === 0 || this.betweenScenes ? this.entry.intro : null;
+    if (this.levelIndex === 0) return this.openingSeen ? null : this.entry.intro;
+    return this.betweenScenes ? this.entry.intro : null;
   }
 
   /** The last level's exit scene (the ending), and the exit scenes between levels when those are switched on. */

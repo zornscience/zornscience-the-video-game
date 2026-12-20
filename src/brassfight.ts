@@ -60,7 +60,7 @@ export interface BrassState {
 export const BRASS_TIME = {
   idle: 0.6,
   walk: 45, // stalking speed
-  windup: [0.8, 0.7, 0.6], // shorter after each kick that lands
+  windup: [0.8, 0.7, 0.6, 0.5], // shorter after each kick that lands
   punch: 420, // px/s on average, wall to wall; it starts slow and bursts (ease-in)
   punchMin: 0.2, // s: the shortest punch, when it is already near the wall
   recover: 2.5, // stunned against the wall
@@ -78,8 +78,8 @@ export const BRASS_REACH = {
 } as const;
 /** The rocket fist, out in front of its body: px from its front edge, and px above the floor. */
 export const FIST = { w: 18, top: 46, bottom: 32 } as const;
-/** Kicks that knock it out. */
-export const BRASS_HITS = 3;
+/** Kicks that knock it out. Four since Dec 20 (Nick): the finale was over in about 17 s. */
+export const BRASS_HITS = 4;
 /** How far past its body's centre the capsule lands, the way it was knocked, px. */
 export const CAPSULE_ROLL = 70;
 /** His bounce off it after a kick lands: px/s, and how long his Left and Right do nothing. */

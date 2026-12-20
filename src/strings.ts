@@ -539,8 +539,8 @@ const en = {
 
   // ---- Level 9: the basement below ----
   titleBasement: 'ZornScience: The Basement Below',
-  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, jump the radiation surges, wait out the steam, then kick the Brassman three times in its arena and grab the capsule.',
-  goalBrass: 'Kick the Brassman 3 times, then grab the capsule.',
+  canvasLabelBasement: 'The basement below, and the Brassman. Ride the service lifts, jump the radiation surges, wait out the steam, then kick the Brassman four times in its arena and grab the capsule.',
+  goalBrass: 'Kick the Brassman 4 times, then grab the capsule.',
   paBasement: '“The mascot is asked to remain on its pedestal.”',
   hintBsStairs: 'Down the old stairs. Green radiation surges run along the floor: jump them.',
   hintBsShelves: 'Shelf tops hold you. Staticlings walk the floor between the units.',
@@ -551,10 +551,11 @@ const en = {
   hintBsStatic: 'The last two Staticlings, down from the pipes.',
   hintBsDoor: 'The chamber door. A check-in, and a protein bar.',
   hintBrass1: 'Dodge its punch up on a ledge. Once it is stunned, jump over it and kick its back.',
-  hintBrass2: 'Kick! Two more.',
-  hintBrass3: 'Kick! One more.',
+  hintBrass2: 'Kick! Three more.',
+  hintBrass3: 'Kick! Two more.',
+  hintBrass4: 'Kick! One more.',
   hintCapsule: 'Out cold! The capsule fell out. Grab it!',
-  hudHits: 'Kicks {n}/3',
+  hudHits: 'Kicks {n}/4',
   hudCapsuleLoose: 'Capsule on the floor',
 
   basementIntro1: '“A basement under the basement?” Steep old steps lead down behind the creepy door.',

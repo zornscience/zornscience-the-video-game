@@ -161,6 +161,8 @@ const CARD_LOCKOUT_MS = 500; // results and Game Over ignore presses this long a
 const GAME_OVER_DELAY_MS = 600; // lets the last wipeout be seen before the card covers it
 const GAME_OVER_HOLD_MS = 6000; // the GAME OVER screen goes back to the title by itself after this long
 const TOAST_MS = 2600;
+/** What each kick that does not finish the Brassman says: after the first, the second, the third. */
+const BRASS_KICK_TOASTS: readonly StringKey[] = ['hintBrass2', 'hintBrass3', 'hintBrass4'];
 
 const t = (key: StringKey): string => STRINGS.en[key];
 let screenWords: ScreenWords; // filled by applyLang()
@@ -678,7 +680,7 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   bell: { key: 'toastBell', rank: 8 },
   jamCleared: { key: 'toastJam', rank: 7 },
   // The Brassman's chamber: what to do next, at the moment it becomes true.
-  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3'] },
+  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3', 'hintBrass4'] },
 };
 /** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
 const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
@@ -710,7 +712,7 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
           ? TASK_TOASTS[game.level.task.kind][event]
           : event === 'kick' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
-            ? { key: game.sim.brass.hits === 1 ? 'hintBrass2' : 'hintBrass3', rank: 6, cancels: ['hintBrass2'] } // the third kick's news is the capsule
+            ? { key: BRASS_KICK_TOASTS[game.sim.brass.hits - 1] ?? 'hintBrass4', rank: 6, cancels: ['hintBrass2', 'hintBrass3'] } // the last kick's news is the capsule
             : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();

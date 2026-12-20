@@ -85,10 +85,10 @@ describe('the basement arena (Nick, Dec 14: a kick battle)', () => {
     expect([D.track.min - ROOM, D.track.max + D.w - ROOM]).toEqual([104, 376]);
     expect([D.floor.from, D.floor.to]).toEqual([84, 396]);
     expect([D.w, D.h]).toEqual([CHAMBER.brass.w, CHAMBER.brass.h]);
-    expect(BRASS_TIME).toMatchObject({ idle: 0.6, walk: 45, windup: [0.8, 0.7, 0.6], punch: 420, punchMin: 0.2, recover: 2.5, reel: 0.7, fall: 0.6, change: 0.8, fight: 1.2 });
+    expect(BRASS_TIME).toMatchObject({ idle: 0.6, walk: 45, windup: [0.8, 0.7, 0.6, 0.5], punch: 420, punchMin: 0.2, recover: 2.5, reel: 0.7, fall: 0.6, change: 0.8, fight: 1.2 });
     expect(BRASS_REACH).toMatchObject({ range: 120, reel: 40, kick: 6 });
     expect(FIST).toMatchObject({ w: 18, top: 46, bottom: 32 });
-    expect(BRASS_HITS).toBe(3);
+    expect(BRASS_HITS).toBe(4);
     expect(D.startX).toBe(D.track.max);
   });
 });
@@ -530,7 +530,7 @@ describe('scripted clears of the basement (rule 11)', () => {
     }
     expect(punches).toBe(BRASS_HITS);
     expect(kicks).toHaveLength(BRASS_HITS);
-    expect(kicks.map((k) => k.side)).toEqual([1, -1, 1]);
+    expect(kicks.map((k) => k.side)).toEqual([1, -1, 1, -1]);
   });
 
   it('radiation surges come at every route on the way down, and none gets through the chamber door', () => {
@@ -635,7 +635,7 @@ describe('the basement’s words, scenes and art', () => {
 
   it('its captions fit', () => {
     const keys: StringKey[] = L.captions.flatMap((c) => [c.keys, c.touch]);
-    keys.push('hintBrass2', 'hintBrass3', 'hintCapsule', 'goalBrass', 'hudHits');
+    keys.push('hintBrass2', 'hintBrass3', 'hintBrass4', 'hintCapsule', 'goalBrass', 'hudHits');
     for (const lang of ['en'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
   });
 
