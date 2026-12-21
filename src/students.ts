@@ -79,6 +79,13 @@ export function busySpans(level: Level): [number, number][] {
   for (const c of level.checkpoints) add(c.x - 48, c.x + 48);
   add(level.exit.x - 140, level.width);
   if (level.cool) add(level.cool.from - 24, level.cool.to);
+  // The Galleria's construction props are painted behind students, so a
+  // student on a cone or stack would appear to be standing inside the prop.
+  const construction = level.galleria?.construction;
+  if (construction) {
+    for (const c of construction.cones) if (c.y === floorY) add(c.x - 4, c.x + 18);
+    for (const c of construction.stacks) if (c.y === floorY) add(c.x - 4, c.x + 44);
+  }
   // Mr. Hoyt's rehearsal space, with room for his outstretched arm.
   const hoyt = level.auditorium?.hoyt;
   if (hoyt) add(hoyt.from - 48, hoyt.to + 48);

@@ -20,6 +20,15 @@ export function goalTargets(state: SimState, level: Level): Rect[] {
   const task = level.task;
   if (task && !state.task.done) {
     const left = task.targets.filter((_, i) => !state.task.got[i]);
+    // The hoist switch is underneath an impassable gallery deck. Once the
+    // player approaches the work yard from above, point at the actual way
+    // down (the third lift well), not through the solid deck/pit wall.
+    const gal = level.galleria;
+    const well = gal?.wells[2];
+    if (task.kind === 'hoist' && left.length && task.room && gal && well &&
+        state.player.x >= task.room.from && state.player.y < gal.gallery) {
+      return [{ x: well.x, y: gal.gallery, w: well.w, h: 1 }];
+    }
     if (task.ordered) {
       const next = task.targets[state.task.n];
       return next ? [next] : task.finish ? [task.finish] : [];

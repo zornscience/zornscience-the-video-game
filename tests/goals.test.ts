@@ -4,6 +4,7 @@ import { goalTargets, nearestGoal } from '../src/goals';
 import { buildLevel } from '../src/level';
 import { buildOffice } from '../src/office';
 import { buildBasement } from '../src/basement';
+import { GALLERIA } from '../src/galleria';
 import { buildHall } from '../src/hall';
 import { NO_INPUT, createState, roamerLid, step } from '../src/sim';
 import { TUNE } from '../src/tunables';
@@ -39,6 +40,24 @@ describe('goal pointers', () => {
     expect(goalTargets(s, level)).toEqual([]); // still in the air
     b.t = 600;
     expect(goalTargets(s, level)).toEqual([capsuleRect(level.brass!, b, level.floorY)]);
+  });
+
+  it('the hoist pointer guides the player to the lift well from the gallery, then to the switch in the yard', () => {
+    const level = GALLERIA;
+    const state = createState(level, TUNE);
+    const task = level.task!;
+    const gal = level.galleria!;
+    const well = gal.wells[2]!;
+    const switchTarget = task.targets[0]!;
+    expect(goalTargets(state, level)).toEqual([switchTarget]);
+    state.player.x = task.pits![0]!.x - 24;
+    state.player.y = gal.gallery - TUNE.playerHeight;
+    expect(goalTargets(state, level)).toEqual([{ x: well.x, y: gal.gallery, w: well.w, h: 1 }]);
+    state.player.x = well.x + 20;
+    state.player.y = level.floorY - TUNE.playerHeight;
+    expect(goalTargets(state, level)).toEqual([switchTarget]);
+    state.task.done = true;
+    expect(goalTargets(state, level)).toEqual([]);
   });
 
   it('a level with nothing to unlock points at nothing', () => {

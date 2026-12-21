@@ -78,6 +78,10 @@ const ROOF = 30;
 const SHADE_FADE = 48;
 /** A repeating section of the limestone facade. */
 const BAY = 256;
+/** The original reference has small rooflights and a single large end window, not a glazed wall. */
+const ROOF_REPEAT = BAY * 3;
+const ROOF_HEIGHT = 80;
+const BRACE_DROP = 90;
 /** The pulleys hang this far above the gallery floor. */
 const PULLEY_UP = 124;
 /** The pipe drips from this far above the Champion's foot. */
@@ -224,7 +228,13 @@ function concoursePiers(ctx: Ctx, camX: number, top: number, floorY: number, cam
   const brace = roofBrace();
   const start = 16 - wrap(camX, BAY) - BAY;
   for (let x = start; x < W + 12; x += BAY) {
-    if (camY < top + 82 && camY + VIEW.height > top) put(ctx, brace, x, top);
+    if (camY < top + 82 && camY + VIEW.height > top - 10) {
+      // A short vertical tie joins the arch crown to the roof's lower beam.
+      // The cutscene uses a cropped roof, so the tie naturally disappears off-screen.
+      rect(ctx, '#b8b0a1', x + BAY / 2 - 3, top - 10, 6, 14);
+      rect(ctx, '#e8e3d6', x + BAY / 2 - 2, top - 10, 3, 14);
+      put(ctx, brace, x, top);
+    }
     if (!on(x - 9, 18)) continue;
     const shaft = top + 76;
     rect(ctx, '#a9a49a', x - 5, shaft, 11, floorY - shaft);
@@ -240,22 +250,155 @@ function concoursePiers(ctx: Ctx, camX: number, top: number, floorY: number, cam
   }
 }
 
-/**
- * The masonry behind the steel frame: a pilaster every bay and a stone string course under each
- * floor line. No windows: the only glass on the back wall is the clerestory under the roof, so the
- * wall reads as the inside of one building rather than an office block's outside.
- */
-function drawFacade(ctx: Ctx, camX: number, camY: number, top: number, bottom: number, rows: readonly number[]): void {
+/** Ribbed cream roof, with just one skylight per three structural bays. The old sheet's
+ * lower 160 rows are deliberately not used: they were a repeating bank of office windows.
+ * Keep the existing painted skylight, at its native pixel density, in the middle of the roof. */
+function roofStrip(): Sprite {
+  return sprite('gal:roof-strip', () => {
+    const g = blank(ROOF_REPEAT, ROOF_HEIGHT);
+    rect(g, '#cbc7ba', 0, 0, ROOF_REPEAT, ROOF_HEIGHT);
+    for (let x = -48; x < ROOF_REPEAT; x += 12) {
+      poly(g, '#e0dcd0', [[x, 0], [x + 2, 0], [x + 48, 62], [x + 46, 62]]);
+      poly(g, '#aea99c', [[x + 3, 0], [x + 4, 0], [x + 50, 62], [x + 49, 62]]);
+    }
+    const original = pack('galleria-upper');
+    // Crop one of the artwork's rooflights; no upper-wall windows or stone course.
+    g.save();
+    g.beginPath();
+    // The quadrilateral includes the frame and sill, not the sloped ribs
+    // surrounding it in the source (which would make a visible tile seam).
+    g.moveTo(324, 0);
+    g.lineTo(453, 0);
+    g.lineTo(485, 55);
+    g.lineTo(344, 55);
+    g.closePath();
+    g.clip();
+    g.drawImage(original, 222, 0, 210, 62, 279, 0, 210, 62);
+    g.restore();
+    rect(g, '#b2ab9c', 0, 62, ROOF_REPEAT, 18);
+    rect(g, '#f0eadc', 0, 62, ROOF_REPEAT, 5);
+    rect(g, '#a49e92', 0, 77, ROOF_REPEAT, 3);
+    return g;
+  });
+}
+
+/** A recess in the historic limestone wall. The plaster reveal and low-contrast
+ * dark door sit behind the play plane: never confuse them with a usable platform. */
+function wallRecess(ctx: Ctx, x: number, floorY: number, display: boolean): void {
+  const w = display ? 96 : 50;
+  const h = display ? 48 : 76;
+  const y = floorY - h - (display ? 27 : 0);
+  rect(ctx, '#b2a58f', x - 5, y - 5, w + 10, h + 5);
+  rect(ctx, '#d8cdb7', x - 5, y - 5, w + 10, 3);
+  rect(ctx, '#a79a84', x, y, w, h);
+  rect(ctx, '#8f8271', x + 2, y + 2, w - 4, h - 2);
+  if (display) {
+    rect(ctx, '#c8bfaa', x + 5, y + 5, w - 10, h - 11);
+    rect(ctx, '#a79b84', x + 5, y + h - 7, w - 10, 2);
+    rect(ctx, '#d6cbb4', x - 3, y + h, w + 6, 3);
+  } else {
+    rect(ctx, '#a18b72', x + 5, y + 6, w - 10, h - 6);
+    rect(ctx, '#b0a18a', x + 7, y + 9, w - 14, h - 13);
+    rect(ctx, '#94816b', x + w - 11, y + 39, 5, 2);
+  }
+}
+
+/** Historic wall bays: dressed pilasters and belt courses, alternating solid display
+ * recesses and doors on the concourse. Only the distant end window is glazed. */
+function drawFacade(ctx: Ctx, camX: number, camY: number, top: number, bottom: number, rows: readonly number[], recesses = true): void {
   for (let x = -wrap(camX, BAY); x < W; x += BAY) {
     rect(ctx, '#bcb09c', x + 4, top, 24, bottom - top);
     rect(ctx, '#d2c7b2', x + 4, top, 4, bottom - top);
     rect(ctx, '#aa9e8b', x + 26, top, 2, bottom - top);
     for (const y of rows) {
-      if (y + 56 < camY || y > camY + VIEW.height) continue;
-      rect(ctx, '#b0a591', x, y + 59, BAY, 4);
-      rect(ctx, '#d9ceba', x, y + 59, BAY, 1);
+      if (y < camY - 8 || y > camY + VIEW.height) continue;
+      rect(ctx, '#b0a591', x, y, BAY, 5);
+      rect(ctx, '#dbd0bb', x, y, BAY, 2);
+      rect(ctx, '#a99c86', x, y + 5, BAY, 2);
+    }
+    if (recesses && camY + VIEW.height > bottom - 80) {
+      const bay = Math.floor((x + camX) / BAY);
+      if (bay % 3 !== 1) wallRecess(ctx, x + 101, bottom - 9, bay % 3 === 0);
     }
   }
+}
+
+/** A distant run of the opposite gallery, not the ledges that Mr. Zorn rides.
+ * The rails are intentionally subdued and the edge has no bright gameplay rim. */
+function rearBalcony(ctx: Ctx, x: number, y: number, w: number): void {
+  const left = Math.max(x, -12);
+  const right = Math.min(x + w, W + 12);
+  if (right <= left) return;
+  rect(ctx, '#a89e8b', left, y + 9, right - left, 15);
+  rect(ctx, '#cec3ae', left, y + 7, right - left, 9);
+  rect(ctx, '#605f58', left, y, right - left, 7);
+  rect(ctx, '#65645b', left, y - 26, right - left, 2);
+  for (let px = left - wrap(left - x, 7); px < right; px += 7) {
+    rect(ctx, '#747267', px, y - 24, 1, 24);
+  }
+  for (let px = left - wrap(left - x, 49); px < right; px += 49) {
+    rect(ctx, '#6f6c62', px, y - 29, 2, 29);
+    rect(ctx, '#9a9487', px, y - 29, 2, 1);
+  }
+}
+
+/** One distant switchback stair near the entrance, behind the route. The palette is
+ * deliberately softer than the real lift/deck collision edges. */
+function rearStair(): Sprite {
+  return sprite('gal:rear-stair', () => {
+    const g = blank(192 * ART, 190 * ART);
+    const flight = (ax: number, ay: number, bx: number, by: number): void => {
+      // Stair tread and stringer in side view; muted narrow wrought-iron balusters.
+      poly(g, '#68665d', [[ax, ay], [bx, by], [bx, by + 16], [ax, ay + 16]]);
+      poly(g, '#858075', [[ax, ay], [bx, by], [bx, by + 4], [ax, ay + 4]]);
+      for (let i = 0; i <= 12; i++) {
+        const x = ax + (bx - ax) * i / 12, y = ay + (by - ay) * i / 12;
+        rect(g, '#77756a', x, y - 35, 2, 35);
+        rect(g, '#6e6c62', x - 6, y, 12, 3);
+      }
+      poly(g, '#68665d', [[ax, ay - 35], [bx, by - 35], [bx, by - 32], [ax, ay - 32]]);
+    };
+    flight(266, 368, 50, 218);
+    rect(g, '#7d796e', 32, 218, 38, 12);
+    flight(50, 218, 266, 68);
+    rect(g, '#7d796e', 266, 68, 118, 12);
+    return g;
+  });
+}
+
+/** A single large arched window at the first lift bay, echoing the atrium's end wall.
+ * It uses a low-saturation blue so cyan atoms and purple portal cues stay distinct. */
+function endWindow(): Sprite {
+  return sprite('gal:end-window', () => {
+    const g = blank(108 * ART, 152 * ART);
+    const arch = [[0, 304], [0, 96], [11, 64], [40, 35], [108, 0], [176, 35], [205, 64], [216, 96], [216, 304]] as const;
+    poly(g, '#a59a85', arch);
+    const inner = [[14, 294], [14, 98], [25, 72], [51, 47], [108, 18], [165, 47], [191, 72], [202, 98], [202, 294]] as const;
+    poly(g, '#c8c7b8', inner);
+    poly(g, '#a6b7b8', [[20, 288], [20, 101], [31, 76], [57, 52], [108, 25], [159, 52], [185, 76], [196, 101], [196, 288]]);
+    for (const x of [64, 108, 152]) rect(g, '#8c9695', x - 1, x === 108 ? 26 : 59, 3, x === 108 ? 262 : 229);
+    for (const y of [102, 164, 226]) rect(g, '#8c9695', 20, y, 176, 3);
+    rect(g, '#d0c6b1', 0, 294, 216, 10);
+    rect(g, '#a79b86', 0, 301, 216, 3);
+    return g;
+  });
+}
+
+/** Clock on the tall dressed-stone pier (a recognizable landmark in the reference). */
+function clockFace(): Sprite {
+  return sprite('gal:clock', () => {
+    const g = blank(64, 64);
+    ell(g, '#ac9e86', 32, 32, 31, 30);
+    ell(g, '#d9ceba', 32, 31, 27, 27);
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      rect(g, '#867b6b', 31 + Math.round(Math.sin(a) * 22), 30 - Math.round(Math.cos(a) * 22), 2, 3);
+    }
+    limb(g, '#6a6256', [32, 31], [24, 18], 1.7);
+    limb(g, '#6a6256', [32, 31], [43, 38], 1.5);
+    ell(g, '#6a6256', 32, 31, 2.5, 2.5);
+    return g;
+  });
 }
 
 /** A small table with two stools on the far side of the concourse. */
@@ -266,6 +409,12 @@ function bistroSet(): Sprite {
     for (const x of [22, 67, 110]) {
       const table = x === 67;
       const y = table ? 11 : 34;
+      if (!table) {
+        rect(g, '#b4aa97', x - 11, 17, 22, 15);
+        rect(g, '#cecab8', x - 10, 17, 20, 2);
+        rect(g, '#938c7e', x - 10, 30, 2, 11);
+        rect(g, '#938c7e', x + 8, 30, 2, 11);
+      }
       const spread = table ? 13 : 9;
       for (const dir of [-1, 1]) {
         const foot = x + dir * spread;
@@ -283,18 +432,27 @@ function bistroSet(): Sprite {
 function concourseFloor(): Sprite {
   return sprite('gal:concourse-floor', () => {
     const g = blank(BAY * ART, 120 * ART);
-    rect(g, '#a79e8d', 0, 0, g.canvas.width, g.canvas.height);
-    poly(g, '#80776c', [[62, 0], [418, 0], [480, 240], [11, 240]]);
-    poly(g, '#998f81', [[233, 0], [248, 0], [256, 240], [240, 240]]);
-    for (let y = 20; y < g.canvas.height; y += 40) {
-      rect(g, '#91897d', 0, y, g.canvas.width, 1);
-      rect(g, '#b8ae9a', 0, y + 1, g.canvas.width, 1);
+    const { width, height } = g.canvas;
+    rect(g, '#c4b9a2', 0, 0, width, height);
+    // Rectangular charcoal-brown terrazzo panels in broad cream crossing bands,
+    // all coordinates in art pixels, tied to the same BAY as the piers.
+    poly(g, '#81796e', [[70, 0], [width - 70, 0], [width - 22, height], [22, height]]);
+    for (let y = 4; y < height; y += 3) {
+      const edge = 70 - y * 48 / height;
+      for (let x = 3; x < width; x += 4) {
+        const n = ((x * 137) ^ (y * 211) ^ (x * y * 7)) >>> 0;
+        if (n % 5 > 1) continue;
+        const dark = x > edge && x < width - edge;
+        rect(g, dark ? (n % 2 ? '#968d80' : '#71695e') : (n % 2 ? '#d2c7ae' : '#b7ab96'), x + n % 2, y, 1 + (n % 3 === 0 ? 1 : 0), 1);
+      }
     }
-    for (const [x, w] of [[38, 12], [90, 7], [395, 9], [455, 13]] as const) {
-      poly(g, 'rgba(239,232,209,0.12)', [[x, 0], [x + w, 0], [x + w + 13, 124], [x - 5, 150]]);
+    // Soft vertical reflections of the cream piers, not hard white stripes.
+    for (const x of [24, width - 31]) {
+      poly(g, 'rgba(239,232,209,0.13)', [[x, 0], [x + 10, 0], [x + 19, 124], [x - 4, 150]]);
     }
-    rect(g, '#6d675e', 0, 0, g.canvas.width, 2);
-    rect(g, '#d5c9ae', 0, 2, g.canvas.width, 2);
+    for (let y = 80; y < height; y += 80) rect(g, 'rgba(56,48,42,0.15)', 0, y, width, 1);
+    rect(g, '#6d675e', 0, 0, width, 2);
+    rect(g, '#d5c9ae', 0, 2, width, 2);
     return g;
   });
 }
@@ -311,23 +469,32 @@ export function drawGalleriaWall(ctx: Ctx, level: Level, camX: number, camY: num
   const G = d.gallery;
   const floorY = level.floorY;
   const top = level.top;
-  const strip = pack('galleria-upper');
+  const strip = roofStrip();
   const bandTop = top + ROOF;
 
   // Limestone from the roof to under the floor.
   tile(ctx, litLimestone(), 0, camY, W, VIEW.height, -camX, 0, camY);
 
-  drawFacade(ctx, camX, camY, bandTop, floorY, [
-    Math.max(top + strip.height + 8, G - 82), floorY - 143, floorY - 65,
-  ]);
+  drawFacade(ctx, camX, camY, bandTop, floorY, [G - 83, G + 18, floorY - 9]);
   tile(ctx, strip, 0, top, W, strip.height, d.upper - camX, top, camY);
-
-  // The wells keep the same stone as the rest of the wall: no glazed panels, so the
-  // backdrop reads as one building from end to end.
-
+  // The old wall is at the back of the atrium, with one end window, a clock
+  // pier, and a distant balcony/staircase at the entrance, not repeated glazing.
+  const windowX = d.gym + 300 - camX;
+  if (on(windowX, 108)) put(ctx, endWindow(), windowX, G - 120);
+  const clockX = d.gym - 320 - camX;
+  if (on(clockX - 27, 54)) {
+    rect(ctx, '#b6a991', clockX - 26, G - 102, 52, floorY - G + 102);
+    rect(ctx, '#d1c5ae', clockX - 26, G - 102, 4, floorY - G + 102);
+    for (let y = G - 90; y < floorY; y += 17) rect(ctx, '#ac9e88', clockX - 22, y, 48, 1);
+    put(ctx, clockFace(), clockX - 16, G - 43);
+  }
+  const stairX = d.gym - 464 - camX;
+  if (on(stairX, 192)) put(ctx, rearStair(), stairX, floorY - 190);
+  rearBalcony(ctx, -camX, G + 4, d.gym - 464);
+  rearBalcony(ctx, d.gym - 272 - camX, G + 4, 210);
   rect(ctx, '#aaa192', 0, floorY - 9, W, 9);
   rect(ctx, '#8b8174', 0, floorY - 9, W, 1);
-  concoursePiers(ctx, camX, bandTop, floorY, camY);
+  concoursePiers(ctx, camX, top + BRACE_DROP, floorY, camY);
 
   if (camY + VIEW.height > floorY - 45) {
     const set = bistroSet();
@@ -708,9 +875,10 @@ export function drawCafeteriaBoard(ctx: Ctx, cx: number, by: number, scale = 1):
 /** The end of the gallery as a cutscene backdrop: limestone, a rail, and the landing edge at `floorY`, with nothing scrolling. */
 export function drawGalleriaBackdrop(ctx: Ctx, floorY: number, concourse = false): void {
   tile(ctx, litLimestone(), 0, 0, W, VIEW.height, 0, floorY, 0);
-  drawFacade(ctx, 0, 0, 0, floorY, [floorY - 132, floorY - 63]);
+  drawFacade(ctx, 0, 0, 0, floorY, [floorY - 132, floorY - 63], concourse);
   concoursePiers(ctx, 32, -33, floorY, 0);
   if (concourse) {
+    rearBalcony(ctx, 0, floorY - 158, W);
     put(ctx, bistroSet(), 382, floorY - bistroSet().height / ART - 4);
     rect(ctx, '#a79e8d', 0, floorY, W, VIEW.height - floorY);
     drawConcourseFloor(ctx, 0, floorY);
