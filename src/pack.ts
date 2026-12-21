@@ -444,16 +444,18 @@ function loadSheet(id: SheetId): Promise<boolean> {
   const job = new Promise<boolean>((resolve) => {
     const url = SHEETS[id];
     const img = new Image();
-    img.onload = () => {
-      images.set(id, img);
+    const finish = (ok: boolean): void => {
+      clearTimeout(timeout);
+      img.onload = null;
+      img.onerror = null;
+      if (ok) images.set(id, img);
+      else failures.set(id, failed + 1);
       loading.delete(id);
-      resolve(true);
+      resolve(ok);
     };
-    img.onerror = () => {
-      failures.set(id, failed + 1);
-      loading.delete(id);
-      resolve(false);
-    };
+    const timeout = setTimeout(() => { finish(false); img.removeAttribute('src'); }, 20000);
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
     // A sheet that failed before is asked for at a fresh address, so a browser that remembers the failure asks the network again.
     img.src = failed > 0 && !url.startsWith('data:') ? `${url}?retry=${failed}` : url;
   });

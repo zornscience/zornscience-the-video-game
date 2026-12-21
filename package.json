@@ -1,9 +1,9 @@
 {
   "name": "zornscience-the-video-game",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ZornScience: The Video Game. Nine stages: The Demo Went Fine; One-Minute Passing Period; The Galleria Has a Second Floor?; Lunch Rush; The Staff Office; Full Court; Field House Race; Cue the Chaos; The Basement Below",
+  "description": "ZornScience: The Video Game \u2013 a nine-stage retro school platformer.",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },

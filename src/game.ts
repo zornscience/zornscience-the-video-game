@@ -242,7 +242,9 @@ export class Game {
   private readonly stores: BestStore[];
   /** Scenes that play before a level, read from the levels' own entries. Every other scene is an exit scene and ends on the results card. */
   private readonly arrivals: ReadonlySet<SceneId>;
-  private readonly saves: boolean;
+  private saves: boolean;
+  /** A title-menu replay ends at its results and never changes the campaign. */
+  practice = false;
   /**
    * The save revision this run continues from or last wrote, or null for a
    * New Game, which replaces whatever is stored on its first write. A run whose
@@ -260,7 +262,8 @@ export class Game {
     this.arrivals = new Set(levels.flatMap((entry) => (entry.intro ? [entry.intro] : [])));
     this.saves = options.saveCampaign ?? false;
     const resume = options.resume;
-    this.levelIndex = Math.max(0, Math.min(levels.length - 1, resume ? resume.level : (options.start ?? 0)));
+    const requested = resume ? resume.level : (options.start ?? 0);
+    this.levelIndex = Number.isInteger(requested) ? Math.max(0, Math.min(levels.length - 1, requested)) : 0;
     this.cleared = new Set(resume?.cleared ?? []);
     const carry = resume ? Math.min(resume.carry, tune.maxLives) : tune.startLives;
     this.campaign = { banked: resume ? resume.banked : 0, carry, atoms: resume?.atoms ?? 0 };
@@ -297,7 +300,7 @@ export class Game {
 
   /** True when there is a level after this one. */
   get hasNext(): boolean {
-    return this.nextIndex < this.levels.length;
+    return !this.practice && this.nextIndex < this.levels.length;
   }
 
   /** The score to show while playing: the campaign's, or this run's alone on a replay. */
@@ -414,6 +417,7 @@ export class Game {
    */
   resetForTitle(): void {
     this.saveRev = null;
+    this.practice = false;
     this.cleared = new Set();
     this.levelIndex = 0;
     this.standalone = false;
@@ -467,15 +471,18 @@ export class Game {
    * explicit New Game can set aside an existing checkpoint.
    */
   newCampaign({ rev, save }: CampaignSnapshot): boolean {
-    this.sessionCheckpoint = null; // New Game sets a this-visit retry aside too
-    if (!this.saves) return true; // a direct launch (?level=), back on the title after the ending: it plays on, never saving
     if (campaignRev(this.storage) !== rev) return false;
+    this.saves = true; // an explicit title-screen choice starts a real campaign, even after a direct launch
+    this.practice = false;
+    this.sessionCheckpoint = null;
     this.saveRev = save ? (writeCampaign(this.storage, null, rev) ?? rev) : rev;
     return true;
   }
 
   /** Continue from the title screen: the campaign as a save left it, at the start of its next level. */
   resumeCampaign(save: CampaignSave): void {
+    this.saves = true;
+    this.practice = false;
     this.sessionCheckpoint = null; // used up; a later Game Over sets it again if storage still fails
     this.saveRev = save.rev ?? 0;
     this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
@@ -488,6 +495,24 @@ export class Game {
     this.arrive();
   }
 
+  /** A completed course can be replayed without touching the campaign checkpoint. */
+  completedLevels(): number[] {
+    return this.stores.flatMap((store, i) => store.load() ? [i] : []);
+  }
+
+  startPractice(index: number): boolean {
+    if (!this.completedLevels().includes(index)) return false;
+    this.practice = true;
+    this.saves = false;
+    this.levelIndex = index;
+    this.standalone = true;
+    this.bankedAtEntry = 0;
+    this.entryLives = this.tune.startLives;
+    this.begin();
+    this.startStageCard();
+    return true;
+  }
+
   /** The opening before the first level, and the arrival scenes between levels when those are switched on. */
   private get arrivalScene(): SceneId | null {
     if (this.levelIndex === 0) return this.openingSeen ? null : this.entry.intro;
@@ -496,7 +521,7 @@ export class Game {
 
   /** The last level's exit scene (the ending), and the exit scenes between levels when those are switched on. */
   private get exitScene(): SceneId | null {
-    return !this.hasNext || this.betweenScenes ? this.entry.outro : null;
+    return !this.practice && (!this.hasNext || this.betweenScenes) ? this.entry.outro : null;
   }
 
   private arrive(): void {
@@ -521,8 +546,12 @@ export class Game {
    * (or a tap on the card) after a short hold. Returns false when there is no
    * such card, or it went up too recently to have been read.
    */
+  get stageReady(): boolean {
+    return this.phase === 'stage' && !!this.goal && this.stageCardSteps > frames(PANEL_HOLD);
+  }
+
   dismissStageCard(): boolean {
-    if (this.phase !== 'stage' || !this.goal || this.stageCardSteps <= frames(PANEL_HOLD)) return false;
+    if (!this.stageReady) return false;
     this.phase = 'play';
     return true;
   }

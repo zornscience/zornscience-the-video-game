@@ -574,3 +574,17 @@
     font-size: 11px;
   }
 }
+
+/* More settings on the short landscape layout must not push Back off screen. */
+#title-screen .about-links { font-size: 13px; }
+#title-screen .about-links a { color: #c9f7a3; }
+#title-replay-list { max-height: min(45dvh, 350px); overflow-y: auto; padding: 3px; }
+#title-help-pickups { color: #e8dfef; font-size: 14px; }
+@media (orientation: landscape) and (max-height: 470px) {
+  #title-options-panel .title-actions > button { grid-column: auto; }
+  #title-help-pickups { margin-bottom: 3px; font-size: 11px; line-height: 1.25; }
+  #title-screen #title-help-back { margin-top: 4px; }
+  /* The credits need the logo's room, as How to Play does. */
+  #title-screen.title-about-open #title-logo { display: none; }
+  #title-screen.title-about-open .title-panel { margin-top: 0; }
+}

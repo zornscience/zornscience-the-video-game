@@ -32,6 +32,7 @@ import { TUNE, VIEW, frames } from './tunables';
 import { drawZorn, PLAY_POSES, warmZornGlow } from './zorn';
 import { drawText } from './font';
 import { FpsMeter } from './fpsmeter';
+import { launchLevel } from './release';
 import { warmPlan, warmStep, type WarmJob } from './warm';
 import { COFFEE_GLOW_COLOR } from './coffeeglow';
 
@@ -72,6 +73,8 @@ const cardBody = el('card-body');
 const cardButton = el<HTMLButtonElement>('card-button');
 const cardNext = el<HTMLButtonElement>('card-next');
 const cardBack = el<HTMLButtonElement>('card-back');
+const cardMenu = el<HTMLButtonElement>('card-menu');
+const loadingScreen = el('loading-screen');
 const btnPause = el<HTMLButtonElement>('btn-pause');
 const btnMute = el<HTMLButtonElement>('btn-mute');
 const btnSkip = el<HTMLButtonElement>('btn-skip');
@@ -113,7 +116,15 @@ const storage = browserStorage();
 const input = new InputState();
 const clock = new FixedStepClock();
 const sfx = new Sfx();
-const music = new Music(() => sfx.context);
+const MUSIC_KEY = 'zornscience.music';
+const EFFECTS_KEY = 'zornscience.effects';
+const REDUCED_KEY = 'zornscience.reducedEffects';
+let musicOn = readSetting(storage, MUSIC_KEY) !== 'off';
+sfx.effectsMuted = readSetting(storage, EFFECTS_KEY) === 'off';
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let reducedEffects = readSetting(storage, REDUCED_KEY) === 'on' || (readSetting(storage, REDUCED_KEY) === null && motionPreference.matches);
+document.body.classList.toggle('reduced-effects', reducedEffects);
+const music = new Music(() => musicOn ? sfx.context : null);
 // A press can unlock the sound and, in the same gesture, mute it again or leave
 // the title (M, Start). So the music waits until the press is over and its
 // action has been applied before deciding whether to fetch and start a track.
@@ -126,7 +137,7 @@ sfx.onChange = syncMusicSoon;
 // A player who turned the sound on last time gets it back. The browser lets it start only at the first press (see wake()).
 if (readSetting(storage, SOUND_KEY) === 'on') sfx.muted = false;
 // ?level=2 starts in the locker hall. There is no level select yet; this is how a tester gets there directly.
-const startLevel = Math.max(0, Math.min(LEVELS.length - 1, (Number(params.get('level')) || 1) - 1));
+const startLevel = launchLevel(params.get('level'), LEVELS.length);
 const game = new Game(LEVELS, TUNE, storage, {
   intro: !params.has('nointro'),
   start: startLevel,
@@ -146,7 +157,7 @@ let touchSeen = false;
 // whichever input the player last used.
 let touchCaptions = window.matchMedia('(pointer: coarse)').matches;
 
-type CardKind = 'pause' | 'results' | 'gameover' | 'tardy' | 'loaderror';
+type CardKind = 'pause' | 'quitconfirm' | 'results' | 'gameover' | 'tardy' | 'loaderror';
 let card: CardKind | null = null;
 let cardShownAtMs = 0;
 let started = false; // true once the artwork of the level being launched is in (false again back on the title)
@@ -167,10 +178,19 @@ const BRASS_KICK_TOASTS: readonly StringKey[] = ['hintBrass2', 'hintBrass3', 'hi
 const t = (key: StringKey): string => STRINGS.en[key];
 let screenWords: ScreenWords; // filled by applyLang()
 let titleCampaign: CampaignSnapshot | undefined;
+let pendingNewGame: CampaignSnapshot | null = null;
 const titleMenu = setupTitleMenu(titleScreen, {
   text: t,
   soundOn: () => !sfx.muted,
-  start: () => startGame(false),
+  start: (confirmed) => startGame(false, confirmed),
+  replayStages: () => game.completedLevels().map(index => ({ index, title: t(LEVELS[index]!.text.title).replace(/^ZornScience: /, '') })),
+  replay: (index) => { if (app.hidden && game.startPractice(index)) launchGame(); },
+  musicOn: () => musicOn,
+  effectsOn: () => !sfx.effectsMuted,
+  reducedOn: () => reducedEffects,
+  toggleMusic: () => { musicOn = !musicOn; writeSetting(storage, MUSIC_KEY, musicOn ? 'on' : 'off'); music.sync(); titleMenu.refresh(); },
+  toggleEffects: () => { sfx.setEffectsMuted(!sfx.effectsMuted); writeSetting(storage, EFFECTS_KEY, sfx.effectsMuted ? 'off' : 'on'); titleMenu.refresh(); },
+  toggleReduced: () => { reducedEffects = !reducedEffects; writeSetting(storage, REDUCED_KEY, reducedEffects ? 'on' : 'off'); document.body.classList.toggle('reduced-effects', reducedEffects); titleMenu.refresh(); },
   resume: () => startGame(true),
   continueText: () => {
     titleCampaign = readCampaignState(storage, LEVELS.length);
@@ -263,12 +283,15 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, class
 
 function fillCard(kind: CardKind): void {
   cardBody.replaceChildren();
+  cardMenu.hidden = true;
   cardBack.removeAttribute('aria-label'); // only the pause card's Restart carries a longer spoken label
   if (kind === 'loaderror') {
     cardNext.hidden = true;
     // When it is the next level that will not load, the level just cleared can still be played.
     cardBack.hidden = artFor !== 'next';
     cardBack.textContent = t('replay');
+    cardMenu.hidden = artLoading || artFor === 'next';
+    cardMenu.textContent = t('pauseMenu');
     cardTitle.textContent = t('loadErrorTitle');
     cardBody.append(node('p', t('loadErrorText')));
     const key: StringKey = artLoading ? 'loadBusy' : 'loadRetry';
@@ -287,6 +310,16 @@ function fillCard(kind: CardKind): void {
     cardBack.hidden = false;
     cardBack.textContent = t('restart');
     cardBack.setAttribute('aria-label', t('restartLabel'));
+    cardMenu.hidden = false;
+    cardMenu.textContent = t('pauseMenu');
+    return;
+  }
+  if (kind === 'quitconfirm') {
+    cardTitle.textContent = t('quitTitle');
+    cardBody.append(node('p', t('quitText')));
+    cardButton.textContent = t('quitCancel');
+    cardBack.hidden = false;
+    cardBack.textContent = t('quitConfirm');
     return;
   }
   if (kind === 'tardy') {
@@ -325,8 +358,8 @@ function fillCard(kind: CardKind): void {
   // With a level after this one, going on is the main choice. On the last level, the way back to the start is offered.
   cardNext.hidden = !game.hasNext;
   cardNext.textContent = t('nextLevel');
-  cardBack.hidden = game.hasNext || game.levelIndex === 0;
-  cardBack.textContent = t('backToLab');
+  cardBack.hidden = !game.practice && (game.hasNext || game.levelIndex === 0);
+  cardBack.textContent = t(game.practice ? 'gameOverToTitle' : 'backToLab');
 }
 
 // ---- Results tally -----------------------------------------------------------
@@ -407,7 +440,7 @@ function startTally(r: RunResult, nowMs: number): void {
     bonusAdded: false,
     done: false,
   };
-  if (reducedMotion?.matches) {
+  if (reducedEffects || reducedMotion?.matches) {
     finishTally();
     return;
   }
@@ -462,7 +495,7 @@ function finishTally(): boolean {
 
 /** The card's buttons that are showing, in reading order. */
 function cardControls(): HTMLButtonElement[] {
-  return [cardNext, cardButton, cardBack].filter((b) => !b.hidden);
+  return [cardNext, cardButton, cardBack, cardMenu].filter((b) => !b.hidden);
 }
 
 function showCard(kind: CardKind): void {
@@ -474,6 +507,7 @@ function showCard(kind: CardKind): void {
   }
   card = kind;
   overlay.classList.toggle('gameover', kind === 'gameover');
+  overlay.dataset.kind = kind;
   cardShownAtMs = performance.now();
   if (kind === 'results' && game.result) startTally(game.result, cardShownAtMs);
   else tally = null;
@@ -645,7 +679,10 @@ stageGoalStart.addEventListener('click', () => {
 
 function syncStageCard(): void {
   const showing = game.phase === 'stage';
-  if (showing) fillStageGoal();
+  if (showing) {
+    fillStageGoal();
+    stageGoalStart.setAttribute('aria-disabled', String(!game.stageReady));
+  }
   if (stageCard.hidden === !showing) return;
   stageCard.hidden = !showing;
   app.classList.toggle('stage-card-showing', showing);
@@ -741,6 +778,7 @@ function afterStep(nowMs: number): void {
 /** The ending is over (or skipped): back to the title screen, the game ready for a New Game. */
 function backToTitle(): void {
   game.resetForTitle();
+  loadingScreen.hidden = true;
   paused = false;
   input.clearAll();
   clock.reset();
@@ -788,6 +826,7 @@ onButton(btnSkip, skipScene);
 onButton(cardButton, () => {
   if (card === 'loaderror') loadArt();
   else if (card === 'pause') setPaused(false);
+  else if (card === 'quitconfirm') showCard('pause');
   // Results and Game Over take focus the moment they appear. Ignore presses
   // for a moment so a Jump still in progress cannot restart by accident.
   else if (card === 'gameover') {
@@ -800,9 +839,18 @@ onButton(cardNext, () => {
 });
 onButton(cardBack, () => {
   if (card === 'pause') newAttempt();
+  else if (card === 'quitconfirm') backToTitle();
   else if (card === 'loaderror') {
     if (artFor === 'next' && !artLoading) newAttempt(); // Replay, offered when the next level's artwork will not load
-  } else if (card === 'results' && cardOpenLongEnough() && !finishTally()) backToStart();
+  } else if (card === 'results' && cardOpenLongEnough() && !finishTally()) {
+    if (game.practice) backToTitle();
+    else backToStart();
+  }
+});
+
+onButton(cardMenu, () => {
+  if (card === 'pause') showCard('quitconfirm');
+  else if (card === 'loaderror' && !artLoading) backToTitle();
 });
 
 function cardOpenLongEnough(): boolean {
@@ -840,9 +888,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat || !started) return;
-  if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (card === 'quitconfirm') showCard('pause');
+    else setPaused(!paused);
+  }
   // R is Replay on the results card, under the same lockout as its buttons. Game Over goes only to the title.
-  else if (e.code === 'KeyR' && card !== 'gameover' && (card === null || card === 'pause' || (cardOpenLongEnough() && !finishTally()))) newAttempt();
+  else if (e.code === 'KeyR' && card !== 'gameover' && card !== 'quitconfirm' && (card === null || card === 'pause' || (cardOpenLongEnough() && !finishTally()))) newAttempt();
   else if (e.code === 'KeyM') setMuted(!sfx.muted);
 });
 
@@ -1284,7 +1335,7 @@ function frameWork(nowMs: number): void {
   if (lastFrameMs >= 0 && !paused) laneMs += Math.min(nowMs - lastFrameMs, 250);
   lastFrameMs = nowMs;
   // The ending is drawn in the opening's classroom with the opening's sprites: ask for them as the last level starts.
-  if (!game.hasNext && !endingArtAsked) {
+  if (!game.practice && !game.hasNext && !endingArtAsked) {
     endingArtAsked = true;
     void loadOpening();
   }
@@ -1348,13 +1399,14 @@ function frameWork(nowMs: number): void {
     drawScene(ctx, { ...game.scene, t: game.scene.t + a, panelT: game.scene.panelT + a }, screenWords);
   } else {
     const still = paused || game.phase !== 'play';
-    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id] });
+    render(ctx, game.sim, game.level, TUNE, still ? 1 : clock.alpha, { boxes: showBoxes, gags: game.gags, words: screenWords, look: LOOKS[game.level.id], reducedEffects });
   }
   // The level's track plays on the objective card and in play. It fades for the scenes, the results and Game Over
   // cards, and when the hall's late rush starts, so the rush's own bass line stands alone.
   setLevelMusic(levelMusicFor(game.levelIndex, game.phase, game.scene?.id ?? null, game.sim.rush, !game.hasNext));
   // The late-rush music plays from the one-minute mark until the bell, while the hall is actually in play.
-  sfx.music(!paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
+  sfx.music(musicOn && !paused && game.phase === 'play' && game.sim.mode === 'play' && game.sim.rush && !game.sim.bellRung);
+  syncStageCard();
   updatePage(nowMs);
 }
 
@@ -1408,6 +1460,10 @@ function loadArt(): void {
   if (!entry) return;
   artLoading = true;
   const retrying = card === 'loaderror';
+  if (purpose === 'start' && !retrying) {
+    loadingScreen.hidden = false;
+    setBehindCardInert(true);
+  }
   if (retrying) fillCard('loaderror');
   const shown = new Promise<void>((resolve) => setTimeout(resolve, retrying ? RETRY_SHOWS_MS : 0));
   // The opening's borrowed sheets load beside Level 1's, so the opening is ready for its first frame. Their
@@ -1416,6 +1472,7 @@ function loadArt(): void {
   void loadExtras(entry.art); // scenery drawn once it is in (Derrick): never waited on
   void Promise.all([loadPack(entry.art), shown, opening]).then(([ok]) => {
     artLoading = false;
+    loadingScreen.hidden = true;
     if (purpose === 'next') {
       if (artFor !== 'next') return; // the player replayed or restarted while it was loading
       if (ok) nextLevel();
@@ -1427,6 +1484,8 @@ function loadArt(): void {
       return;
     }
     started = true;
+    setBehindCardInert(false);
+    if (!card) sceneTarget().focus({ preventScroll: true });
     hideCard();
     input.dropQueuedJump();
     clock.reset();
@@ -1438,14 +1497,22 @@ function loadArt(): void {
   });
 }
 
-function startGame(resume: boolean): void {
+function startGame(resume: boolean, confirmed = false): void {
   if (!app.hidden) return;
   const current = readCampaignState(storage, LEVELS.length);
   // A click can arrive before the storage event for a change in another tab.
-  if (current.rev !== titleCampaign?.rev || current.save?.level !== titleCampaign?.save?.level) {
-    titleMenu.refreshCampaign();
+  const shown = confirmed ? pendingNewGame : titleCampaign;
+  if (current.rev !== shown?.rev || current.save?.level !== shown?.save?.level) {
+    pendingNewGame = null;
+    titleMenu.show();
     return;
   }
+  if (!resume && !confirmed && (current.save || game.sessionCheckpoint)) {
+    pendingNewGame = current;
+    titleMenu.confirmNewGame();
+    return;
+  }
+  pendingNewGame = null;
   if (resume) {
     // With nothing stored (storage blocked), a Game Over earlier this visit can still be continued.
     const save = current.save ?? game.sessionCheckpoint;
@@ -1498,16 +1565,16 @@ function launchGame(): void {
   loadArt();
 }
 
+window.addEventListener('storage', (event) => {
+  if (app.hidden && event.storageArea === storage && (event.key === CAMPAIGN_KEY || event.key === null)) {
+    titleMenu.refreshCampaign();
+  }
+});
 if (directLaunch) launchGame();
 else {
   applyLang();
   titleMenu.show();
   music.want(TITLE_THEME);
-  window.addEventListener('storage', (event) => {
-    if (app.hidden && event.storageArea === storage && (event.key === CAMPAIGN_KEY || event.key === null)) {
-      titleMenu.refreshCampaign();
-    }
-  });
 }
 
 // ---- Inspection hook (?debug=1) -------------------------------------------------

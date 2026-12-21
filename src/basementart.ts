@@ -24,7 +24,7 @@ import { drawText, textWidth } from './font';
 import { doorRect, LOCKER, type Level, type LockerDoorDef, type TopDef } from './level';
 import { pack } from './pack';
 import { rect, type Ctx } from './palette';
-import { ART, blank, put, put1, sprite } from './pix';
+import { ART, blank, put, put1, sprite, poly } from './pix';
 import type { Frame } from './render';
 import type { SimState, VentState } from './sim';
 import { VIEW, frames, type Tunables } from './tunables';
@@ -57,15 +57,64 @@ function wrap(x: number, period: number): number {
   return ((x % period) + period) % period;
 }
 
+// One large wall texture at art density. The stones wrap across both sides of the
+// image, and staggered courses avoid the black square seams in the old 64px atlas.
+const WALL_ART = 512;
+const WALL_STEP = WALL_ART / ART;
+function cellarWall(): ReturnType<typeof pack> {
+  return sprite('basement:seamless-wall-v1', () => {
+    const g = blank(WALL_ART, WALL_ART);
+    rect(g, '#332b25', 0, 0, WALL_ART, WALL_ART);
+    let seed = 9327;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const shades = ['#746555', '#7f7060', '#8a7965', '#716457', '#887862', '#766c60'];
+    const heights = [39, 29, 42, 35, 37, 23, 42, 31, 38, 33, 42, 31, 38, 52];
+    let y = 0;
+    for (const height of heights) {
+      const start = -Math.floor(random() * 46 + 15);
+      let x = start;
+      while (x < start + WALL_ART) {
+        const width = Math.min(start + WALL_ART - x, 34 + Math.floor(random() * 65));
+        const h = height - 3;
+        const cut = Math.min(8, Math.max(2, Math.floor(width / 6)));
+        const color = shades[Math.floor(random() * shades.length)]!;
+        const top = 2 + Math.round(random() * 4);
+        for (const dx of [-WALL_ART, 0, WALL_ART]) {
+          const l = x + dx + 2, rr = x + dx + width - 2, t = y + top, b = y + h;
+          if (rr <= l + 4 || b <= t + 4) continue;
+          const c = Math.min(cut, Math.floor((rr - l) / 3));
+          poly(g, '#4a4036', [[l,t+c],[l+c,t],[rr-c,t+1],[rr,t+c],[rr-1,b-c],[rr-c,b],[l+c,b-1],[l,b-c]]);
+          poly(g, color, [[l+2,t+c],[l+c,t+2],[rr-c,t+3],[rr-2,t+c],[rr-3,b-c-1],[rr-c,b-4],[l+c,b-4],[l+2,b-c]]);
+          poly(g, '#998676', [[l+c,t+3],[rr-c,t+4],[rr-c-3,t+6],[l+c+2,t+6],[l+3,t+c+3]]);
+          poly(g, '#605247', [[l+3,b-c-1],[l+c,b-5],[rr-c,b-4],[rr-3,b-c-1],[rr-c,b-2],[l+c,b-2]]);
+          rect(g, 'rgba(42, 32, 25, .19)', l+c+2, t+Math.floor(h/2), Math.max(2, Math.floor((rr-l)/3)), 1);
+        }
+        x += width;
+      }
+      y += height;
+    }
+    return g;
+  });
+}
+
+function drawStoneWall(ctx: Ctx, camX: number, floorY: number): void {
+  const tile = cellarWall();
+  for (let x = -wrap(camX, WALL_STEP); x < W; x += WALL_STEP)
+    for (let y = -16; y < floorY; y += WALL_STEP) put(ctx, tile, x, y);
+}
+
 /** A block of stone with a bright rim along its top: the landing, the sill. */
 function stoneBlock(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   const X = Math.round(x);
-  const tile = pack('bs-stone');
+  const tile = cellarWall();
   ctx.save();
   ctx.beginPath();
   ctx.rect(X, y, w, h);
   ctx.clip();
-  for (let tx = 0; tx < w; tx += 64) for (let ty = 0; ty < h; ty += 64) put(ctx, tile, X + tx, y + ty);
+  for (let tx = 0; tx < w; tx += WALL_STEP) for (let ty = 0; ty < h; ty += WALL_STEP) put(ctx, tile, X + tx, y + ty);
   ctx.restore();
   rect(ctx, 'rgba(20, 12, 6, 0.25)', X, y, w, h);
   rect(ctx, K.ink, X - 1, y - 1, w + 2, 1);
@@ -107,8 +156,7 @@ export function drawBsWall(f: Frame): void {
   const d = level.basement;
   if (!d) return;
   const floorY = level.floorY;
-  const tile = pack('bs-stone');
-  for (let x = -wrap(camX, 64); x < W; x += 64) for (let y = -16; y < floorY; y += 64) put(ctx, tile, x, y);
+  drawStoneWall(ctx, camX, floorY);
   rect(ctx, K.wall, 0, 0, W, floorY);
   // Further in, the stone is older and darker.
   const rough = d.roughFrom - camX;
@@ -544,8 +592,7 @@ export function drawBsCheckpoint(ctx: Ctx, x: number, floorY: number, stamped: b
 
 /** The cellar behind a scene, with the floor at floorY. */
 export function drawBsBackdrop(ctx: Ctx, floorY: number, rough = false): void {
-  const tile = pack('bs-stone');
-  for (let x = 0; x < W; x += 64) for (let y = -16; y < floorY; y += 64) put(ctx, tile, x, y);
+  drawStoneWall(ctx, 0, floorY);
   rect(ctx, rough ? K.rough : K.wall, 0, 0, W, floorY);
   rect(ctx, K.dark, 0, floorY, W, VIEW.height - floorY);
   const strip = pack('bs-tier');
