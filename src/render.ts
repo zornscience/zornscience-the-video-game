@@ -790,7 +790,7 @@ export function render(
   }
 
   look.over?.(f);
-  if (state.mode === 'play') drawGoalPointers(ctx, state, level, camX, camY, options.reducedEffects);
+  if (state.mode === 'play') drawGoalPointers(ctx, state, level, tune, camX, camY, options.reducedEffects);
 
   if (options.boxes) {
     ctx.lineWidth = 1;
@@ -937,15 +937,15 @@ function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'ri
   ctx.restore();
 }
 
-function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number, camY: number, reduced = false): void {
+function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, tune: Tunables, camX: number, camY: number, reduced = false): void {
   const goals = goalTargets(state, level);
   const bob = reduced ? 0 : Math.round(Math.sin(state.tick / 9) * 2);
   if (goals.length === 0) {
     // The task is done: the way out, until it is in view.
-    const out = exitTarget(state, level);
+    const out = exitTarget(state, level, tune);
     if (!out) return;
     if (out.x + out.w <= camX || out.x >= camX + VIEW.width) edgeArrow(ctx, out, camX, camY, bob);
-    // The galleria's lift back up is not a door that shows for itself: an arrow up its well.
+    // The galleria's lift back up does not show for itself: an arrow above it.
     else if (out !== level.exit) arrow(ctx, Math.round(out.x + out.w / 2 - camX), out.y + 36 + bob, 'up');
     return;
   }

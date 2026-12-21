@@ -7,6 +7,7 @@
 import { capsuleLanded, capsuleRect } from './brassfight';
 import type { Level, Rect } from './level';
 import { exitLocked, roamerLid, type SimState } from './sim';
+import type { Tunables } from './tunables';
 
 /** Every place still to visit for the exit to open, in world px. Empty once the exit is open. */
 export function goalTargets(state: SimState, level: Level): Rect[] {
@@ -46,16 +47,29 @@ export function goalTargets(state: SimState, level: Level): Rect[] {
  * that never locked its exit (the way on is simply right), and in the Brassman's fight. The renderer shows it only
  * at the edge of the picture, as a direction, and only until the exit comes into view.
  */
-export function exitTarget(state: SimState, level: Level): Rect | null {
+export function exitTarget(state: SimState, level: Level, tune: Tunables): Rect | null {
   if (level.brass || exitLocked(state, level)) return null;
   if (!level.task && !level.jam) return null;
-  // The hoist switch is under the gallery and the exit is on it: from down there the way on is the third lift.
-  const gal = level.galleria;
-  const well = gal?.wells[2];
-  if (gal && well && state.player.y >= gal.gallery && state.player.x >= gal.wells[1]!.x) {
-    return { x: well.x, y: gal.gallery, w: well.w, h: 1 };
-  }
-  return level.exit;
+  // The galleria's exit is up on the gallery: from anywhere below it, the way on is a lift he can walk to.
+  return (level.galleria && liftUp(state, level, level.galleria.gallery, tune)) || level.exit;
+}
+
+/**
+ * The top of the lift to take from below the gallery, or null when he is up on it. The piers that stand from the
+ * floor to the gallery cut the concourse into stretches, so it is a lift in his own stretch, and one that comes
+ * down to where he is standing: the furthest right of them, since that is the way he is going.
+ */
+function liftUp(state: SimState, level: Level, gallery: number, tune: Tunables): Rect | null {
+  const feet = state.player.y + tune.playerHeight;
+  if (feet <= gallery) return null;
+  const centre = state.player.x + tune.playerWidth / 2;
+  const piers = level.solids.filter((s) => s.kind === 'barrier' && s.y <= gallery);
+  const from = Math.max(-Infinity, ...piers.filter((p) => p.x + p.w / 2 <= centre).map((p) => p.x + p.w));
+  const to = Math.min(Infinity, ...piers.filter((p) => p.x + p.w / 2 > centre).map((p) => p.x));
+  const near = level.lifts.filter((l) => l.x >= from && l.x + l.w <= to && l.bottom >= feet - 1);
+  if (near.length === 0) return null;
+  const lift = near.reduce((a, b) => (b.x > a.x ? b : a));
+  return { x: lift.x, y: lift.top, w: lift.w, h: 1 };
 }
 
 /** The goal nearest to x, by its centre, or null when there is none. */
