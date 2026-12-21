@@ -5,6 +5,7 @@
 export interface Toast<K> {
   key: K;
   rank: number; // higher is more important
+  ms?: number; // how long it shows, when it needs longer than the lane's usual time
 }
 
 const MAX_WAITING = 3;
@@ -16,13 +17,17 @@ export class ToastLane<K> {
 
   constructor(private readonly durationMs: number) {}
 
+  private timeFor(toast: Toast<K> | null): number {
+    return toast?.ms ?? this.durationMs;
+  }
+
   /** The message to show at this time, or null. Times must not go backwards. */
   current(nowMs: number): K | null {
     if (this.showing && nowMs >= this.until) {
       const next = this.waiting.shift() ?? null;
       this.showing = next;
       // The next message gets its full time from the moment it can be seen.
-      this.until = nowMs + this.durationMs;
+      this.until = nowMs + this.timeFor(next);
     }
     return this.showing ? this.showing.key : null;
   }
@@ -32,7 +37,7 @@ export class ToastLane<K> {
     this.waiting = this.waiting.filter((w) => w.key !== toast.key);
     if (!this.showing || toast.rank >= this.showing.rank) {
       this.showing = toast;
-      this.until = nowMs + this.durationMs;
+      this.until = nowMs + this.timeFor(toast);
       return;
     }
     // Most important first; among equals, the one that arrived first.
@@ -51,7 +56,7 @@ export class ToastLane<K> {
     this.waiting = this.waiting.filter((w) => !keys.includes(w.key));
     if (this.showing && keys.includes(this.showing.key)) {
       this.showing = this.waiting.shift() ?? null;
-      this.until = nowMs + this.durationMs;
+      this.until = nowMs + this.timeFor(this.showing);
     }
   }
 

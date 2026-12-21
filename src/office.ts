@@ -227,7 +227,7 @@ const PLAN = {
   // in the middle of the second copier room, between its paper bursts and file carts.
   goggles: [{ x: 272.5, on: ON.floor }],
   // A protein bar after the first check-in, well away from the goggles: it refills the life bar.
-  proteins: [{ x: 139, on: ON.floor }],
+  proteins: [{ x: 137.25, on: ON.floor }],
 
   // The service door out to the gymnasium corridor.
   exit: { x: 378, wide: 3, high: 5 },

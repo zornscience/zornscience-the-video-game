@@ -635,7 +635,7 @@ describe('the basement’s words, scenes and art', () => {
 
   it('its captions fit', () => {
     const keys: StringKey[] = L.captions.flatMap((c) => [c.keys, c.touch]);
-    keys.push('hintBrass2', 'hintBrass3', 'hintBrass4', 'hintCapsule', 'goalBrass', 'hudHits');
+    keys.push('hintBrass1', 'hintBrass2', 'hintBrass3', 'hintBrass4', 'hintCapsule', 'goalBrass', 'hudHits');
     for (const lang of ['en'] as const) for (const k of keys) expect(STRINGS[lang][k].length, `${lang} ${k}`).toBeLessThanOrEqual(90);
   });
 

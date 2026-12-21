@@ -62,6 +62,7 @@ const stageNumber = el('stage-number');
 const stageName = el('stage-name');
 const stageGoal = el('stage-goal');
 const stageGoalLabel = el('stage-goal-label');
+const stageGoalControls = el('stage-goal-controls');
 const stageGoalText = el('stage-goal-text');
 const stageGoalStart = el('stage-goal-start');
 const captionEl = el('caption');
@@ -304,7 +305,13 @@ function fillCard(kind: CardKind): void {
   cardBack.hidden = true;
   if (kind === 'pause') {
     cardTitle.textContent = t('pausedTitle');
-    cardBody.append(node('p', t('pausedText')));
+    // What the stage asks for and how far along it is: a pause is when a player who is lost looks for it.
+    const goal = game.scene ? null : game.goal;
+    if (goal) {
+      cardBody.append(node('p', t('goalLabel'), 'pause-label'), node('p', t(goal), 'pause-goal'));
+      const progress = pauseProgress();
+      if (progress) cardBody.append(node('p', progress, 'pause-progress'));
+    } else cardBody.append(node('p', t('pausedText')));
     cardButton.textContent = t('resume');
     // Restart lives here now that the top bar holds only Pause and Mute (Nick, Dec 11). R still restarts too.
     cardBack.hidden = false;
@@ -647,7 +654,7 @@ function syncScene(): void {
 let stageGoalShown = '';
 function fillStageGoal(): void {
   const goal = game.goal;
-  const key = `${lang}|${goal}|${touchCaptions}`;
+  const key = `${lang}|${goal}|${touchCaptions}|${game.levelIndex}`;
   if (key === stageGoalShown) return;
   stageGoalShown = key;
   stageGoal.hidden = !goal;
@@ -655,6 +662,9 @@ function fillStageGoal(): void {
   if (!goal) return;
   stageGoalLabel.textContent = t('goalLabel');
   stageGoalText.textContent = t(goal);
+  // The first stage's card also says how to move, for a player who went straight past How to Play.
+  stageGoalControls.hidden = game.levelIndex !== 0;
+  stageGoalControls.textContent = t(touchCaptions ? 'goalControlsTouch' : 'goalControlsKeys');
   stageGoalStart.textContent = t(touchCaptions ? 'goalStartTouch' : 'goalStartKeys');
 }
 
@@ -719,8 +729,9 @@ const TOASTS: Partial<Record<GameEvent, ToastSpec>> = {
   raceLost: { key: 'toastRaceLost', rank: 9, cancels: 'all' },
   bell: { key: 'toastBell', rank: 8 },
   jamCleared: { key: 'toastJam', rank: 7 },
-  // The Brassman's chamber: what to do next, at the moment it becomes true.
-  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass2', 'hintBrass3', 'hintBrass4'] },
+  // The Brassman's chamber: what to do next, at the moment it becomes true. The first is up a little longer: it is how the fight works.
+  fightStart: { key: 'hintBrass1', rank: 6, ms: 5000 },
+  capsuleDrop: { key: 'hintCapsule', rank: 7, cancels: ['hintBrass1', 'hintBrass2', 'hintBrass3', 'hintBrass4'] },
 };
 /** Each level's challenge says when it is done (and, for a timed one, when it starts over). */
 const TASK_TOASTS: Record<TaskKind, Partial<Record<'taskStep' | 'taskReset' | 'taskDone', ToastSpec>>> = {
@@ -752,7 +763,7 @@ function onEvents(events: GameEvent[], nowMs: number): void {
         : (event === 'taskStep' || event === 'taskReset' || event === 'taskDone') && game.level.task
           ? TASK_TOASTS[game.level.task.kind][event]
           : event === 'kick' && game.sim.brass && game.sim.brass.hits < BRASS_HITS
-            ? { key: BRASS_KICK_TOASTS[game.sim.brass.hits - 1] ?? 'hintBrass4', rank: 6, cancels: ['hintBrass2', 'hintBrass3'] } // the last kick's news is the capsule
+            ? { key: BRASS_KICK_TOASTS[game.sim.brass.hits - 1] ?? 'hintBrass4', rank: 6, cancels: ['hintBrass1', 'hintBrass2', 'hintBrass3'] } // the last kick's news is the capsule
             : TOASTS[event];
     if (toast) {
       if (toast.cancels === 'all') toasts.dropWaiting();
@@ -1113,6 +1124,23 @@ function missingTargets(): string {
     .join('; ');
 }
 
+/** The pause card's line on how far along the stage's task is. Empty where there is nothing to count.
+ * Before the first is done the objective above it already names them all. */
+function pauseProgress(): string {
+  const s = game.sim;
+  const level = game.level;
+  const done = (n: number, of: number): string => t('pausedDone').replace('{n}', String(n)).replace('{of}', String(of));
+  if (level.brass && s.brass) return s.brass.capsule === 'loose' ? t('hudCapsuleLoose') : done(s.brass.hits, BRASS_HITS);
+  if (!level.task && !level.jam) return ''; // a race against the clock or the coach: nothing to tick off
+  if (!exitLocked(s, level)) return t('pausedExit');
+  if (level.jam) return done(s.latch, level.jam.hits);
+  const targets = level.task!.targets;
+  if (targets.length < 2) return '';
+  const n = s.task.got.filter(Boolean).length;
+  const left = missingTargets();
+  return done(n, targets.length) + (n > 0 && left ? ` ${t('pausedLeft').replace('{list}', left)}` : '');
+}
+
 /** The level hints that say the way out is still shut, and what opens it. Every other hint stays unsaid. */
 const DOOR_LOCKED: ReadonlySet<StringKey> = new Set<StringKey>(['hintHdmiLocked', 'hintSpotLocked', 'hintHoopsLocked', 'hintHoistLocked', 'hintSoupLocked', 'hintJamLocked']);
 
@@ -1278,6 +1306,7 @@ function updatePage(nowMs: number): void {
   // as the player reached the exit, the first exit caption carries the bell cue.
   const sceneCaption = game.sceneCaption();
   const centre = s.player.x + TUNE.playerWidth / 2;
+  picture.classList.toggle('in-fight', !!level.brass && !!s.brass && s.brass.intro >= 0);
   const toastKey = toasts.current(laneMs);
   let caption: string;
   let isToast = false;

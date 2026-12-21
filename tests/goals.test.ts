@@ -1,11 +1,12 @@
 import { capsuleRect } from '../src/brassfight';
 import { describe, expect, it } from 'vitest';
-import { goalTargets, nearestGoal } from '../src/goals';
+import { exitTarget, goalTargets, nearestGoal } from '../src/goals';
 import { buildLevel } from '../src/level';
 import { buildOffice } from '../src/office';
 import { buildBasement } from '../src/basement';
 import { GALLERIA } from '../src/galleria';
 import { buildHall } from '../src/hall';
+import { LEVELS } from '../src/levels';
 import { NO_INPUT, createState, roamerLid, step } from '../src/sim';
 import { TUNE } from '../src/tunables';
 
@@ -63,6 +64,33 @@ describe('goal pointers', () => {
   it('a level with nothing to unlock points at nothing', () => {
     const level = buildHall();
     expect(goalTargets(createState(level, TUNE), level)).toEqual([]);
+    expect(exitTarget(createState(level, TUNE), level)).toBeNull();
+  });
+
+  it('once a stage’s task is done, and not before, the way out is the exit', () => {
+    let tried = 0;
+    for (const { level } of LEVELS) {
+      if (!level.task && !level.jam) continue;
+      tried++;
+      const s = createState(level, TUNE);
+      expect(exitTarget(s, level), level.id).toBeNull();
+      s.task.done = true;
+      if (level.jam) s.latch = level.jam.hits;
+      expect(exitTarget(s, level), level.id).toEqual(level.exit);
+    }
+    expect(tried).toBe(6);
+  });
+
+  it('from the hoist yard, under the gallery, the way out is the lift back up', () => {
+    const level = GALLERIA;
+    const s = createState(level, TUNE);
+    const gal = level.galleria!;
+    s.task.done = true;
+    s.player.x = level.task!.targets[0]!.x;
+    s.player.y = level.floorY - TUNE.playerHeight;
+    expect(exitTarget(s, level)).toEqual({ x: gal.wells[2]!.x, y: gal.gallery, w: gal.wells[2]!.w, h: 1 });
+    s.player.y = gal.gallery - TUNE.playerHeight;
+    expect(exitTarget(s, level)).toEqual(level.exit);
   });
 
   it('the edge arrow goes to the nearest goal', () => {

@@ -196,6 +196,51 @@ export function ring(g: Ctx, color: string, cx: number, cy: number, rx: number, 
   }
 }
 
+/**
+ * Only a stepped halo round a sprite's outline, its own pixels left clear: draw it behind the sprite, `steps.length`
+ * px up and to the left of it. `steps` is the opacity at each step out.
+ */
+export function halo(src: Sprite, color: string, steps: readonly number[]): Ctx {
+  const reach = steps.length;
+  const near: { dx: number; dy: number; ring: number }[] = [];
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const ring = Math.round(Math.hypot(dx, dy));
+      if (ring >= 1 && ring <= reach) near.push({ dx, dy, ring });
+    }
+  }
+  near.sort((a, b) => a.ring - b.ring);
+  // One read-back of the sprite, then one write: a few milliseconds, not a stamp per pixel.
+  const w = src.width + reach * 2;
+  const h = src.height + reach * 2;
+  const g = blank(w, h);
+  g.drawImage(src, reach, reach);
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
+  const solid = new Uint8Array(w * h);
+  for (let i = 0; i < solid.length; i++) solid[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
+  const n = parseInt(color.slice(1), 16);
+  for (let py = 0; py < h; py++) {
+    for (let qx = 0; qx < w; qx++) {
+      const i = py * w + qx;
+      d[i * 4 + 3] = 0;
+      if (solid[i]) continue;
+      for (const o of near) {
+        const x = qx + o.dx;
+        const y = py + o.dy;
+        if (x < 0 || y < 0 || x >= w || y >= h || !solid[y * w + x]) continue;
+        d[i * 4] = n >> 16;
+        d[i * 4 + 1] = (n >> 8) & 255;
+        d[i * 4 + 2] = n & 255;
+        d[i * 4 + 3] = Math.round(steps[o.ring - 1]! * 255);
+        break;
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return g;
+}
+
 /** A one-pixel outline round everything drawn so far. Leave a clear pixel at each edge of the sprite. */
 export function outline(g: Ctx, color: string): void {
   const w = g.canvas.width;

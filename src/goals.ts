@@ -41,6 +41,23 @@ export function goalTargets(state: SimState, level: Level): Rect[] {
   return [];
 }
 
+/**
+ * Where to go once a stage's task is done: the way out. Null while there is still a goal to point at, on a stage
+ * that never locked its exit (the way on is simply right), and in the Brassman's fight. The renderer shows it only
+ * at the edge of the picture, as a direction, and only until the exit comes into view.
+ */
+export function exitTarget(state: SimState, level: Level): Rect | null {
+  if (level.brass || exitLocked(state, level)) return null;
+  if (!level.task && !level.jam) return null;
+  // The hoist switch is under the gallery and the exit is on it: from down there the way on is the third lift.
+  const gal = level.galleria;
+  const well = gal?.wells[2];
+  if (gal && well && state.player.y >= gal.gallery && state.player.x >= gal.wells[1]!.x) {
+    return { x: well.x, y: gal.gallery, w: well.w, h: 1 };
+  }
+  return level.exit;
+}
+
 /** The goal nearest to x, by its centre, or null when there is none. */
 export function nearestGoal(goals: readonly Rect[], x: number): Rect | null {
   let best: Rect | null = null;

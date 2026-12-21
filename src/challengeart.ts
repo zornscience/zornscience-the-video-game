@@ -93,7 +93,7 @@ function drawHdmi({ ctx, state, level, camX, words }: Frame, task: TaskDef): voi
     const tag = got ? '✓' : String(i + 1);
     boxed(ctx, lit ? '#f2b632' : got ? '#3d8f52' : '#4b4a52', x + r.w / 2 - 4, by - 12, 9, 9);
     drawTextCentred(ctx, tag, x + r.w / 2 + 1, by - 11, lit ? INK : '#e8edf2');
-    if (lit && Math.floor(t / 30) % 2 === 0) drawTextCentred(ctx, 'HDMI', x + r.w / 2, by - 21, '#2a2e46');
+    if (lit && Math.floor(t / 30) % 2 === 0) drawTextCentred(ctx, 'HDMI', x + r.w / 2, by - 21, level.cool && r.x >= level.cool.from && r.x < level.cool.to ? '#e8edf2' : '#2a2e46'); // pale in the dark classroom
   }
   // The pull-down screen by the door: NO SIGNAL, then each input as it is switched, then the demo.
   const A = CHALLENGE_ANCHORS.screen;

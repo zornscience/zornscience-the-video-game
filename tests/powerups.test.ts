@@ -16,5 +16,14 @@ describe('power-ups: one of each per level', () => {
       if (L.id !== 'basement') expect(L.goggles).toHaveLength(1);
       for (const g of L.goggles) expect(Math.abs(L.proteins[0]!.x - g.x)).toBeGreaterThanOrEqual(50 * T);
     });
+
+    it(`${L.id}: no power-up is drawn on top of an atom or another power-up`, () => {
+      const ups = [...L.goggles, ...L.proteins, ...(L.coffee ? [L.coffee] : [])];
+      const gap = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+      ups.forEach((u, i) => {
+        for (const a of L.atoms) expect(gap(u, a), `atom at tile ${a.x / T}`).toBeGreaterThanOrEqual(18);
+        for (const v of ups.slice(i + 1)) expect(gap(u, v)).toBeGreaterThanOrEqual(18);
+      });
+    });
   }
 });

@@ -222,8 +222,8 @@ const PLAN = {
   // One pair of Safety Goggles (Nick, Dec 18: one per level, where the enemies are thickest): under the last
   // long table, between its two Staticlings, with a third and two dish-steam grilles just beyond.
   goggles: [{ x: 341.8, on: ON.floor }],
-  // A protein bar after the first check-in, well away from the goggles.
-  proteins: [{ x: 106, on: ON.floor }],
+  // A protein bar after the first check-in, past the spill and clear of the atoms, well away from the goggles.
+  proteins: [{ x: 111.75, on: ON.floor }],
 
   // The service door.
   exit: { x: 385.5, wide: 3, high: 5 },

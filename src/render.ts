@@ -35,6 +35,7 @@ import {
   type Level,
   type LockerDoorDef,
   type Point,
+  type Rect,
   type Solid,
   type SpillDef,
   type StaticlingDef,
@@ -44,7 +45,7 @@ import {
 } from './level';
 import { DROP_SETTLE, ventFrames, doorFrames, flatNow, exitLocked, projectorRect, staticlingPresent, staticlingRect, staticlingTaunting, trayRiderLive, type BookCartState, type ProjectorState, type SimState, type StaticlingState, type VentState } from './sim';
 import { drawChallengeArt, drawTask } from './challengeart';
-import { goalTargets, nearestGoal } from './goals';
+import { exitTarget, goalTargets, nearestGoal } from './goals';
 import { CHALLENGE_ANCHORS } from './challengepack';
 import { ANCHOR } from './hallart';
 import { steamed } from './lunchart';
@@ -55,7 +56,8 @@ import { STATIC_ART_HEIGHT, drawPortalArt, drawProteinArt, drawStaticArt, drawTi
 import { GAG, thumbsUp, type GagState } from './gags';
 import { type ScreenWords } from './labart';
 import { C, rect, type Ctx } from './palette';
-import { ART, put, put1, type Sprite } from './pix';
+import { ART, halo, put, put1, sprite, type Sprite } from './pix';
+import { SHARED_ANCHORS } from './sharedpack';
 import {
   PLUME_FRAMES,
   SPILL_FRAMES,
@@ -437,6 +439,23 @@ export function drawGoggles(ctx: Ctx, cx: number, cy: number): void {
   put(ctx, s, cx - s.width / ART / 2, cy - s.height / ART / 2);
 }
 
+/** The pickups' halo: its opacity at each step out from the outline, in the art's own pixels. */
+const PICKUP_HALO = { goggles: [0.95, 0.85, 0.5, 0.25], protein: [0.95, 0.85, 0.5, 0.25], coffee: [0.9, 0.4] } as const;
+
+/**
+ * A thin gold halo behind a pickup, the same on every level, so the three things worth a detour stand off pale
+ * walls, blue windows and busy decor alike. Its centre is where the pickup itself is drawn.
+ */
+function drawPickupHalo(ctx: Ctx, kind: keyof typeof PICKUP_HALO, cx: number, cy: number): void {
+  const steps = PICKUP_HALO[kind];
+  const body = kind === 'goggles' ? gogglesSprite() : kind === 'protein' ? pack('protein-rest') : mug();
+  const art = sprite(`pickup:halo:${kind}`, () => halo(body, C.gold, steps));
+  const r = steps.length;
+  if (kind === 'coffee') put1(ctx, art, cx - 8 - r, cy - 9 - r);
+  else if (kind === 'goggles') put(ctx, art, cx - art.width / ART / 2, cy - art.height / ART / 2);
+  else put(ctx, art, cx - SHARED_ANCHORS.protein.x - r / ART, cy - SHARED_ANCHORS.protein.y - r / ART);
+}
+
 /** The steaming mug, centred on cx, cy. */
 export function drawMug(ctx: Ctx, cx: number, cy: number): void {
   put1(ctx, mug(), cx - 8, cy - 9);
@@ -685,12 +704,17 @@ export function render(
     popRing(ctx, Math.round(pop.x - camX), pop.y, r, pop.kind === 'main' ? C.cyan : C.gold);
   }
   level.goggles.forEach((g, i) => {
-    if (state.goggles.available[i] && pickupVisible(g, camX)) drawGoggles(ctx, g.x - camX, g.y + bob);
+    if (!state.goggles.available[i] || !pickupVisible(g, camX)) return;
+    drawPickupHalo(ctx, 'goggles', g.x - camX, g.y + bob);
+    drawGoggles(ctx, g.x - camX, g.y + bob);
   });
   level.proteins.forEach((g, i) => {
-    if (state.proteins[i] && pickupVisible(g, camX)) drawProtein(ctx, g.x - camX, g.y + bob, state.tick);
+    if (!state.proteins[i] || !pickupVisible(g, camX)) return;
+    drawPickupHalo(ctx, 'protein', g.x - camX, g.y + bob);
+    drawProtein(ctx, g.x - camX, g.y + bob, state.tick);
   });
   if (level.coffee && state.coffee.available && pickupVisible(level.coffee, camX)) {
+    drawPickupHalo(ctx, 'coffee', level.coffee.x - camX, level.coffee.y + bob);
     drawMug(ctx, level.coffee.x - camX, level.coffee.y + bob);
   }
 
@@ -915,8 +939,16 @@ function arrow(ctx: Ctx, x: number, y: number, dir: 'down' | 'up' | 'left' | 'ri
 
 function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number, camY: number, reduced = false): void {
   const goals = goalTargets(state, level);
-  if (goals.length === 0) return;
   const bob = reduced ? 0 : Math.round(Math.sin(state.tick / 9) * 2);
+  if (goals.length === 0) {
+    // The task is done: the way out, until it is in view.
+    const out = exitTarget(state, level);
+    if (!out) return;
+    if (out.x + out.w <= camX || out.x >= camX + VIEW.width) edgeArrow(ctx, out, camX, camY, bob);
+    // The galleria's lift back up is not a door that shows for itself: an arrow up its well.
+    else if (out !== level.exit) arrow(ctx, Math.round(out.x + out.w / 2 - camX), out.y + 36 + bob, 'up');
+    return;
+  }
   const lift = POINTER_LIFT[level.task?.kind ?? ''] ?? 6;
   let shown = false;
   for (const g of goals) {
@@ -938,7 +970,15 @@ function drawGoalPointers(ctx: Ctx, state: SimState, level: Level, camX: number,
   const centre = state.player.x + 9;
   const near = nearestGoal(goals, centre);
   if (!near) return;
-  const left = near.x + near.w / 2 < camX;
-  const y = Math.max(camY + 44, Math.min(camY + VIEW.height - 44, Math.round(near.y + near.h / 2)));
+  edgeArrow(ctx, near, camX, camY, bob);
+}
+
+/** Lowest an edge arrow sits, in px below the top of the view: over the floor's own hazards, which come in from that same edge. */
+const EDGE_LOWEST = 126;
+
+/** An arrow at the side of the view towards `goal`, at its height where the view allows. */
+function edgeArrow(ctx: Ctx, goal: Rect, camX: number, camY: number, bob: number): void {
+  const left = goal.x + goal.w / 2 < camX;
+  const y = Math.max(camY + 44, Math.min(camY + EDGE_LOWEST, Math.round(goal.y + goal.h / 2)));
   arrow(ctx, left ? 6 - bob : VIEW.width - 7 + bob, y, left ? 'left' : 'right', EDGE_SCALE, true);
 }

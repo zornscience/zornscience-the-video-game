@@ -302,7 +302,7 @@ export function drawOfficeWall(ctx: Ctx, level: Level, camX: number, _tick: numb
     const bank = slots(s.w);
     if (on(s.x - camX, bank.width / 2)) put(ctx, bank, s.x - camX, floorY - ROOM.slots.top);
   }
-  const notice = pack('bulletin-board');
+  const notice = trimmed(pack('bulletin-board'), 0, 3, 0, 0); // without the slivers of cut-off lettering along the sheet's top edge
   for (const x of d.boards) if (on(x - camX, notice.width / 2)) put(ctx, notice, x - camX, floorY - ROOM.board);
   const keys = pack('keys-and-pa-speaker');
   for (const x of d.keys) if (on(x - camX, keys.width / 2)) put(ctx, keys, x - camX, floorY - ROOM.keys);

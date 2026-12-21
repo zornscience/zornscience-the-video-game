@@ -13,6 +13,15 @@ describe('caption lane messages', () => {
     expect(l.current(1000 + MS)).toBeNull();
   });
 
+  it('a message with its own time shows for that long, and the next goes back to the usual', () => {
+    const l = lane();
+    l.push({ key: 'how', rank: 6, ms: 5000 }, 0);
+    l.push({ key: 'next', rank: 3 }, 1000);
+    expect(l.current(4999)).toBe('how');
+    expect(l.current(5000)).toBe('next');
+    expect(l.current(5000 + MS)).toBeNull();
+  });
+
   it('a more important message replaces the one showing', () => {
     const l = lane();
     l.push({ key: 'low', rank: 3 }, 0);

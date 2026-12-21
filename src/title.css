@@ -508,7 +508,7 @@
   box-sizing: border-box;
 }
 
-/* A phone on its side has about 330 px of height: no logo, no goal line,
+/* A phone on its side has about 330 px of height: no logo,
    the two ways side by side in small type, Back at the bottom. */
 @media (orientation: landscape) and (max-height: 470px) {
   #title-screen.title-help-open .title-layout {
@@ -517,8 +517,14 @@
   }
 
   #title-screen.title-help-open #title-logo,
-  #title-screen.title-help-open #title-help-goal {
-    display: none;
+  #title-help-touch-turn {
+    display: none; /* it is on its side already */
+  }
+
+  #title-help-goal {
+    margin-bottom: 3px;
+    font-size: 11px;
+    line-height: 1.25;
   }
 
   #title-screen.title-help-open .title-panel {

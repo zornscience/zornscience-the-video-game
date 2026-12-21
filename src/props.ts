@@ -45,6 +45,7 @@ function furnitureSprite(kind: SolidKind, w: number, h: number): Ctx {
       const top = refit(src, fitLines(src.width, w, [40]), lines(8));
       const g = blank(w, h + BRACKET_DROP);
       g.drawImage(top.canvas, 0, 0);
+      px(g, C.lip, 2, 1, w - 4, 1); // the edge he lands on, so a black shelf still shows in the dark classroom
       px(g, C.woodLo, 2, 8, w - 4, h - 9);
       px(g, C.outline, 2, h - 1, w - 4, 1);
       px(g, C.outline, 2, 8, 1, h - 9);
