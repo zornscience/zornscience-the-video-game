@@ -194,7 +194,7 @@ const titleMenu = setupTitleMenu(titleScreen, {
   resume: () => startGame(true),
   continueText: () => {
     titleCampaign = readCampaignState(storage, LEVELS.length);
-    const save = titleCampaign.save ?? game.sessionCheckpoint;
+    const save = titleCampaign.save;
     return save ? t('menuContinue').replace('{n}', String(save.level + 1)) : null;
   },
   toggleSound: () => setMuted(!sfx.muted),
@@ -334,11 +334,9 @@ function fillCard(kind: CardKind): void {
     // Nick, Dec 20: out of lives is a GAME OVER screen, then the title screen (by itself after a few seconds, or on a press).
     cardTitle.textContent = t('gameOverTitle');
     const score = node('p', '', 'gameover-score');
-    // With a Continue, the score shown is the one it picks up with (this stage's points are gone); without one, the run's final score.
-    const shown = game.continueAfterGameOver ? game.bankedAtEntry : game.shownScore;
-    score.append(node('span', t('gameOverScore')), node('b', shown.toLocaleString(lang)));
-    const next = game.continueAfterGameOver ? t('gameOverContinue').replace('{n}', String(game.levelIndex + 1)) : t('gameOverNewGame');
-    cardBody.append(score, node('p', next));
+    // Nick, Dec 21: no Continue after a Game Over. The run's final score, and the way to start again.
+    score.append(node('span', t('gameOverScore')), node('b', game.shownScore.toLocaleString(lang)));
+    cardBody.append(score, node('p', t('gameOverNewGame')));
     cardButton.textContent = t('gameOverToTitle');
     return;
   }
@@ -1507,17 +1505,15 @@ function startGame(resume: boolean, confirmed = false): void {
     titleMenu.show();
     return;
   }
-  if (!resume && !confirmed && (current.save || game.sessionCheckpoint)) {
+  if (!resume && !confirmed && current.save) {
     pendingNewGame = current;
     titleMenu.confirmNewGame();
     return;
   }
   pendingNewGame = null;
   if (resume) {
-    // With nothing stored (storage blocked), a Game Over earlier this visit can still be continued.
-    const save = current.save ?? game.sessionCheckpoint;
-    if (!save) return;
-    game.resumeCampaign(save);
+    if (!current.save) return;
+    game.resumeCampaign(current.save);
   } else if (!game.newCampaign(current)) {
     titleMenu.refreshCampaign();
     return;
