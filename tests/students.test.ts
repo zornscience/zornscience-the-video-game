@@ -28,6 +28,19 @@ describe('students staring at their phones', () => {
     }
   });
 
+  it('stay clear of ground-level construction cones and stacks in the galleria', () => {
+    const level = levels.find((l) => l.id === 'galleria')!;
+    const d = level.galleria!.construction!;
+    for (const s of phoneStudents(level)) {
+      for (const c of d.cones.filter((c) => c.y === level.floorY)) {
+        expect(s.x + 12 <= c.x - 4 || s.x - 12 >= c.x + 18, 'cone').toBe(true);
+      }
+      for (const c of d.stacks.filter((c) => c.y === level.floorY)) {
+        expect(s.x + 12 <= c.x - 4 || s.x - 12 >= c.x + 44, 'stack').toBe(true);
+      }
+    }
+  });
+
   it('are the same every time, and spread out (pairs aside)', () => {
     for (const level of levels) {
       const xs = phoneStudents(level).map((s) => s.x);

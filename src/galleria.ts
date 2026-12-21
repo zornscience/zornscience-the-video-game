@@ -251,7 +251,7 @@ const PLAN = {
 
   decor: {
     gym: 68,
-    upper: 141, // the scenic strip is 45 tiles long: it tops the atrium, from the first landing to past the first well
+    upper: 141, // phase of the rooflight pattern; no repeated wall glazing
     signs: [128, 197, 268, 292],
     speakers: [120.5, 183, 253, 299],
     tear: { x: 335.5, above: 46 }, // px above the gallery floor

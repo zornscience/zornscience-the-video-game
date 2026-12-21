@@ -652,7 +652,7 @@ export interface GalleriaDecor {
   gallery: number; // y of the gallery floor
   pedestal: string; // id of the solid that is the Brassman's empty pedestal
   gym: number; // centre of the GYMNASIUM doorway in the back wall of the concourse
-  upper: number; // left edge of the pack's scenic strip, placed once at the top of the atrium
+  upper: number; // world origin of the sparse repeating rooflights at the top of the atrium
   signs: number[]; // centre of each hanging sign to the cafeteria, over the gallery
   speakers: number[]; // centre of each PA speaker on the gallery wall
   tear: Point; // centre of the fading tear near the exit

@@ -3224,8 +3224,11 @@ async function galleriaDesktop(browser) {
   const hanging = { x: Z.bridge.x, y: Z.bridge.y - Z.hang, w: Z.bridge.w, h: 8 };
   check('at the pit’s edge, before the switch: the beam hangs in view over the gap and the exit is locked', !s.task.done && inView(s, hanging) && inView(s, Z.pit), `camera ${Math.round(s.cameraX)},${Math.round(s.cameraY)}`);
   check('there the caption says the switch is down in the work yard, and the switch itself is out of view below', s.caption === F.en.hintHoistLocked && !inView(s, Z.sw) && Z.sw.y > s.cameraY + 270, s.caption);
-  const goalsAtEdge = await page.evaluate(() => window.__zorn.goals().map((g) => g.id));
-  check('the goal pointer still names the hoist switch', goalsAtEdge.join() === 'HOIST', goalsAtEdge.join());
+  const goalsAtEdge = await page.evaluate(() => {
+    const z = window.__zorn, well = z.level.galleria.wells[2], goal = z.goals()[0];
+    return { goal, well };
+  });
+  check('the goal pointer guides him back to the lift well, not through the deck to the switch', goalsAtEdge.goal?.x === goalsAtEdge.well.x && goalsAtEdge.goal?.w === goalsAtEdge.well.w, JSON.stringify(goalsAtEdge));
   await shot(page, 'galleria-desktop-pit-edge');
   // Walking on is a wipeout: the floor really ends.
   await page.keyboard.down('ArrowRight');
@@ -3553,11 +3556,14 @@ async function galleriaArtFails(browser) {
     const k = cv.width / 480;
     let n = 0;
     let same = 0;
-    for (let sx = 30; sx < 460; sx += 23) {
-      for (let sy = 12; sy < 110; sy += 9) {
-        const ix = sx + Math.round(z.cameraX) - x0;
+    for (let sx = 30; sx < 478; sx += 7) {
+      for (let sy = 5; sy < 62; sy += 5) {
+        // The revised roof repeats every three 256 px bays. Only the single
+        // rooflight is sourced from the old sheet (the window bank is gone).
+        const roofX = ((sx + Math.round(z.cameraX) - x0) % 768 + 768) % 768;
+        const ix = roofX - 279 + 222;
         const iy = sy + Math.round(z.cameraY) - y0;
-        if (ix < 0 || iy < 0 || ix >= img.width || iy >= img.height) continue;
+        if (roofX < 349 || roofX >= 450 || iy < 0 || iy >= 51) continue;
         const a = own.getImageData(ix, iy, 1, 1).data;
         if (a[3] < 255) continue;
         const b = shown.getImageData(Math.floor((sx + 0.5) * k), Math.floor((sy + 0.5) * k), 1, 1).data;
@@ -3568,7 +3574,7 @@ async function galleriaArtFails(browser) {
     return { n, same, retried: /retry=/.test(url) };
   }, [F.upper, F.top]);
   await shot(page, 'galleria-art-recovered');
-  check('the sheet that failed at first is drawn after the retry: the strip’s own pixels are on the playfield at the top of the atrium', strip.retried && strip.n >= 60 && strip.same >= strip.n * 0.7, `${strip.same} of ${strip.n} sampled points match`);
+  check('the sheet that failed at first is drawn after the retry: the strip’s own pixels are on the playfield at the top of the atrium', strip.retried && strip.n >= 12 && strip.same >= strip.n * 0.7, `${strip.same} of ${strip.n} sampled points match`);
   check('the only console errors are the blocked requests', log.console.length >= 2 && log.console.every((m) => /Failed to load resource|net::ERR_FAILED/.test(m)), log.console.join(' | '));
   await ctx.close();
 
@@ -6845,6 +6851,31 @@ async function releasePolish(browser) {
   await small.close();
 }
 
+// Regression test: a browser can fail pointer capture, so release/cancel may
+// land on the body rather than on the control zone. Two fingers stay independent.
+async function pointerReleaseFallback(browser) {
+  const check = checker('pointer release fallback');
+  const { ctx, page } = await openPage(browser, { width: 844, height: 390, touch: true, query: '&nointro' });
+  const result = await page.evaluate(() => {
+    const z = window.__zorn;
+    const move = document.getElementById('zone-move'), jump = document.getElementById('zone-jump');
+    const right = document.getElementById('pad-right').getBoundingClientRect();
+    const event = (type, id, x) => new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, bubbles: true, cancelable: true });
+    // Reproduce the explicitly supported setPointerCapture failure path.
+    move.setPointerCapture = () => { throw new Error('capture unavailable'); };
+    jump.setPointerCapture = move.setPointerCapture;
+    move.dispatchEvent(event('pointerdown', 11, right.x + right.width / 2));
+    jump.dispatchEvent(event('pointerdown', 12, 0));
+    const initial = [z.input.dir, z.input.isHeld('jump')];
+    document.body.dispatchEvent(event('pointerup', 11, 0));
+    const after = [z.input.dir, z.input.isHeld('jump')];
+    document.body.dispatchEvent(event('pointercancel', 12, 0));
+    return { initial, after, final: [z.input.dir, z.input.isHeld('jump')] };
+  });
+  check('outside release stops Right while Jump stays held; outside cancel releases Jump', JSON.stringify(result) === JSON.stringify({ initial: [1, true], after: [0, true], final: [0, false] }), JSON.stringify(result));
+  await ctx.close();
+}
+
 // ---- Run ------------------------------------------------------------------------
 
 (async () => {
@@ -6862,7 +6893,7 @@ async function releasePolish(browser) {
   // first press. The resultsTally section opens pages with full motion to check the count itself.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = (options = {}) => newContext({ reducedMotion: 'reduce', ...options });
-  const all = [delivery, releasePolish, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, phoneTurn, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
+  const all = [delivery, releasePolish, pointerReleaseFallback, stageCards, titleMenu, titleStamp, titleMusic, desktopIntro, desktopRules, desktopClears, jokesAndArt, storageBlocked, artFails, lifeAndThreats, hdmiMissing, publishedRecord, phonePortrait, rotateHint, phoneSmall, phoneLandscape, phoneLandscapeShort, phoneTurn, hallDesktop, campaign, hallPhone, hallClock, hallArtFails, prepArtFails, teacherArtFails, openingArtFails, galleriaDesktop, galleriaPhone, galleriaArtFails, challengeArt, lunchDesktop, lunchPhone, lunchArtFails, lunchGuardFails, officeDesktop, officePhone, officeArtFails, gymDesktop, gymPhone, gymArtFails, audDesktop, audPhone, audArtFails, fhDesktop, fhPhone, fhRaceChipLandscape, fhArtFails, bsDesktop, bsPhone, bsArtFails, chaseRuns, continueSave, resultsTally, sceneReadyCue, betweenScenesOff, warmUp, drawCosts];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null; // ONLY=lifeAndThreats runs one section while working on it
   const sections = only ? all.filter((fn) => only.includes(fn.name)) : all;
   const crashes = [];

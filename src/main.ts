@@ -942,6 +942,14 @@ function bindZone(zone: HTMLElement, actionAt: (e: PointerEvent, current: Action
   zone.addEventListener('pointerup', release);
   zone.addEventListener('pointercancel', release);
   zone.addEventListener('lostpointercapture', release);
+  // If capture fails (or the browser retargets the pointer), the release can
+  // arrive outside either pad. Release only that finger, never the other pad's.
+  const releaseOutside = (e: PointerEvent): void => {
+    if (held.has(e.pointerId)) release(e);
+  };
+  window.addEventListener('pointerup', releaseOutside, { capture: true });
+  window.addEventListener('pointercancel', releaseOutside, { capture: true });
+  window.addEventListener('blur', () => held.clear());
   zone.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
