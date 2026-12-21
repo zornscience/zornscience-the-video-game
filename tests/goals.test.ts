@@ -1,11 +1,12 @@
 import { capsuleRect } from '../src/brassfight';
 import { describe, expect, it } from 'vitest';
-import { goalTargets, nearestGoal } from '../src/goals';
+import { exitTarget, goalTargets, nearestGoal } from '../src/goals';
 import { buildLevel } from '../src/level';
 import { buildOffice } from '../src/office';
 import { buildBasement } from '../src/basement';
 import { GALLERIA } from '../src/galleria';
 import { buildHall } from '../src/hall';
+import { LEVELS } from '../src/levels';
 import { NO_INPUT, createState, roamerLid, step } from '../src/sim';
 import { TUNE } from '../src/tunables';
 
@@ -63,6 +64,45 @@ describe('goal pointers', () => {
   it('a level with nothing to unlock points at nothing', () => {
     const level = buildHall();
     expect(goalTargets(createState(level, TUNE), level)).toEqual([]);
+    expect(exitTarget(createState(level, TUNE), level, TUNE)).toBeNull();
+  });
+
+  it('once a stage’s task is done, and not before, the way out is the exit', () => {
+    let tried = 0;
+    for (const { level } of LEVELS) {
+      if (!level.task && !level.jam) continue;
+      tried++;
+      const s = createState(level, TUNE);
+      expect(exitTarget(s, level, TUNE), level.id).toBeNull();
+      s.task.done = true;
+      if (level.jam) s.latch = level.jam.hits;
+      s.player.y = level.exit.y + level.exit.h - TUNE.playerHeight; // on the exit's own floor
+      expect(exitTarget(s, level, TUNE), level.id).toEqual(level.exit);
+    }
+    expect(tried).toBe(6);
+  });
+
+  it('below the gallery, following the arrow to the way out reaches a lift in his own well and rides it up', () => {
+    const level = GALLERIA;
+    const gal = level.galleria!;
+    const yard = level.task!.targets[0]!;
+    // Both ends of each of the first two wells, and the hoist's switch in the third.
+    const starts = [...gal.wells.slice(0, 2).flatMap((w) => [w.x + 4, w.x + w.w - TUNE.playerWidth - 4]), yard.x];
+    for (const x of starts) {
+      const s = createState(level, TUNE);
+      s.task.got = s.task.got.map(() => true);
+      s.task.done = true;
+      Object.assign(s.player, { x, prevX: x, y: level.floorY - TUNE.playerHeight, prevY: level.floorY - TUNE.playerHeight });
+      expect(exitTarget(s, level, TUNE), `from ${x}`).not.toEqual(level.exit);
+      let steps = 0;
+      for (; steps < 60 * 25 && s.player.y + TUNE.playerHeight > gal.gallery; steps++) {
+        const to = exitTarget(s, level, TUNE)!;
+        const off = to.x + to.w / 2 - (s.player.x + TUNE.playerWidth / 2);
+        step(s, { ...NO_INPUT, dir: Math.abs(off) < 8 ? 0 : off < 0 ? -1 : 1 }, level, TUNE);
+      }
+      expect(s.player.y + TUNE.playerHeight, `from ${x} after ${steps} steps`).toBeLessThanOrEqual(gal.gallery);
+      expect(exitTarget(s, level, TUNE)).toEqual(level.exit);
+    }
   });
 
   it('the edge arrow goes to the nearest goal', () => {

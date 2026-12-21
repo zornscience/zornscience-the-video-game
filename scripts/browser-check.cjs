@@ -448,6 +448,7 @@ async function stageCards(browser) {
     check('the lab card states the objective and says how to start', (await page.isVisible('#stage-goal')) &&
       (await page.textContent('#stage-goal-text')) === S.en.goalHdmi && (await page.textContent('#stage-goal-start')) === S.en.goalStartKeys,
       await page.textContent('#stage-goal'));
+    check('the first card says which keys run and jump', (await page.isVisible('#stage-goal-controls')) && (await page.textContent('#stage-goal-controls')) === S.en.goalControlsKeys);
     await shot(page, 'stage-card-desktop');
     await sleep(3500); // longer than a plain card stays up
     check('the objective card waits; keys held since it appeared do not start the stage', (await snap(page)).phase === 'stage');
@@ -487,6 +488,7 @@ async function stageCards(browser) {
     });
     check('the objective and its tap prompt fit on a small phone', goalFit &&
       (await page.textContent('#stage-goal-text')) === S.en.goalHoist && (await page.textContent('#stage-goal-start')) === S.en.goalStartTouch);
+    check('later cards leave the controls line out', !(await page.isVisible('#stage-goal-controls')));
     await shot(page, 'stage-card-phone');
     await sleep(3500);
     check('the objective card waits for the player', await page.isVisible('#stage-card'));
@@ -895,6 +897,8 @@ async function desktopRules(browser) {
   await page.keyboard.press('KeyP');
   s = await snap(page);
   const pausedAt = { attempt: s.attempt, tick: s.tick };
+  const pauseText = await page.textContent('#card-body');
+  check('the pause card says the objective and how far along it is', pauseText.includes(F.en.goalHdmi) && /Done: \d of 3\.|Done! Now/.test(pauseText), pauseText);
   let tabs = await tabBothWays(page);
   check('pause card: Tab and Shift+Tab stay on Resume', s.paused && s.focus === 'card-button' && tabs.stays, tabs.seen);
   check('pause card: the toolbar and playfield behind it are inert and cannot take focus', tabs.inert && tabs.reachable.length === 0, `focusable behind the card: ${tabs.reachable.join(',') || 'none'}`);
@@ -1829,6 +1833,7 @@ async function phoneLandscapeShort(browser) {
       await page.tap('#title-about-back');
       await page.tap('#title-help');
       f = await fits('title-help-back');
+      check(`${width}x${height} ${lang}: How to Play says what the game asks for, on a phone too`, await page.isVisible('#title-help-goal'));
       check(`${width}x${height} ${lang}: How to Play fits without scrolling`, f.sh <= f.vh && f.bottom <= f.vh && f.smallest >= 40, `back ends ${f.bottom.toFixed(0)} of ${f.vh}`);
       await shot(page, `landscape-short-help-${width}`);
       check(`${width}x${height} ${lang}: no console errors or warnings`, log.console.length === 0, log.console.join(' | '));
@@ -5918,6 +5923,13 @@ async function bsDesktop(browser) {
   s = await waitFor(page, (x) => x.brass.intro >= x.brass.fightAt + 12, 3000, 'FIGHT!');
   await shot(page, 'bs-desktop-fight-title');
   check('walking in, he changes into his dobok and FIGHT! fills the screen while the Brassman waits', s.dobok === true && s.brass.x === D.startX && s.brass.fightAt > 0, `dobok ${s.dobok}, brass ${s.brass.x - room}`);
+  // How the fight works is said as it starts, clear of the life bars at the top of the picture.
+  const how = await page.evaluate(() => {
+    const c = document.getElementById('caption').getBoundingClientRect();
+    const g = document.getElementById('game').getBoundingClientRect();
+    return { text: document.getElementById('caption-text').textContent, from: (c.top - g.top) / g.height, to: (c.bottom - g.top) / g.height };
+  });
+  check('as the fight starts the caption says how to win it, clear of the life bars', how.text === B.en.hintBrass1 && how.from > 0.12 && how.to <= 1, JSON.stringify(how));
   const x1 = s.x;
   await page.keyboard.down('ArrowRight');
   await sleep(150);

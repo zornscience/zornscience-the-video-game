@@ -487,5 +487,5 @@ export function drawServiceDoor(ctx: Ctx, cx: number, floorY: number): void {
   const door = pack('service-door');
   put(ctx, door, cx - door.width / 4, floorY - door.height / 2);
   const sign = board(LUNCH_WORDS.service);
-  put1(ctx, sign, Math.round(cx - sign.width / 2), floorY - door.height / 2 - 31); // its bottom where the old two-line board's was
+  put1(ctx, sign, Math.round(cx - sign.width / 2), floorY - door.height / 2 - 35); // clear of the EXIT sign under it
 }

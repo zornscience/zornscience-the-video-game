@@ -253,7 +253,7 @@ const PLAN = {
     gym: 68,
     upper: 141, // phase of the rooflight pattern; no repeated wall glazing
     signs: [128, 197, 268, 292],
-    speakers: [120.5, 183, 253, 299],
+    speakers: [120.5, 183, 253, 303.5],
     tear: { x: 335.5, above: 46 }, // px above the gallery floor
     farDoor: 190,
     // The school is under construction. Scenery only: x in tiles, `on` the surface in tiles, `up` px above it.
