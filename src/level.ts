@@ -306,9 +306,11 @@ export const HR_POSTERS: readonly PosterKind[] = ['wash', 'bcn', 'jam', 'lift', 
 /**
  * A ball launcher (Level 6). It is mounted on the wall with its barrel's mouth
  * at x and fires along the floor in direction dir. Its ball leaves the barrel
- * at the top of an arc, touches the floor three times, and drops into the
- * ball bin 384 px away just as the next one leaves. Where the ball is, and
- * whether the warning or a reticle is lit, is a formula of the clock alone.
+ * at the top of an arc, touches the floor twice, and comes down a third time,
+ * one more even arc on, into the ball bin 320 px away (Nick, Dec 21: no
+ * stopping in the air over the bin). Half a second later the next one leaves.
+ * Where the ball is, and whether the warning or a reticle is lit, is a formula
+ * of the clock alone.
  */
 export interface BallLauncherDef {
   id: string;
@@ -328,6 +330,7 @@ export interface BallTune {
   ballSize: number;
   ballHeight: number;
   ballBounce: number;
+  ballFlight: number;
   ballSpeed: number;
   ballPeriod: number;
   ballWarn: number;
@@ -339,9 +342,23 @@ export function ballAge(def: BallLauncherDef, tune: BallTune, tick: number): num
   return ((((tick / 60 + def.offset) % p) + p) % p);
 }
 
-/** Its ball's hurt box at step `tick`. One ball is always in the air: it leaves the barrel as the last one drops into its bin. */
-export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect {
+/** The ball bin at the end of each span, logical px: drawn by gymart, and its rim hides the ball going in. */
+export const BALL_BIN = { w: 36, h: 28 } as const;
+
+/** The y the ball is hidden below on its last arc, as it goes into the bin: the drawing and the hurt box both stop here. */
+export function binRimY(floorY: number): number {
+  return floorY - BALL_BIN.h + 1;
+}
+
+/** True while the ball is on its last arc, coming down into the bin. */
+export function ballIntoBin(def: BallLauncherDef, tune: BallTune, tick: number): boolean {
+  return ballAge(def, tune, tick) > tune.ballFlight - tune.ballBounce / 2;
+}
+
+/** Where its ball is drawn at step `tick` (all of it, even the part under the bin's rim), or null between shots. */
+export function ballSprite(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect | null {
   const tl = ballAge(def, tune, tick);
+  if (tl >= tune.ballFlight) return null;
   const cx = def.x + def.dir * tune.ballSpeed * tl;
   const u = ((((tl / tune.ballBounce + 0.5) % 1) + 1) % 1) - 0.5; // -0.5 to 0.5, zero at the top of an arc
   const lower = tune.ballHeight * (1 - 4 * u * u);
@@ -349,22 +366,34 @@ export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, t
   return { x: cx - s / 2, y: floorY - lower - s, w: s, h: s };
 }
 
-/** How far the ball travels in one shot, barrel to ball bin. */
-export function ballSpan(tune: BallTune): number {
-  return tune.ballSpeed * tune.ballPeriod;
+/**
+ * Its ball's hurt box at step `tick`: the part of it that shows. On its last arc that is only what is above the bin's
+ * rim, and once it is all below the rim, or between its landing in the bin and the next shot, it is null.
+ */
+export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect | null {
+  const r = ballSprite(def, tune, floorY, tick);
+  if (!r || !ballIntoBin(def, tune, tick)) return r;
+  const rim = binRimY(floorY);
+  if (r.y >= rim) return null;
+  return { ...r, h: Math.min(r.h, rim - r.y) };
 }
 
-/** Centres of the three places the ball touches the floor, px from the barrel along dir, and when (s after the shot). */
+/** How far the ball travels in one shot, barrel to ball bin: it comes down into the bin where the next landing would be. */
+export function ballSpan(tune: BallTune): number {
+  return tune.ballSpeed * tune.ballFlight;
+}
+
+/** Centres of the places the ball touches the floor before the bin, px from the barrel along dir, and when (s after the shot). */
 export function ballLandings(tune: BallTune): { at: number; t: number }[] {
   const out: { at: number; t: number }[] = [];
-  for (let t = tune.ballBounce / 2; t < tune.ballPeriod; t += tune.ballBounce) out.push({ at: tune.ballSpeed * t, t });
+  for (let t = tune.ballBounce / 2; t < tune.ballFlight - 1e-9; t += tune.ballBounce) out.push({ at: tune.ballSpeed * t, t });
   return out;
 }
 
 /** Centres of the safe boxes painted between the landings, px from the barrel: where the ball is at the top of an arc. */
 export function safeBoxes(tune: BallTune): number[] {
   const out: number[] = [];
-  for (let t = tune.ballBounce; t < tune.ballPeriod - 1e-9; t += tune.ballBounce) out.push(tune.ballSpeed * t);
+  for (let t = tune.ballBounce; t < tune.ballFlight - 1e-9; t += tune.ballBounce) out.push(tune.ballSpeed * t);
   return out;
 }
 
@@ -373,7 +402,7 @@ export function launcherWarning(def: BallLauncherDef, tune: BallTune, tick: numb
   return ballAge(def, tune, tick) >= tune.ballPeriod - tune.ballWarn - 1e-9;
 }
 
-/** True for the `ballWarn` seconds before the ball touches the floor at landing `i` (0, 1, 2 from the barrel). */
+/** True for the `ballWarn` seconds before the ball touches the floor at landing `i` (0, 1 from the barrel; 2 is the bin). */
 export function reticleLit(def: BallLauncherDef, tune: BallTune, tick: number, i: number): boolean {
   const land = tune.ballBounce / 2 + i * tune.ballBounce;
   const p = tune.ballPeriod;
