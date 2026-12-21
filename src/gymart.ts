@@ -19,7 +19,6 @@ import {
   ledgeRect,
   type BallLauncherDef,
   type Level,
-  type Rect,
   type TaskDef,
   type TopDef,
 } from './level';
@@ -360,52 +359,28 @@ export function drawGymPulls(ctx: Ctx, level: Level, ledges: readonly LedgeState
 
 /**
  * The ball bin at the end of each span: a blue plastic bin standing on the floor, two balls showing over its rim.
- * The ball reaches the end of its span at the top of an arc and drops into it (drawBalls draws the drop). It
- * replaced the catch net (Nick, Dec 20: a ball touching a net and vanishing made no sense). Drawn behind the tiers.
+ * The ball comes down into it on its last arc, where its next landing would be (drawBalls hides it under the rim).
+ * It replaced the catch net (Nick, Dec 20: a ball touching a net and vanishing made no sense). Drawn behind the tiers.
  */
 export function drawBins(ctx: Ctx, level: Level, tune: Tunables, camX: number): void {
   const floorY = level.floorY;
   const seen = new Set<number>();
   for (const def of level.launchers ?? []) {
-    const end = def.x + def.dir * ballSpan(tune);
-    if (seen.has(end)) continue;
-    seen.add(end);
-    const cx = Math.round(binCentre(def, tune) - camX);
-    if (!on(cx - BIN.w, BIN.w * 2)) continue;
-    drawBin(ctx, cx - BIN.w / 2, floorY - BIN.h);
+    const cx = binCentre(def, tune);
+    if (seen.has(cx)) continue;
+    seen.add(cx);
+    const x = Math.round(cx - camX);
+    if (!on(x - BIN.w, BIN.w * 2)) continue;
+    drawBin(ctx, x - BIN.w / 2, floorY - BIN.h);
   }
 }
 
 /** The ball bin's size, logical px. */
 export const BIN = { w: 36, h: 28 } as const;
 
-/** How far the ball drifts on along its line while it drops into the bin, as a share of its speed. */
-const DROP_DRIFT = 0.25;
-
-/** The seconds the ball takes to drop from the top of its last arc to below the bin's rim, falling as it does in an arc. */
-export function binDrop(tune: Tunables): number {
-  const g = (8 * tune.ballHeight) / (tune.ballBounce * tune.ballBounce);
-  const fall = tune.ballHeight + tune.ballSize - BIN.h + 2; // until its top is under the rim
-  return Math.sqrt((2 * fall) / g);
-}
-
-/** The middle of the bin for launcher `def`, px: past the span's end by half the drop's drift. */
+/** The middle of the bin for launcher `def`, px: at the span's end, where the ball's last arc comes down. */
 export function binCentre(def: BallLauncherDef, tune: Tunables): number {
-  return def.x + def.dir * (ballSpan(tune) + (tune.ballSpeed * DROP_DRIFT * binDrop(tune)) / 2);
-}
-
-/**
- * Where the last ball is while it drops into the bin, `t` s into the next shot, or null once it is in. Only drawn:
- * it is past the span's end and hurts nobody (the span, and so the play, is as it was with the net).
- */
-export function droppingBall(def: BallLauncherDef, tune: Tunables, floorY: number, t: number): Rect | null {
-  const drop = binDrop(tune);
-  if (t < 0 || t >= drop) return null;
-  const g = (8 * tune.ballHeight) / (tune.ballBounce * tune.ballBounce);
-  const cx = def.x + def.dir * (ballSpan(tune) + tune.ballSpeed * DROP_DRIFT * t);
-  const lower = tune.ballHeight - (g * t * t) / 2;
-  const s = tune.ballSize;
-  return { x: cx - s / 2, y: floorY - lower - s, w: s, h: s };
+  return def.x + def.dir * ballSpan(tune);
 }
 
 /** Blue plastic ball bins: the body, the rim, the moulded ribs. */
@@ -461,27 +436,27 @@ export function drawLaunchers(ctx: Ctx, level: Level, _tune: Tunables, camX: num
   }
 }
 
-/** The balls, with a shadow on the floor under each so its height reads. */
+/**
+ * The balls, with a shadow on the floor under each so its height reads. On its last arc a ball comes down into its
+ * bin: it is drawn down to the bin's rim and no further, so it goes in, and it casts no shadow over the bin.
+ */
 export function drawBalls(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
   const ball = pack('ball');
   const floorY = level.floorY;
-  for (const def of level.launchers ?? []) {
-    const r = ballRect(def, tune, floorY, tick);
-    const x = Math.round(r.x - camX);
-    if (!on(x, r.w)) continue;
-    const up = floorY - (r.y + r.h);
-    const sw = Math.max(4, Math.round(14 - up / 12));
-    rect(ctx, K.shade, x + r.w / 2 - sw / 2, floorY - 1, sw, 2);
-    put(ctx, ball, x, Math.round(r.y));
-  }
-  // The last ball, dropping into its bin as the next one leaves the barrel. It is drawn down to the bin's rim and
-  // no further, so it goes in.
   const rimY = floorY - BIN.h + 1;
   for (const def of level.launchers ?? []) {
-    const r = droppingBall(def, tune, floorY, ballAge(def, tune, tick));
+    const r = ballRect(def, tune, floorY, tick);
     if (!r) continue;
     const x = Math.round(r.x - camX);
     if (!on(x, r.w)) continue;
+    const intoBin = ballAge(def, tune, tick) > tune.ballFlight - tune.ballBounce / 2;
+    if (!intoBin) {
+      const up = floorY - (r.y + r.h);
+      const sw = Math.max(4, Math.round(14 - up / 12));
+      rect(ctx, K.shade, x + r.w / 2 - sw / 2, floorY - 1, sw, 2);
+      put(ctx, ball, x, Math.round(r.y));
+      continue;
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(x - 2, 0, r.w + 4, rimY);

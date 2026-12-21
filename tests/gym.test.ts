@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GYM_TRACK, ROUTES, botStep, newBotMemory, type BotRoute } from '../src/bot';
 import { FONT_CHARS, textWidth } from '../src/font';
-import { BIN, HOOP_RIM, ROOM, binCentre, binDrop, droppingBall } from '../src/gymart';
+import { BIN, HOOP_RIM, ROOM, binCentre } from '../src/gymart';
 import { createGags, stepGags, type GagEvent } from '../src/gags';
 import { Game, SCENES } from '../src/game';
 import { BALCONY, GYM, GYM_WORDS, PULL, RETICLE, RUNNER, SAFE_BOX, SPAN_TILES, TIER, TRACK } from '../src/gym';
@@ -36,7 +36,7 @@ const FLOOR = GYM.floorY;
 const launchers = GYM.launchers!;
 const tops = GYM.tops!;
 const PERIOD = frames(TUNE.ballPeriod);
-const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const overlaps = (a: Rect, b: Rect | null): boolean => b !== null && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 /** His body standing with its left edge at x on a surface whose top is y. */
 const body = (x: number, y: number): Rect => ({ x, y: y - H, w: W, h: H });
 /** The launchers, one entry per span: twins share one. */
@@ -61,19 +61,23 @@ function put(state: SimState, x: number, feetY: number): void {
 describe('the ball launcher', () => {
   const def: BallLauncherDef = { id: 'test', x: 1000, dir: -1, offset: 0 };
 
-  it('a 3 s shot over a 384 px span: three landings 128 px apart, two safe boxes between them', () => {
+  it('a 2.5 s flight over a 320 px span, fired every 3 s: two landings 128 px apart, the bin 128 px on, two safe boxes between', () => {
     expect(ballSpan(TUNE)).toBe(SPAN_TILES * T);
     expect(ballLandings(TUNE)).toEqual([
       { at: 64, t: 0.5 },
       { at: 192, t: 1.5 },
-      { at: 320, t: 2.5 },
     ]);
+    // The bin is where the next landing would be: every arc after the first half-arc is the same length.
+    expect(ballSpan(TUNE)).toBe(192 + 128);
+    expect(TUNE.ballFlight).toBe(1.5 + TUNE.ballBounce);
+    expect(TUNE.ballFlight).toBeLessThan(TUNE.ballPeriod);
     expect(safeBoxes(TUNE)).toEqual([128, 256]);
   });
 
-  it('leaves the barrel at the top of an arc, touches the floor at each landing, and drops into the net at the top of the last', () => {
-    const lower = (tick: number): number => FLOOR - (ballRect(def, TUNE, FLOOR, tick).y + TUNE.ballSize);
-    const centre = (tick: number): number => ballRect(def, TUNE, FLOOR, tick).x + TUNE.ballSize / 2;
+  it('leaves the barrel at the top of an arc, touches the floor at each landing, and comes down into the bin on an even arc', () => {
+    const lower = (tick: number): number => FLOOR - (ballRect(def, TUNE, FLOOR, tick)!.y + TUNE.ballSize);
+    const centre = (tick: number): number => ballRect(def, TUNE, FLOOR, tick)!.x + TUNE.ballSize / 2;
+    const FLIGHT = frames(TUNE.ballFlight);
     expect(lower(0)).toBeCloseTo(TUNE.ballHeight, 6);
     expect(centre(0)).toBe(def.x);
     for (const land of ballLandings(TUNE)) {
@@ -81,33 +85,32 @@ describe('the ball launcher', () => {
       expect(lower(tick)).toBeCloseTo(0, 6);
       expect(centre(tick)).toBeCloseTo(def.x - land.at, 6);
     }
-    expect(lower(PERIOD - 1)).toBeGreaterThan(TUNE.ballHeight - 1);
-    expect(centre(PERIOD - 1)).toBeGreaterThan(def.x - ballSpan(TUNE) - 3);
-    // Never behind the barrel, never past the net.
-    for (let tick = 0; tick < PERIOD; tick++) {
+    // Every step it moves the same distance along the floor: nothing slows it over the bin.
+    for (let tick = 1; tick < FLIGHT; tick++) expect(centre(tick - 1) - centre(tick)).toBeCloseTo(TUNE.ballSpeed / SIM_HZ, 6);
+    // Its last arc is as high as the others, and it comes down at the bin's middle.
+    expect(lower(FLIGHT - SIM_HZ / 2)).toBeCloseTo(TUNE.ballHeight, 6);
+    expect(lower(FLIGHT - 1)).toBeLessThan(8); // one step above the floor
+    expect(Math.abs(centre(FLIGHT - 1) - binCentre(def, TUNE))).toBeLessThan(3);
+    // Never behind the barrel, never past the bin; then it is in the bin and hurts nobody until the next shot.
+    for (let tick = 0; tick < FLIGHT; tick++) {
       expect(centre(tick)).toBeLessThanOrEqual(def.x);
       expect(centre(tick)).toBeGreaterThanOrEqual(def.x - ballSpan(TUNE));
     }
+    for (let tick = FLIGHT; tick < PERIOD; tick++) expect(ballRect(def, TUNE, FLOOR, tick)).toBeNull();
+    expect(ballRect(def, TUNE, FLOOR, PERIOD)).not.toBeNull();
   });
 
-  it('the last ball drops from the top of its arc into a blue bin on the floor, past the span, as the next one leaves', () => {
-    const last = ballRect(def, TUNE, FLOOR, PERIOD - 1);
-    const first = droppingBall(def, TUNE, FLOOR, 0)!;
-    expect(Math.abs(first.x - last.x)).toBeLessThan(3);
-    expect(Math.abs(first.y - last.y)).toBeLessThan(1);
-    const drop = binDrop(TUNE);
-    expect(drop).toBeGreaterThan(0.3);
-    expect(drop).toBeLessThan(TUNE.ballBounce);
-    const end = droppingBall(def, TUNE, FLOOR, drop - 1e-6)!;
-    // By the end its top is under the rim, inside the bin's sides; then it is gone.
+  it('the ball goes into the bin between its sides: its top is under the rim while it is still over the bin', () => {
     const cx = binCentre(def, TUNE);
-    expect(end.y).toBeGreaterThanOrEqual(FLOOR - BIN.h - 1);
-    expect(end.x).toBeGreaterThan(cx - BIN.w / 2);
-    expect(end.x + end.w).toBeLessThan(cx + BIN.w / 2);
-    expect(droppingBall(def, TUNE, FLOOR, drop)).toBeNull();
-    // It never goes back toward the span, and the bin stands past the span's end, where no ball hurts.
-    for (let t = 0; t < drop; t += 0.02) expect(droppingBall(def, TUNE, FLOOR, t)!.x + TUNE.ballSize / 2).toBeLessThanOrEqual(def.x - ballSpan(TUNE));
-    expect(cx).toBeLessThan(def.x - ballSpan(TUNE));
+    const rim = FLOOR - BIN.h;
+    for (let tick = frames(TUNE.ballFlight - TUNE.ballBounce / 2); tick < frames(TUNE.ballFlight); tick++) {
+      const r = ballRect(def, TUNE, FLOOR, tick)!;
+      // While any of it is below the rim it is inside the bin's sides.
+      if (r.y + r.h > rim) {
+        expect(r.x, `tick ${tick}`).toBeGreaterThan(cx - BIN.w / 2);
+        expect(r.x + r.w, `tick ${tick}`).toBeLessThan(cx + BIN.w / 2);
+      }
+    }
   });
 
   it('every bin stands on bare floor, with no bleacher or balcony over it', () => {
@@ -178,9 +181,10 @@ const hits: string[] = [];
           // Go when a ball is overhead.
           const go = span.some((def) => {
             const r = ballRect(def, TUNE, FLOOR, state.tick);
+            if (!r) return false;
             const bx = r.x + r.w / 2;
-            // Before the span, he goes as a ball bounces on the ring nearest him: it rises over him on its way to the net.
-            const last = ballLandings(TUNE)[2]!.t;
+            // Before the span, he goes as a ball drops into the bin by him: the next is not on its way yet.
+            const last = TUNE.ballFlight - 1 / SIM_HZ;
             if (leg === 0) return Math.abs(ballAge(def, TUNE, state.tick) - last) < 0.5 / SIM_HZ;
             if (cue === 'overhead') return Math.abs(bx - centre) <= 4;
             // The ring behind this box: lands at that step.

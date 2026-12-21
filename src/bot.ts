@@ -290,13 +290,15 @@ export const OFFICE_ALL: BotRoute = {
 // Gates are the safe spots: plain floor clear of every span and Staticling
 // beat, the safe spots between landings, and the tiers. Past a launcher's
 // barrel is safe: its ball only goes the other way. Up on the track the safe
-// spots are each piece's ends, clear of its runner's laps.
+// spots are each piece's ends, clear of its runner's laps. The gate at 99.25,
+// not 99, leaves room for the hop for the floor atom at 97 whatever step he
+// passes 95.5 on (carefulHops skips a hop that close to the next gate).
 const GYM_FLOOR_GATES = tiles([
-  22, 34, 49, 60, 68, 79, 86, 99, 116, 125, 135, 146, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 255, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
+  22, 34, 49, 60, 68, 79, 86, 99.25, 116, 125, 135, 146, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 255, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
 ]);
 /** The main and high routes stop on T2 before its walk-off, on the observation tier, and on T10. */
 const GYM_UP_GATES = tiles([
-  17.5, 34, 49, 60, 68, 79, 86, 99, 116, 125, 143.8, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
+  17.5, 34, 49, 60, 68, 79, 86, 99.25, 116, 125, 143.8, 156, 164, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 284.5, 297, 302, 312, 320, 329.5,
 ]);
 const LOW = 52;
 const HIGH = 104;
@@ -304,7 +306,7 @@ const UPPER = 148;
 const TRACK = 192;
 /** The high road takes the track wherever it is: R2's end over the pull-outs, R3 with its runner, and from R6 on over the twins. */
 const GYM_ALL_GATES = tiles([
-  17.5, 34, 49, 60, 68, 79, 86, 99, 116, 125, 143.8, 171.5, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 278.5, 297, 302, 312, 320, 329.5,
+  17.5, 34, 49, 60, 68, 79, 86, 99.25, 116, 125, 143.8, 171.5, 175, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 278.5, 297, 302, 312, 320, 329.5,
 ]);
 const GYM_TRACK_GATES = tiles([17.5, 41.5, 48, 82, 86, 99, 116, 125, 143.8, 171.5, 180, 199, 213.5, 225.5, 236.5, 244.5, 253.8, 266, 274, 278.5, 293.8, 300.5, 332.5]);
 /** Beat 1's steps, the balcony and the observation tier, the equipment room's zigzag, and beat 6's steps. */

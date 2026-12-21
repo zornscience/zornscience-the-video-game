@@ -43,7 +43,7 @@ export const PULL = { low: 52, top: TRACK.on } as const;
 /** A ball launcher hangs with its barrel's centre line this high, so its ball leaves at the top of an arc. */
 export const BARREL_UP = 120;
 /** A launcher's span, in tiles: barrel to ball bin. */
-export const SPAN_TILES = 24;
+export const SPAN_TILES = 20;
 /** A runner on the track, px/s: nearly three times a walker, a little slower than he runs. */
 export const RUNNER = 96;
 /** The safe spot between landings and a landing's width, px (nothing is painted there: tests use them). */
@@ -89,7 +89,7 @@ const PLAN = {
   beatStarts: [0, 35, 85, 135, 200, 245, 295],
 
   // Launchers: x is the barrel's mouth in tiles. All fire toward him. Each span's ball bin is
-  // SPAN_TILES to the left; its rings are 4, 12 and 20 tiles from the barrel, its boxes 8 and 16.
+  // SPAN_TILES to the left; its landings are 4 and 12 tiles from the barrel, its boxes 8 and 16.
   launchers: [
     { id: 'B1', x: 76, offset: 0 }, // beat 2: alone
     { id: 'B2', x: 172, offset: 1.1 }, // beat 4: under the top tiers

@@ -795,7 +795,7 @@ export function render(
       ...state.carts.map((c, i) => bookCartRect(level, tune, c.x, level.bookCarts[i])),
       ...state.carts.filter((c) => c.rider !== 'none').map((c) => riderRect(level, tune, c.x)),
       ...state.carts.flatMap((c, i) => crewRects(level, tune, c.x, level.bookCarts[i]!).filter((_, k) => (c.crewDown[k] ?? -1) < 0)),
-      ...(level.launchers ?? []).map((def) => ballRect(def, tune, level.floorY, state.tick)),
+      ...(level.launchers ?? []).flatMap((def) => ballRect(def, tune, level.floorY, state.tick) ?? []),
       ...(level.flats ?? []).map((_, i) => flatNow(state, level, tune, i)),
       ...(level.booms ?? []).flatMap((def, i) => boomHurtRects(def, tune, state.booms[i]!.x, state.booms[i]!.dir, state.booms[i]!.downAt >= 0)),
       ...(level.trays ?? []).flatMap((def, i) => {

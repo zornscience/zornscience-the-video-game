@@ -4975,10 +4975,10 @@ function gymFacts(page) {
     const L = Z.level;
     const T = Z.tune;
     const boxes = [];
-    for (let t = T.ballBounce; t < T.ballPeriod - 1e-9; t += T.ballBounce) boxes.push(T.ballSpeed * t);
+    for (let t = T.ballBounce; t < T.ballFlight - 1e-9; t += T.ballBounce) boxes.push(T.ballSpeed * t);
     return {
       id: L.id, floorY: L.floorY, launchers: L.launchers, tops: L.tops, hoops: L.task ? L.task.targets : [], ledges: L.ledges, checkpoints: L.checkpoints, exit: L.exit, total: L.atoms.length,
-      mains: L.atoms.filter((a) => a.kind === 'main').length, boxes, span: T.ballSpeed * T.ballPeriod,
+      mains: L.atoms.filter((a) => a.kind === 'main').length, boxes, span: T.ballSpeed * T.ballFlight,
       w: T.playerWidth, h: T.playerHeight, hp: T.health,
       en: Z.strings.en,
     };

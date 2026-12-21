@@ -128,8 +128,9 @@ export interface Tunables {
   ballSize: number; // px, the hurt box is this square
   ballHeight: number; // px from the floor to the ball's lower edge at the top of each arc
   ballBounce: number; // s from one floor contact to the next
+  ballFlight: number; // s from the barrel to the bin: half an arc down from the barrel, then whole arcs, the last one ending in the bin
   ballSpeed: number; // px/s sideways
-  ballPeriod: number; // s between shots; one ball per launcher is in the air at a time
+  ballPeriod: number; // s between shots; at most one ball per launcher is in the air, and none for the last ballPeriod - ballFlight
   ballWarn: number; // s the launcher's amber triangle shows before a shot, and a reticle lights before its landing
 
   // Drop flats and lighting booms (Level 7). A flat's cycle: up, cue, drop, down, winch.
@@ -267,6 +268,7 @@ export const TUNE: Tunables = {
   ballSize: 16,
   ballHeight: 112,
   ballBounce: 1.0,
+  ballFlight: 2.5,
   ballSpeed: 128,
   ballPeriod: 3.0,
   ballWarn: 0.6,

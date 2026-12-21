@@ -902,7 +902,8 @@ function stepLaunchers(state: SimState, level: Level, tune: Tunables): void {
     const now = ballAge(def, tune, state.tick);
     const before = ballAge(def, tune, was);
     if (now < before && inEarshot(state, def.x)) state.events.push('ballLaunch');
-    for (const land of ballLandings(tune)) {
+    // The floor landings, and the drop into the bin, which sounds the same.
+    for (const land of [...ballLandings(tune), { at: ballSpan(tune), t: tune.ballFlight }]) {
       if (before < land.t && now >= land.t && inEarshot(state, def.x + def.dir * land.at)) state.events.push('ballBounce');
     }
   }
@@ -1997,7 +1998,7 @@ export function hazardTouched(state: SimState, level: Level, tune: Tunables, bod
   }
   for (const def of level.launchers ?? []) {
     const r = ballRect(def, tune, level.floorY, state.tick);
-    if (overlaps(body, r)) return r;
+    if (r && overlaps(body, r)) return r;
   }
   for (let i = 0; i < state.flats.length; i++) {
     if (!flatHurts(state.flats[i]!.phase)) continue;
