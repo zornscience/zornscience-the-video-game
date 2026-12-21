@@ -259,6 +259,30 @@ describe('Game Over and the save (Nick, Dec 20: GAME OVER, then the title; Dec 2
     expect(readCampaign(storage, LEVELS.length)).toBeNull();
   });
 
+  it('after the storage-full fallback, a stale tab cannot clear a new game\'s checkpoint (review on PR 132)', () => {
+    const storage = memoryStorage();
+    writeCampaign(storage, { level: 2, banked: 6700, carry: 0 });
+    const first = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    const second = new Game(LEVELS, TUNE, storage, { intro: false, saveCampaign: true });
+    first.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    second.resumeCampaign(readCampaign(storage, LEVELS.length)!);
+    const set = storage.setItem.bind(storage);
+    let full = true;
+    storage.setItem = (key, value) => {
+      if (full) { full = false; throw new Error('QuotaExceededError'); } // the first write fails, then space is freed
+      set(key, value);
+    };
+    outOfLives(first);
+    storage.setItem = set;
+    expect(readCampaign(storage, LEVELS.length)).toBeNull();
+    first.resetForTitle();
+    expect(first.newCampaign(readCampaignState(storage, LEVELS.length))).toBe(true);
+    botClear(first, 'main'); // a fresh checkpoint at Level 2
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 1 });
+    outOfLives(second); // the other tab still holds the old revision
+    expect(readCampaign(storage, LEVELS.length)).toMatchObject({ level: 1 });
+  });
+
   it('a stale tab does not clear a newer save at Game Over', () => {
     const storage = memoryStorage();
     writeCampaign(storage, { level: 2, banked: 6700, carry: 0 });

@@ -440,8 +440,13 @@ export class Game {
     this.openingSeen = true;
     if (this.standalone || !this.saves) return;
     if (this.saveProgress(null) === 'failed') {
-      // Storage full: the old checkpoint must not survive to offer a Continue.
+      // Storage full: the old checkpoint must not survive to offer a Continue. Free its space, then
+      // write the finished marker past its revision, so a later save can never reuse a revision a
+      // stale tab still holds (it would then accept that save as its own and clear it).
+      const stored = campaignRev(this.storage);
       try { this.storage?.removeItem?.(CAMPAIGN_KEY); } catch { /* storage blocked: nothing was readable either */ }
+      const rev = writeCampaign(this.storage, null, stored);
+      if (rev !== null) this.saveRev = rev;
     }
   }
 
