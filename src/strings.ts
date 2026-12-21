@@ -195,9 +195,7 @@ const en = {
 
   gameOverTitle: 'GAME OVER',
   gameOverScore: 'Score',
-  // The score is the one Continue picks up with: this stage's points are lost with it.
-  gameOverContinue: 'Choose Continue on the title screen to try Stage {n} again.',
-  gameOverNewGame: 'Choose New Game on the title screen to try again.',
+  gameOverNewGame: 'Choose New Game on the title screen to start again from Stage 1.',
   gameOverToTitle: 'Title Screen',
 
   loadErrorTitle: 'Artwork did not load',

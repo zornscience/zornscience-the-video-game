@@ -10,7 +10,7 @@ import type { Level } from './level';
 import type { LevelEntry, SceneId } from './levels';
 import { OBJECTIVES } from './objectives';
 import { atomCounter, bellTicks, createState, step as stepSim, type SimEvent, type SimInput, type SimState } from './sim';
-import { BestStore, CAMPAIGN_ORDER, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
+import { BestStore, CAMPAIGN_KEY, CAMPAIGN_ORDER, campaignRev, writeCampaign, type CampaignSave, type CampaignSnapshot, type RecordOutcome, type StorageLike } from './storage';
 import { STRINGS, type StringKey } from './strings';
 import { frames, type Tunables } from './tunables';
 
@@ -211,19 +211,8 @@ export class Game {
   standalone = false;
   /** Ids of later levels this campaign has already cleared (only after a save moved across a reorder): skipped going on. */
   private cleared: ReadonlySet<string> = new Set();
-  /** Extra lives this level was entered with. Restart goes back to these; Retry after Game Over gives the starting three. */
+  /** Extra lives this level was entered with. Restart goes back to these. */
   entryLives: number;
-  /**
-   * Set at Game Over: the save now holds this level, so the title's Continue starts it again.
-   * False on Level 1, a stand-alone replay, a run that does not save, or when the save could not be written.
-   */
-  continueAfterGameOver = false;
-  /**
-   * Where Continue picks up after a Game Over that could not be saved because storage is
-   * unavailable: kept for this visit only, so the title can still offer the level again.
-   * Never set when another tab's newer save stopped this run from saving.
-   */
-  sessionCheckpoint: CampaignSave | null = null;
   /**
    * Set at Game Over (Nick, Dec 20): the player has already seen the opening this visit, so a
    * New Game from the title goes straight to Level 1's stage card instead of 59 s of story again.
@@ -441,29 +430,19 @@ export class Game {
   }
 
   /**
-   * Out of lives (Nick, Dec 20): the Game Over screen, then the title. The save is pointed at
-   * the start of this level, as it was entered, with at least the starting extra lives, so
-   * Continue keeps the promise Retry Level used to make. Level 1 is never saved: New Game is
-   * the same thing there.
+   * Out of lives: the GAME OVER screen, then the title (Nick, Dec 20). There is no Continue
+   * after it (Nick, Dec 21): the campaign save is cleared, so the title offers only New Game
+   * from Stage 1. Replay Stages unlocks are kept. A stand-alone replay or a tester launch
+   * leaves the save alone, and so does a stale tab whose save another tab has replaced.
    */
   private onGameOver(): void {
     this.phase = 'gameover';
-    this.continueAfterGameOver = false;
     this.openingSeen = true;
-    if (this.standalone || !this.saves || this.levelIndex === 0) return;
-    const cleared = this.levels.slice(this.levelIndex + 1).map((e) => e.level.id).filter((id) => this.cleared.has(id));
-    const save = {
-      level: this.levelIndex,
-      order: CAMPAIGN_ORDER,
-      ...(cleared.length ? { cleared } : {}),
-      banked: this.bankedAtEntry,
-      carry: Math.max(this.entryLives, this.tune.startLives),
-      atoms: this.campaign.atoms,
-    };
-    const saved = this.saveProgress(save);
-    // Storage blocked or full: keep the retry for this visit, so Game Over never costs more than the level.
-    if (saved === 'failed') this.sessionCheckpoint = { ...save, rev: 0 };
-    this.continueAfterGameOver = saved !== 'stale';
+    if (this.standalone || !this.saves) return;
+    if (this.saveProgress(null) === 'failed') {
+      // Storage full: the old checkpoint must not survive to offer a Continue.
+      try { this.storage?.removeItem?.(CAMPAIGN_KEY); } catch { /* storage blocked: nothing was readable either */ }
+    }
   }
 
   /**
@@ -474,7 +453,6 @@ export class Game {
     if (campaignRev(this.storage) !== rev) return false;
     this.saves = true; // an explicit title-screen choice starts a real campaign, even after a direct launch
     this.practice = false;
-    this.sessionCheckpoint = null;
     this.saveRev = save ? (writeCampaign(this.storage, null, rev) ?? rev) : rev;
     return true;
   }
@@ -483,7 +461,6 @@ export class Game {
   resumeCampaign(save: CampaignSave): void {
     this.saves = true;
     this.practice = false;
-    this.sessionCheckpoint = null; // used up; a later Game Over sets it again if storage still fails
     this.saveRev = save.rev ?? 0;
     this.levelIndex = Math.max(0, Math.min(this.levels.length - 1, save.level));
     this.cleared = new Set(save.cleared ?? []);
@@ -557,7 +534,6 @@ export class Game {
   }
 
   private begin(): void {
-    this.continueAfterGameOver = false;
     // A replay of a cleared level counts its atoms from 0 and adds nothing to the campaign's counter.
     this.sim = createState(this.level, this.tune, this.entryLives, this.standalone ? 0 : this.campaign.atoms);
     this.phase = 'play';
@@ -578,7 +554,6 @@ export class Game {
     const s = this.sim;
     const countdown = this.level.countdown;
     if (!this.standalone) {
-      this.sessionCheckpoint = null; // the campaign has moved past it
       // The level's points are banked once, here, and its unused extra lives go on to the next level.
       this.campaign.banked = this.bankedAtEntry + s.score;
       this.campaign.carry = s.lives;
