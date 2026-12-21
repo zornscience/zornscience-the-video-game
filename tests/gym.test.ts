@@ -11,6 +11,8 @@ import {
   ballAge,
   ballLandings,
   ballRect,
+  ballSprite,
+  binRimY,
   ballSpan,
   launcherWarning,
   ledgeRect,
@@ -75,8 +77,8 @@ describe('the ball launcher', () => {
   });
 
   it('leaves the barrel at the top of an arc, touches the floor at each landing, and comes down into the bin on an even arc', () => {
-    const lower = (tick: number): number => FLOOR - (ballRect(def, TUNE, FLOOR, tick)!.y + TUNE.ballSize);
-    const centre = (tick: number): number => ballRect(def, TUNE, FLOOR, tick)!.x + TUNE.ballSize / 2;
+    const lower = (tick: number): number => FLOOR - (ballSprite(def, TUNE, FLOOR, tick)!.y + TUNE.ballSize);
+    const centre = (tick: number): number => ballSprite(def, TUNE, FLOOR, tick)!.x + TUNE.ballSize / 2;
     const FLIGHT = frames(TUNE.ballFlight);
     expect(lower(0)).toBeCloseTo(TUNE.ballHeight, 6);
     expect(centre(0)).toBe(def.x);
@@ -104,12 +106,42 @@ describe('the ball launcher', () => {
     const cx = binCentre(def, TUNE);
     const rim = FLOOR - BIN.h;
     for (let tick = frames(TUNE.ballFlight - TUNE.ballBounce / 2); tick < frames(TUNE.ballFlight); tick++) {
-      const r = ballRect(def, TUNE, FLOOR, tick)!;
+      const r = ballSprite(def, TUNE, FLOOR, tick)!;
       // While any of it is below the rim it is inside the bin's sides.
       if (r.y + r.h > rim) {
         expect(r.x, `tick ${tick}`).toBeGreaterThan(cx - BIN.w / 2);
         expect(r.x + r.w, `tick ${tick}`).toBeLessThan(cx + BIN.w / 2);
       }
+    }
+  });
+
+  it('going into the bin, only the part above the rim hurts, and a ball all below the rim hurts nobody', () => {
+    const rim = binRimY(FLOOR);
+    let hidden = 0;
+    for (let tick = frames(TUNE.ballFlight - TUNE.ballBounce / 2); tick < frames(TUNE.ballFlight); tick++) {
+      const drawn = ballSprite(def, TUNE, FLOOR, tick)!;
+      const hurt = ballRect(def, TUNE, FLOOR, tick);
+      if (drawn.y >= rim) {
+        hidden += 1;
+        expect(hurt, `tick ${tick}`).toBeNull();
+      } else {
+        expect(hurt!.y).toBe(drawn.y);
+        expect(hurt!.y + hurt!.h).toBeLessThanOrEqual(rim);
+      }
+    }
+    expect(hidden).toBeGreaterThan(0);
+    // Standing on the floor just short of the bin's middle, as the last ball goes in: no hit from a hidden ball.
+    const level = bare({ launchers: true });
+    const b1 = level.launchers!.find((l) => l.id === 'B1')!;
+    const state = createState(level, TUNE);
+    put(state, binCentre(b1, TUNE) - 5 - W, FLOOR);
+    const land = Math.round((((TUNE.ballFlight - b1.offset) % TUNE.ballPeriod) + TUNE.ballPeriod) % TUNE.ballPeriod * SIM_HZ);
+    for (let tick = land - 4; tick <= land + 1; tick++) {
+      state.tick = tick;
+      const r = ballRect(b1, TUNE, FLOOR, tick);
+      const touched = hazardTouched(state, level, TUNE, body(state.player.x, FLOOR));
+      if (touched) expect(r && r.y + r.h <= rim, `tick ${tick}`).toBe(true);
+      if (ballSprite(b1, TUNE, FLOOR, tick) && ballSprite(b1, TUNE, FLOOR, tick)!.y >= rim) expect(touched, `hidden at ${tick}`).toBeNull();
     }
   });
 
@@ -180,12 +212,12 @@ const hits: string[] = [];
         if (!walking) {
           // Go when a ball is overhead.
           const go = span.some((def) => {
-            const r = ballRect(def, TUNE, FLOOR, state.tick);
-            if (!r) return false;
-            const bx = r.x + r.w / 2;
             // Before the span, he goes as a ball drops into the bin by him: the next is not on its way yet.
             const last = TUNE.ballFlight - 1 / SIM_HZ;
             if (leg === 0) return Math.abs(ballAge(def, TUNE, state.tick) - last) < 0.5 / SIM_HZ;
+            const r = ballRect(def, TUNE, FLOOR, state.tick);
+            if (!r) return false;
+            const bx = r.x + r.w / 2;
             if (cue === 'overhead') return Math.abs(bx - centre) <= 4;
             // The ring behind this box: lands at that step.
             const behind = ballLandings(TUNE).find((l) => Math.abs(def.x + def.dir * l.at - (centre - 64)) < 8);

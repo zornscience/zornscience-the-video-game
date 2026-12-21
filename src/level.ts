@@ -342,8 +342,21 @@ export function ballAge(def: BallLauncherDef, tune: BallTune, tick: number): num
   return ((((tick / 60 + def.offset) % p) + p) % p);
 }
 
-/** Its ball's hurt box at step `tick`, or null between its landing in the bin and the next shot. */
-export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect | null {
+/** The ball bin at the end of each span, logical px: drawn by gymart, and its rim hides the ball going in. */
+export const BALL_BIN = { w: 36, h: 28 } as const;
+
+/** The y the ball is hidden below on its last arc, as it goes into the bin: the drawing and the hurt box both stop here. */
+export function binRimY(floorY: number): number {
+  return floorY - BALL_BIN.h + 1;
+}
+
+/** True while the ball is on its last arc, coming down into the bin. */
+export function ballIntoBin(def: BallLauncherDef, tune: BallTune, tick: number): boolean {
+  return ballAge(def, tune, tick) > tune.ballFlight - tune.ballBounce / 2;
+}
+
+/** Where its ball is drawn at step `tick` (all of it, even the part under the bin's rim), or null between shots. */
+export function ballSprite(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect | null {
   const tl = ballAge(def, tune, tick);
   if (tl >= tune.ballFlight) return null;
   const cx = def.x + def.dir * tune.ballSpeed * tl;
@@ -351,6 +364,18 @@ export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, t
   const lower = tune.ballHeight * (1 - 4 * u * u);
   const s = tune.ballSize;
   return { x: cx - s / 2, y: floorY - lower - s, w: s, h: s };
+}
+
+/**
+ * Its ball's hurt box at step `tick`: the part of it that shows. On its last arc that is only what is above the bin's
+ * rim, and once it is all below the rim, or between its landing in the bin and the next shot, it is null.
+ */
+export function ballRect(def: BallLauncherDef, tune: BallTune, floorY: number, tick: number): Rect | null {
+  const r = ballSprite(def, tune, floorY, tick);
+  if (!r || !ballIntoBin(def, tune, tick)) return r;
+  const rim = binRimY(floorY);
+  if (r.y >= rim) return null;
+  return { ...r, h: Math.min(r.h, rim - r.y) };
 }
 
 /** How far the ball travels in one shot, barrel to ball bin: it comes down into the bin where the next landing would be. */

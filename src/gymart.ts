@@ -13,8 +13,10 @@ import { BARREL_UP, GYM_WORDS, TIER } from './gym';
 import { GYM_EXTRA_ANCHORS } from './gymextrapack';
 import { GYM_ANCHORS } from './gympack';
 import {
-  ballAge,
-  ballRect,
+  BALL_BIN,
+  ballIntoBin,
+  ballSprite,
+  binRimY,
   ballSpan,
   ledgeRect,
   type BallLauncherDef,
@@ -376,7 +378,7 @@ export function drawBins(ctx: Ctx, level: Level, tune: Tunables, camX: number): 
 }
 
 /** The ball bin's size, logical px. */
-export const BIN = { w: 36, h: 28 } as const;
+export const BIN = BALL_BIN;
 
 /** The middle of the bin for launcher `def`, px: at the span's end, where the ball's last arc comes down. */
 export function binCentre(def: BallLauncherDef, tune: Tunables): number {
@@ -443,13 +445,13 @@ export function drawLaunchers(ctx: Ctx, level: Level, _tune: Tunables, camX: num
 export function drawBalls(ctx: Ctx, level: Level, tune: Tunables, camX: number, tick: number): void {
   const ball = pack('ball');
   const floorY = level.floorY;
-  const rimY = floorY - BIN.h + 1;
+  const rimY = binRimY(floorY); // ballRect, the hurt box, stops at the same line
   for (const def of level.launchers ?? []) {
-    const r = ballRect(def, tune, floorY, tick);
+    const r = ballSprite(def, tune, floorY, tick);
     if (!r) continue;
     const x = Math.round(r.x - camX);
     if (!on(x, r.w)) continue;
-    const intoBin = ballAge(def, tune, tick) > tune.ballFlight - tune.ballBounce / 2;
+    const intoBin = ballIntoBin(def, tune, tick);
     if (!intoBin) {
       const up = floorY - (r.y + r.h);
       const sw = Math.max(4, Math.round(14 - up / 12));
